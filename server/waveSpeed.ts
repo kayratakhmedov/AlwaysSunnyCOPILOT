@@ -1,0 +1,819 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  DEFAULT_KEYFRAME_HEIGHT,
+  DEFAULT_KEYFRAME_WIDTH,
+  probeMediaDetails,
+  sha256Buffer,
+} from "./gradioSpaces.js";
+import type { SpaceVisualService } from "./gradioSpaces.js";
+import { probeMedia } from "./videoRenderer.js";
+import type { VisualAssetRecord } from "./types.js";
+
+export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
+export const WAVESPEED_WAN_MODEL = "wavespeed-ai/wan-2.2/i2v-5b-720p";
+export const WAVESPEED_BUDGET_MICROS = 230_000;
+
+const LEDGER_PATH = path.resolve(process.cwd(), "data/wavespeed-ledger.json");
+const API_ROOT = "https://api.wavespeed.ai/api/v3";
+const MAX_QWEN_CALLS = 4;
+const MAX_WAN_CALLS = 3;
+const TERMINAL_STATUSES = new Set(["failed", "cancelled", "timeout", "deleted"]);
+
+type ReservationStatus =
+  | "submitting"
+  | "unknown"
+  | "submitted"
+  | "completed"
+  | "failed"
+  | "rejected";
+
+interface WaveSpeedReservation {
+  key: string;
+  orderId: string;
+  stage: string;
+  modelId: string;
+  amountMicros: number;
+  status: ReservationStatus;
+  createdAt: string;
+  updatedAt: string;
+  taskId?: string;
+  lastError?: string;
+}
+
+interface WaveSpeedLedger {
+  version: 1;
+  budgetMicros: number;
+  reservations: WaveSpeedReservation[];
+}
+
+interface ApiEnvelope<T> {
+  code?: number;
+  message?: string;
+  data?: T;
+}
+
+export class WaveSpeedError extends Error {
+  constructor(
+    message: string,
+    readonly kind: "configuration" | "price" | "budget" | "balance" | "task" | "unknown"
+  ) {
+    super(message);
+    this.name = "WaveSpeedError";
+  }
+}
+
+function getApiKey(): string {
+  const key = process.env.WAVESPEED_API_KEY?.trim();
+  if (!key) {
+    throw new WaveSpeedError(
+      "Серверный WAVESPEED_API_KEY не задан; генерация WaveSpeed не запускалась.",
+      "configuration"
+    );
+  }
+  return key;
+}
+
+function toMicros(value: number | string): number {
+  const amount = Number(value);
+  const micros = Math.ceil(amount * 1_000_000);
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(micros)) {
+    throw new WaveSpeedError("WaveSpeed вернул некорректную цену.", "price");
+  }
+  return micros;
+}
+
+function formatUsd(micros: number): string {
+  return (micros / 1_000_000).toFixed(6);
+}
+
+async function writeLedger(
+  ledger: WaveSpeedLedger,
+  ledgerPath = LEDGER_PATH
+): Promise<void> {
+  await fs.mkdir(path.dirname(ledgerPath), { recursive: true });
+  const tmpPath = `${ledgerPath}.${process.pid}.tmp`;
+  await fs.writeFile(tmpPath, JSON.stringify(ledger, null, 2), "utf8");
+  await fs.rename(tmpPath, ledgerPath);
+}
+
+async function readLedger(ledgerPath = LEDGER_PATH): Promise<WaveSpeedLedger> {
+  try {
+    const raw = await fs.readFile(ledgerPath, "utf8");
+    const parsed = JSON.parse(raw) as WaveSpeedLedger;
+    if (
+      parsed.version !== 1 ||
+      !Array.isArray(parsed.reservations) ||
+      !Number.isSafeInteger(parsed.budgetMicros)
+    ) {
+      throw new Error("Invalid WaveSpeed ledger schema");
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return {
+        version: 1,
+        budgetMicros: WAVESPEED_BUDGET_MICROS,
+        reservations: [],
+      };
+    }
+    throw new WaveSpeedError(
+      "Не удалось прочитать журнал резервов WaveSpeed; запросы остановлены.",
+      "budget"
+    );
+  }
+}
+
+let waveSpeedQueue: Promise<void> = Promise.resolve();
+
+async function withWaveSpeedLock<T>(fn: () => Promise<T>): Promise<T> {
+  const previous = waveSpeedQueue;
+  let release!: () => void;
+  waveSpeedQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+async function apiRequest<T>(
+  method: "GET" | "POST",
+  route: string,
+  body?: unknown
+): Promise<{ response: Response; payload: ApiEnvelope<T> }> {
+  const response = await fetch(`${API_ROOT}${route}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${getApiKey()}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(method === "POST" ? 60_000 : 30_000),
+  });
+  let payload: ApiEnvelope<T>;
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>;
+  } catch {
+    payload = {};
+  }
+  return { response, payload };
+}
+
+async function quotePrice(
+  modelId: string,
+  input: Record<string, unknown>
+): Promise<number> {
+  const { response, payload } = await apiRequest<{
+    price?: number;
+    discounted_price?: number;
+    currency?: string;
+  }>("POST", "/model/price", { model_id: modelId, input });
+  if (
+    !response.ok ||
+    payload.code !== 200 ||
+    payload.data?.currency !== "USD" ||
+    payload.data.discounted_price === undefined
+  ) {
+    throw new WaveSpeedError(
+      `Не удалось получить фактическую цену модели ${modelId}; генерация не запускалась.`,
+      "price"
+    );
+  }
+  return toMicros(payload.data.discounted_price);
+}
+
+async function checkBalance(requiredMicros: number): Promise<void> {
+  if (requiredMicros === 0) return;
+  const { response, payload } = await apiRequest<{ balance?: number }>(
+    "GET",
+    "/balance"
+  );
+  const balance = payload.data?.balance;
+  if (!response.ok || payload.code !== 200 || typeof balance !== "number") {
+    throw new WaveSpeedError(
+      "Не удалось проверить баланс WaveSpeed; платная генерация остановлена.",
+      "balance"
+    );
+  }
+  if (Math.floor(balance * 1_000_000) < requiredMicros) {
+    throw new WaveSpeedError(
+      `Баланс WaveSpeed меньше цены задания $${formatUsd(requiredMicros)}; генерация не запускалась.`,
+      "balance"
+    );
+  }
+}
+
+async function reserve(
+  key: string,
+  orderId: string,
+  stage: string,
+  modelId: string,
+  amountMicros: number,
+  ledgerPath = LEDGER_PATH
+): Promise<WaveSpeedReservation> {
+  const ledger = await readLedger(ledgerPath);
+  const existing = ledger.reservations.find((item) => item.key === key);
+  if (existing) return existing;
+
+  const usedSlots = ledger.reservations.filter((item) =>
+    item.modelId === WAVESPEED_QWEN_MODEL || item.modelId === WAVESPEED_WAN_MODEL
+  );
+  const modelSlots = usedSlots.filter((item) => item.modelId === modelId).length;
+  const maxSlots = modelId === WAVESPEED_QWEN_MODEL ? MAX_QWEN_CALLS : MAX_WAN_CALLS;
+  if (modelSlots >= maxSlots) {
+    throw new WaveSpeedError(
+      `Достигнут лимит WaveSpeed: не более ${maxSlots} заданий модели ${modelId}.`,
+      "budget"
+    );
+  }
+
+  const heldMicros = ledger.reservations
+    .filter((item) => item.status !== "rejected")
+    .reduce((sum, item) => sum + item.amountMicros, 0);
+  if (heldMicros + amountMicros > ledger.budgetMicros) {
+    throw new WaveSpeedError(
+      `Цена $${formatUsd(amountMicros)} превышает остаток лимита $${formatUsd(ledger.budgetMicros - heldMicros)}; генерация не запускалась.`,
+      "budget"
+    );
+  }
+
+  const now = new Date().toISOString();
+  const entry: WaveSpeedReservation = {
+    key,
+    orderId,
+    stage,
+    modelId,
+    amountMicros,
+    status: "submitting",
+    createdAt: now,
+    updatedAt: now,
+  };
+  ledger.reservations.push(entry);
+  await writeLedger(ledger, ledgerPath);
+  return entry;
+}
+
+async function updateReservation(
+  key: string,
+  patch: Partial<WaveSpeedReservation>,
+  ledgerPath = LEDGER_PATH
+): Promise<WaveSpeedReservation> {
+  const ledger = await readLedger(ledgerPath);
+  const index = ledger.reservations.findIndex((item) => item.key === key);
+  if (index < 0) {
+    throw new WaveSpeedError("Потерян резерв WaveSpeed; генерация остановлена.", "budget");
+  }
+  const updated = {
+    ...ledger.reservations[index],
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  ledger.reservations[index] = updated;
+  await writeLedger(ledger, ledgerPath);
+  return updated;
+}
+
+export async function getWaveSpeedOrderCostMicros(
+  orderId: string,
+  ledgerPath = LEDGER_PATH
+): Promise<number> {
+  const ledger = await readLedger(ledgerPath);
+  return ledger.reservations
+    .filter((item) => item.orderId === orderId && item.status !== "rejected")
+    .reduce((sum, item) => sum + item.amountMicros, 0);
+}
+
+async function uploadMedia(filePath: string): Promise<string> {
+  const stat = await fs.stat(filePath);
+  const filename = path.basename(filePath);
+  const ticketResult = await apiRequest<{
+    download_url?: string;
+    upload?: {
+      method?: string;
+      url?: string;
+      headers?: Record<string, string>;
+    };
+  }>("POST", "/media/uploads", {
+    filename,
+    size: stat.size,
+    content_type: "image/png",
+  });
+  const { response, payload } = ticketResult;
+  const ticket = payload.data;
+  if (
+    !response.ok ||
+    payload.code !== 200 ||
+    !ticket?.download_url ||
+    ticket.upload?.method !== "PUT" ||
+    !ticket.upload.url ||
+    !ticket.upload.headers
+  ) {
+    throw new WaveSpeedError("WaveSpeed не выдал билет загрузки изображения.", "task");
+  }
+  let signedUrl: URL;
+  try {
+    signedUrl = new URL(ticket.upload.url);
+  } catch {
+    throw new WaveSpeedError("Некорректный адрес загрузки WaveSpeed.", "task");
+  }
+  if (signedUrl.protocol !== "https:") {
+    throw new WaveSpeedError("Загрузка WaveSpeed должна использовать HTTPS.", "task");
+  }
+
+  const uploadResponse = await fetch(ticket.upload.url, {
+    method: ticket.upload.method,
+    headers: ticket.upload.headers,
+    body: await fs.readFile(filePath),
+    signal: AbortSignal.timeout(180_000),
+  });
+  if (!uploadResponse.ok) {
+    throw new WaveSpeedError(
+      `Не удалось загрузить входное изображение WaveSpeed (HTTP ${uploadResponse.status}).`,
+      "task"
+    );
+  }
+  return ticket.download_url;
+}
+
+async function findUnknownTask(
+  reservation: WaveSpeedReservation
+): Promise<string | undefined> {
+  const createdAfter = new Date(
+    new Date(reservation.createdAt).getTime() - 2_000
+  ).toISOString();
+  const { response, payload } = await apiRequest<{
+    items?: Array<{ id?: string; model?: string; created_at?: string }>;
+  }>("POST", "/predictions", {
+    page: 1,
+    page_size: 100,
+    model: reservation.modelId,
+    created_after: createdAfter,
+  });
+  if (!response.ok || payload.code !== 200 || !Array.isArray(payload.data?.items)) {
+    throw new WaveSpeedError(
+      `Не удалось сверить историю WaveSpeed для ${reservation.stage}; резерв сохранён, повтор запрещён.`,
+      "unknown"
+    );
+  }
+  const startMs = new Date(reservation.createdAt).getTime();
+  const matches = payload.data.items.filter((item) => {
+    const createdMs = Date.parse(item.created_at ?? "");
+    return (
+      item.model === reservation.modelId &&
+      Boolean(item.id) &&
+      Number.isFinite(createdMs) &&
+      createdMs >= startMs - 2_000 &&
+      createdMs <= startMs + 120_000
+    );
+  });
+  if (matches.length === 1) return matches[0].id;
+  throw new WaveSpeedError(
+    matches.length === 0
+      ? `WaveSpeed не подтвердил задание в истории для ${reservation.stage}; резерв сохранён, повтор запрещён.`
+      : `В истории WaveSpeed найдено несколько подходящих заданий для ${reservation.stage}; требуется сверка владельца, повтор запрещён.`,
+    "unknown"
+  );
+}
+
+async function pollAndSave(
+  reservation: WaveSpeedReservation,
+  destPath: string,
+  pollIntervalMs = 2_000,
+  ledgerPath = LEDGER_PATH
+): Promise<void> {
+  if (!reservation.taskId) {
+    throw new WaveSpeedError(
+      `Неизвестен ID WaveSpeed для ${reservation.stage}; повторная отправка запрещена.`,
+      "unknown"
+    );
+  }
+  if (!/^[A-Za-z0-9_-]+$/.test(reservation.taskId)) {
+    throw new WaveSpeedError("WaveSpeed вернул некорректный ID задания.", "task");
+  }
+
+  let failures = 0;
+  for (;;) {
+    let response: Response | undefined;
+    let payload: ApiEnvelope<{
+      status?: string;
+      outputs?: unknown[];
+      error?: string;
+    }> = {};
+    try {
+      const result = await apiRequest<{
+        status?: string;
+        outputs?: unknown[];
+        error?: string;
+      }>("GET", `/predictions/${reservation.taskId}/result`);
+      response = result.response;
+      payload = result.payload;
+    } catch (error) {
+      failures += 1;
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(30_000, 2 ** failures * 1_000))
+      );
+      continue;
+    }
+
+    if (!response.ok || payload.code !== 200 || !payload.data?.status) {
+      if (response.status === 429 || response.status >= 500) {
+        failures += 1;
+        const retryAfter = Number(response.headers.get("retry-after"));
+        await new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            retryAfter > 0
+              ? retryAfter * 1_000
+              : Math.min(30_000, 2 ** ++failures * 1_000)
+          )
+        );
+        continue;
+      }
+      throw new WaveSpeedError(
+        `Не удалось получить результат WaveSpeed (HTTP ${response.status}); сохранённый ID задания оставлен для продолжения.`,
+        "task"
+      );
+    }
+
+    const status = payload.data.status;
+    if (TERMINAL_STATUSES.has(status)) {
+      await updateReservation(reservation.key, {
+        status: "failed",
+        lastError: `WaveSpeed завершил задание статусом ${status}: ${payload.data.error ?? ""}`.trim(),
+      }, ledgerPath);
+      throw new WaveSpeedError(
+        `Задание WaveSpeed завершилось статусом ${status}; новый платный повтор не выполнялся.`,
+        "task"
+      );
+    }
+    if (status === "completed") {
+      const output = payload.data.outputs?.[0];
+      const outputUrl =
+        typeof output === "string"
+          ? output
+          : output && typeof output === "object" && "url" in output
+            ? String((output as { url: unknown }).url)
+            : "";
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(outputUrl);
+      } catch {
+        throw new WaveSpeedError("WaveSpeed не вернул доступный файл результата.", "task");
+      }
+      if (parsedUrl.protocol !== "https:") {
+        throw new WaveSpeedError("Файл результата WaveSpeed должен быть HTTPS.", "task");
+      }
+      const download = await fetch(outputUrl, {
+        signal: AbortSignal.timeout(180_000),
+      });
+      if (!download.ok) {
+        throw new WaveSpeedError(
+          `Не удалось скачать результат WaveSpeed (HTTP ${download.status}); ID задания сохранён.`,
+          "task"
+        );
+      }
+      const bytes = Buffer.from(await download.arrayBuffer());
+      const minBytes = reservation.modelId === WAVESPEED_WAN_MODEL ? 1_024 : 512;
+      if (bytes.length < minBytes) {
+        throw new WaveSpeedError("Файл результата WaveSpeed слишком мал.", "task");
+      }
+      await fs.mkdir(path.dirname(destPath), { recursive: true });
+      const tempPath = `${destPath}.${process.pid}.tmp`;
+      await fs.writeFile(tempPath, bytes);
+      await fs.rename(tempPath, destPath);
+      await updateReservation(reservation.key, { status: "completed" }, ledgerPath);
+      return;
+    }
+
+    failures = 0;
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+  }
+}
+
+async function obtainResult(
+  reservationKey: string,
+  orderId: string,
+  stage: string,
+  modelId: string,
+  input: Record<string, unknown>,
+  destPath: string,
+  pollIntervalMs = 2_000,
+  ledgerPath = LEDGER_PATH
+): Promise<void> {
+  const ledger = await readLedger(ledgerPath);
+  let reservation = ledger.reservations.find((item) => item.key === reservationKey);
+  if (reservation) {
+    if (reservation.status === "rejected") {
+      throw new WaveSpeedError(
+        `WaveSpeed ранее отклонил задание ${stage}; автоматический повтор запрещён.`,
+        "balance"
+      );
+    }
+    if (reservation.status === "submitting" || reservation.status === "unknown") {
+      try {
+        const taskId = await findUnknownTask(reservation);
+        reservation = await updateReservation(reservationKey, {
+          taskId,
+          status: "submitted",
+        }, ledgerPath);
+      } catch (error) {
+        await updateReservation(reservationKey, {
+          status: "unknown",
+          lastError: error instanceof Error ? error.message : "История недоступна",
+        }, ledgerPath);
+        throw error;
+      }
+    }
+    if (reservation.taskId) {
+      await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath);
+      return;
+    }
+  } else {
+    const amountMicros = await quotePrice(modelId, input);
+    const currentLedger = await readLedger(ledgerPath);
+    const heldMicros = currentLedger.reservations
+      .filter((item) => item.status !== "rejected")
+      .reduce((sum, item) => sum + item.amountMicros, 0);
+    if (heldMicros + amountMicros > currentLedger.budgetMicros) {
+      throw new WaveSpeedError(
+        `Цена $${formatUsd(amountMicros)} превышает остаток лимита $${formatUsd(currentLedger.budgetMicros - heldMicros)}; генерация не запускалась.`,
+        "budget"
+      );
+    }
+    await checkBalance(amountMicros);
+    reservation = await reserve(
+      reservationKey,
+      orderId,
+      stage,
+      modelId,
+      amountMicros,
+      ledgerPath
+    );
+  }
+
+  let taskId: string | undefined;
+  try {
+    const { response, payload } = await apiRequest<{
+      id?: string;
+      status?: string;
+    }>("POST", `/${modelId}`, input);
+    if (!response.ok || payload.code !== 200 || !payload.data?.id) {
+      if (response.status >= 400 && response.status < 500) {
+        await updateReservation(reservationKey, {
+          status: "rejected",
+          amountMicros: 0,
+          lastError: `HTTP ${response.status} ${payload.message ?? ""}`.trim(),
+        }, ledgerPath);
+        throw new WaveSpeedError(
+          response.status === 402
+            ? "WaveSpeed отклонил задание: недостаточно доступного баланса/бонуса; резерв освобождён, повтор не выполнялся."
+            : `WaveSpeed отклонил задание (HTTP ${response.status}); повтор не выполнялся.`,
+          "balance"
+        );
+      }
+      await updateReservation(reservationKey, {
+        status: "unknown",
+        lastError: `Неизвестный ответ отправки: HTTP ${response.status}`,
+      }, ledgerPath);
+      throw new WaveSpeedError(
+        `Неизвестен результат отправки WaveSpeed для ${stage}; резерв сохранён и история проверяется перед любым повтором.`,
+        "unknown"
+      );
+    }
+    taskId = payload.data.id;
+  } catch (error) {
+    if (error instanceof WaveSpeedError) throw error;
+    await updateReservation(reservationKey, {
+      status: "unknown",
+      lastError: "Соединение прервалось до получения ID задания",
+    }, ledgerPath);
+    throw new WaveSpeedError(
+      `Соединение прервалось при отправке WaveSpeed для ${stage}; резерв сохранён и дубль запрещён до сверки истории.`,
+      "unknown"
+    );
+  }
+
+  reservation = await updateReservation(reservationKey, {
+    taskId,
+    status: "submitted",
+    lastError: undefined,
+  }, ledgerPath);
+  await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath);
+}
+
+async function assetRecord(params: {
+  kind: "backdrop" | "start_frame" | "clip";
+  modelId: string;
+  destPath: string;
+  previewUrl?: string;
+  prompt: string;
+  negativePrompt?: string;
+  dimensions?: string;
+  priceMicros: number;
+}): Promise<VisualAssetRecord> {
+  const bytes = await fs.readFile(params.destPath);
+  if (
+    params.kind !== "clip" &&
+    !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  ) {
+    throw new WaveSpeedError("Qwen Image Edit вернул результат не в формате PNG.", "task");
+  }
+  const media =
+    params.kind === "clip"
+      ? await probeMedia(params.destPath)
+      : await probeMediaDetails(params.destPath).then((details) => ({
+          width: details.width,
+          height: details.height,
+          durationSec: 0,
+          sizeBytes: bytes.length,
+          sha256: "",
+        }));
+  if (
+    media.width < 64 ||
+    media.height < 64 ||
+    (params.kind === "clip" &&
+      (media.durationSec <= 0.2 || media.width >= media.height))
+  ) {
+    throw new WaveSpeedError(
+      params.kind === "clip"
+        ? "Клип WaveSpeed не декодируется как вертикальное видео."
+        : "Изображение WaveSpeed не прошло проверку декодирования.",
+      "task"
+    );
+  }
+  const sha256 = await sha256Buffer(bytes);
+  return {
+    kind: params.kind,
+    ...(params.kind === "clip" ? { mode: "wan_fast" as const } : {}),
+    localPath: params.destPath,
+    previewUrl: params.previewUrl,
+    sha256,
+    width: media.width,
+    height: media.height,
+    originalWidth: media.width,
+    originalHeight: media.height,
+    durationSec: params.kind === "clip" ? media.durationSec : undefined,
+    model: params.modelId,
+    operation: params.modelId,
+    prompt: params.prompt,
+    negativePrompt: params.negativePrompt,
+    paramsSummary: params.dimensions,
+    costNote: `WaveSpeed · резерв $${formatUsd(params.priceMicros)}`,
+    source: "wavespeed",
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function seedFor(reservationKey: string): number {
+  const digest = crypto.createHash("sha256").update(reservationKey).digest();
+  return digest.readUInt32BE(0) & 0x7fffffff;
+}
+
+export class WaveSpeedVisualService {
+  constructor(
+    private readonly options: {
+      pollIntervalMs?: number;
+      ledgerPath?: string;
+    } = {}
+  ) {}
+
+  async generateKeyframe(
+    params: Parameters<SpaceVisualService["generateKeyframe"]>[0] & {
+      orderId?: string;
+      reservationKey?: string;
+    }
+  ): Promise<VisualAssetRecord> {
+    return withWaveSpeedLock(async () => {
+      const reservationKey =
+        params.reservationKey ?? `${path.basename(params.destPath)}:keyframe`;
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === reservationKey);
+      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
+        let input: Record<string, unknown> = {};
+        if (!existing) {
+          const images = await Promise.all(
+            params.inputImages.map((item) => uploadMedia(item.path))
+          );
+          if (images.length < 1 || images.length > 3) {
+            throw new WaveSpeedError(
+              "Qwen Image Edit принимает от 1 до 3 изображений.",
+              "task"
+            );
+          }
+          const width = params.width ?? DEFAULT_KEYFRAME_WIDTH;
+          const height = params.height ?? DEFAULT_KEYFRAME_HEIGHT;
+          input = {
+            prompt: params.prompt,
+            images,
+            size: `${width}*${height}`,
+            output_format: "png",
+            seed: seedFor(reservationKey),
+          };
+          params.onLog?.(
+            `WaveSpeed: запрашиваем цену ${WAVESPEED_QWEN_MODEL} перед отправкой задания.`
+          );
+        }
+        await obtainResult(
+          reservationKey,
+          params.orderId ?? "",
+          params.kind,
+          WAVESPEED_QWEN_MODEL,
+          input,
+          params.destPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath
+        );
+      }
+      const amountMicros =
+        existing?.amountMicros ??
+        (await readLedger(this.options.ledgerPath)).reservations.find(
+          (item) => item.key === reservationKey
+        )
+          ?.amountMicros ??
+        0;
+      const record = await assetRecord({
+        kind: params.kind === "end_frame" ? "start_frame" : params.kind,
+        modelId: WAVESPEED_QWEN_MODEL,
+        destPath: params.destPath,
+        previewUrl: params.previewUrl,
+        prompt: params.prompt,
+        negativePrompt: params.negativePrompt,
+        dimensions: `${params.width ?? DEFAULT_KEYFRAME_WIDTH}×${params.height ?? DEFAULT_KEYFRAME_HEIGHT}`,
+        priceMicros: amountMicros,
+      });
+      params.onLog?.(
+        `WaveSpeed: сохранён ${params.kind} ${record.width}×${record.height}, резерв $${formatUsd(amountMicros)}.`
+      );
+      return record;
+    });
+  }
+
+  async generateMotionClip(
+    params: Parameters<SpaceVisualService["generateMotionClip"]>[0] & {
+      reservationKey?: string;
+      orderId?: string;
+    }
+  ): Promise<VisualAssetRecord> {
+    return withWaveSpeedLock(async () => {
+      const reservationKey =
+        params.reservationKey ?? `${path.basename(params.destPath)}:motion`;
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === reservationKey);
+      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
+        let input: Record<string, unknown> = {};
+        if (!existing) {
+          const image = await uploadMedia(params.startFramePath);
+          input = {
+            prompt: params.prompt,
+            image,
+            seed: seedFor(reservationKey),
+          };
+          params.onLog?.(
+            `WaveSpeed: запрашиваем цену ${WAVESPEED_WAN_MODEL} перед отправкой задания.`
+          );
+        }
+        await obtainResult(
+          reservationKey,
+          params.orderId ?? "",
+          "motion",
+          WAVESPEED_WAN_MODEL,
+          input,
+          params.destPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath
+        );
+      }
+      const amountMicros =
+        existing?.amountMicros ??
+        (await readLedger(this.options.ledgerPath)).reservations.find(
+          (item) => item.key === reservationKey
+        )
+          ?.amountMicros ??
+        0;
+      const record = await assetRecord({
+        kind: "clip",
+        modelId: WAVESPEED_WAN_MODEL,
+        destPath: params.destPath,
+        previewUrl: params.previewUrl,
+        prompt: params.prompt,
+        dimensions: "720p · 9:16",
+        priceMicros: amountMicros,
+      });
+      params.onLog?.(
+        `WaveSpeed: сохранён вертикальный Wan 2.2 клип ${record.width}×${record.height} (${record.durationSec?.toFixed(2)} с), резерв $${formatUsd(amountMicros)}.`
+      );
+      return record;
+    });
+  }
+}
+
+export const defaultWaveSpeedVisualService = new WaveSpeedVisualService();
+
+export function toWaveSpeedCostUsd(micros: number): number {
+  return Number(formatUsd(micros));
+}

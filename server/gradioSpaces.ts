@@ -879,6 +879,8 @@ export class SpaceVisualService {
 
   async generateKeyframe(params: {
     kind: "backdrop" | "start_frame" | "end_frame";
+    orderId?: string;
+    reservationKey?: string;
     destPath: string;
     previewUrl?: string;
     inputImages: Array<{ path: string; caption?: string }>;
@@ -1040,6 +1042,8 @@ export class SpaceVisualService {
 
   async generateMotionClip(params: {
     mode: Exclude<ResolvedWanMode, "animatic">;
+    orderId?: string;
+    reservationKey?: string;
     destPath: string;
     previewUrl?: string;
     startFramePath: string;

@@ -56,6 +56,8 @@ function getStageStatusLabel(status: VideoOrder["status"]): string {
       return "Кадры и Wan";
     case "waiting_quota":
       return "Ожидает квоты ZeroGPU";
+    case "waiting_visual_review":
+      return "Проверка клипа перед продолжением";
     case "rendering":
       return "Монтаж";
     case "auditing":
@@ -89,7 +91,8 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   const isRunning =
     order.status !== "completed" &&
     order.status !== "failed" &&
-    order.status !== "waiting_quota";
+    order.status !== "waiting_quota" &&
+    order.status !== "waiting_visual_review";
 
   const currentStepIdx = PIPELINE_STEPS.findIndex(
     (s) => s.key === order.status
@@ -122,6 +125,24 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
             <span className="font-mono text-[#985E36]">{order.id}</span>
             <span aria-hidden="true">·</span>
             <span>{getStageStatusLabel(order.status)}</span>
+            {order.visualProvider && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {order.visualProvider === "wavespeed"
+                    ? "WaveSpeed"
+                    : "Gradio / ZeroGPU"}
+                </span>
+              </>
+            )}
+            {order.visualOnly && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-amber-800">
+                  визуальный пилот без озвучки
+                </span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>
               {order.durationMode === "pilot" ? "Пилот 10–15 с" : "Выпуск 40–60 с"}
@@ -220,7 +241,9 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
               <div className="space-y-1.5">
                 <p className="font-semibold">
-                  Ожидает квоты ZeroGPU{order.quotaPauseStep ? ` · шаг ${order.quotaPauseStep}` : ""}
+                  {order.visualProvider === "wavespeed"
+                    ? `Приостановлен на шаге ${order.quotaPauseStep ?? "сборки"} · выбран WaveSpeed (ZeroGPU не используется)`
+                    : `Ожидает квоты ZeroGPU${order.quotaPauseStep ? ` · шаг ${order.quotaPauseStep}` : ""}`}
                 </p>
                 <p className="text-xs leading-relaxed text-amber-900">
                   {order.stageMessage}
@@ -230,6 +253,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
                     Ответ Hugging Face: {order.quotaErrorMessage}
                   </p>
                 )}
+
                 {order.quotaResetAt && (
                   <p className="font-mono text-[11px] text-amber-800">
                     Восстановление квоты:{" "}
@@ -257,6 +281,60 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {order.status === "waiting_visual_review" && (
+        <div className="space-y-4 rounded-xl border border-sky-300 bg-sky-50/90 p-5 text-sm text-sky-950">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1.5">
+              <p className="font-semibold">Контрольная остановка перед расходом остатка</p>
+              <p className="text-xs leading-relaxed text-sky-900">
+                {order.stageMessage}
+              </p>
+            </div>
+            {onResumeOrder && (
+              <button
+                type="button"
+                disabled={resuming}
+                onClick={async () => {
+                  setResuming(true);
+                  try {
+                    await onResumeOrder(order.id);
+                  } finally {
+                    setResuming(false);
+                  }
+                }}
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A5C5F] disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                <span>{resuming ? "Запуск..." : "Продолжить после проверки"}</span>
+              </button>
+            )}
+          </div>
+          {(() => {
+            const scene = order.scenes[order.visualReviewSceneIndex ?? 0];
+            const clip = scene?.visualAssets?.clip;
+            if (!clip?.previewUrl) return null;
+            return (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[180px_1fr]">
+                {scene.visualAssets?.startFrame?.previewUrl && (
+                  <img
+                    src={withAuthToken(scene.visualAssets.startFrame.previewUrl)}
+                    alt={`Ключевой кадр сцены ${(order.visualReviewSceneIndex ?? 0) + 1}`}
+                    className="mx-auto max-h-[320px] rounded-lg border border-sky-200 object-contain"
+                  />
+                )}
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={withAuthToken(clip.previewUrl)}
+                  className="mx-auto max-h-[480px] w-full max-w-[270px] rounded-lg border border-sky-200 bg-black object-contain"
+                />
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -656,6 +734,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
 
                             {(scene.visualAssets?.startFrame?.previewUrl ||
                               scene.visualAssets?.endFrame?.previewUrl ||
+                              scene.visualAssets?.clip?.previewUrl ||
                               scene.visualAssets?.comparedFastClip?.previewUrl ||
                               scene.visualAssets?.comparedFirstLastClip?.previewUrl) && (
                               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -680,6 +759,20 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
                                       src={withAuthToken(scene.visualAssets.endFrame.previewUrl)}
                                       alt={`Сцена ${scene.index + 1} финал`}
                                       className="aspect-[9/16] w-full rounded border border-[#D8CCBA] object-cover"
+                                    />
+                                  </div>
+                                )}
+                                {scene.visualAssets?.clip?.previewUrl && (
+                                  <div className="space-y-1">
+                                    <div className="text-[10px] font-medium text-[#655240]">
+                                      Итоговый клип сцены
+                                    </div>
+                                    <video
+                                      controls
+                                      playsInline
+                                      preload="metadata"
+                                      src={withAuthToken(scene.visualAssets.clip.previewUrl)}
+                                      className="aspect-[9/16] w-full rounded border border-[#D8CCBA] bg-black object-contain"
                                     />
                                   </div>
                                 )}
@@ -762,11 +855,23 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[#655240]">Расход GPU-квоты HF</dt>
+                    <dt className="text-[#655240]">
+                      {order.visualProvider === "wavespeed"
+                        ? "WaveSpeed · выделено на визуал"
+                        : "Расход GPU-квоты HF"}
+                    </dt>
                     <dd className="font-mono text-xs text-[#655240]">
                       {order.cost.gpuCostNote || "Квота ZeroGPU ($0.00, доп. кредиты выкл.)"}
                     </dd>
                   </div>
+                  {order.cost.visualGenerationUsd !== undefined && (
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-[#655240]">WaveSpeed · резерв/расход</dt>
+                      <dd className="font-mono tabular-nums text-[#29231E]">
+                        ${order.cost.visualGenerationUsd.toFixed(6)}
+                      </dd>
+                    </div>
+                  )}
                   {order.visualTrackHash && (
                     <div className="flex items-center justify-between py-2.5">
                       <dt className="text-[#655240]">Хеш общего видеоряда</dt>

@@ -5,6 +5,7 @@ export type OrderStatus =
   | "voicing"
   | "visual_generating"
   | "waiting_quota"
+  | "waiting_visual_review"
   | "rendering"
   | "auditing"
   | "completed"
@@ -42,7 +43,13 @@ export type WanMode =
 
 export type ResolvedWanMode = "wan_fast" | "wan_first_last" | "animatic";
 
-export type GenerationSourceKind = "live_space" | "mock_test" | "animatic";
+export type VisualProvider = "gradio" | "wavespeed";
+
+export type GenerationSourceKind =
+  | "live_space"
+  | "wavespeed"
+  | "mock_test"
+  | "animatic";
 
 export interface CharacterCard {
   id: string;
@@ -203,6 +210,7 @@ export interface CostBreakdown {
   modelsUsed: string[];
   reusedAssetsCount?: number;
   gpuCostNote?: string;
+  visualGenerationUsd?: number;
 }
 
 export interface AuditReport {
@@ -247,6 +255,10 @@ export interface VideoOrder {
   editorialMode?: EditorialMode;
   viewerGoal?: string;
   wanMode?: WanMode;
+  visualProvider?: VisualProvider;
+  visualOnly?: boolean;
+  visualReviewPending?: boolean;
+  visualReviewSceneIndex?: number;
   styleProfileVersion?: string;
   status: OrderStatus;
   stageMessage: string;

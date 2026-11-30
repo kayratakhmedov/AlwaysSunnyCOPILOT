@@ -26,6 +26,7 @@ import type {
   ResolvedWanMode,
   SceneItem,
   VideoOrder,
+  VisualProvider,
   VisualLogEntry,
   WanMode,
 } from "./types.js";
@@ -47,6 +48,16 @@ import {
   chooseWanModeForScene,
   pickStyleSheetForBackdrop,
 } from "./visualStyle.js";
+import {
+  defaultWaveSpeedVisualService,
+  getWaveSpeedOrderCostMicros,
+  toWaveSpeedCostUsd,
+} from "./waveSpeed.js";
+
+type VisualGenerationService = Pick<
+  SpaceVisualService,
+  "generateKeyframe" | "generateMotionClip"
+>;
 
 const DATA_ROOT = path.resolve(process.cwd(), "data");
 const ORDERS_FILE = path.join(DATA_ROOT, "orders.json");
@@ -122,9 +133,12 @@ export async function initOrderStore(): Promise<void> {
     const raw = await fs.readFile(ORDERS_FILE, "utf8");
     const parsed = JSON.parse(raw) as VideoOrder[];
     for (const order of parsed) {
-      if (order.status === "waiting_quota") {
+      if (
+        order.status === "waiting_quota" ||
+        order.status === "waiting_visual_review"
+      ) {
         ordersMap.set(order.id, order);
-        if (order.quotaResetAt) {
+        if (order.status === "waiting_quota" && order.quotaResetAt) {
           scheduleQuotaResume(order.id, order.quotaResetAt);
         }
         continue;
@@ -228,6 +242,27 @@ function appendVisualLog(
   updateOrder(id, { visualLogs: logs });
 }
 
+async function syncWaveSpeedCost(id: string): Promise<void> {
+  const current = ordersMap.get(id);
+  if (!current || (current.visualProvider ?? "gradio") !== "wavespeed") return;
+  const visualGenerationUsd = toWaveSpeedCostUsd(
+    await getWaveSpeedOrderCostMicros(id)
+  );
+  const previousVisualUsd = current.cost.visualGenerationUsd ?? 0;
+  const nonVisualTotal = Math.max(0, current.cost.totalUsd - previousVisualUsd);
+  updateOrder(id, {
+    cost: {
+      ...current.cost,
+      visualGenerationUsd,
+      totalUsd: Number((nonVisualTotal + visualGenerationUsd).toFixed(6)),
+      tierLabel:
+        visualGenerationUsd > 0
+          ? "WaveSpeed · фактические цены по заданиям"
+          : "WaveSpeed · цена проверяется перед заданием",
+    },
+  });
+}
+
 export async function createOrder(params: {
   topic: string;
   theses: string;
@@ -236,6 +271,7 @@ export async function createOrder(params: {
   editorialMode: EditorialMode;
   viewerGoal?: string;
   wanMode?: WanMode;
+  visualProvider?: VisualProvider;
   idempotencyKey?: string;
 }): Promise<VideoOrder> {
   await initOrderStore();
@@ -262,6 +298,7 @@ export async function createOrder(params: {
     editorialMode: params.editorialMode,
     viewerGoal: params.viewerGoal?.trim() || undefined,
     wanMode: params.wanMode ?? "auto",
+    visualProvider: params.visualProvider ?? "gradio",
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -304,7 +341,7 @@ export async function createOrder(params: {
 
 export async function resumeOrder(
   id: string,
-  spaceService: SpaceVisualService = defaultSpaceVisualService
+  spaceService: VisualGenerationService = defaultSpaceVisualService
 ): Promise<VideoOrder> {
   await initOrderStore();
   const current = ordersMap.get(id);
@@ -330,6 +367,8 @@ export async function resumeOrder(
     quotaResetAt: undefined,
     quotaErrorMessage: undefined,
     stageMessage: "Возобновляем сборку с последнего сохранённого шага",
+    visualReviewPending:
+      current.status === "waiting_visual_review" ? false : current.visualReviewPending,
   })!;
 
   void runOrderFromCheckpoint(id, spaceService);
@@ -355,8 +394,8 @@ function buildVisualBibleFromOrder(order: VideoOrder): EpisodeVisualBible {
 
 async function generateVisualsForOrder(
   id: string,
-  spaceService: SpaceVisualService
-): Promise<"ready" | "paused_quota"> {
+  spaceService: VisualGenerationService
+): Promise<"ready" | "paused_quota" | "paused_review"> {
   const order = ordersMap.get(id);
   if (!order) return "ready";
 
@@ -364,8 +403,12 @@ async function generateVisualsForOrder(
   await fs.mkdir(visualsDir, { recursive: true });
 
   const requestedMode: WanMode = order.wanMode ?? "auto";
+  const requestedProvider: VisualProvider = order.visualProvider ?? "gradio";
   const bible = buildVisualBibleFromOrder(order);
-  const dynamicGpuCostNote = await getHfQuotaCostNote();
+  const dynamicGpuCostNote =
+    requestedProvider === "wavespeed"
+      ? "WaveSpeed · максимум $0.23; каждый запрос предварительно оценивается и резервируется"
+      : await getHfQuotaCostNote();
   updateOrder(id, {
     styleProfileVersion: STYLE_PROFILE_VERSION,
     episodeVisualBible: bible,
@@ -382,16 +425,24 @@ async function generateVisualsForOrder(
     order.scenes.some((s) => buildDefaultShotPlan(s, order.topic).isNewLocation) ||
     (bible.locationId !== "courtyard" && bible.locationId !== "bazaar");
 
-  if (requestedMode !== "animatic" && isNewLocation) {
+  if (
+    (requestedProvider === "wavespeed" || requestedMode !== "animatic") &&
+    isNewLocation
+  ) {
     const existingBackdrop = bible.backdropAsset;
     const hasBackdropOnDisk =
       existingBackdrop?.localPath && (await fileExists(existingBackdrop.localPath));
 
     if (!hasBackdropOnDisk) {
       const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}.png`);
-      const styleRefId = pickStyleSheetForBackdrop(
-        order.scenes[0]?.settingSheet ?? "courtyard"
-      );
+      const styleRefId =
+        requestedProvider === "wavespeed"
+          ? (order.scenes[order.visualReviewSceneIndex ?? 0]?.settingSheet ??
+            order.scenes[0]?.settingSheet ??
+            "courtyard")
+          : pickStyleSheetForBackdrop(
+              order.scenes[0]?.settingSheet ?? "courtyard"
+            );
       const styleRefPath = getStyleSheetAsset(styleRefId).diskPath;
       const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
 
@@ -402,6 +453,8 @@ async function generateVisualsForOrder(
         });
         const asset = await spaceService.generateKeyframe({
           kind: "backdrop",
+          orderId: id,
+          reservationKey: `${id}:backdrop`,
           destPath: backdropPath,
           previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
           inputImages: [{ path: styleRefPath, caption: "style_only_sheet" }],
@@ -437,10 +490,20 @@ async function generateVisualsForOrder(
 
   const updatedScenes: SceneItem[] = [...order.scenes];
 
-  for (let i = 0; i < updatedScenes.length; i++) {
+  const sceneIndices = order.visualReviewPending
+    ? [order.visualReviewSceneIndex ?? 0]
+    : updatedScenes.map((_, index) => index);
+
+  for (const i of sceneIndices) {
+    if (i < 0 || i >= updatedScenes.length) {
+      throw new Error("Индекс сцены для контрольной проверки недопустим.");
+    }
     const scene = { ...updatedScenes[i] };
     scene.shotPlan = buildDefaultShotPlan(scene, order.topic);
-    const resolvedMode: ResolvedWanMode = chooseWanModeForScene(scene, requestedMode);
+    const resolvedMode: ResolvedWanMode =
+      requestedProvider === "wavespeed"
+        ? "wan_fast"
+        : chooseWanModeForScene(scene, requestedMode);
     scene.visualMode = resolvedMode;
     scene.visualAssets = { ...(scene.visualAssets ?? {}) };
     if (bible.backdropAsset) {
@@ -467,9 +530,17 @@ async function generateVisualsForOrder(
       (await fileExists(scene.visualAssets.startFrame.localPath));
 
     if (!hasStart) {
+      const hasBackdrop =
+        bible.backdropAsset?.localPath &&
+        (await fileExists(bible.backdropAsset.localPath));
       const refIds = Array.from(
         new Set([scene.characterId, ...(scene.visibleIds ?? [])])
-      ).slice(0, 3);
+      ).slice(
+        0,
+        requestedProvider === "wavespeed"
+          ? Math.max(1, 3 - (hasBackdrop ? 2 : 1))
+          : 3
+      );
       const inputImages: Array<{ path: string; caption?: string }> = [];
       const referenceRoles: Array<{ imageIndex: number; characterId: string }> = [];
 
@@ -481,12 +552,10 @@ async function generateVisualsForOrder(
         }
       }
 
-      const hasBackdrop =
-        bible.backdropAsset?.localPath &&
-        (await fileExists(bible.backdropAsset.localPath));
-
       const styleSheetPath = getStyleSheetAsset(scene.settingSheet).diskPath;
-      const hasStyleSheet = !hasBackdrop && (await fileExists(styleSheetPath));
+      const hasStyleSheet =
+        (requestedProvider === "wavespeed" || !hasBackdrop) &&
+        (await fileExists(styleSheetPath));
       if (hasStyleSheet) {
         inputImages.push({ path: styleSheetPath, caption: "style_sheet_only" });
       }
@@ -508,11 +577,16 @@ async function generateVisualsForOrder(
 
       try {
         updateOrder(id, {
-          stageMessage: `Сцена ${i + 1}/${updatedScenes.length}: рисуем начальный кадр (Qwen 2.1)`,
+          stageMessage:
+            requestedProvider === "wavespeed"
+              ? `Сцена ${i + 1}/${updatedScenes.length}: WaveSpeed Qwen Image Edit · ключевой кадр`
+              : `Сцена ${i + 1}/${updatedScenes.length}: рисуем начальный кадр (Qwen 2.1)`,
           progressPercent: 72 + Math.round((i / updatedScenes.length) * 6),
         });
         const startAsset = await spaceService.generateKeyframe({
           kind: "start_frame",
+          orderId: id,
+          reservationKey: `${id}:scene_${i}_start_frame`,
           destPath: startPath,
           previewUrl: `/api/orders/${id}/visuals/${startFilename}`,
           inputImages,
@@ -558,7 +632,8 @@ async function generateVisualsForOrder(
 
     // 2. End keyframe (for wan_first_last or compare mode)
     const needEndFrame =
-      resolvedMode === "wan_first_last" || requestedMode === "compare";
+      requestedProvider === "gradio" &&
+      (resolvedMode === "wan_first_last" || requestedMode === "compare");
     if (needEndFrame) {
       const endFilename = `scene_${i}_end.png`;
       const endPath = path.join(visualsDir, endFilename);
@@ -622,7 +697,7 @@ async function generateVisualsForOrder(
       Math.min(4.2, scene.actualRuSeconds ?? scene.targetSeconds ?? 3.2)
     );
 
-    if (requestedMode === "compare") {
+    if (requestedProvider === "gradio" && requestedMode === "compare") {
       // Compare both Wan Fast and Wan First/Last for pilot trial
       if (
         !scene.visualAssets.comparedFastClip?.localPath ||
@@ -641,6 +716,8 @@ async function generateVisualsForOrder(
           });
           const fastClip = await spaceService.generateMotionClip({
             mode: "wan_fast",
+            orderId: id,
+            reservationKey: `${id}:scene_${i}_wan_fast`,
             destPath: fastPath,
             previewUrl: `/api/orders/${id}/visuals/${fastFilename}`,
             startFramePath: scene.visualAssets.startFrame!.localPath,
@@ -687,6 +764,8 @@ async function generateVisualsForOrder(
           });
           const flClip = await spaceService.generateMotionClip({
             mode: "wan_first_last",
+            orderId: id,
+            reservationKey: `${id}:scene_${i}_wan_first_last`,
             destPath: flPath,
             previewUrl: `/api/orders/${id}/visuals/${flFilename}`,
             startFramePath: scene.visualAssets.startFrame!.localPath,
@@ -732,11 +811,16 @@ async function generateVisualsForOrder(
         });
         try {
           updateOrder(id, {
-            stageMessage: `Сцена ${i + 1}/${updatedScenes.length}: анимация движения (${targetMode === "wan_first_last" ? "Wan First/Last" : "Wan Fast"})`,
+            stageMessage:
+              requestedProvider === "wavespeed"
+                ? `Сцена ${i + 1}/${updatedScenes.length}: WaveSpeed Wan 2.2 i2v-5b-720p`
+                : `Сцена ${i + 1}/${updatedScenes.length}: анимация движения (${targetMode === "wan_first_last" ? "Wan First/Last" : "Wan Fast"})`,
             progressPercent: 76 + Math.round((i / updatedScenes.length) * 6),
           });
           const clipAsset = await spaceService.generateMotionClip({
             mode: targetMode,
+            orderId: id,
+            reservationKey: `${id}:scene_${i}_${targetMode}`,
             destPath: clipPath,
             previewUrl: `/api/orders/${id}/visuals/${clipFilename}`,
             startFramePath: scene.visualAssets.startFrame!.localPath,
@@ -776,6 +860,27 @@ async function generateVisualsForOrder(
     }
 
     updatedScenes[i] = scene;
+  }
+
+  if (order.visualReviewPending) {
+    const reviewIndex = order.visualReviewSceneIndex ?? 0;
+    const reviewClip = ordersMap.get(id)?.scenes[reviewIndex]?.visualAssets?.clip;
+    if (
+      requestedProvider !== "wavespeed" ||
+      !reviewClip ||
+      reviewClip.source !== "wavespeed"
+    ) {
+      throw new Error(
+        "Контрольная остановка разрешена только после сохранения реального клипа WaveSpeed."
+      );
+    }
+    updateOrder(id, {
+      status: "waiting_visual_review",
+      stageMessage:
+        `Клип сцены ${reviewIndex + 1} сохранён. Проверьте анимацию и нажмите «Продолжить»; до этого остальные платные сцены не запускаются.`,
+      progressPercent: 79,
+    });
+    return "paused_review";
   }
 
   return "ready";
@@ -833,7 +938,7 @@ async function handleQuotaPause(
 
 export async function runOrderFromCheckpoint(
   id: string,
-  spaceService: SpaceVisualService = defaultSpaceVisualService
+  spaceService: VisualGenerationService = defaultSpaceVisualService
 ): Promise<void> {
   if (activeRuns.has(id)) return;
   activeRuns.add(id);
@@ -845,6 +950,9 @@ export async function runOrderFromCheckpoint(
   try {
     const initial = ordersMap.get(id);
     if (!initial) return;
+    const visualProvider = initial.visualProvider ?? "gradio";
+    const selectedVisualService =
+      visualProvider === "wavespeed" ? defaultWaveSpeedVisualService : spaceService;
 
     // 1. Fact check
     if (initial.verifiedFacts.length === 0) {
@@ -911,7 +1019,9 @@ export async function runOrderFromCheckpoint(
     current = ordersMap.get(id)!;
     updateOrder(id, {
       status: "voicing",
-      stageMessage: "Озвучиваем сцены голосами Маши, Мадины и актёров студии",
+      stageMessage: current.visualOnly
+        ? "Готовим немую звуковую дорожку визуального пилота"
+        : "Озвучиваем сцены голосами Маши, Мадины и актёров студии",
       progressPercent: 52,
     });
 
@@ -982,20 +1092,37 @@ export async function runOrderFromCheckpoint(
         ...afterVoice.cost,
         ttsCharactersRu: afterVoice.cost.ttsCharactersRu + ttsCharsRu,
         ttsCharactersUz: afterVoice.cost.ttsCharactersUz + ttsCharsUz,
-        modelsUsed: Array.from(
-          new Set([...afterVoice.cost.modelsUsed, "gemini-3.8-flash-lite-tts"])
-        ),
+        modelsUsed: current.visualOnly
+          ? afterVoice.cost.modelsUsed
+          : Array.from(
+              new Set([...afterVoice.cost.modelsUsed, "gemini-3.8-flash-lite-tts"])
+            ),
       },
     });
 
     // 4. Visual Generation (Qwen 2.1 + Wan Fast / First-Last)
-    const visualStatus = await generateVisualsForOrder(id, spaceService);
-    if (visualStatus === "paused_quota") {
+    const visualStatus = await generateVisualsForOrder(id, selectedVisualService);
+    if (visualStatus === "paused_quota" || visualStatus === "paused_review") {
       return;
     }
 
     // 5. Render 1080x1920 RU + UZ MP4
     const readyOrder = ordersMap.get(id)!;
+    if (visualProvider === "wavespeed") {
+      for (let i = 0; i < readyOrder.scenes.length; i++) {
+        const clip = readyOrder.scenes[i].visualAssets?.clip;
+        if (
+          !clip ||
+          clip.source !== "wavespeed" ||
+          clip.model !== "wavespeed-ai/wan-2.2/i2v-5b-720p" ||
+          !(await fileExists(clip.localPath))
+        ) {
+          throw new Error(
+            `Финальный монтаж остановлен: у сцены ${i + 1} нет сохранённого клипа Wan WaveSpeed.`
+          );
+        }
+      }
+    }
     updateOrder(id, {
       status: "rendering",
       stageMessage:
@@ -1056,11 +1183,14 @@ export async function runOrderFromCheckpoint(
       )
     );
 
-    const visualModeLabel = sharedVisual.isAnimatic
-      ? "аниматик"
-      : sharedVisual.resolvedModes.includes("wan_first_last")
-        ? "Wan First/Last"
-        : "Wan Fast";
+    const visualModeLabel =
+      visualProvider === "wavespeed"
+        ? "WaveSpeed Wan 2.2"
+        : sharedVisual.isAnimatic
+          ? "аниматик"
+          : sharedVisual.resolvedModes.includes("wan_first_last")
+            ? "Wan First/Last"
+            : "Wan Fast";
 
     updateOrder(id, {
       visualTrackHash: sharedVisual.visualHash,
@@ -1070,14 +1200,33 @@ export async function runOrderFromCheckpoint(
     });
 
     const latestForAudit = ordersMap.get(id)!;
-    const auditRes = await auditEpisode(
-      latestForAudit,
-      ruRender.probe.durationSec,
-      uzRender.probe.durationSec,
-      ruRender.probe.sizeBytes,
-      uzRender.probe.sizeBytes,
-      `${ruRender.probe.width}×${ruRender.probe.height}`
-    );
+    const auditRes = latestForAudit.visualOnly
+      ? {
+          report: {
+            passed: false,
+            checkedAt: new Date().toISOString(),
+            factAlignmentNote:
+              "Использован заранее заданный сюжет визуального пилота; фактчекинг Gemini не выполнялся.",
+            uzbekNaturalnessNote:
+              "Узбекская озвучка отсутствует: GEMINI_API_KEY не задан.",
+            technicalCheckRu: `${ruRender.probe.width}×${ruRender.probe.height}, ${ruRender.probe.durationSec.toFixed(1)} с`,
+            technicalCheckUz: `${uzRender.probe.width}×${uzRender.probe.height}, ${uzRender.probe.durationSec.toFixed(1)} с`,
+            warnings: [
+              "Визуальный пилот без озвучки и субтитров.",
+              "Фактчекинг, сценарный и языковой аудит Gemini не выполнялись.",
+            ],
+          },
+          inputTokens: 0,
+          outputTokens: 0,
+        }
+      : await auditEpisode(
+          latestForAudit,
+          ruRender.probe.durationSec,
+          uzRender.probe.durationSec,
+          ruRender.probe.sizeBytes,
+          uzRender.probe.sizeBytes,
+          `${ruRender.probe.width}×${ruRender.probe.height}`
+        );
 
     const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const versionTag = Date.now();
@@ -1087,9 +1236,11 @@ export async function runOrderFromCheckpoint(
       quotaResetAt: undefined,
       quotaPauseStep: undefined,
       quotaErrorMessage: undefined,
-      stageMessage: sharedVisual.isAnimatic
-        ? "Готово (аниматик): оба вертикальных MP4 (1080×1920) собраны"
-        : `Готово (${visualModeLabel}): оба вертикальных MP4 (1080×1920) собраны`,
+      stageMessage: latestForAudit.visualOnly
+        ? `Готово · визуальный пилот без озвучки (${visualModeLabel})`
+        : sharedVisual.isAnimatic
+          ? "Готово (аниматик): оба вертикальных MP4 (1080×1920) собраны"
+          : `Готово (${visualModeLabel}): оба вертикальных MP4 (1080×1920) собраны`,
       progressPercent: 100,
       audit: auditRes.report,
       cost: {
@@ -1137,6 +1288,21 @@ export async function runOrderFromCheckpoint(
       errorMessage: message,
     });
   } finally {
+    try {
+      await syncWaveSpeedCost(id);
+    } catch (error) {
+      const current = ordersMap.get(id);
+      if (current) {
+        updateOrder(id, {
+          status: "failed",
+          stageMessage: "Не удалось сверить резерв WaveSpeed",
+          errorMessage:
+            error instanceof Error
+              ? error.message
+              : "Не удалось прочитать журнал расходов WaveSpeed.",
+        });
+      }
+    }
     activeRuns.delete(id);
   }
 }

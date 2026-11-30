@@ -13,13 +13,16 @@ import {
   type SpaceTransport,
   classifySpaceError,
   parseQuotaResetAt,
+  sha256Buffer,
 } from "./gradioSpaces.js";
 import type { SceneItem } from "./types.js";
 import {
+  extractComparisonFrames,
   muxLanguageVideoWithSubtitles,
   probeMedia,
   renderMergedLanguageAudio,
   renderSharedVisualTrack,
+  sha256File,
 } from "./videoRenderer.js";
 import {
   buildEndKeyframePrompt,
@@ -52,6 +55,24 @@ async function createTinyTestMp4(destPath: string, color = "#0D7377"): Promise<B
     "lavfi",
     "-i",
     `color=c=${color}:s=480x832:r=16:d=2.2`,
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    destPath,
+  ]);
+  return fs.readFile(destPath);
+}
+
+async function createMovingTestMp4(destPath: string): Promise<Buffer> {
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-f",
+    "lavfi",
+    "-i",
+    "color=c=#0D7377:s=480x832:r=16:d=2.2",
+    "-vf",
+    "drawbox=x=mod(t*160\\,360):y=200:w=72:h=72:color=red:t=fill",
     "-c:v",
     "libx264",
     "-pix_fmt",
@@ -481,6 +502,72 @@ test("videoRenderer builds 1080x1920 RU/UZ MP4 from clip without Speaker/Header 
 
     const ruAfterEdit = await probeMedia(ruRes.mp4Path);
     assert.equal(ruAfterEdit.sha256, ruRes.probe.sha256);
+  } finally {
+    await fs.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("videoRenderer keeps movement from a Wan-like source clip in the final MP4", async () => {
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-motion-render-test-"));
+  try {
+    const clipPath = path.join(tmpRoot, "moving-clip.mp4");
+    const clipBytes = await createMovingTestMp4(clipPath);
+    const ruWav = await createTinyTestWav(path.join(tmpRoot, "ru.wav"), 2.2);
+    const scene = makeWorkshopScene({
+      ruNarration: "",
+      uzNarration: "",
+      ruSubtitle: "",
+      uzSubtitle: "",
+      visualAssets: {
+        clip: {
+          kind: "clip",
+          mode: "wan_fast",
+          localPath: clipPath,
+          sha256: await sha256Buffer(clipBytes),
+          width: 480,
+          height: 832,
+          durationSec: 2.2,
+          fps: 16,
+          model: "mock_moving_wan",
+          costNote: "mock_test",
+          source: "mock_test",
+          createdAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const shared = await renderSharedVisualTrack({
+      orderDir: tmpRoot,
+      scenes: [scene],
+      sceneDurations: [2.4],
+    });
+    const mergedAudio = await renderMergedLanguageAudio({
+      orderDir: tmpRoot,
+      language: "ru",
+      wavPaths: [ruWav],
+      sceneDurations: [2.4],
+    });
+    const rendered = await muxLanguageVideoWithSubtitles({
+      orderDir: tmpRoot,
+      language: "ru",
+      title: "Moving source test",
+      scenes: [scene],
+      sceneDurations: [2.4],
+      visualPath: shared.visualPath,
+      mergedAudioPath: mergedAudio,
+    });
+    const frames = await extractComparisonFrames({
+      mp4Path: rendered.mp4Path,
+      outDir: tmpRoot,
+      prefix: "final",
+    });
+    const frameHashes = await Promise.all(
+      [frames.firstPath, frames.midPath, frames.lastPath].map(sha256File)
+    );
+    assert.equal(rendered.probe.width, 1080);
+    assert.equal(rendered.probe.height, 1920);
+    assert.ok(rendered.probe.durationSec >= 2.3);
+    assert.ok(new Set(frameHashes).size > 1);
   } finally {
     await fs.rm(tmpRoot, { recursive: true, force: true });
   }

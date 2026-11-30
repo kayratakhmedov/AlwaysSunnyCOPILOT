@@ -13,6 +13,7 @@ import type {
   StyleSheetAsset,
   VideoOrder,
   WanMode,
+  VisualProvider,
 } from "./types";
 
 const QUICK_TOPICS = [
@@ -50,6 +51,8 @@ function formatOrderStatusShort(status: VideoOrder["status"]): string {
       return "Кадры и Wan";
     case "waiting_quota":
       return "Ждёт квоты";
+    case "waiting_visual_review":
+      return "Проверка клипа";
     case "rendering":
       return "Монтаж";
     case "auditing":
@@ -79,6 +82,8 @@ export const App: React.FC = () => {
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
   const [viewerGoal, setViewerGoal] = useState("");
   const [wanMode, setWanMode] = useState<WanMode>("auto");
+  const [visualProvider, setVisualProvider] =
+    useState<VisualProvider>("gradio");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -181,7 +186,8 @@ export const App: React.FC = () => {
     (o) =>
       o.status !== "completed" &&
       o.status !== "failed" &&
-      o.status !== "waiting_quota"
+      o.status !== "waiting_quota" &&
+      o.status !== "waiting_visual_review"
   );
   const hasWaitingQuotaOrder = orders.some((o) => o.status === "waiting_quota");
 
@@ -252,6 +258,7 @@ export const App: React.FC = () => {
           editorialMode,
           viewerGoal: viewerGoal.trim(),
           wanMode,
+          visualProvider,
           idempotencyKey,
         }),
       });
@@ -513,6 +520,35 @@ export const App: React.FC = () => {
                           <option value="adults">Работающие взрослые</option>
                           <option value="elders">Родители 55+</option>
                         </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="visual-provider-select"
+                          className="block text-xs font-semibold text-[#29231E]"
+                        >
+                          Визуальный провайдер
+                        </label>
+                        <select
+                          id="visual-provider-select"
+                          value={visualProvider}
+                          onChange={(e) =>
+                            setVisualProvider(e.target.value as VisualProvider)
+                          }
+                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
+                        >
+                          <option value="gradio">
+                            Gradio / ZeroGPU · бесплатная квота
+                          </option>
+                          <option value="wavespeed">
+                            WaveSpeed · платно, максимум $0.23 на пилот
+                          </option>
+                        </select>
+                        <p className="text-[11px] leading-relaxed text-[#655240]">
+                          WaveSpeed использует Qwen Image Edit и Wan 2.2. Цена
+                          сверяется перед каждым заданием; автоматических платных
+                          повторов нет.
+                        </p>
                       </div>
 
                       <div className="space-y-1">

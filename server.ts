@@ -37,6 +37,7 @@ import type {
   DurationMode,
   EditorialMode,
   WanMode,
+  VisualProvider,
 } from "./server/types.js";
 
 const execFileAsync = promisify(execFile);
@@ -314,6 +315,10 @@ async function startServer(): Promise<void> {
       ? rawWanMode
       : "auto";
 
+    const rawVisualProvider = req.body?.visualProvider;
+    const visualProvider: VisualProvider =
+      rawVisualProvider === "wavespeed" ? "wavespeed" : "gradio";
+
     if (topic.length < 4) {
       res.status(400).json({
         error: "Введите тему или хотя бы короткий тезис (минимум 4 символа)",
@@ -338,6 +343,7 @@ async function startServer(): Promise<void> {
         editorialMode,
         viewerGoal,
         wanMode,
+        visualProvider,
         idempotencyKey,
       });
       res.status(201).json({ order });
