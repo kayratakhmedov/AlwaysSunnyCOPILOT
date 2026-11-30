@@ -1,0 +1,8 @@
+{
+  "name": "Sunny Studio — В Узбекистане всё солнечно",
+  "description": "Закрытая облачная видеостудия для выпуска вертикальных роликов 9:16 на русском и узбекском языках с фактчекингом, героями студии, озвучкой и контролем себестоимости.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

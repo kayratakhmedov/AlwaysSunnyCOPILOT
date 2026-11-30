@@ -1,0 +1,517 @@
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { createServer as createViteServer } from "vite";
+import {
+  STUDIO_BACKDROP_ASSET,
+  STUDIO_CAST,
+  STUDIO_STYLE_SHEETS,
+  getAssetsVerificationStatus,
+} from "./server/cast.js";
+import { probeGeminiModels } from "./server/geminiPipeline.js";
+import {
+  getConfiguredHfToken,
+  inspectAllStudioSpaces,
+  inspectHfAccount,
+} from "./server/gradioSpaces.js";
+import {
+  createOrder,
+  deleteOrder,
+  enqueuePartialEdit,
+  findOrderByIdempotencyKey,
+  getOrder,
+  getOrderDir,
+  getOrderVisualsDir,
+  initOrderStore,
+  isStudioPaused,
+  listOrders,
+  resumeOrder,
+  setStudioPaused,
+} from "./server/orderStore.js";
+import type {
+  AudienceType,
+  DurationMode,
+  EditorialMode,
+  WanMode,
+} from "./server/types.js";
+
+const execFileAsync = promisify(execFile);
+const PORT = 3000;
+const SESSION_COOKIE = "sunny_owner_session";
+
+function getAccessCode(): string {
+  return process.env.STUDIO_ACCESS_CODE?.trim() ?? "";
+}
+
+function getSessionSecret(): string {
+  return crypto
+    .createHash("sha256")
+    .update(getAccessCode() || "sunny-uz-studio-local-secret")
+    .digest("hex");
+}
+
+function signSessionToken(): string {
+  return crypto
+    .createHmac("sha256", getSessionSecret())
+    .update("owner-authenticated")
+    .digest("hex");
+}
+
+function tokensEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function parseCookies(cookieHeader?: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k) out[k] = decodeURIComponent(rest.join("="));
+  }
+  return out;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = req.headers["x-forwarded-proto"];
+  const protoStr = Array.isArray(proto) ? proto[0] : proto;
+  return req.secure || protoStr === "https";
+}
+
+function isAuthorized(req: Request): boolean {
+  const code = getAccessCode();
+  if (!code) return true;
+  const expectedToken = signSessionToken();
+
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith("Bearer ")) {
+    const bearerToken = authHeader.slice(7).trim();
+    if (tokensEqual(bearerToken, expectedToken)) return true;
+  }
+
+  const queryToken =
+    typeof req.query.token === "string" ? req.query.token.trim() : "";
+  if (queryToken && tokensEqual(queryToken, expectedToken)) {
+    return true;
+  }
+
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE] ?? "";
+  return Boolean(cookieToken && tokensEqual(cookieToken, expectedToken));
+}
+
+function requireStudioAuth(req: Request, res: Response, next: NextFunction): void {
+  if (!isAuthorized(req)) {
+    res.status(401).json({ error: "Требуется код доступа владельца студии" });
+    return;
+  }
+  next();
+}
+
+async function checkFfmpeg(): Promise<boolean> {
+  try {
+    await execFileAsync("ffmpeg", ["-version"]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function startServer(): Promise<void> {
+  await initOrderStore();
+
+  const app = express();
+  app.use(express.json({ limit: "1mb" }));
+
+  // Serve official studio artwork directories in both dev & production
+  app.use(
+    "/cast/references",
+    express.static(path.resolve(process.cwd(), "cast/references"), {
+      maxAge: "7d",
+    })
+  );
+  app.use(
+    "/style",
+    express.static(path.resolve(process.cwd(), "style"), {
+      maxAge: "7d",
+    })
+  );
+
+  let cachedSpacesHealth: Awaited<ReturnType<typeof inspectAllStudioSpaces>> = [];
+  void inspectAllStudioSpaces()
+    .then((res) => {
+      cachedSpacesHealth = res;
+    })
+    .catch(() => undefined);
+
+  app.get("/api/health", async (req, res) => {
+    const authorized = isAuthorized(req);
+    const [ffmpegOk, assetsStatus, hfAccountRaw] = await Promise.all([
+      checkFfmpeg(),
+      getAssetsVerificationStatus(),
+      inspectHfAccount().catch(() => null),
+    ]);
+    const hfAccount = hfAccountRaw
+      ? authorized
+        ? hfAccountRaw
+        : {
+            configured: hfAccountRaw.configured,
+            valid: hfAccountRaw.valid,
+            isPro: hfAccountRaw.isPro,
+            tierLabel: hfAccountRaw.tierLabel,
+          }
+      : undefined;
+    res.json({
+      ok: true,
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      hfTokenConfigured: Boolean(getConfiguredHfToken()),
+      hfAccount,
+      ffmpegAvailable: ffmpegOk,
+      passcodeProtected: Boolean(getAccessCode()),
+      authorized,
+      studioPaused: isStudioPaused(),
+      assetsVerified: assetsStatus.verified,
+      assetsSummary: assetsStatus.summary,
+      gradioSpaces: cachedSpacesHealth,
+    });
+  });
+
+  app.get("/api/diagnostics/gemini", requireStudioAuth, async (_req, res) => {
+    const results = await probeGeminiModels();
+    res.json({ results });
+  });
+
+  app.get("/api/diagnostics/hf-account", requireStudioAuth, async (_req, res) => {
+    const hfAccount = await inspectHfAccount(true);
+    res.json({ hfAccount });
+  });
+
+  app.get("/api/diagnostics/spaces", requireStudioAuth, async (_req, res) => {
+    const [spaces, hfAccount] = await Promise.all([
+      inspectAllStudioSpaces(),
+      inspectHfAccount(true),
+    ]);
+    cachedSpacesHealth = spaces;
+    res.json({
+      hfTokenConfigured: Boolean(getConfiguredHfToken()),
+      hfAccount,
+      spaces,
+    });
+  });
+
+  app.post("/api/auth/unlock", (req, res) => {
+    const expected = getAccessCode();
+    if (!expected) {
+      res.json({ ok: true, authorized: true, token: "" });
+      return;
+    }
+    const provided = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    if (!provided || provided !== expected) {
+      res.status(403).json({ error: "Неверный код доступа" });
+      return;
+    }
+    const token = signSessionToken();
+    const cookieAttrs = isHttpsRequest(req)
+      ? "Path=/; HttpOnly; SameSite=None; Secure; Max-Age=604800"
+      : "Path=/; HttpOnly; SameSite=Lax; Max-Age=604800";
+    res.setHeader(
+      "Set-Cookie",
+      `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieAttrs}`
+    );
+    res.json({ ok: true, authorized: true, token });
+  });
+
+  app.post("/api/auth/lock", (req, res) => {
+    const cookieAttrs = isHttpsRequest(req)
+      ? "Path=/; HttpOnly; SameSite=None; Secure; Max-Age=0"
+      : "Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
+    res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; ${cookieAttrs}`);
+    res.json({ ok: true });
+  });
+
+  app.post("/api/studio/pause", requireStudioAuth, async (req, res) => {
+    const paused = Boolean(req.body?.paused);
+    const updated = await setStudioPaused(paused);
+    res.json({ ok: true, studioPaused: updated });
+  });
+
+  app.get("/api/cast", requireStudioAuth, async (_req, res) => {
+    const assetsStatus = await getAssetsVerificationStatus();
+    res.json({
+      cast: STUDIO_CAST,
+      styleSheets: STUDIO_STYLE_SHEETS.map(({ id, titleRu, descriptionRu, imageUrl }) => ({
+        id,
+        titleRu,
+        descriptionRu,
+        imageUrl,
+      })),
+      backdropUrl: STUDIO_BACKDROP_ASSET.imageUrl,
+      assetsStatus,
+    });
+  });
+
+  app.get("/api/orders", requireStudioAuth, (_req, res) => {
+    res.json({ orders: listOrders() });
+  });
+
+  app.get("/api/orders/:id", requireStudioAuth, (req, res) => {
+    const id = String(req.params.id);
+    const order = getOrder(id);
+    if (!order) {
+      res.status(404).json({ error: "Заказ не найден" });
+      return;
+    }
+    res.json({ order });
+  });
+
+  app.post("/api/orders", requireStudioAuth, async (req, res) => {
+    const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+    const theses = typeof req.body?.theses === "string" ? req.body.theses.trim() : "";
+    const viewerGoal =
+      typeof req.body?.viewerGoal === "string" ? req.body.viewerGoal.trim() : "";
+    const idempotencyKey =
+      typeof req.body?.idempotencyKey === "string"
+        ? req.body.idempotencyKey.trim()
+        : undefined;
+
+    const rawDuration = req.body?.durationMode;
+    const durationMode: DurationMode =
+      rawDuration === "pilot" ? "pilot" : "standard";
+
+    const rawAudience = req.body?.audience;
+    const audience: AudienceType =
+      rawAudience === "adults" || rawAudience === "elders" ? rawAudience : "youth";
+
+    const rawMode = req.body?.editorialMode;
+    const allowedModes: EditorialMode[] = [
+      "auto",
+      "educational",
+      "emotional",
+      "humorous",
+      "intriguing",
+      "bold",
+      "documentary",
+    ];
+    const editorialMode: EditorialMode = allowedModes.includes(rawMode)
+      ? rawMode
+      : "auto";
+
+    const rawWanMode = req.body?.wanMode;
+    const allowedWanModes: WanMode[] = [
+      "auto",
+      "wan_fast",
+      "wan_first_last",
+      "compare",
+      "animatic",
+    ];
+    const wanMode: WanMode = allowedWanModes.includes(rawWanMode)
+      ? rawWanMode
+      : "auto";
+
+    if (topic.length < 4) {
+      res.status(400).json({
+        error: "Введите тему или хотя бы короткий тезис (минимум 4 символа)",
+      });
+      return;
+    }
+
+    if (idempotencyKey) {
+      const existing = findOrderByIdempotencyKey(idempotencyKey);
+      if (existing) {
+        res.status(200).json({ order: existing });
+        return;
+      }
+    }
+
+    try {
+      const order = await createOrder({
+        topic,
+        theses,
+        durationMode,
+        audience,
+        editorialMode,
+        viewerGoal,
+        wanMode,
+        idempotencyKey,
+      });
+      res.status(201).json({ order });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Ошибка создания заказа";
+      res.status(409).json({ error: message });
+    }
+  });
+
+  app.post("/api/orders/:id/resume", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    try {
+      const order = await resumeOrder(id);
+      res.status(202).json({ order });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось продолжить заказ";
+      res.status(404).json({ error: message });
+    }
+  });
+
+  app.post("/api/orders/:id/edit", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const instruction =
+      typeof req.body?.instruction === "string" ? req.body.instruction.trim() : "";
+    if (instruction.length < 3) {
+      res.status(400).json({ error: "Опишите, что именно нужно поправить" });
+      return;
+    }
+    try {
+      const order = await enqueuePartialEdit(id, instruction);
+      res.status(202).json({ order });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Ошибка правки";
+      res.status(400).json({ error: message });
+    }
+  });
+
+  app.delete("/api/orders/:id", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const deleted = await deleteOrder(id);
+    if (!deleted) {
+      res.status(404).json({ error: "Заказ не найден" });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.get("/api/orders/:id/download/:lang", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const lang =
+      req.params.lang === "uz" ? "uz" : req.params.lang === "ru" ? "ru" : null;
+    if (!lang) {
+      res.status(400).json({ error: "Язык должен быть ru или uz" });
+      return;
+    }
+    const order = getOrder(id);
+    if (!order) {
+      res.status(404).json({ error: "Заказ не найден" });
+      return;
+    }
+    const mp4Path = path.join(getOrderDir(id), `video-${lang}.mp4`);
+    try {
+      const stat = await fs.stat(mp4Path);
+      const isDownload = req.query.dl === "1";
+      const fileName = `sunny-${id}-${lang}.mp4`;
+      res.setHeader("Content-Type", "video/mp4");
+      res.setHeader("Accept-Ranges", "bytes");
+      if (isDownload) {
+        res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+      }
+
+      const range = req.headers.range;
+      if (range) {
+        const parts = range.replace(/bytes=/, "").split("-");
+        const start = Number.parseInt(parts[0], 10);
+        const end = parts[1] ? Number.parseInt(parts[1], 10) : stat.size - 1;
+        if (Number.isNaN(start) || start >= stat.size || end >= stat.size) {
+          res.status(416).setHeader("Content-Range", `bytes */${stat.size}`).end();
+          return;
+        }
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader("Content-Length", String(end - start + 1));
+        fsSync.createReadStream(mp4Path, { start, end }).pipe(res);
+        return;
+      }
+
+      res.setHeader("Content-Length", String(stat.size));
+      fsSync.createReadStream(mp4Path).pipe(res);
+    } catch {
+      res.status(404).json({ error: "Видеофайл ещё не готов" });
+    }
+  });
+
+  app.get("/api/orders/:id/subtitles/:lang", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const lang =
+      req.params.lang === "uz" ? "uz" : req.params.lang === "ru" ? "ru" : null;
+    if (!lang) {
+      res.status(400).json({ error: "Язык должен быть ru или uz" });
+      return;
+    }
+    const srtPath = path.join(getOrderDir(id), `subtitles-${lang}.srt`);
+    try {
+      const content = await fs.readFile(srtPath, "utf8");
+      res.setHeader("Content-Type", "application/x-subrip; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="sunny-${id}-${lang}.srt"`
+      );
+      res.send(content);
+    } catch {
+      res.status(404).json({ error: "Субтитры ещё не сформированы" });
+    }
+  });
+
+  app.get("/api/orders/:id/visuals/:filename", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const rawName = path.basename(String(req.params.filename));
+    if (!/^[a-zA-Z0-9_.-]+\.(png|mp4)$/.test(rawName)) {
+      res.status(400).json({ error: "Недопустимое имя файла" });
+      return;
+    }
+    const visualsDir = path.resolve(getOrderVisualsDir(id));
+    const targetPath = path.resolve(visualsDir, rawName);
+    if (!targetPath.startsWith(visualsDir + path.sep)) {
+      res.status(403).json({ error: "Доступ запрещён" });
+      return;
+    }
+    try {
+      const stat = await fs.stat(targetPath);
+      const isMp4 = rawName.endsWith(".mp4");
+      res.setHeader("Content-Type", isMp4 ? "video/mp4" : "image/png");
+      res.setHeader("Accept-Ranges", "bytes");
+      const range = req.headers.range;
+      if (isMp4 && range) {
+        const parts = range.replace(/bytes=/, "").split("-");
+        const start = Number.parseInt(parts[0], 10);
+        const end = parts[1] ? Number.parseInt(parts[1], 10) : stat.size - 1;
+        if (Number.isNaN(start) || start >= stat.size || end >= stat.size) {
+          res.status(416).setHeader("Content-Range", `bytes */${stat.size}`).end();
+          return;
+        }
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader("Content-Length", String(end - start + 1));
+        fsSync.createReadStream(targetPath, { start, end }).pipe(res);
+        return;
+      }
+      res.setHeader("Content-Length", String(stat.size));
+      fsSync.createReadStream(targetPath).pipe(res);
+    } catch {
+      res.status(404).json({ error: "Визуальный файл не найден" });
+    }
+  });
+
+  const isProd = process.env.NODE_ENV === "production";
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), "dist");
+    app.use(express.static(distDir));
+    app.get("/{*path}", (_req, res) => {
+      res.sendFile(path.join(distDir, "index.html"));
+    });
+  }
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Sunny Studio listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+void startServer();

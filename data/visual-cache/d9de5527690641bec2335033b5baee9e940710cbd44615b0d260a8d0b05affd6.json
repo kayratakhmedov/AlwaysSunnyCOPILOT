@@ -1,0 +1,23 @@
+{
+  "cacheKey": "d9de5527690641bec2335033b5baee9e940710cbd44615b0d260a8d0b05affd6",
+  "ext": "png",
+  "record": {
+    "kind": "start_frame",
+    "model": "Qwen/Qwen-Image-2.1",
+    "spaceId": "Qwen/Qwen-Image-2.1",
+    "spaceRevision": "5694809f4c56a4e8c40787b5392cecac36493c5d",
+    "operation": "/prepare_request + /generate_request",
+    "seed": 1713173691,
+    "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Madina: long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress. Image 2 is ONLY a visual style sheet for warm dark outlines, paper grain, and two-tone shadow; do NOT copy any extra people from Image 2. Image 3 is the fixed empty room/location background; keep its architecture, lighting (soft afternoon sunlight from the right), and furniture consistent. Compose a single cohesive vertical 9:16 closeup 2D hand-drawn frame (NOT a pasted sticker or framed card): Location: Artisan workshop with rows of unfinished ceramic bowls on wooden shelves (warm afternoon sunlight, soft afternoon sunlight from the right). Action at start frame: Applying a single blue cobalt brushstroke on ceramic. Initial prop state: plain raw clay bowl. Ground characters naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no duplicate characters, no filenames, no signatures, no generated text.",
+    "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+    "paramsSummary": "768×1344",
+    "sha256": "3e8fa6fd38882af26d5cfbb0ac78450fba075f35adc0c0099345a7550149a47a",
+    "width": 768,
+    "height": 1344,
+    "originalWidth": 768,
+    "originalHeight": 1344,
+    "costNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)",
+    "source": "live_space",
+    "createdAt": "2026-11-30T12:09:42.882Z"
+  }
+}

@@ -1,0 +1,282 @@
+export type OrderStatus =
+  | "queued"
+  | "fact_checking"
+  | "scripting"
+  | "voicing"
+  | "visual_generating"
+  | "waiting_quota"
+  | "rendering"
+  | "auditing"
+  | "completed"
+  | "failed";
+
+export type DurationMode = "pilot" | "standard";
+
+export type AudienceType = "youth" | "adults" | "elders";
+
+export type EditorialMode =
+  | "auto"
+  | "educational"
+  | "emotional"
+  | "humorous"
+  | "intriguing"
+  | "bold"
+  | "documentary";
+
+export type SpeechType = "on_screen" | "off_screen" | "narration";
+
+export type SettingSheetId =
+  | "courtyard"
+  | "bazaar"
+  | "study"
+  | "work"
+  | "family"
+  | "leads";
+
+export type WanMode =
+  | "auto"
+  | "wan_fast"
+  | "wan_first_last"
+  | "compare"
+  | "animatic";
+
+export type ResolvedWanMode = "wan_fast" | "wan_first_last" | "animatic";
+
+export type GenerationSourceKind = "live_space" | "mock_test" | "animatic";
+
+export interface CharacterCard {
+  id: string;
+  nameRu: string;
+  nameUz: string;
+  ageYears: number | null;
+  occupation: string;
+  kind: "lead" | "supporting";
+  roleRu: string;
+  roleUz: string;
+  topics: string[];
+  preferredModes: string[];
+  functions: string[];
+  chooseWhen: string;
+  personality: string;
+  constructiveAction: string;
+  harmfulChoiceAndRepair: string;
+  wardrobe: string;
+  behaviorBeats: string;
+  visualLocation: string;
+  voiceName: "Puck" | "Charon" | "Kore" | "Fenrir" | "Zephyr";
+  speechStyleRu: string;
+  speechStyleUz: string;
+  sampleLineRu: string;
+  sampleLineUz: string;
+  imageUrl: string;
+  diskFilename: string;
+}
+
+export interface StyleSheetAsset {
+  id: SettingSheetId;
+  titleRu: string;
+  descriptionRu: string;
+  imageUrl: string;
+  diskPath: string;
+}
+
+export interface GroundingSource {
+  title: string;
+  uri: string;
+  snippet?: string;
+  checkedAt?: string;
+}
+
+export interface ShotPlan {
+  participants: string[];
+  locationId: string;
+  locationDescription: string;
+  timeOfDay: string;
+  lightingDirection: string;
+  patternScaleNote: string;
+  isNewLocation: boolean;
+  shotSize: "wide" | "medium" | "medium_closeup" | "closeup";
+  observableAction: string;
+  propStartState: string;
+  propEndState: string;
+  cameraMotion: string;
+  envMotion: string;
+  recommendedWanMode: "wan_fast" | "wan_first_last";
+}
+
+export interface VisualAssetRecord {
+  kind: "backdrop" | "start_frame" | "end_frame" | "clip";
+  mode?: ResolvedWanMode;
+  localPath: string;
+  previewUrl?: string;
+  sha256: string;
+  width: number;
+  height: number;
+  originalWidth?: number;
+  originalHeight?: number;
+  durationSec?: number;
+  fps?: number;
+  model: string;
+  spaceId?: string;
+  spaceRevision?: string;
+  operation?: string;
+  seed?: number;
+  prompt?: string;
+  negativePrompt?: string;
+  paramsSummary?: string;
+  costNote: string;
+  source: GenerationSourceKind;
+  cached?: boolean;
+  createdAt: string;
+}
+
+export interface SceneVisualAssets {
+  backdrop?: VisualAssetRecord;
+  startFrame?: VisualAssetRecord;
+  endFrame?: VisualAssetRecord;
+  clip?: VisualAssetRecord;
+  comparedFastClip?: VisualAssetRecord;
+  comparedFirstLastClip?: VisualAssetRecord;
+  defectNote?: string;
+}
+
+export interface EpisodeVisualBible {
+  locationId: string;
+  locationDescription: string;
+  timeOfDay: string;
+  lightingDirection: string;
+  patternScaleNote: string;
+  backdropAsset?: VisualAssetRecord;
+}
+
+export interface VisualLogEntry {
+  timestamp: string;
+  level: "info" | "warn" | "error";
+  category:
+    | "cache"
+    | "space"
+    | "quota"
+    | "moderation"
+    | "download"
+    | "animatic"
+    | "mock_test";
+  source: GenerationSourceKind;
+  message: string;
+}
+
+export interface SceneItem {
+  index: number;
+  characterId: string;
+  characterNameRu: string;
+  characterNameUz: string;
+  visibleIds: string[];
+  speakerRuId: string;
+  speakerUzId: string;
+  speechType: SpeechType;
+  settingSheet: SettingSheetId;
+  sceneTitleRu: string;
+  sceneTitleUz: string;
+  visualDirection: string;
+  action: string;
+  emotionBefore: string;
+  emotionAfter: string;
+  soundEvent: string;
+  ruNarration: string;
+  uzNarration: string;
+  ruSubtitle: string;
+  uzSubtitle: string;
+  targetSeconds: number;
+  actualRuSeconds?: number;
+  actualUzSeconds?: number;
+  shotPlan?: ShotPlan;
+  visualMode?: ResolvedWanMode;
+  visualAssets?: SceneVisualAssets;
+}
+
+export interface CostBreakdown {
+  currency: "USD";
+  totalUsd: number;
+  tierLabel: string;
+  inputTokens: number;
+  outputTokens: number;
+  ttsCharactersRu: number;
+  ttsCharactersUz: number;
+  renderSeconds: number;
+  modelsUsed: string[];
+  reusedAssetsCount?: number;
+  gpuCostNote?: string;
+}
+
+export interface AuditReport {
+  passed: boolean;
+  checkedAt: string;
+  factAlignmentNote: string;
+  uzbekNaturalnessNote: string;
+  technicalCheckRu: string;
+  technicalCheckUz: string;
+  warnings: string[];
+}
+
+export interface VideoOutputMeta {
+  language: "ru" | "uz";
+  ready: boolean;
+  downloadUrl: string;
+  subtitleUrl: string;
+  durationSec: number;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  sha256?: string;
+  visualModeLabel?: string;
+}
+
+export interface EditHistoryEntry {
+  id: string;
+  instruction: string;
+  appliedAt: string;
+  summary: string;
+  changedScenes: number[];
+  preservedRuVideo?: boolean;
+  preservedUzAudio?: boolean;
+}
+
+export interface VideoOrder {
+  id: string;
+  idempotencyKey?: string;
+  topic: string;
+  theses: string;
+  durationMode: DurationMode;
+  audience: AudienceType;
+  editorialMode: EditorialMode;
+  viewerGoal?: string;
+  wanMode?: WanMode;
+  styleProfileVersion?: string;
+  status: OrderStatus;
+  stageMessage: string;
+  progressPercent: number;
+  createdAt: string;
+  updatedAt: string;
+  errorMessage?: string;
+  quotaResetAt?: string;
+  quotaPauseStep?: string;
+  quotaErrorMessage?: string;
+  verifiedFacts: string[];
+  sources: GroundingSource[];
+  selectedCharacterIds: string[];
+  titleRu: string;
+  titleUz: string;
+  hookRu: string;
+  hookUz: string;
+  openingOptions?: string[];
+  episodeVisualBible?: EpisodeVisualBible;
+  scenes: SceneItem[];
+  cost: CostBreakdown;
+  audit?: AuditReport;
+  visualTrackHash?: string;
+  visualLogs?: VisualLogEntry[];
+  outputs: {
+    ru?: VideoOutputMeta;
+    uz?: VideoOutputMeta;
+  };
+  editHistory: EditHistoryEntry[];
+}

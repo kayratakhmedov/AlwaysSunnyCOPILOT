@@ -1,0 +1,569 @@
+[
+  {
+    "id": "sun_mx38bzsp_c62ff7",
+    "topic": "Мадина пробует нанести один синий мазок на чистую пиалу в гончарной мастерской",
+    "theses": "Один короткий план 2–4 секунды для сравнения режимов: одна Мадина (MADINA) как посетительница гончарной мастерской держит чистую неокрашенную глиняную пиалу и наносит один аккуратный синий кобальтовый мазок кистью на край пиалы. Рустам (P08) остаётся столяром.",
+    "durationMode": "pilot",
+    "audience": "youth",
+    "editorialMode": "documentary",
+    "wanMode": "compare",
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "waiting_quota",
+    "stageMessage": "Ожидает бесплатной квоты ZeroGPU (шаг: episode_backdrop)",
+    "progressPercent": 70,
+    "createdAt": "2026-11-30T12:13:42.265Z",
+    "updatedAt": "2026-11-30T12:15:35.817Z",
+    "verifiedFacts": [
+      "Кобальт является основным красящим пигментом для традиционной узбекской керамики, который используется в росписи еще со времен Тимуридов.",
+      "Исторически синий цвет в керамике Риштана и Гиждувана достигается путем обжига глазури с добавлением оксида кобальта при температуре около 1000-1100 градусов Цельсия.",
+      "Столярное дело в Узбекистане исторически обособлено от гончарного мастерства, так как инструменты и технологии обработки древесины (карагач, орех) и глины требуют разной специализации мастеров.",
+      "Глиняная заготовка для пиалы перед нанесением рисунка называется «бисквит» после первого обжига, именно на эту пористую поверхность традиционно наносится кобальтовая краска.",
+      "В Узбекистане в современных мастерских до сих пор сохраняется разделение труда, где мастер по дереву и мастер-керамист редко совмещают свои функции в рамках одного производства.",
+      "Традиция нанесения узора на пиалу требует от мастера контроля влажности поверхности, так как избыток воды или сухость материала влияют на четкость кобальтового мазка."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "MADINA",
+      "P08"
+    ],
+    "titleRu": "Первый мазок на бисквите",
+    "titleUz": "Biskvitga birinchi chizma",
+    "hookRu": "Мадина пробует кобальт на деле",
+    "hookUz": "Madina kobalt bilan ishlamoqda",
+    "openingOptions": [
+      "Крупный план кисти с синим кобальтом над чистой пиалой.",
+      "Мадина аккуратно касается кистью края глиняной пиалы.",
+      "Вид сбоку: Мадина и Рустам в гончарной мастерской."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "MADINA",
+        "characterNameRu": "Мадина",
+        "characterNameUz": "Madina",
+        "visibleIds": [
+          "MADINA",
+          "P08"
+        ],
+        "speakerRuId": "MASHA",
+        "speakerUzId": "MADINA",
+        "speechType": "narration",
+        "settingSheet": "work",
+        "sceneTitleRu": "Мадина наносит узор",
+        "sceneTitleUz": "Madina naqsh solmoqda",
+        "visualDirection": "Крупный план рук Мадины с кистью и пиалой.",
+        "action": "Мадина наносит один точный синий мазок на край глиняной пиалы, Рустам наблюдает на фоне.",
+        "emotionBefore": "сосредоточенность",
+        "emotionAfter": "интерес",
+        "soundEvent": "шуршание кисти по глине",
+        "ruNarration": "Кобальт ложится на сухой бисквит сразу четко.",
+        "uzNarration": "Kobalt quruq biskvitga darhol aniq tushadi.",
+        "ruSubtitle": "Кобальт ложится на сухой бисквит",
+        "uzSubtitle": "Kobalt quruq biskvitga tushadi",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "MADINA",
+            "P08"
+          ],
+          "locationId": "ceramic_workshop",
+          "locationDescription": "pottery workshop with wooden shelves and unglazed clay bowls",
+          "timeOfDay": "warm afternoon sunlight",
+          "lightingDirection": "soft daylight from left",
+          "patternScaleNote": "none",
+          "isNewLocation": true,
+          "shotSize": "medium_closeup",
+          "observableAction": "brushstroke on ceramic edge",
+          "propStartState": "clean white bisque bowl",
+          "propEndState": "visible completed trace or changed prop position after the hand action",
+          "cameraMotion": "locked closeup",
+          "envMotion": "dust particles in light",
+          "recommendedWanMode": "wan_first_last"
+        },
+        "actualRuSeconds": 3.13,
+        "actualUzSeconds": 3.22
+      }
+    ],
+    "visualLogs": [
+      {
+        "level": "warn",
+        "category": "quota",
+        "source": "live_space",
+        "message": "Ожидает бесплатной квоты ZeroGPU (шаг: episode_backdrop). Детали: Исчерпана бесплатная GPU-квота Space (Qwen/Qwen-Image-2.1): You have exceeded your ZeroGPU runs limit. Authenticate with a Hugging Face token for more quota - https://huggingface.co/settings/tokens",
+        "timestamp": "2026-11-30T12:15:35.817Z"
+      }
+    ],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0,
+      "tierLabel": "Free Tier ($0.00)",
+      "inputTokens": 3737,
+      "outputTokens": 857,
+      "ttsCharactersRu": 45,
+      "ttsCharactersUz": 43,
+      "renderSeconds": 0,
+      "modelsUsed": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash-lite-tts"
+      ],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)"
+    },
+    "outputs": {},
+    "editHistory": [],
+    "episodeVisualBible": {
+      "locationId": "ceramic_workshop",
+      "locationDescription": "pottery workshop with wooden shelves and unglazed clay bowls",
+      "timeOfDay": "warm afternoon sunlight",
+      "lightingDirection": "soft daylight from left",
+      "patternScaleNote": "none"
+    },
+    "quotaPauseStep": "episode_backdrop"
+  },
+  {
+    "id": "sun_mx382xzs_ef1c04",
+    "topic": "Мадина в ремесленной мастерской наносит синий мазок на пиалу",
+    "theses": "Один короткий план 2–4 секунды: Мадина (MADINA) как посетительница мастерской пробует нанести один синий мазок кистью на керамическую пиалу. Рустам по карточке P08 остаётся столяром и не меняет профессию.",
+    "durationMode": "pilot",
+    "audience": "youth",
+    "editorialMode": "documentary",
+    "wanMode": "wan_fast",
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "completed",
+    "stageMessage": "Готово (Wan Fast): оба вертикальных MP4 (1080×1920) собраны",
+    "progressPercent": 100,
+    "createdAt": "2026-11-30T12:06:40.024Z",
+    "updatedAt": "2026-11-30T12:10:30.397Z",
+    "verifiedFacts": [
+      "Традиция росписи узбекской керамики кобальтом характерна для риштанской школы, где синий цвет получают из натурального оксида кобальта.",
+      "Мастер-классы по росписи керамики в туристических мастерских Узбекистана обычно занимают от 20 минут до часа в зависимости от сложности узора.",
+      "Профессия столяра в Узбекистане согласно классификатору профессий относится к деревообрабатывающей отрасли и не требует навыков керамического производства.",
+      "Нанесение глазури и роспись выполняются до этапа высокотемпературного обжига, который в традиционных печах длится до 12–24 часов.",
+      "Посетители ремесленных мастерских в Узбекистане часто пробуют расписать изделия в рамках туристических программ, но конечная доработка изделия всегда остается за мастером.",
+      "Керамика с ручной росписью в Узбекистане проходит процедуру проверки на наличие свинца в составе глазури, если продукция предназначена для экспорта или продажи в крупных торговых сетях."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "MADINA"
+    ],
+    "titleRu": "Первый мазок на пиале",
+    "titleUz": "Piyoladagi birinchi bo'yoq chizig'i",
+    "hookRu": "Мадина пробует свои силы в росписи керамики.",
+    "hookUz": "Madina sopolga naqsh solishni sinab ko'rmoqda.",
+    "openingOptions": [
+      "Крупный план кисти с синей краской над пиалой.",
+      "Мадина аккуратно касается кистью поверхности глиняной заготовки.",
+      "Рука мастера передает кисть посетительнице в мастерской."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "MADINA",
+        "characterNameRu": "Мадина",
+        "characterNameUz": "Madina",
+        "visibleIds": [
+          "MADINA"
+        ],
+        "speakerRuId": "MASHA",
+        "speakerUzId": "MADINA",
+        "speechType": "narration",
+        "settingSheet": "work",
+        "sceneTitleRu": "Нанесение кобальтового узора",
+        "sceneTitleUz": "Kobalt naqshini chizish",
+        "visualDirection": "Крупный план рук Мадины, наносящих синюю линию на необожженную пиалу.",
+        "action": "Мадина наносит один точный мазок кобальтовой краской на поверхность изделия.",
+        "emotionBefore": "сосредоточенность",
+        "emotionAfter": "удовлетворение",
+        "soundEvent": "шуршание кисти по глине",
+        "ruNarration": "Натуральный кобальт ложится на глину легко и ровно.",
+        "uzNarration": "Tabiiy kobalt loy ustiga yengil va tekis tushadi.",
+        "ruSubtitle": "Натуральный кобальт ложится на глину ровно.",
+        "uzSubtitle": "Tabiiy kobalt loy ustiga tekis tushadi.",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "MADINA"
+          ],
+          "locationId": "artisan_workshop",
+          "locationDescription": "Artisan workshop with rows of unfinished ceramic bowls on wooden shelves",
+          "timeOfDay": "warm afternoon sunlight",
+          "lightingDirection": "soft afternoon sunlight from the right",
+          "patternScaleNote": "bold geometric patterns on bowls in background",
+          "isNewLocation": true,
+          "shotSize": "closeup",
+          "observableAction": "Applying a single blue cobalt brushstroke on ceramic",
+          "propStartState": "plain raw clay bowl",
+          "propEndState": "visible completed trace or changed prop position after the hand action",
+          "cameraMotion": "locked closeup",
+          "envMotion": "dust particles in sunlight",
+          "recommendedWanMode": "wan_first_last"
+        },
+        "actualRuSeconds": 3.23,
+        "actualUzSeconds": 3.93,
+        "visualMode": "wan_fast",
+        "visualAssets": {
+          "backdrop": {
+            "kind": "backdrop",
+            "model": "Qwen/Qwen-Image-2.1",
+            "spaceId": "Qwen/Qwen-Image-2.1",
+            "spaceRevision": "5694809f4c56a4e8c40787b5392cecac36493c5d",
+            "operation": "/prepare_request + /generate_request",
+            "seed": 1904172780,
+            "prompt": "Image 1 is ONLY a visual style reference for 2D hand-drawn line art, warm palette, light paper grain, and two-tone cel shadows. Do NOT copy any people or characters from Image 1. Generate a clean, empty vertical 9:16 location background of: Artisan workshop with rows of unfinished ceramic bowls on wooden shelves. Time of day and lighting: warm afternoon sunlight, soft afternoon sunlight from the right. Pattern and detail scale: bold geometric patterns on bowls in background. Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. Empty environment with zero people, clean floor/table surface ready for characters, no borders, no frames, no text, no signatures.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, people, person, human, crowd",
+            "paramsSummary": "768×1344",
+            "sha256": "ef4f6d6766f410de24ef2f8e24e30ad2023465176b1a605dbb30f92f945148d3",
+            "width": 768,
+            "height": 1344,
+            "originalWidth": 768,
+            "originalHeight": 1344,
+            "costNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)",
+            "source": "live_space",
+            "createdAt": "2026-11-30T12:08:55.277Z",
+            "localPath": "/app/applet/data/renders/sun_mx382xzs_ef1c04/visuals/backdrop_artisan_workshop.png",
+            "previewUrl": "/api/orders/sun_mx382xzs_ef1c04/visuals/backdrop_artisan_workshop.png",
+            "cached": false
+          },
+          "startFrame": {
+            "kind": "start_frame",
+            "model": "Qwen/Qwen-Image-2.1",
+            "spaceId": "Qwen/Qwen-Image-2.1",
+            "spaceRevision": "5694809f4c56a4e8c40787b5392cecac36493c5d",
+            "operation": "/prepare_request + /generate_request",
+            "seed": 1713173691,
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Madina: long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress. Image 2 is ONLY a visual style sheet for warm dark outlines, paper grain, and two-tone shadow; do NOT copy any extra people from Image 2. Image 3 is the fixed empty room/location background; keep its architecture, lighting (soft afternoon sunlight from the right), and furniture consistent. Compose a single cohesive vertical 9:16 closeup 2D hand-drawn frame (NOT a pasted sticker or framed card): Location: Artisan workshop with rows of unfinished ceramic bowls on wooden shelves (warm afternoon sunlight, soft afternoon sunlight from the right). Action at start frame: Applying a single blue cobalt brushstroke on ceramic. Initial prop state: plain raw clay bowl. Ground characters naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no duplicate characters, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "sha256": "3e8fa6fd38882af26d5cfbb0ac78450fba075f35adc0c0099345a7550149a47a",
+            "width": 768,
+            "height": 1344,
+            "originalWidth": 768,
+            "originalHeight": 1344,
+            "costNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)",
+            "source": "live_space",
+            "createdAt": "2026-11-30T12:09:42.882Z",
+            "localPath": "/app/applet/data/renders/sun_mx382xzs_ef1c04/visuals/scene_0_start.png",
+            "previewUrl": "/api/orders/sun_mx382xzs_ef1c04/visuals/scene_0_start.png",
+            "cached": false
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_fast",
+            "model": "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+            "spaceId": "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+            "spaceRevision": "1ff7432a88d7827eb787ef10c15cbc5c85c841a2",
+            "operation": "/generate_video",
+            "seed": 1796776166,
+            "prompt": "Subtle, natural 2D hand-drawn animation: Applying a single blue cobalt brushstroke on ceramic. Preserve Madina: long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress, exact facial features, fabric ikat/chapan pattern scale, warm dark ink outlines, paper grain texture, two-tone shadow, and lighting. Environmental nuance: dust particles in sunlight. Camera: locked closeup. No morphing of props, no extra fingers, no text overlays, no photorealism.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic",
+            "paramsSummary": "duration=3.23s, steps=6",
+            "sha256": "9aeac916ca2c5ede68a091dbc7611f2ffae7cae0669d6236e9a593e3ffde943e",
+            "width": 480,
+            "height": 832,
+            "originalWidth": 480,
+            "originalHeight": 832,
+            "durationSec": 3.31,
+            "fps": 16,
+            "costNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)",
+            "source": "live_space",
+            "createdAt": "2026-11-30T12:10:19.667Z",
+            "localPath": "/app/applet/data/renders/sun_mx382xzs_ef1c04/visuals/scene_0_wan_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx382xzs_ef1c04/visuals/scene_0_wan_fast.mp4",
+            "cached": false
+          }
+        }
+      }
+    ],
+    "visualLogs": [
+      {
+        "level": "info",
+        "category": "space",
+        "source": "live_space",
+        "message": "Сохранён фон локации artisan_workshop (768×1344, ef4f6d6766).",
+        "timestamp": "2026-11-30T12:08:55.282Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "live_space",
+        "message": "Сцена 1: сохранён startFrame (Qwen/Qwen-Image-2.1, 768×1344, seed=1713173691).",
+        "timestamp": "2026-11-30T12:09:42.888Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "live_space",
+        "message": "Сцена 1: сохранён клип wan_fast (480×832 @ 16fps, 3.31с, 9aeac916ca).",
+        "timestamp": "2026-11-30T12:10:19.671Z"
+      }
+    ],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0,
+      "tierLabel": "Free Tier ($0.00)",
+      "inputTokens": 4239,
+      "outputTokens": 958,
+      "ttsCharactersRu": 51,
+      "ttsCharactersUz": 49,
+      "renderSeconds": 230,
+      "modelsUsed": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash-lite-tts",
+        "Qwen/Qwen-Image-2.1",
+        "zerogpu-aoti/wan2-2-fp8da-aoti-faster"
+      ],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)"
+    },
+    "outputs": {
+      "ru": {
+        "language": "ru",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx382xzs_ef1c04/download/ru?v=1796040630397",
+        "subtitleUrl": "/api/orders/sun_mx382xzs_ef1c04/subtitles/ru?v=1796040630397",
+        "durationSec": 4.2,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 827414,
+        "sha256": "13e82b29510f0faaa8adba96f4d71e035d84e7f61ad554fb2ec83776ffd15e1b",
+        "visualModeLabel": "Wan Fast"
+      },
+      "uz": {
+        "language": "uz",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx382xzs_ef1c04/download/uz?v=1796040630397",
+        "subtitleUrl": "/api/orders/sun_mx382xzs_ef1c04/subtitles/uz?v=1796040630397",
+        "durationSec": 4.2,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 836593,
+        "sha256": "d64da3133219b7464ccbbbed2def8c124012f3f789cba1bea8808702d0d4b2a0",
+        "visualModeLabel": "Wan Fast"
+      }
+    },
+    "editHistory": [],
+    "episodeVisualBible": {
+      "locationId": "artisan_workshop",
+      "locationDescription": "Artisan workshop with rows of unfinished ceramic bowls on wooden shelves",
+      "timeOfDay": "warm afternoon sunlight",
+      "lightingDirection": "soft afternoon sunlight from the right",
+      "patternScaleNote": "bold geometric patterns on bowls in background",
+      "backdropAsset": {
+        "kind": "backdrop",
+        "model": "Qwen/Qwen-Image-2.1",
+        "spaceId": "Qwen/Qwen-Image-2.1",
+        "spaceRevision": "5694809f4c56a4e8c40787b5392cecac36493c5d",
+        "operation": "/prepare_request + /generate_request",
+        "seed": 1904172780,
+        "prompt": "Image 1 is ONLY a visual style reference for 2D hand-drawn line art, warm palette, light paper grain, and two-tone cel shadows. Do NOT copy any people or characters from Image 1. Generate a clean, empty vertical 9:16 location background of: Artisan workshop with rows of unfinished ceramic bowls on wooden shelves. Time of day and lighting: warm afternoon sunlight, soft afternoon sunlight from the right. Pattern and detail scale: bold geometric patterns on bowls in background. Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. Empty environment with zero people, clean floor/table surface ready for characters, no borders, no frames, no text, no signatures.",
+        "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, people, person, human, crowd",
+        "paramsSummary": "768×1344",
+        "sha256": "ef4f6d6766f410de24ef2f8e24e30ad2023465176b1a605dbb30f92f945148d3",
+        "width": 768,
+        "height": 1344,
+        "originalWidth": 768,
+        "originalHeight": 1344,
+        "costNote": "Неизвестно (бесплатная квота ZeroGPU, $0.00)",
+        "source": "live_space",
+        "createdAt": "2026-11-30T12:08:55.277Z",
+        "localPath": "/app/applet/data/renders/sun_mx382xzs_ef1c04/visuals/backdrop_artisan_workshop.png",
+        "previewUrl": "/api/orders/sun_mx382xzs_ef1c04/visuals/backdrop_artisan_workshop.png",
+        "cached": false
+      }
+    },
+    "visualTrackHash": "6736e371d2e1f17d41348597b72ad4837503ece07bdd6b442f37dc44e5c37b74",
+    "audit": {
+      "passed": true,
+      "checkedAt": "2026-11-30T12:10:30.397Z",
+      "factAlignmentNote": "Утверждение соответствует факту №1 о риштанской традиции использования натурального кобальта. Сцена верно демонстрирует процесс нанесения краски до этапа обжига.",
+      "uzbekNaturalnessNote": "Узбекский текст переведен грамотно, фраза звучит естественно и соответствует нормам литературного языка.",
+      "technicalCheckRu": "1080×1920 MP4 · 4.2 с · 808 КБ",
+      "technicalCheckUz": "1080×1920 MP4 · 4.2 с · 817 КБ",
+      "warnings": []
+    }
+  },
+  {
+    "id": "sun_mx34eq1s_e01c67",
+    "idempotencyKey": "pilot_acceptance_1796034231130",
+    "topic": "Дворовый футбол и бутылки вместо ворот («Ворота забери»)",
+    "theses": "Короткая игровая сценка во дворе: двое детей после матча, забытые у ворот пластиковые бутылки, без нотаций.",
+    "durationMode": "pilot",
+    "audience": "youth",
+    "editorialMode": "humorous",
+    "status": "completed",
+    "stageMessage": "Правка применена: обновлён только UZ, русский MP4 сохранён без изменений",
+    "progressPercent": 100,
+    "createdAt": "2026-11-30T10:23:51.136Z",
+    "updatedAt": "2026-11-30T10:26:15.857Z",
+    "verifiedFacts": [
+      "Житейская ситуация: во дворах многоэтажек и махаллях Узбекистана дети часто используют пластиковые бутылки, камни или рюкзаки вместо штанг ворот для импровизированного футбола.",
+      "Житейская ситуация: из-за жаркого климата с весны по осень дворовые матчи обычно начинаются ближе к вечеру, когда спадает дневная жара.",
+      "Проверенный факт: с 2018 года в Узбекистане действует программа «Обод махалла», в рамках которой в жилых кварталах строят и обновляют детские и спортивные площадки.",
+      "Проверенный факт: с 2019 года в стране реализуется программа «Пять важных инициатив», одним из направлений которой является развитие массового спорта среди молодежи махаллей, включая мини-футбол.",
+      "Проверенный факт: в городах Узбекистана работают пункты приема вторсырья, куда жители сдают пластиковые бутылки на переработку.",
+      "Житейская ситуация: после окончания игры в сумерках дети нередко забывают забрать с поля бутылки, служившие воротами, оставляя их на асфальте или газоне."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "P12",
+      "P11"
+    ],
+    "titleRu": "Ворота забери",
+    "titleUz": "Darvozani olib ket",
+    "hookRu": "Матч закончился, а ворота остались стоять посреди двора.",
+    "hookUz": "O'yin tugadi, lekin darvoza hovli o'rtasida qolib ketdi.",
+    "openingOptions": [
+      "Крупный план: две пустые пластиковые бутылки на асфальте в сумерках, мимо проходит Азиз с мячом.",
+      "Малика вытирает лоб после игры и замечает забытые у стены бутылки-штанги.",
+      "Звук удара по мячу, затем тишина вечернего двора и две одинокие бутылки на разметке."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P12",
+        "characterNameRu": "Азиз",
+        "characterNameUz": "Aziz",
+        "visibleIds": [
+          "P11",
+          "P12"
+        ],
+        "speakerRuId": "P12",
+        "speakerUzId": "P12",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Конец матча",
+        "sceneTitleUz": "O'yin tugashi",
+        "visualDirection": "Вечерние сумерки во дворе. На переднем плане две пустые пластиковые бутылки на асфальте, на заднем плане Азиз уходит с мячом под мышкой.",
+        "action": "Азиз зажимает мяч под мышкой и не спеша шагает к подъезду.",
+        "emotionBefore": "усталость",
+        "emotionAfter": "расслабленность",
+        "soundEvent": "глухой стук мяча о ладонь",
+        "ruNarration": "Всё, на сегодня хватит, а то мама уже с балкона зовёт.",
+        "uzNarration": "Bo'ldi, bugunga yetadi, onam ham balkondan chaqiryapti.",
+        "ruSubtitle": "Всё, на сегодня хватит, а то мама уже с балкона зовёт.",
+        "uzSubtitle": "Bo'ldi, bugunga yetadi, onam ham balkondan chaqiryapti.",
+        "targetSeconds": 4,
+        "actualRuSeconds": 4.05,
+        "actualUzSeconds": 3.31
+      },
+      {
+        "index": 1,
+        "characterId": "P11",
+        "characterNameRu": "Малика",
+        "characterNameUz": "Malika",
+        "visibleIds": [
+          "P11",
+          "P12"
+        ],
+        "speakerRuId": "P11",
+        "speakerUzId": "P11",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Забытые ворота",
+        "sceneTitleUz": "Unutilgan darvoza",
+        "visualDirection": "Малика стоит у линии ворот, смотрит на две пластиковые бутылки, затем поднимает взгляд на уходящего Азиза.",
+        "action": "Малика указывает пальцем на две пустые бутылки на асфальте.",
+        "emotionBefore": "удивление",
+        "emotionAfter": "ирония",
+        "soundEvent": "лёгкий ветер во дворе",
+        "ruNarration": "Эй, вратарь, ты свои ворота посреди двора забыл, забирай давай!",
+        "uzNarration": "Hoy, darvozabon, darvozang hovli o'rtasida qolib ketdi-ku, olib ket!",
+        "ruSubtitle": "Эй, вратарь, ты свои ворота посреди двора забыл!",
+        "uzSubtitle": "Darvozani kim yig‘ib oladi?",
+        "targetSeconds": 5,
+        "actualRuSeconds": 4.69,
+        "actualUzSeconds": 4.87
+      },
+      {
+        "index": 2,
+        "characterId": "P12",
+        "characterNameRu": "Азиз",
+        "characterNameUz": "Aziz",
+        "visibleIds": [
+          "P11",
+          "P12"
+        ],
+        "speakerRuId": "P12",
+        "speakerUzId": "P12",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Штанги на завтра",
+        "sceneTitleUz": "Ertangi ustunlar",
+        "visualDirection": "Азиз возвращается, быстро подхватывает обе бутылки в другую руку и улыбается Малике.",
+        "action": "Азиз сгребает обе пластиковые бутылки с асфальта и прижимает к себе.",
+        "emotionBefore": "недоумение",
+        "emotionAfter": "веселье",
+        "soundEvent": "хруст сминаемого пластика",
+        "ruNarration": "Точно, это же мои лучшие штанги на завтрашний реванш!",
+        "uzNarration": "To'g'ri, bular ertangi o'yin uchun eng zo'r ustunlarim-ku!",
+        "ruSubtitle": "Точно, это же мои лучшие штанги на завтрашний реванш!",
+        "uzSubtitle": "To'g'ri, bular ertangi o'yin uchun eng zo'r ustunlarim-ku!",
+        "targetSeconds": 5,
+        "actualRuSeconds": 4.07,
+        "actualUzSeconds": 4.15
+      }
+    ],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0,
+      "tierLabel": "Free Tier ($0.00)",
+      "inputTokens": 7882,
+      "outputTokens": 2598,
+      "ttsCharactersRu": 170,
+      "ttsCharactersUz": 181,
+      "renderSeconds": 144,
+      "modelsUsed": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash-lite-tts"
+      ],
+      "reusedAssetsCount": 10
+    },
+    "outputs": {
+      "ru": {
+        "language": "ru",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx34eq1s_e01c67/download/ru?v=1796034360142",
+        "subtitleUrl": "/api/orders/sun_mx34eq1s_e01c67/subtitles/ru?v=1796034360142",
+        "durationSec": 14,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 1622225,
+        "sha256": "b33292c1c400181a85e3e67d8eab3b8e3ef8948102794fd859a79ab9f57ab0a8"
+      },
+      "uz": {
+        "language": "uz",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx34eq1s_e01c67/download/uz?v=1796034375857",
+        "subtitleUrl": "/api/orders/sun_mx34eq1s_e01c67/subtitles/uz?v=1796034375857",
+        "durationSec": 14,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 1614416,
+        "sha256": "193de675aacb0f9b9ba735ff30a04c1703ac090888454c2b23b91bfaa9f2d8c0"
+      }
+    },
+    "editHistory": [
+      {
+        "id": "edit_mx34htpt",
+        "instruction": "В 1-й сцене измени ТОЛЬКО узбекский субтитр (uzSubtitle) на «Darvozani kim yig‘ib oladi?», не меняй русский текст, озвучку и другие поля.",
+        "appliedAt": "2026-11-30T10:26:15.857Z",
+        "summary": "Обновлен узбекский субтитр в первой сцене согласно пожеланию владельца.",
+        "changedScenes": [
+          1
+        ],
+        "preservedRuVideo": true,
+        "preservedUzAudio": true
+      }
+    ],
+    "visualTrackHash": "56a41d0fbeea8a53d415b482692810b3b29794f7496356c7606752be7e71737a",
+    "audit": {
+      "passed": true,
+      "checkedAt": "2026-11-30T10:26:15.857Z",
+      "factAlignmentNote": "Сценарий полностью соответствует житейским реалиям дворового футбола в Узбекистане. Упоминание бутылок как ворот и привычка детей забирать их для будущих матчей логично перекликается с практикой переработки вторсырья в стране.",
+      "uzbekNaturalnessNote": "Перевод выполнен естественным, разговорным узбекским языком. Фраза 'ustunlarim' для штанг ворот звучит аутентично в контексте детских игр.",
+      "technicalCheckRu": "1080×1920 MP4 · 14.0 с · 1584 КБ",
+      "technicalCheckUz": "1080×1920 MP4 · 14.0 с · 1577 КБ",
+      "warnings": []
+    }
+  }
+]

@@ -1,0 +1,531 @@
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { getCharacterImageDiskPath, getStyleSheetAsset } from "./cast.js";
+import { wrapSubtitleLines } from "./editorialRules.js";
+import type { ResolvedWanMode, SceneItem, SettingSheetId } from "./types.js";
+
+const execFileAsync = promisify(execFile);
+
+export const VIDEO_WIDTH = 1080;
+export const VIDEO_HEIGHT = 1920;
+
+export interface ProbeInfo {
+  durationSec: number;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  sha256: string;
+}
+
+export async function sha256File(filePath: string): Promise<string> {
+  const bytes = await fs.readFile(filePath);
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+export async function probeMedia(filePath: string): Promise<ProbeInfo> {
+  const [{ stdout }, stat, sha256] = await Promise.all([
+    execFileAsync("ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration:stream=width,height",
+      "-of",
+      "json",
+      filePath,
+    ]),
+    fs.stat(filePath),
+    sha256File(filePath),
+  ]);
+
+  const parsed = JSON.parse(stdout) as {
+    format?: { duration?: string };
+    streams?: Array<{ width?: number; height?: number }>;
+  };
+
+  const videoStream = parsed.streams?.find((s) => s.width && s.height);
+  return {
+    durationSec: Number.parseFloat(parsed.format?.duration ?? "0") || 0,
+    width: videoStream?.width ?? VIDEO_WIDTH,
+    height: videoStream?.height ?? VIDEO_HEIGHT,
+    sizeBytes: stat.size,
+    sha256,
+  };
+}
+
+export async function getAudioDuration(wavPath: string): Promise<number> {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "format=duration",
+    "-of",
+    "default=noprint_wrappers=1:nokey=1",
+    wavPath,
+  ]);
+  const dur = Number.parseFloat(stdout.trim());
+  return Number.isFinite(dur) && dur > 0 ? dur : 3.2;
+}
+
+function formatAssTime(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = Math.floor(safe % 60);
+  const cs = Math.floor((safe - Math.floor(safe)) * 100);
+  return `${hours}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function formatSrtTime(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = Math.floor(safe % 60);
+  const ms = Math.floor((safe - Math.floor(safe)) * 1000);
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+}
+
+function escapeAssText(text: string): string {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/\{/g, "\\{")
+    .replace(/\}/g, "\\}")
+    .replace(/\n/g, "\\N");
+}
+
+function resolveBackgroundSheetForScene(settingSheet: SettingSheetId): string {
+  if (settingSheet === "bazaar") {
+    return getStyleSheetAsset("bazaar").diskPath;
+  }
+  return getStyleSheetAsset("courtyard").diskPath;
+}
+
+async function fileExists(p?: string): Promise<boolean> {
+  if (!p) return false;
+  try {
+    const stat = await fs.stat(p);
+    return stat.size > 128;
+  } catch {
+    return false;
+  }
+}
+
+export interface SharedVisualResult {
+  visualPath: string;
+  visualHash: string;
+  sceneDurations: number[];
+  isAnimatic: boolean;
+  resolvedModes: ResolvedWanMode[];
+}
+
+export async function renderSharedVisualTrack(params: {
+  orderDir: string;
+  scenes: SceneItem[];
+  sceneDurations: number[];
+}): Promise<SharedVisualResult> {
+  const { orderDir, scenes, sceneDurations } = params;
+  await fs.mkdir(orderDir, { recursive: true });
+
+  const clipPaths: string[] = [];
+  const resolvedModes: ResolvedWanMode[] = [];
+  let anyAnimatic = false;
+
+  for (let i = 0; i < scenes.length; i++) {
+    const scene = scenes[i];
+    const clipDuration = sceneDurations[i];
+    const outClipPath = path.join(orderDir, `shared_clip_${i}.mp4`);
+
+    const generatedClipPath = scene.visualAssets?.clip?.localPath;
+    const generatedStartFramePath = scene.visualAssets?.startFrame?.localPath;
+
+    if (generatedClipPath && (await fileExists(generatedClipPath))) {
+      const clipProbe = await probeMedia(generatedClipPath);
+      const srcDur = Math.max(0.5, clipProbe.durationSec);
+      const ptsScale =
+        clipDuration / srcDur <= 1.75 && clipDuration / srcDur >= 0.75
+          ? clipDuration / srcDur
+          : 1.0;
+      const scaledDur = srcDur * ptsScale;
+      const extraPad = Math.max(0, clipDuration - scaledDur + 0.15);
+
+      const filterComplex = [
+        `[0:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:force_original_aspect_ratio=increase,` +
+          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT},setsar=1,fps=30,` +
+          `setpts=${ptsScale.toFixed(4)}*PTS,` +
+          `tpad=stop_mode=clone:stop_duration=${extraPad.toFixed(3)},` +
+          `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.36:t=fill[outv]`,
+      ].join(";");
+
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-i",
+        generatedClipPath,
+        "-filter_complex",
+        filterComplex,
+        "-map",
+        "[outv]",
+        "-t",
+        clipDuration.toFixed(3),
+        "-r",
+        "30",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-pix_fmt",
+        "yuv420p",
+        outClipPath,
+      ]);
+
+      clipPaths.push(outClipPath);
+      resolvedModes.push(scene.visualAssets?.clip?.mode ?? scene.visualMode ?? "wan_fast");
+      continue;
+    }
+
+    // Animatic assembly from generated keyframe or fallback clean 2D artwork (no rectangular mat card)
+    anyAnimatic = true;
+    resolvedModes.push("animatic");
+
+    if (generatedStartFramePath && (await fileExists(generatedStartFramePath))) {
+      const filterComplex = [
+        `[0:v]scale=1134:2016:force_original_aspect_ratio=increase,crop=1134:2016,setsar=1,` +
+          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:x='(1134-${VIDEO_WIDTH})/2':y='(2016-${VIDEO_HEIGHT})*(0.35 + 0.25*(t/${clipDuration.toFixed(3)}))',` +
+          `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.38:t=fill[outv]`,
+      ].join(";");
+
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-loop",
+        "1",
+        "-t",
+        clipDuration.toFixed(3),
+        "-i",
+        generatedStartFramePath,
+        "-filter_complex",
+        filterComplex,
+        "-map",
+        "[outv]",
+        "-r",
+        "30",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        outClipPath,
+      ]);
+      clipPaths.push(outClipPath);
+      continue;
+    }
+
+    // Clean full-bleed fallback animatic without framed card mat or dark header boxes
+    const backdropPath = resolveBackgroundSheetForScene(scene.settingSheet);
+    let charPath = getCharacterImageDiskPath(scene.characterId);
+    if (!(await fileExists(charPath))) {
+      charPath = getCharacterImageDiskPath("MASHA");
+    }
+
+    const panSign = i % 2 === 0 ? "1" : "-1";
+    const filterComplex = [
+      `[0:v]scale=1160:2062:force_original_aspect_ratio=increase,crop=1160:2062,setsar=1,` +
+        `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:x='(1160-${VIDEO_WIDTH})/2 + ${panSign}*24*(t/${clipDuration.toFixed(3)})':y='(2062-${VIDEO_HEIGHT})*(0.25 + 0.35*(t/${clipDuration.toFixed(3)}))'[bg]`,
+      `[1:v]scale=-1:1140[hero]`,
+      `[bg][hero]overlay=x='(W-w)/2 + ${panSign}*12*(1 - t/${clipDuration.toFixed(3)})':y=240,` +
+        `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.42:t=fill[outv]`,
+    ].join(";");
+
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-loop",
+      "1",
+      "-t",
+      clipDuration.toFixed(3),
+      "-i",
+      backdropPath,
+      "-loop",
+      "1",
+      "-t",
+      clipDuration.toFixed(3),
+      "-i",
+      charPath,
+      "-filter_complex",
+      filterComplex,
+      "-map",
+      "[outv]",
+      "-r",
+      "30",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-pix_fmt",
+      "yuv420p",
+      outClipPath,
+    ]);
+
+    clipPaths.push(outClipPath);
+  }
+
+  const concatList = path.join(orderDir, "vconcat_shared.txt");
+  await fs.writeFile(
+    concatList,
+    clipPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"),
+    "utf8"
+  );
+
+  const visualPath = path.join(orderDir, "visual_shared.mp4");
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    concatList,
+    "-c",
+    "copy",
+    visualPath,
+  ]);
+
+  await Promise.allSettled([
+    ...clipPaths.map((f) => fs.unlink(f)),
+    fs.unlink(concatList),
+  ]);
+
+  const visualHash = await sha256File(visualPath);
+  return {
+    visualPath,
+    visualHash,
+    sceneDurations,
+    isAnimatic: anyAnimatic,
+    resolvedModes,
+  };
+}
+
+export async function extractComparisonFrames(params: {
+  mp4Path: string;
+  outDir: string;
+  prefix: string;
+}): Promise<{ firstPath: string; midPath: string; lastPath: string }> {
+  const { mp4Path, outDir, prefix } = params;
+  await fs.mkdir(outDir, { recursive: true });
+  const probe = await probeMedia(mp4Path);
+  const dur = Math.max(0.5, probe.durationSec);
+  const midTs = (dur * 0.5).toFixed(3);
+  const lastTs = Math.max(0.05, dur - 0.08).toFixed(3);
+
+  const firstPath = path.join(outDir, `${prefix}_first.png`);
+  const midPath = path.join(outDir, `${prefix}_mid.png`);
+  const lastPath = path.join(outDir, `${prefix}_last.png`);
+
+  await execFileAsync("ffmpeg", ["-y", "-ss", "0.00", "-i", mp4Path, "-frames:v", "1", firstPath]);
+  await execFileAsync("ffmpeg", ["-y", "-ss", midTs, "-i", mp4Path, "-frames:v", "1", midPath]);
+  await execFileAsync("ffmpeg", ["-y", "-ss", lastTs, "-i", mp4Path, "-frames:v", "1", lastPath]);
+
+  return { firstPath, midPath, lastPath };
+}
+
+export async function renderMergedLanguageAudio(params: {
+  orderDir: string;
+  language: "ru" | "uz";
+  wavPaths: string[];
+  sceneDurations: number[];
+}): Promise<string> {
+  const { orderDir, language, wavPaths, sceneDurations } = params;
+  const paddedWavPaths: string[] = [];
+
+  for (let i = 0; i < wavPaths.length; i++) {
+    const dur = sceneDurations[i];
+    const paddedWav = path.join(orderDir, `scene_${language}_${i}_padded.wav`);
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-i",
+      wavPaths[i],
+      "-af",
+      `apad=whole_dur=${dur.toFixed(3)}`,
+      "-ar",
+      "24000",
+      "-ac",
+      "1",
+      paddedWav,
+    ]);
+    paddedWavPaths.push(paddedWav);
+  }
+
+  const audioConcatList = path.join(orderDir, `aconcat_${language}.txt`);
+  await fs.writeFile(
+    audioConcatList,
+    paddedWavPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"),
+    "utf8"
+  );
+
+  const mergedAudioPath = path.join(orderDir, `merged_${language}.wav`);
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    audioConcatList,
+    "-c",
+    "copy",
+    mergedAudioPath,
+  ]);
+
+  await Promise.allSettled([
+    ...paddedWavPaths.map((f) => fs.unlink(f)),
+    fs.unlink(audioConcatList),
+  ]);
+
+  return mergedAudioPath;
+}
+
+export interface RenderedVideoResult {
+  mp4Path: string;
+  srtPath: string;
+  assPath: string;
+  probe: ProbeInfo;
+}
+
+export async function muxLanguageVideoWithSubtitles(params: {
+  orderDir: string;
+  language: "ru" | "uz";
+  title: string;
+  scenes: SceneItem[];
+  sceneDurations: number[];
+  visualPath: string;
+  mergedAudioPath: string;
+}): Promise<RenderedVideoResult> {
+  const {
+    orderDir,
+    language,
+    scenes,
+    sceneDurations,
+    visualPath,
+    mergedAudioPath,
+  } = params;
+
+  const assPath = path.join(orderDir, `subtitles-${language}.ass`);
+  const srtPath = path.join(orderDir, `subtitles-${language}.srt`);
+
+  // Clean speech-only subtitles in lower safe zone (145px margin from bottom).
+  // No technical role/speaker strings and no repeating top banner burned into video frames.
+  const assLines: string[] = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    `PlayResX: ${VIDEO_WIDTH}`,
+    `PlayResY: ${VIDEO_HEIGHT}`,
+    "ScaledBorderAndShadow: yes",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    "Style: Caption,Noto Sans,56,&H00FFFFFF,&H000000FF,&H00121820,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,72,72,145,1",
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  ];
+
+  const srtBlocks: string[] = [];
+  let cursor = 0;
+  let srtIndex = 1;
+
+  for (let i = 0; i < scenes.length; i++) {
+    const dur = sceneDurations[i];
+    const scene = scenes[i];
+    const start = cursor;
+    const end = cursor + dur;
+    cursor = end;
+
+    // Limit subtitle visibility to the actual speech duration within the scene window
+    const actualSpeech =
+      language === "ru"
+        ? scene.actualRuSeconds ?? dur
+        : scene.actualUzSeconds ?? dur;
+    const speechEnd = Math.min(end, Math.max(start + 0.8, start + actualSpeech + 0.15));
+
+    const rawSub =
+      language === "ru"
+        ? scene.ruSubtitle || scene.ruNarration
+        : scene.uzSubtitle || scene.uzNarration;
+
+    const words = rawSub.trim().split(/\s+/).filter(Boolean);
+    if (words.length > 9) {
+      const midWord = Math.ceil(words.length / 2);
+      const part1 = wrapSubtitleLines(words.slice(0, midWord).join(" "), 28);
+      const part2 = wrapSubtitleLines(words.slice(midWord).join(" "), 28);
+      const midTime = start + (speechEnd - start) * 0.5;
+
+      assLines.push(
+        `Dialogue: 0,${formatAssTime(start)},${formatAssTime(midTime)},Caption,,0,0,0,,${escapeAssText(part1)}`
+      );
+      assLines.push(
+        `Dialogue: 0,${formatAssTime(midTime)},${formatAssTime(speechEnd)},Caption,,0,0,0,,${escapeAssText(part2)}`
+      );
+
+      srtBlocks.push(
+        `${srtIndex++}\n${formatSrtTime(start)} --> ${formatSrtTime(midTime)}\n${part1}\n`
+      );
+      srtBlocks.push(
+        `${srtIndex++}\n${formatSrtTime(midTime)} --> ${formatSrtTime(speechEnd)}\n${part2}\n`
+      );
+    } else if (words.length > 0) {
+      const wrapped = wrapSubtitleLines(rawSub, 28);
+      assLines.push(
+        `Dialogue: 0,${formatAssTime(start)},${formatAssTime(speechEnd)},Caption,,0,0,0,,${escapeAssText(wrapped)}`
+      );
+      srtBlocks.push(
+        `${srtIndex++}\n${formatSrtTime(start)} --> ${formatSrtTime(speechEnd)}\n${wrapped}\n`
+      );
+    }
+  }
+
+  await fs.writeFile(assPath, assLines.join("\n"), "utf8");
+  await fs.writeFile(srtPath, srtBlocks.join("\n"), "utf8");
+
+  const finalMp4Path = path.join(orderDir, `video-${language}.mp4`);
+  const escapedAssPath = assPath
+    .replace(/\\/g, "/")
+    .replace(/:/g, "\\:")
+    .replace(/'/g, "\\'");
+
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-i",
+    visualPath,
+    "-i",
+    mergedAudioPath,
+    "-vf",
+    `ass='${escapedAssPath}'`,
+    "-af",
+    "loudnorm=I=-16:TP=-1.5:LRA=11",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "23",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "128k",
+    "-movflags",
+    "+faststart",
+    "-shortest",
+    finalMp4Path,
+  ]);
+
+  const probe = await probeMedia(finalMp4Path);
+
+  return {
+    mp4Path: finalMp4Path,
+    srtPath,
+    assPath,
+    probe,
+  };
+}

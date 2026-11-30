@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  diffScenesForPartialEdit,
+  inferSettingSheetForCast,
+  resolveSpeakersForScene,
+  wrapSubtitleLines,
+} from "./editorialRules";
+import type { SceneItem } from "./types";
+
+function makeScene(overrides: Partial<SceneItem> = {}): SceneItem {
+  return {
+    index: 0,
+    characterId: "P01",
+    characterNameRu: "Зилола",
+    characterNameUz: "Zilola",
+    visibleIds: ["P01"],
+    speakerRuId: "P01",
+    speakerUzId: "P01",
+    speechType: "on_screen",
+    settingSheet: "study",
+    sceneTitleRu: "Список кружка",
+    sceneTitleUz: "To'garak ro'yxati",
+    visualDirection: "Зилола держит лист у школьной доски",
+    action: "Разворачивает список к камере",
+    emotionBefore: "сомнение",
+    emotionAfter: "уверенность",
+    soundEvent: "Шелест листа",
+    ruNarration: "Тут одной фамилии нет.",
+    uzNarration: "Bu yerda bitta familiya tushib qolibdi.",
+    ruSubtitle: "Тут одной фамилии нет.",
+    uzSubtitle: "Bu yerda bitta familiya tushib qolibdi.",
+    targetSeconds: 8,
+    ...overrides,
+  };
+}
+
+test("narration scenes assign MASHA for RU and MADINA for UZ", () => {
+  const speakers = resolveSpeakersForScene({
+    characterId: "P02",
+    speechType: "narration",
+  });
+  assert.deepEqual(speakers, { speakerRuId: "MASHA", speakerUzId: "MADINA" });
+});
+
+test("on_screen scenes preserve character speaker across both languages", () => {
+  const speakers = resolveSpeakersForScene({
+    characterId: "P08",
+    speechType: "on_screen",
+  });
+  assert.deepEqual(speakers, { speakerRuId: "P08", speakerUzId: "P08" });
+});
+
+test("UZ-only subtitle edit preserves RU video and avoids TTS regeneration", () => {
+  const s1 = makeScene();
+  const s2 = makeScene({
+    uzSubtitle: "Bitta familiya qolib ketibdi.",
+  });
+
+  const diff = diffScenesForPartialEdit(
+    [s1],
+    [s2],
+    "Заголовок",
+    "Заголовок",
+    "Sarlavha",
+    "Sarlavha"
+  );
+
+  assert.equal(diff.visualChanged, false);
+  assert.deepEqual(diff.ruAudioChangedScenes, []);
+  assert.deepEqual(diff.uzAudioChangedScenes, []);
+  assert.equal(diff.ruVideoNeedsRender, false);
+  assert.equal(diff.uzVideoNeedsRender, true);
+  assert.deepEqual(diff.changedScenes, [0]);
+});
+
+test("setting sheet inference routes characters and topics accurately", () => {
+  assert.equal(inferSettingSheetForCast(["P05"], "ателье"), "work");
+  assert.equal(inferSettingSheetForCast(["MASHA"], "вечерний базар"), "bazaar");
+  assert.equal(inferSettingSheetForCast(["P11"], "двор и мяч"), "courtyard");
+  assert.equal(inferSettingSheetForCast(["P09"], "семья дома"), "family");
+});
+
+test("wrapSubtitleLines wraps neatly without splitting words", () => {
+  const wrapped = wrapSubtitleLines("Сегодня в Ташкенте открыли новый двор", 20);
+  const lines = wrapped.split("\n");
+  assert.ok(lines.every((l) => l.length <= 20));
+});

@@ -1,0 +1,2088 @@
+{
+  "schema_version": "0.1.0",
+  "research_status": "partial_not_complete",
+  "date": "2026-11-28",
+  "scope": "Neutral educational content; evidence and autonomy; no political persuasion or personal psychological profiling.",
+  "source_ids_total": 51,
+  "sources": [
+    {
+      "source_id": "S35",
+      "citation": "Lang, A. (2000). The limited capacity model of mediated message processing. Journal of Communication, 50(1), 46–70.",
+      "url": "https://doi.org/10.1111/j.1460-2466.2000.tb02833.x",
+      "access_status": "Частично",
+      "coverage": "25 с.; аннотация издателя; полный текст закрыт",
+      "locator": "Аннотация",
+      "remaining": "Недоступны определения операций, процедуры измерения, результаты отдельных экспериментов и таблицы; страницам не присвоены неподтверждённые тезисы."
+    },
+    {
+      "source_id": "S36",
+      "citation": "Teixeira, T., Wedel, M., & Pieters, R. (2012). Emotion-induced engagement in Internet video advertisements. Journal of Marketing Research, 49(2), 144–159.",
+      "url": "https://doi.org/10.1509/jmr.10.0207",
+      "access_status": "Частично",
+      "coverage": "16 с.; аннотация издателя и университетской записи; полный текст закрыт",
+      "locator": "Аннотация",
+      "remaining": "Размер выборки, спецификации моделей, коэффициенты, интервалы и стимулы не проверены."
+    },
+    {
+      "source_id": "S37",
+      "citation": "Loewenstein, G. (1994). The psychology of curiosity: A review and reinterpretation. Psychological Bulletin, 116(1), 75–98.",
+      "url": "https://doi.org/10.1037/0033-2909.116.1.75",
+      "access_status": "Частично",
+      "coverage": "24 с.; аннотация APA; авторская PDF-копия обнаружена, но не изучена постранично",
+      "locator": "Аннотация",
+      "remaining": "Исторические теории, аргументация, примеры и границы модели требуют чтения полной статьи."
+    },
+    {
+      "source_id": "S38",
+      "citation": "Berger, J., & Milkman, K. L. (2012). What makes online content viral? Journal of Marketing Research, 49(2), 192–205.",
+      "url": "https://doi.org/10.1509/jmr.10.0353",
+      "access_status": "Частично",
+      "coverage": "14 с.; аннотация и библиографическая страница; легальные копии обнаружены, таблицы не изучены",
+      "locator": "Аннотация",
+      "remaining": "Размеры отдельных выборок, экспериментальные условия, коэффициенты и интервалы не проверены."
+    },
+    {
+      "source_id": "S39",
+      "citation": "Green, M. C., & Brock, T. C. (2000). The role of transportation in the persuasiveness of public narratives. Journal of Personality and Social Psychology, 79(5), 701–721.",
+      "url": "https://doi.org/10.1037/0022-3514.79.5.701",
+      "access_status": "Частично",
+      "coverage": "21 с.; аннотация PubMed, PMID 11079236",
+      "locator": "Аннотация",
+      "remaining": "Шкала, точные стимулы, величины эффектов, статистические проверки и приложения не изучены."
+    },
+    {
+      "source_id": "S40",
+      "citation": "Lang, A., Zhou, S., Schwartz, N., Bolls, P. D., & Potter, R. F. (2000). The effects of edits on arousal, attention, and memory for television messages: When an edit is an edit can an edit be too much? Journal of Broadcasting & Electronic Media, 44(1), 94–109.",
+      "url": "https://doi.org/10.1207/s15506878jobem4401_7",
+      "access_status": "Частично",
+      "coverage": "16 с.; аннотация издателя",
+      "locator": "Аннотация",
+      "remaining": "Точные уровни частоты, выборка, задания и эффект не проверены."
+    },
+    {
+      "source_id": "S41",
+      "citation": "Zannettou, S., Nemes-Nemeth, O., Ayalon, O., Goetzen, A., Gummadi, K. P., Redmiles, E. M., & Roesner, F. (2024). Analyzing user engagement with TikTok’s short format video recommendations using data donations. Proceedings of CHI 2024, Article 731, 1–16. ACM.",
+      "url": "https://doi.org/10.1145/3613904.3642433",
+      "access_status": "Частично",
+      "coverage": "16 с.; аннотация, введение, фрагмент обсуждения; полный текст обнаружен; повторный доступ DOI 403",
+      "locator": "Abstract; §§ 1, 6.1 (фрагменты)",
+      "remaining": "Не прочитаны сплошь методы, все графики, таблицы, приложения; не проверена детализация знаменателей в каждом анализе."
+    },
+    {
+      "source_id": "S42",
+      "citation": "Cheng, Z., & Li, Y. (2024). Like, comment, and share on TikTok: Exploring the effect of sentiment and second-person view on the user engagement with TikTok news videos. Social Science Computer Review, 42(1), 201–223.",
+      "url": "https://doi.org/10.1177/08944393231178603",
+      "access_status": "Частично",
+      "coverage": "23 с.; онлайн 2023; аннотация, обзор, результаты (табл. 1–3, текст), обсуждение; методы и графики не полностью проверены",
+      "locator": "Results, Table 1; Discussion; университетская запись",
+      "remaining": "Не проверены все процедуры очистки, кодирования, качество измерения тональности и интервалы."
+    },
+    {
+      "source_id": "S43",
+      "citation": "Xiao, L., Li, X., & Mou, J. (2026). Exploring user engagement behavior with short-form video advertising on short-form video platforms: A visual-audio perspective. Internet Research, 36(1), 154–188.",
+      "url": "https://doi.org/10.1108/INTR-07-2023-0521",
+      "access_status": "Частично",
+      "coverage": "35 с.; онлайн 03.12.2024; аннотация и запись издателя",
+      "locator": "Abstract: Design/methodology/approach; Findings",
+      "remaining": "Нет проверенных точек оптимума, коэффициентов, доверительных интервалов, спецификаций моделей."
+    },
+    {
+      "source_id": "S44",
+      "citation": "Coimbra Vieira, C., Mousavi, S., Ayalon, O., Dash, A., Gummadi, K., & Zannettou, S. (2026). Exploring the limits of predicting user watching behavior with short-form videos on TikTok. WebSci Companion 2026, 142–148. ACM.",
+      "url": "https://doi.org/10.1145/3795513.3810457",
+      "access_status": "Частично",
+      "coverage": "7 с.; аннотация, §§ 1–5 (непрерывность не подтверждена), табл. 1; приложения и графики не просмотрены целиком",
+      "locator": "§§ 3.4, 4.1–4.2; Table 1; § 5 (фрагменты)",
+      "remaining": "Дополнительные материалы, рисунки и вся схема валидации не проверены; необходимо исследовать разделение данных по пользователям/видео."
+    },
+    {
+      "source_id": "S45",
+      "citation": "Chiossi, F., Haliburton, L., Ou, C., Butz, A., & Schmidt, A. (2023). Short-form videos degrade our capacity to retain intentions: Effect of context switching on prospective memory. Proceedings of CHI 2023, Article 30, 1–15. ACM.",
+      "url": "https://doi.org/10.1145/3544548.3580778",
+      "access_status": "Частично",
+      "coverage": "15 с.; аннотация, § 3 и § 3.1 (фрагменты); университетский PDF найден",
+      "locator": "Abstract; §§ 3–3.1",
+      "remaining": "Не проверены статистические тесты, величины эффектов, задания и полная процедура."
+    },
+    {
+      "source_id": "S46",
+      "citation": "Guo, P. J., Kim, J., & Rubin, R. (2014). How video production affects student engagement: An empirical study of MOOC videos. Proceedings of the First ACM Conference on Learning @ Scale, 41–50. ACM.",
+      "url": "https://doi.org/10.1145/2556325.2566239",
+      "access_status": "Частично",
+      "coverage": "10 с.; извлечённые фрагменты текста авторского PDF; попытки просмотра страниц 3–8 завершились ошибкой 404",
+      "locator": "Table 1–2; Methodology; Talking Head; Limitations; Conclusion (фрагменты)",
+      "remaining": "Не все текстовые диапазоны, иллюстрации и графики доступны; полный визуальный контроль PDF не состоялся."
+    },
+    {
+      "source_id": "S47",
+      "citation": "Nguyen, L., Walters, J., Paul, S., Monreal Ijurco, S., Rainey, G. E., Parekh, N., Blair, G., & Darrah, M. (2025). Feeds, feelings, and focus: A systematic review and meta-analysis examining the cognitive and mental health correlates of short-form video use. Psychological Bulletin, 151(9), 1125–1146.",
+      "url": "https://doi.org/10.1037/bul0000498",
+      "access_status": "Частично",
+      "coverage": "22 с.; аннотация PubMed, PMID 41231585",
+      "locator": "Abstract",
+      "remaining": "Не проверены лесные графики, интервалы, гетерогенность, кодирование шкал, качество включённых работ."
+    },
+    {
+      "source_id": "S48",
+      "citation": "TikTok for Business. (n.d.). Creative Codes: 6 principles for creating effective ads.",
+      "url": "https://ads.tiktok.com/business/en-US/creative-codes",
+      "access_status": "Частично",
+      "coverage": "Основная HTML-страница: все 6 текстовых разделов; связанные PDF, ролики и исследования не проанализированы; обращение 28.11.2026",
+      "locator": "HTML, разделы 1–6",
+      "remaining": "Не изучены исходные данные для рекламных заявлений, демонстрационные видеоролики и дополнительные руководства."
+    },
+    {
+      "source_id": "X01",
+      "citation": "Brame, C. J. (2016). Effective educational videos: Principles and guidelines for maximizing student learning from video content. CBE—Life Sciences Education, 15(4), es6.",
+      "url": "https://doi.org/10.1187/cbe.16-03-0125",
+      "access_status": "Полный HTML-текст",
+      "coverage": "6 с.; полный основной текст HTML, табл. 1, заключение и список из 46 ссылок; печатная пагинация не сопоставлена",
+      "locator": "Cognitive load; Table 1; Student engagement; Active learning; Summary",
+      "remaining": "Полный текст самой статьи изучен; отдельные цитируемые исследования не перепроверены в рамках данной главы."
+    },
+    {
+      "source_id": "X02",
+      "citation": "Fyfield, M., Henderson, M., & Phillips, M. (2022). Improving instructional video design: A systematic review. Australasian Journal of Educational Technology, 38(3), 155–183.",
+      "url": "https://doi.org/10.14742/ajet.7296",
+      "access_status": "Частично",
+      "coverage": "29 с.; аннотация и университетская запись; PDF найден, не прочитан целиком",
+      "locator": "Abstract; Implications for practice or policy",
+      "remaining": "Не изучены критерии включения, отдельные таблицы и качество исследований; количественный синтез не извлечён."
+    },
+    {
+      "source_id": "X03",
+      "citation": "Agarwal, P. K., Nunes, L. D., & Blunt, J. R. (2021). Retrieval practice consistently benefits student learning: A systematic review of applied research in schools and classrooms. Educational Psychology Review, 33(4), 1409–1453.",
+      "url": "https://doi.org/10.1007/s10648-021-09595-9",
+      "access_status": "Частично",
+      "coverage": "45 с.; аннотация, университетский/издательский фрагмент и сведения о данных; полные таблицы не проверены",
+      "locator": "Abstract; Data availability",
+      "remaining": "Нет полного повторного кодирования, проверки всех интервалов и рисков систематических ошибок."
+    },
+    {
+      "source_id": "S01",
+      "citation": "Edward L. Bernays — Propaganda (1928)",
+      "url": "https://www.gutenberg.org/files/78634/78634-h/78634-h.htm",
+      "access_status": "Найдено издание; не прочитано",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Horace Liveright, 1928; 11 глав; цифровая копия обнаружена, прямой доступ 503. Скан 158 листов, не число печатных страниц."
+    },
+    {
+      "source_id": "S02",
+      "citation": "Jacques Ellul — Propaganda: The Formation of Men’s Attitudes (1962, оригинал на французском)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется сверить год английского перевода и оригинала."
+    },
+    {
+      "source_id": "S03",
+      "citation": "Walter Lippmann — Public Opinion (1922)",
+      "url": "https://www.gutenberg.org/ebooks/6456",
+      "access_status": "Найдено издание; не прочитано",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Gutenberg № 6456; цифровая копия обнаружена, чтение полного текста не состоялось."
+    },
+    {
+      "source_id": "S04",
+      "citation": "Harold D. Lasswell — Propaganda Technique in the World War (1927)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S05",
+      "citation": "Garth S. Jowett, Victoria O’Donnell — Propaganda & Persuasion",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется выбрать и проверить издание."
+    },
+    {
+      "source_id": "S06",
+      "citation": "Anthony R. Pratkanis, Elliot Aronson — Age of Propaganda",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется выбрать и проверить издание."
+    },
+    {
+      "source_id": "S07",
+      "citation": "John R. Zaller — The Nature and Origins of Mass Opinion (1992)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S08",
+      "citation": "Maxwell McCombs — Setting the Agenda (2004)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S09",
+      "citation": "Robert M. Entman — Projections of Power (2004)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S10",
+      "citation": "Elisabeth Noelle-Neumann — The Spiral of Silence (1980, оригинальное издание)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется сверить год английского перевода и оригинала."
+    },
+    {
+      "source_id": "S11",
+      "citation": "Timur Kuran — Private Truths, Public Lies (1995)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S12",
+      "citation": "Manuel Castells — Communication Power (2009)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S13",
+      "citation": "Edward S. Herman, Noam Chomsky — Manufacturing Consent (1988)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S14",
+      "citation": "Yochai Benkler, Robert Faris, Hal Roberts — Network Propaganda: Manipulation, Disinformation, and Radicalization in American Politics (2018)",
+      "url": "https://doi.org/10.1093/oso/9780190923624.001.0001",
+      "access_status": "Найдено издание; не прочитано",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Oxford University Press; print ISBN 9780190923624; открытая копия в Library of Congress: https://www.loc.gov/item/2020719000/. Не прочитана."
+    },
+    {
+      "source_id": "S15",
+      "citation": "Everett M. Rogers — Diffusion of Innovations (1962 и последующие издания)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S16",
+      "citation": "Damon Centola — How Behavior Spreads (2018)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S17",
+      "citation": "Dan Sperber — Explaining Culture: A Naturalistic Approach (1996)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S18",
+      "citation": "Chip Heath, Dan Heath — Made to Stick (2007)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S19",
+      "citation": "Jonah Berger — Contagious: Why Things Catch On (2013)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S20",
+      "citation": "Elihu Katz, Paul F. Lazarsfeld — Personal Influence (1955)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S21",
+      "citation": "Peter L. Berger, Thomas Luckmann — The Social Construction of Reality (1966)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S22",
+      "citation": "Serge Moscovici — Social Representations: Explorations in Social Psychology",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется сверить редактора и издание."
+    },
+    {
+      "source_id": "S23",
+      "citation": "Robert B. Cialdini — Influence: The Psychology of Persuasion",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется выбрать и проверить издание."
+    },
+    {
+      "source_id": "S24",
+      "citation": "Richard E. Petty, John T. Cacioppo — Communication and Persuasion: Central and Peripheral Routes to Attitude Change (1986)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S25",
+      "citation": "Gustave Le Bon — Psychologie des foules (1895)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S26",
+      "citation": "Daniel Kahneman — Thinking, Fast and Slow (2011)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S27",
+      "citation": "Elias Canetti — Crowds and Power (1960, оригинал)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется сверить год английского перевода и оригинала."
+    },
+    {
+      "source_id": "S28",
+      "citation": "Richard E. Mayer — Multimedia Learning (3rd ed., 2020)",
+      "url": "https://www.cambridge.org/highereducation/books/multimedialearning/FB7E79A165D24D47CEACEB4D2C426ECD",
+      "access_status": "Найдено издание; не прочитано",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Cambridge University Press: третье издание, опубликовано в 2020; каталог сообщает 15 принципов, более 200 исследований. Книга не прочитана."
+    },
+    {
+      "source_id": "S29",
+      "citation": "Arthur P. Shimamura (ред.) — Psychocinematics: Exploring Cognition at the Movies (2013)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется сверить редакторскую роль и состав глав."
+    },
+    {
+      "source_id": "S30",
+      "citation": "Brendan Kane — Hook Point: How to Stand Out in a 3-Second World (2020)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S31",
+      "citation": "Brendan Kane — The Guide to Going Viral (2024)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S32",
+      "citation": "Derral Eves — The YouTube Formula (2021)",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Проверить издание и полный текст"
+    },
+    {
+      "source_id": "S33",
+      "citation": "Walter Murch — In the Blink of an Eye",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется выбрать и проверить издание."
+    },
+    {
+      "source_id": "S34",
+      "citation": "Bruce Block — The Visual Story",
+      "url": null,
+      "access_status": "Не исследовано; не проверено",
+      "coverage": "0 прочитанных страниц",
+      "remaining": "Требуется выбрать и проверить издание."
+    }
+  ],
+  "knowledge": [
+    {
+      "knowledge_id": "K35-01",
+      "source_id": "S35",
+      "claim": "Ресурсы обработки сообщения ограничены; сама экспозиция не гарантирует память.",
+      "mechanism": "Модель ограниченной переработки; проверка отдельных компонентов ещё требуется.",
+      "evidence_type": "Теоретическая модель; телевидение",
+      "conditions": "Содержательно плотный материал; эффект зависит от знакомства с темой.",
+      "limitations": "Досматривание не измеряет полноту кодирования.",
+      "non_application": "Досматривание не измеряет полноту кодирования.",
+      "application": "Разделить показатели просмотра и знания.",
+      "locator": "Аннотация",
+      "confidence": "D",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K36-01",
+      "source_id": "S36",
+      "claim": "Внимание, выражение эмоции и удержание — разные операциональные переменные.",
+      "mechanism": "В исследовании использованы разные методы измерения.",
+      "evidence_type": "Контролируемое исследование рекламы",
+      "conditions": "Реклама в экспериментальной среде; переход к образовательному видео не проверен.",
+      "limitations": "Не выводить эмоциональное состояние человека из просмотра.",
+      "non_application": "Не выводить эмоциональное состояние человека из просмотра.",
+      "application": "Раздельная оценка интереса и усвоения.",
+      "locator": "Аннотация",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K37-01",
+      "source_id": "S37",
+      "claim": "Любопытство может быть связано с замеченным пробелом в знании.",
+      "mechanism": "Теоретическая концепция информационного разрыва.",
+      "evidence_type": "Теоретический обзор",
+      "conditions": "Зритель способен распознать вопрос и обладает достаточным фоном; перенос требует проверки.",
+      "limitations": "Не установлены пороги длительности и сложности для Shorts.",
+      "non_application": "Не установлены пороги длительности и сложности для Shorts.",
+      "application": "Начинать объяснение с честного вопроса и завершать его ответом.",
+      "locator": "Аннотация",
+      "confidence": "D",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K38-01",
+      "source_id": "S38",
+      "claim": "Распространение зависит не только от положительного или отрицательного характера эмоции.",
+      "mechanism": "Авторы связывают передачу с уровнем активации и другими характеристиками материала.",
+      "evidence_type": "Наблюдательные данные и эксперименты",
+      "conditions": "Текстовые публикации и экспериментальные задачи, не Shorts.",
+      "limitations": "Не делать причинный прогноз охвата отдельного ролика.",
+      "non_application": "Не делать причинный прогноз охвата отдельного ролика.",
+      "application": "Считать распространение самостоятельной метрикой.",
+      "locator": "Аннотация",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K38-02",
+      "source_id": "S38",
+      "claim": "Практическая полезность связана с передачей контента в описанном корпусе.",
+      "mechanism": "Предполагаемая инструментальная ценность для получателя; отдельный механизм здесь не проверен.",
+      "evidence_type": "Наблюдательные данные и эксперименты",
+      "conditions": "Тематическая и культурная зависимость.",
+      "limitations": "Не доказано для данной платформы и аудитории.",
+      "non_application": "Не доказано для данной платформы и аудитории.",
+      "application": "Проверять полезность заданием, а не призывом к пересылке.",
+      "locator": "Аннотация",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K39-01",
+      "source_id": "S39",
+      "claim": "Погружение в повествование и проверка его фактической точности не тождественны.",
+      "mechanism": "В описанных экспериментах вовлечённость связана с оценками и обнаружением несоответствий.",
+      "evidence_type": "Четыре исследования повествования",
+      "conditions": "Чтение историй; не доказан эквивалентный эффект видео.",
+      "limitations": "Доказательство не заменяется сюжетом.",
+      "non_application": "Доказательство не заменяется сюжетом.",
+      "application": "Явно отделять пример от факта; тестировать распознавание.",
+      "locator": "Аннотация",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K40-01",
+      "source_id": "S40",
+      "claim": "Монтажная склейка внутри сцены может иметь иные последствия, чем переход к новой теме.",
+      "mechanism": "Ограниченная область манипуляции — камера в той же сцене.",
+      "evidence_type": "Эксперимент с телевизионным монтажом",
+      "conditions": "Телевизионные стимулы; параметры не извлечены.",
+      "limitations": "Универсальная частота склеек не установлена.",
+      "non_application": "Универсальная частота склеек не установлена.",
+      "application": "Монтаж на смысловых границах; не задавать жёсткую норму кадров.",
+      "locator": "Аннотация",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K41-01",
+      "source_id": "S41",
+      "claim": "Рост времени в ленте может сосуществовать со стабильной долей досмотров.",
+      "mechanism": "Разные агрегаты поведения отражают разные свойства сессии.",
+      "evidence_type": "Наблюдательное исследование цифровых следов",
+      "conditions": "Добровольная передача данных TikTok; анализ наблюдательный.",
+      "limitations": "Не доказывает механизм изменения времени пользования.",
+      "non_application": "Не доказывает механизм изменения времени пользования.",
+      "application": "Не оптимизировать суммарное время пользования.",
+      "locator": "Abstract; §§ 1, 6.1 (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K41-02",
+      "source_id": "S41",
+      "claim": "Досмотр в цифровом журнале является косвенным индикатором внимания.",
+      "mechanism": "Авторы операционализируют attention через окончание видео.",
+      "evidence_type": "Наблюдательное исследование цифровых следов",
+      "conditions": "При корректных событиях воспроизведения.",
+      "limitations": "Не измеряет зрительный фокус, понимание или согласие.",
+      "non_application": "Не измеряет зрительный фокус, понимание или согласие.",
+      "application": "Отдельная проверка знания.",
+      "locator": "Abstract; §§ 1, 6.1 (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K42-01",
+      "source_id": "S42",
+      "claim": "Разные публичные реакции имеют различную объяснимую дисперсию.",
+      "mechanism": "В регрессиях используются раздельные исходы.",
+      "evidence_type": "Наблюдательное исследование новостей",
+      "conditions": "Новостные видео; наблюдательный дизайн.",
+      "limitations": "Малый R² не означает отсутствия всех эффектов; нет причинного эффекта.",
+      "non_application": "Малый R² не означает отсутствия всех эффектов; нет причинного эффекта.",
+      "application": "Не объединять лайки, комментарии и пересылки без обоснования.",
+      "locator": "Results, Table 1; Discussion; университетская запись",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K43-01",
+      "source_id": "S43",
+      "claim": "Больше визуальных изменений не обязательно означает больше вовлечения.",
+      "mechanism": "Авторы сообщают нелинейные ассоциации в рекламной выборке.",
+      "evidence_type": "Наблюдательное рекламное исследование",
+      "conditions": "Товарные видео TikTok; регрессии.",
+      "limitations": "Нет проверенной универсальной оптимальной частоты.",
+      "non_application": "Нет проверенной универсальной оптимальной частоты.",
+      "application": "Проверять перегрузку и не увеличивать динамику механически.",
+      "locator": "Abstract: Design/methodology/approach; Findings",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K44-01",
+      "source_id": "S44",
+      "claim": "Досмотр зависит от наблюдаемых характеристик видео; обобщение модели между средами ограничено.",
+      "mechanism": "F1 ниже при применении к реальной выборке; это не показатель обученности.",
+      "evidence_type": "Контролируемое предъявление плейлиста и сравнение цифровых следов",
+      "conditions": "Плейлист и отфильтрованные цифровые следы.",
+      "limitations": "Состав выборки и методы валидации требуют уточнения.",
+      "non_application": "Состав выборки и методы валидации требуют уточнения.",
+      "application": "Раздельная оценка внутри эксперимента и на платформе.",
+      "locator": "§§ 3.4, 4.1–4.2; Table 1; § 5 (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K44-02",
+      "source_id": "S44",
+      "claim": "Длительность коррелирует с долей просмотренного видео.",
+      "mechanism": "В § 4.1: r = −0,41 для доли длительности и −0,50 для доли участников, завершивших видео.",
+      "evidence_type": "Контролируемое предъявление плейлиста и сравнение цифровых следов",
+      "conditions": "Наблюдаемое различие по видео; длительность не рандомизирована.",
+      "limitations": "Не доказана полезная длительность для обучения.",
+      "non_application": "Не доказана полезная длительность для обучения.",
+      "application": "Сравнивать варианты по пониманию и завершению, а не только по завершению.",
+      "locator": "§§ 3.4, 4.1–4.2; Table 1; § 5 (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K45-01",
+      "source_id": "S45",
+      "claim": "Быстро меняющиеся контексты во время перерыва могут затруднять выполнение намерения.",
+      "mechanism": "В лабораторной задаче сравнивались разные форматы перерыва.",
+      "evidence_type": "Межгрупповой лабораторный эксперимент",
+      "conditions": "Молодые взрослые; кратковременный эксперимент.",
+      "limitations": "Причина не изолирована на уровне отдельной склейки.",
+      "non_application": "Причина не изолирована на уровне отдельной склейки.",
+      "application": "Избегать непредсказуемой смены тем и подталкивания к бесконечному просмотру.",
+      "locator": "Abstract; §§ 3–3.1",
+      "confidence": "C",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K46-01",
+      "source_id": "S46",
+      "claim": "Длительность просмотра и попытка задания — прокси вовлечения, не прямые оценки результата обучения.",
+      "mechanism": "Журналы платформы не подтверждают активное внимание.",
+      "evidence_type": "Ретроспективный анализ журналов MOOCs",
+      "conditions": "Онлайн-курсы STEM; сессии повторяются у одних учащихся.",
+      "limitations": "Нет прямой проверки запоминания по этим логам.",
+      "non_application": "Нет прямой проверки запоминания по этим логам.",
+      "application": "Ввести задания с проверкой правильности.",
+      "locator": "Table 1–2; Methodology; Talking Head; Limitations; Conclusion (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K46-02",
+      "source_id": "S46",
+      "claim": "Связь производственного формата с реакцией различается между курсами.",
+      "mechanism": "Пример неодинаковых долей попытки задания для двух курсов.",
+      "evidence_type": "Ретроспективный анализ журналов MOOCs",
+      "conditions": "Не рандомизированное сравнение.",
+      "limitations": "Не выводить универсальный эффект лица диктора.",
+      "non_application": "Не выводить универсальный эффект лица диктора.",
+      "application": "Выбирать формат исходя из объясняемой операции; тестировать локально.",
+      "locator": "Table 1–2; Methodology; Talking Head; Limitations; Conclusion (фрагменты)",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K47-01",
+      "source_id": "S47",
+      "claim": "Большее использование SFV ассоциировано с худшими когнитивными показателями в агрегате.",
+      "mechanism": "Метаанализ корреляций, не интервенционный эффект.",
+      "evidence_type": "Систематический обзор и метаанализ коррелятов",
+      "conditions": "Гетерогенные популяции и определения пользования.",
+      "limitations": "Не делать индивидуальных, причинных или клинических выводов.",
+      "non_application": "Не делать индивидуальных, причинных или клинических выводов.",
+      "application": "Не оптимизировать время в ленте как цель.",
+      "locator": "Abstract",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "K48-01",
+      "source_id": "S48",
+      "claim": "Вертикальное кадрирование и безопасные зоны относятся к производственной совместимости.",
+      "mechanism": "Платформенная рекомендация, а не психологический эксперимент.",
+      "evidence_type": "Коммерческое руководство",
+      "conditions": "При вертикальном интерфейсе и после проверки актуальных требований.",
+      "limitations": "Не гарантирует охват или понимание.",
+      "non_application": "Не гарантирует охват или понимание.",
+      "application": "Проверить читаемость кадра на реальном устройстве.",
+      "locator": "HTML, разделы 1–6",
+      "confidence": "D",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "KX01-01",
+      "source_id": "X01",
+      "claim": "Смысловая структура и удаление нерелевантных деталей помогают управлять нагрузкой.",
+      "mechanism": "Предлагаемые в обзоре стратегии направляют ограниченные ресурсы на учебную цель.",
+      "evidence_type": "Нарративный обзор образовательных видео",
+      "conditions": "Особенно для нового и сложного материала; зависит от предварительного знания.",
+      "limitations": "Не удалять необходимые оговорки.",
+      "non_application": "Не удалять необходимые оговорки.",
+      "application": "У каждого визуального элемента должна быть функция.",
+      "locator": "Cognitive load; Table 1; Student engagement; Active learning; Summary",
+      "confidence": "B",
+      "access_status": "Полный HTML-текст",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "KX01-02",
+      "source_id": "X01",
+      "claim": "Задания и вопросы превращают просмотр в возможность активной обработки.",
+      "mechanism": "Обзор ссылается на исследования встроенных вопросов и активного обучения.",
+      "evidence_type": "Нарративный обзор образовательных видео",
+      "conditions": "При наличии обратной связи и содержательной связи с целью.",
+      "limitations": "Не считать любой опрос доказательством обучения.",
+      "non_application": "Не считать любой опрос доказательством обучения.",
+      "application": "Проверять пересказ и перенос.",
+      "locator": "Cognitive load; Table 1; Student engagement; Active learning; Summary",
+      "confidence": "B",
+      "access_status": "Полный HTML-текст",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "KX02-01",
+      "source_id": "X02",
+      "claim": "Не все принципы, полученные в других мультимедийных средах, подтверждены для учебного видео.",
+      "mechanism": "Обзор сравнивает принципы непосредственно в видеоисследованиях.",
+      "evidence_type": "Систематический обзор дизайна учебных видео",
+      "conditions": "Разные образовательные условия.",
+      "limitations": "Не переносить автоматически на ленту; не считать отсутствие поддержки опровержением.",
+      "non_application": "Не переносить автоматически на ленту; не считать отсутствие поддержки опровержением.",
+      "application": "Проверять локально сочетание экранного текста и речи.",
+      "locator": "Abstract; Implications for practice or policy",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "KX02-02",
+      "source_id": "X02",
+      "claim": "Связность, смысловое деление и контроль учащегося поддержаны в корпусе учебных видео.",
+      "mechanism": "Систематический обзор 113 работ.",
+      "evidence_type": "Систематический обзор дизайна учебных видео",
+      "conditions": "Обучающие материалы; границы применимости требуют полного чтения.",
+      "limitations": "Не считать каждый короткий сегмент полезным.",
+      "non_application": "Не считать каждый короткий сегмент полезным.",
+      "application": "Делить по смыслу и сохранять контроль темпа.",
+      "locator": "Abstract; Implications for practice or policy",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    },
+    {
+      "knowledge_id": "KX03-01",
+      "source_id": "X03",
+      "claim": "Практика самостоятельного извлечения связана с улучшением обучения в учебных экспериментах.",
+      "mechanism": "Систематический обзор экспериментальных работ.",
+      "evidence_type": "Систематический обзор практики извлечения",
+      "conditions": "Учебная задача, понятная обратная связь, измеряемый результат.",
+      "limitations": "Нельзя обещать ту же величину эффекта в Shorts.",
+      "non_application": "Нельзя обещать ту же величину эффекта в Shorts.",
+      "application": "Проверять свободный пересказ и перенос через 24 часа/7 дней как пилотный дизайн.",
+      "locator": "Abstract; Data availability",
+      "confidence": "B",
+      "access_status": "Частично",
+      "status": "provisional"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "R001",
+      "name": "Проверяемое утверждение",
+      "category": "Обязательный стандарт",
+      "scope": "Исследование / фактчек",
+      "goal": "Исключить ложные факты",
+      "scientific_basis": "Редакционный стандарт; K39-01, K41-02",
+      "mechanism": "Повествование и досмотр не подтверждают истинность.",
+      "conditions": "Для каждого проверяемого тезиса",
+      "instruction": "Разбить на атомарные утверждения. Привязать к первичному источнику с разделом, датой, цитируемой величиной, единицей и знаменателем. При конфликте обозначить расхождение; при отсутствии источника заблокировать выпуск.",
+      "inputs": "Исходные тезисы, источники, дата, версия",
+      "expected_output": "claim_ledger со статусом каждого тезиса",
+      "limitations": "Не считать сгенерированный пересказ источником.",
+      "negative_effects": "Ошибочная уверенность при совпадении вторичных публикаций.",
+      "typical_errors": "Ссылка на главную страницу вместо подтверждающего раздела.",
+      "exceptions": "Мнение или пример обозначить как таковые, без ложной ссылки.",
+      "verification": "Редактор независимо сверяет каждое утверждение.",
+      "metrics": "Доля подтверждённых существенных фактов; критические ошибки = 0",
+      "source_locators": "S39: Abstract; S41: § 1",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K39-01",
+        "K41-02"
+      ],
+      "source_ids": [
+        "S39",
+        "S41"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R002",
+      "name": "Один проверяемый результат обучения",
+      "category": "Научно обоснованная рекомендация",
+      "scope": "Идея / сценарий",
+      "goal": "Не распылять объяснение",
+      "scientific_basis": "KX01-01; KX02-02; K35-01",
+      "mechanism": "Ограниченная рабочая память; отбор релевантного.",
+      "conditions": "Один самостоятельный нейтральный учебный материал",
+      "instruction": "Сформулировать, что зритель сможет объяснить или сделать. Для каждого фрагмента указать связь с целью. Если требуются несовместимые предпосылки, выделить отдельный материал или увеличить длительность.",
+      "inputs": "Проверенные факты, знания-предпосылки",
+      "expected_output": "Цель и карта существенных условий",
+      "limitations": "Сложный вывод иногда требует нескольких взаимосвязанных фактов.",
+      "negative_effects": "Чрезмерное упрощение.",
+      "typical_errors": "Заменять цель лозунгом.",
+      "exceptions": "Многошаговая инструкция — один конечный навык, несколько этапов.",
+      "verification": "Независимый эксперт проверяет карту смыслов.",
+      "metrics": "Точность пересказа, перенос, сохранённые оговорки",
+      "source_locators": "X01: Cognitive load; X02: Abstract; S35: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX01-01",
+        "KX02-02",
+        "K35-01"
+      ],
+      "source_ids": [
+        "X01",
+        "X02",
+        "S35"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R003",
+      "name": "Смысловая сегментация",
+      "category": "Научно обоснованная рекомендация",
+      "scope": "Сценарий / монтаж",
+      "goal": "Понимание связей",
+      "scientific_basis": "KX01-01; KX02-02; K40-01",
+      "mechanism": "Организация взаимосвязанных элементов снижает нерелевантную нагрузку.",
+      "conditions": "Объяснение с причинной или процедурной последовательностью",
+      "instruction": "Выстроить цепь предпосылка → объяснение → пример → вывод. Переходы ставить при завершении смыслового шага; если шаг сложен, добавить паузу/статичный кадр.",
+      "inputs": "Граф понятий, сценарий",
+      "expected_output": "Список сегментов с целью и переходом",
+      "limitations": "Не навязывать фиксированный тайминг.",
+      "negative_effects": "Излишняя фрагментация нарушает непрерывность.",
+      "typical_errors": "Склейка по таймеру без смысловой причины.",
+      "exceptions": "Непрерывная демонстрация движения может быть лучше без склейки.",
+      "verification": "Сравнить понимание порядка действий и причинную связь.",
+      "metrics": "Тест порядка, перенос",
+      "source_locators": "X01: Cognitive load; X02: Abstract; S40: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX01-01",
+        "KX02-02",
+        "K40-01"
+      ],
+      "source_ids": [
+        "X01",
+        "X02",
+        "S40"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R004",
+      "name": "Сигналы смысловой структуры",
+      "category": "Научно обоснованная рекомендация",
+      "scope": "Визуал / субтитры",
+      "goal": "Направить внимание к релевантному объекту",
+      "scientific_basis": "KX01-01; KX02-02",
+      "mechanism": "Сигнал помогает выделить объект из визуального поля.",
+      "conditions": "Схема, график, процедура",
+      "instruction": "Подсветить только объясняемый элемент в момент упоминания. Проверить, что цвет не единственный носитель различия: использовать подпись/форму.",
+      "inputs": "Сценарий, макет, понятия",
+      "expected_output": "Кадр с понятной связью сигнала и смысла",
+      "limitations": "Нет универсального цвета/числа сигналов.",
+      "negative_effects": "Конкурирующие стрелки и мерцание.",
+      "typical_errors": "Декоративные акценты на несущественном.",
+      "exceptions": "При простом объекте выделение может быть лишним.",
+      "verification": "Зритель указывает нужный объект и объясняет его роль.",
+      "metrics": "Правильность выбора, перенос",
+      "source_locators": "X01: Cognitive load; Table 1; X02: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX01-01",
+        "KX02-02"
+      ],
+      "source_ids": [
+        "X01",
+        "X02"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R005",
+      "name": "Удаление нерелевантных деталей",
+      "category": "Научно обоснованная рекомендация",
+      "scope": "Визуал / звук / текст",
+      "goal": "Сохранить ресурсы для понимания",
+      "scientific_basis": "KX01-01; KX02-02",
+      "mechanism": "Конкурирующие нерелевантные стимулы требуют дополнительной обработки.",
+      "conditions": "Если смысл насыщен или зрителю тема незнакома",
+      "instruction": "Каждому активу назначить функцию: объяснение, идентификация, доступность или контекст. Удалить детали без функции; оговорки и субтитры сохранить.",
+      "inputs": "Storyboard, реестр активов",
+      "expected_output": "Версия без лишних элементов",
+      "limitations": "Не удалять нужные для контекста сведения.",
+      "negative_effects": "Слишком абстрактная схема без реального примера.",
+      "typical_errors": "Удалять источник, исключение или текст для слабослышащих.",
+      "exceptions": "Атмосферный элемент может служить содержательному контексту.",
+      "verification": "Сравнить тест понимания версии с/без нерелевантной детали.",
+      "metrics": "Ошибки в объяснении, субъективная нагрузка",
+      "source_locators": "X01: Cognitive load; X02: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX01-01",
+        "KX02-02"
+      ],
+      "source_ids": [
+        "X01",
+        "X02"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R006",
+      "name": "Дополняющие каналы и доступность",
+      "category": "Контекстно зависимая рекомендация",
+      "scope": "Изображение / голос",
+      "goal": "Обеспечить доступное объяснение",
+      "scientific_basis": "KX02-01; KX01-01",
+      "mechanism": "Изображение и речь могут выполнять разные функции; их конкуренция зависит от задачи.",
+      "conditions": "Нужен визуальный объект или схема",
+      "instruction": "Речь объясняет отношение; изображение показывает объект или действие. Добавить точные синхронные субтитры. Отдельно проверить вариант без звука.",
+      "inputs": "Сценарий, аудио, субтитры",
+      "expected_output": "Версия со звуком и без него остаётся понятной",
+      "limitations": "Не универсальное правило о преимуществах модальности.",
+      "negative_effects": "Перегрузка мелкими надписями; потеря смысла без звука.",
+      "typical_errors": "Запрещать субтитры из-за теории избыточности.",
+      "exceptions": "Для произношения, звуковых явлений и музыки описать ограничения.",
+      "verification": "Тест понимания с/без звука и проверка субтитров.",
+      "metrics": "Доля точных субтитров; тест доступа",
+      "source_locators": "X01: Cognitive load; X02: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX02-01",
+        "KX01-01"
+      ],
+      "source_ids": [
+        "X01",
+        "X02"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R007",
+      "name": "Честное начало и завершение",
+      "category": "Контекстно зависимая рекомендация",
+      "scope": "Сценарий",
+      "goal": "Обозначить реальный вопрос",
+      "scientific_basis": "K37-01; K48-01",
+      "mechanism": "Осознание вопроса может вызвать познавательный интерес.",
+      "conditions": "Для нейтрального познавательного ролика",
+      "instruction": "Начать с ясно сформулированного явления или вопроса, которому соответствует содержание. Выдать объяснение в этом ролике; проверить соответствие заголовка, первого кадра и вывода.",
+      "inputs": "Цель, источники, текст",
+      "expected_output": "Обещание соответствует содержанию",
+      "limitations": "Время первого кадра не является универсальным.",
+      "negative_effects": "Разочарование, ложные ожидания.",
+      "typical_errors": "Обещать сенсацию или скрывать существенный ответ.",
+      "exceptions": "При инструкции можно сразу показать действие.",
+      "verification": "Редактор проверяет соответствие вопроса ответу.",
+      "metrics": "Ошибочные интерпретации и доля выполненных обещаний",
+      "source_locators": "S37: Abstract; S48: HTML §4 (коммерческая эвристика)",
+      "evidence_level": "D",
+      "knowledge_ids": [
+        "K37-01",
+        "K48-01"
+      ],
+      "source_ids": [
+        "S37",
+        "S48"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R008",
+      "name": "Длительность по смыслу",
+      "category": "Контекстно зависимая рекомендация",
+      "scope": "Сценарий / эксперименты",
+      "goal": "Сохранить полноту мысли",
+      "scientific_basis": "K44-02; K46-01; KX02-02",
+      "mechanism": "Время просмотра и нормированная доля зависят от длительности, а сложность идеи ограничивает сокращение.",
+      "conditions": "Есть версии разной длительности",
+      "instruction": "Составить минимально достаточный текст с оговорками. Изготовить варианты с тем же тезисом, меняя только дополнительный контекст. Сравнить понимание, перенос, завершение по каждой длине.",
+      "inputs": "Граф смысла, ограничения платформы",
+      "expected_output": "Варианты, эквивалентные по ключевой мысли",
+      "limitations": "Нельзя сокращать ради процента досмотров.",
+      "negative_effects": "Короткая версия утрачивает важные условия.",
+      "typical_errors": "Объявлять 15, 30 или 60 секунд универсальным оптимумом.",
+      "exceptions": "Если факт требует больше времени, выбирать длинную версию.",
+      "verification": "Слепая проверка сохранности утверждений; рандомизированный тест.",
+      "metrics": "Перенос, время, досмотр",
+      "source_locators": "S44: §4.1; S46: Table 1, Methodology; X02: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "K44-02",
+        "K46-01",
+        "KX02-02"
+      ],
+      "source_ids": [
+        "S44",
+        "S46",
+        "X02"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R009",
+      "name": "Монтаж без произвольной нормы",
+      "category": "Контекстно зависимая рекомендация",
+      "scope": "Монтаж",
+      "goal": "Сохранить визуальную и логическую непрерывность",
+      "scientific_basis": "K40-01; K43-01; K45-01",
+      "mechanism": "Смена ракурса и смена контекста требуют разных операций.",
+      "conditions": "Ролик с несколькими кадрами",
+      "instruction": "Ставить склейку по смене объекта, масштаба или смыслового шага. Для каждой склейки записать мотив. Сохранить ориентиры при смене ракурса; убрать чрезмерное мелькание.",
+      "inputs": "Storyboard, склейки, контрольная версия",
+      "expected_output": "Последовательность с мотивированными переходами",
+      "limitations": "Точные частоты не подтверждены.",
+      "negative_effects": "Перегрузка и потеря ориентации.",
+      "typical_errors": "Механически нарезать каждую секунду.",
+      "exceptions": "Непрерывный процесс показывать без лишних склеек.",
+      "verification": "Тест идентификации объекта до и после перехода.",
+      "metrics": "Ошибки порядка и субъективная нагрузка",
+      "source_locators": "S40: Abstract; S43: Abstract; S45: Abstract",
+      "evidence_level": "C",
+      "knowledge_ids": [
+        "K40-01",
+        "K43-01",
+        "K45-01"
+      ],
+      "source_ids": [
+        "S40",
+        "S43",
+        "S45"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R010",
+      "name": "Разборчивость речи",
+      "category": "Экспериментальная гипотеза",
+      "scope": "Озвучивание",
+      "goal": "Обеспечить понятность терминов и чисел",
+      "scientific_basis": "K46-02; KX01-01; K43-01",
+      "mechanism": "Темп и акустическая конкуренция потенциально меняют доступность смысла.",
+      "conditions": "Есть озвучивание",
+      "instruction": "Сгенерировать пробную дорожку, проверить произношение, названия и числа. Ввести смысловые паузы. Уменьшить уровень фонового звука при речи. Не назначать универсальную скорость.",
+      "inputs": "Текст, язык, аудиофайл",
+      "expected_output": "Утверждённая разборчивая дорожка",
+      "limitations": "Скорость речи зависит от языка и сложности.",
+      "negative_effects": "Чрезмерная замедленность или потеря окончаний.",
+      "typical_errors": "Переносить англоязычные темпы на узбекский или русский.",
+      "exceptions": "Короткие термины произносить с пояснением, если необходимы.",
+      "verification": "Независимый носитель языка расшифровывает ключевые фразы.",
+      "metrics": "Точность транскрипции; понимание",
+      "source_locators": "S46: Speaking rate (фрагмент); X01: Student engagement; S43: Abstract",
+      "evidence_level": "C",
+      "knowledge_ids": [
+        "K46-02",
+        "KX01-01",
+        "K43-01"
+      ],
+      "source_ids": [
+        "S46",
+        "X01",
+        "S43"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R011",
+      "name": "История не является доказательством",
+      "category": "Обязательный стандарт",
+      "scope": "Сценарий / фактчек",
+      "goal": "Различать факт и иллюстрацию",
+      "scientific_basis": "K39-01",
+      "mechanism": "Погружение в историю не гарантирует проверки её истинности.",
+      "conditions": "Реконструкция, аналогия, гипотетический пример",
+      "instruction": "Маркировать реконструкцию и вымышленные числа; вынести проверяемый вывод и ссылку вне истории. Не приписывать реальным людям неподтверждённые действия.",
+      "inputs": "История, факты, источники",
+      "expected_output": "Разделённые факты и иллюстрации",
+      "limitations": "Некоторые факты можно демонстрировать, но доказательство остаётся проверяемым.",
+      "negative_effects": "Ложные обобщения по частному примеру.",
+      "typical_errors": "Синтетический кадр выдаётся за документальный.",
+      "exceptions": "Подлинные материалы требуют проверки происхождения.",
+      "verification": "Редактор и зритель различают пример, факт и вывод.",
+      "metrics": "Доля правильного различения",
+      "source_locators": "S39: Abstract",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K39-01"
+      ],
+      "source_ids": [
+        "S39"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R012",
+      "name": "Практика извлечения",
+      "category": "Научно обоснованная рекомендация",
+      "scope": "Обучение / оценка",
+      "goal": "Поддержать самостоятельное воспроизведение",
+      "scientific_basis": "KX01-02; KX03-01",
+      "mechanism": "Самостоятельное извлечение и обратная связь могут поддерживать запоминание.",
+      "conditions": "Имеется конкретное знание или навык",
+      "instruction": "После объяснения предложить один добровольный вопрос без принуждения; дать корректный ответ или отдельный ключ. Для пилота провести независимый отсроченный тест.",
+      "inputs": "Учебная цель, ответ, критерии",
+      "expected_output": "Вопрос, эталон, тест переноса",
+      "limitations": "Не путать опрос мнения и проверку знания.",
+      "negative_effects": "Неверный ответ без обратной связи закрепляет ошибку.",
+      "typical_errors": "Просить повторить лозунг вместо решения задачи.",
+      "exceptions": "Если проверка нарушает краткость, вынести вопрос в описание.",
+      "verification": "Свободный пересказ и задача на новый пример через 24 часа / 7 дней.",
+      "metrics": "Recall, transfer, attrition",
+      "source_locators": "X01: Active learning; X03: Abstract",
+      "evidence_level": "B",
+      "knowledge_ids": [
+        "KX01-02",
+        "KX03-01"
+      ],
+      "source_ids": [
+        "X01",
+        "X03"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R013",
+      "name": "Раздельные показатели эффективности",
+      "category": "Обязательный стандарт",
+      "scope": "Аналитика",
+      "goal": "Исключить подмену результата",
+      "scientific_basis": "K41-02; K42-01; K46-01",
+      "mechanism": "Поведение, знание и доверие являются различными конструктами.",
+      "conditions": "Любой отчёт",
+      "instruction": "Записывать определения метрик, знаменатели и период. Не сводить их к одному баллу без независимых ограничений. Показать неизвестные показатели как NA.",
+      "inputs": "Журналы, анкеты, результаты тестов",
+      "expected_output": "Раздельная панель метрик",
+      "limitations": "Платформы по-разному считают просмотры.",
+      "negative_effects": "Высокие просмотры при низкой точности.",
+      "typical_errors": "Приравнивать лайк к убеждению или досмотр к пониманию.",
+      "exceptions": "Техническая метрика может быть основной лишь для технической диагностики.",
+      "verification": "Аудит расчётов и проверка знаменателей.",
+      "metrics": "Полнота полей; доля ошибок определения",
+      "source_locators": "S41: §1; S42: Table 1; S46: Methodology",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K41-02",
+        "K42-01",
+        "K46-01"
+      ],
+      "source_ids": [
+        "S41",
+        "S42",
+        "S46"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R014",
+      "name": "Не оптимизировать навязчивое потребление",
+      "category": "Недопустимая практика",
+      "scope": "Этика / аналитика",
+      "goal": "Сохранить самостоятельность и благополучие",
+      "scientific_basis": "K45-01; K47-01; K41-01",
+      "mechanism": "Риски связаны с контекстным переключением и агрегированным использованием; причинность хронических исходов не установлена.",
+      "conditions": "Все ролики и обратная связь",
+      "instruction": "Запретить искусственные петли, скрытые ответы, давление, эксплуатацию тревоги и уязвимостей. Не использовать длительность ленты как цель. Ролик должен иметь самостоятельный конец.",
+      "inputs": "Сценарий, монтаж, KPI",
+      "expected_output": "Отсутствие принудительных паттернов",
+      "limitations": "Не считать все короткие видео вредными.",
+      "negative_effects": "Даже нейтральный ролик может быть потреблён в навязчивом режиме.",
+      "typical_errors": "Считать успешным рост времени просмотра всей ленты.",
+      "exceptions": "Повтор учебного действия допускается по выбору зрителя.",
+      "verification": "Этическая проверка и добровольная обратная связь.",
+      "metrics": "Нарушения = 0; жалобы и самочувствие",
+      "source_locators": "S45: Abstract; S47: Abstract; S41: §6.1",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K45-01",
+        "K47-01",
+        "K41-01"
+      ],
+      "source_ids": [
+        "S45",
+        "S47",
+        "S41"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R015",
+      "name": "Совместимость с вертикальным интерфейсом",
+      "category": "Обязательный технический стандарт",
+      "scope": "Режиссура / монтаж",
+      "goal": "Не обрезать информацию",
+      "scientific_basis": "K48-01",
+      "mechanism": "Физическая читаемость и доступность.",
+      "conditions": "Вертикальный мобильный ролик",
+      "instruction": "Создать 9:16; целевой профиль проекта 1080×1920 (инженерное решение). Проверить UI-накладки, контраст, шрифт, безопасные поля, наличие субтитров.",
+      "inputs": "Макет интерфейса, видео",
+      "expected_output": "Проверенный файл и скриншот проверки",
+      "limitations": "Параметры площадки актуализировать перед публикацией.",
+      "negative_effects": "Неверный шаблон перекрывает текст.",
+      "typical_errors": "Путать формат с гарантией охвата.",
+      "exceptions": "Существующий горизонтальный документальный кадр можно вписать без искажений.",
+      "verification": "Воспроизведение на телефоне и проверка всех кадров с текстом.",
+      "metrics": "Технические дефекты = 0",
+      "source_locators": "S48: HTML §3; проектный профиль",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K48-01"
+      ],
+      "source_ids": [
+        "S48"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R016",
+      "name": "Равенство смысла языковых версий",
+      "category": "Обязательный стандарт",
+      "scope": "Редактура / перевод",
+      "goal": "Сохранить факты и оговорки",
+      "scientific_basis": "KX01-01; KX02-01; редакционный стандарт",
+      "mechanism": "Смысловая нагрузка и языковая доступность.",
+      "conditions": "При выпуске нескольких языковых версий",
+      "instruction": "Связать предложения с claim_id. Перевести термины и единицы; провести обратное смысловое сравнение и независимую проверку носителем. Ритм адаптировать без изменения фактов.",
+      "inputs": "Исходный текст, словарь, claim_ledger",
+      "expected_output": "Согласованные сценарии и субтитры",
+      "limitations": "Дословность не всегда равна точности.",
+      "negative_effects": "Потеря отрицания, числа или исключения.",
+      "typical_errors": "Менять фактическую силу утверждения.",
+      "exceptions": "Идиомы адаптировать с сохранением значения.",
+      "verification": "Сверка таблицы claim_id по версиям.",
+      "metrics": "100% ключевых тезисов эквивалентны",
+      "source_locators": "X01: Cognitive load; X02: Abstract; редакционный стандарт",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "KX01-01",
+        "KX02-01"
+      ],
+      "source_ids": [
+        "X01",
+        "X02"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R017",
+      "name": "Добровольность распространения",
+      "category": "Обязательный стандарт",
+      "scope": "Редактура / аналитика",
+      "goal": "Уважать выбор зрителя",
+      "scientific_basis": "K38-02; K42-01",
+      "mechanism": "Полезность и пересылки — не тождественные признаки.",
+      "conditions": "Для любых призывов к действию",
+      "instruction": "Если уместно, нейтрально предоставить ссылку и практический материал. Не обещать награду за пересылку, не использовать фиктивные реакции и не заставлять делиться.",
+      "inputs": "Контент и описание",
+      "expected_output": "Самодостаточный материал с возможностью проверить",
+      "limitations": "Рост пересылок не гарантирует пользу.",
+      "negative_effects": "Спам и ложное ощущение консенсуса.",
+      "typical_errors": "Фиктивные комментарии или социальное давление.",
+      "exceptions": "Без призыва к пересылке тоже допустимо.",
+      "verification": "Аудит текста, анализ добровольной полезности.",
+      "metrics": "Жалобы; проверенная полезность; пересылки отдельно",
+      "source_locators": "S38: Abstract; S42: Results",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K38-02",
+        "K42-01"
+      ],
+      "source_ids": [
+        "S38",
+        "S42"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R018",
+      "name": "Проверка гипотезы без смешения факторов",
+      "category": "Обязательный стандарт",
+      "scope": "Эксперименты",
+      "goal": "Различать причинность и корреляцию",
+      "scientific_basis": "K44-01; K46-02; K42-01",
+      "mechanism": "Наблюдательные ассоциации не идентифицируют вмешательство.",
+      "conditions": "При сравнении версий",
+      "instruction": "Заранее определить первичный исход, рандомизировать добровольных участников, менять один фактор, хранить версию стимула, фиксировать исключения и отсев.",
+      "inputs": "Гипотеза, варианты, план",
+      "expected_output": "Протокол и результат с интервалом",
+      "limitations": "Органическая публикация не гарантирует случайное распределение.",
+      "negative_effects": "Ложные выводы при множественных сравнениях.",
+      "typical_errors": "Остановить эксперимент после первого положительного результата.",
+      "exceptions": "Пилот на малой выборке обозначить разведочным.",
+      "verification": "Независимый аудит протокола.",
+      "metrics": "Разница с CI; N; пропуски",
+      "source_locators": "S44: §4.2; S46: Limitations; S42: Results",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K44-01",
+        "K46-02",
+        "K42-01"
+      ],
+      "source_ids": [
+        "S44",
+        "S46",
+        "S42"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R019",
+      "name": "Запрет на универсальные «рецепты»",
+      "category": "Неподтверждённый приём",
+      "scope": "Редактура / RAG",
+      "goal": "Не выдавать эвристику за закон",
+      "scientific_basis": "K43-01; K44-02; KX02-01",
+      "mechanism": "Эффекты зависят от контекста и исхода.",
+      "conditions": "Если предлагается фиксированная частота, длительность, темп или цвет",
+      "instruction": "Отметить как непроверенную гипотезу; указать операциональное определение, контроль и исход. Не переносить в обязательные правила.",
+      "inputs": "Предлагаемый параметр, источники",
+      "expected_output": "Гипотеза или отказ от утверждения",
+      "limitations": "Некоторые ограничения технические, не психологические.",
+      "negative_effects": "Псевдоточность.",
+      "typical_errors": "Универсальные 3 секунды, 1 склейка/с или «идеальные» WPM без доказательств.",
+      "exceptions": "Технический лимит формата допускается при подтверждении.",
+      "verification": "Проверка ссылки, контекста и исхода.",
+      "metrics": "Неподтверждённые правила, ошибочно маркированные как доказанные = 0",
+      "source_locators": "S43: Abstract; S44: §4.1; X02: Abstract",
+      "evidence_level": "E",
+      "knowledge_ids": [
+        "K43-01",
+        "K44-02",
+        "KX02-01"
+      ],
+      "source_ids": [
+        "S43",
+        "S44",
+        "X02"
+      ],
+      "status": "provisional",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R020",
+      "name": "Публичное исправление и контроль версии",
+      "category": "Обязательный стандарт",
+      "scope": "Публикация / контроль",
+      "goal": "Восстановить точность после ошибки",
+      "scientific_basis": "K39-01; K46-01; редакционный стандарт",
+      "mechanism": "Прозрачность источника и возможность независимой проверки.",
+      "conditions": "Обнаружено существенное расхождение после выпуска",
+      "instruction": "Приостановить дальнейшее распространение ошибочной версии, проверить факт, опубликовать понятное исправление или заменить ролик по решению редактора. Сохранить историю изменений без приватных данных.",
+      "inputs": "Версия, ошибка, первоисточник",
+      "expected_output": "Исправление, журнал, решение редактора",
+      "limitations": "Автоматический флаг не означает доказанную ошибку.",
+      "negative_effects": "Тихое редактирование скрывает первоначальную неточность.",
+      "typical_errors": "Удалять критическое замечание только потому, что оно неудобно.",
+      "exceptions": "Незначительная опечатка исправляется по обычному процессу.",
+      "verification": "Сверка исправленного утверждения с доказательством.",
+      "metrics": "Время реакции; доля устранённых подтверждённых ошибок",
+      "source_locators": "Редакционный стандарт; S39: Abstract; S46: Methodology",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K39-01",
+        "K46-01"
+      ],
+      "source_ids": [
+        "S39",
+        "S46"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    },
+    {
+      "rule_id": "R021",
+      "name": "Остановка при сомнении или высоком риске",
+      "category": "Обязательный стандарт",
+      "scope": "Этика / утверждение",
+      "goal": "Не публиковать непроверенные или потенциально вредные сообщения",
+      "scientific_basis": "K47-01; K39-01; редакционный стандарт",
+      "mechanism": "Ограниченность доказательств и уважение автономии.",
+      "conditions": "Существенный факт спорен, тема высокорисковая либо присутствует политическое влияние",
+      "instruction": "Прекратить автономное производство; передать человеку вопрос, доказательства, альтернативные формулировки. Для общественно-политических тем использовать нейтральное информирование, не персонализировать убеждение.",
+      "inputs": "Материал, флаги, источники",
+      "expected_output": "Решение approve/revise/reject с обоснованием",
+      "limitations": "Человек тоже может ошибаться; нужен независимый контроль.",
+      "negative_effects": "Давление на редактора ради срока.",
+      "typical_errors": "Выпускать материал с неподтверждённым фактом.",
+      "exceptions": "Нейтральная иллюстрация без спорных утверждений может пройти стандартный контроль.",
+      "verification": "Два независимых редакционных решения по спорным фактам.",
+      "metrics": "Критические нарушения = 0",
+      "source_locators": "S47: Abstract; S39: Abstract; редакционный стандарт",
+      "evidence_level": "Нормативный",
+      "knowledge_ids": [
+        "K47-01",
+        "K39-01"
+      ],
+      "source_ids": [
+        "S47",
+        "S39"
+      ],
+      "status": "normative",
+      "political_persuasion_allowed": false
+    }
+  ],
+  "agents": [
+    {
+      "agent_id": "A01",
+      "name": "Исследователь темы",
+      "inputs": "brief; область; дата",
+      "outputs": "source_packet; claim_candidates",
+      "rule_ids": [
+        "R001",
+        "R021"
+      ],
+      "instruction": "Ищи первичные документы и исследования, фиксируй версии и доступные разделы; для каждого тезиса представь источник, границы применимости и альтернативное объяснение. Не достраивай отсутствующие данные.",
+      "return_conditions": "Передать A02; при отсутствии первичных материалов вернуть NEED_SOURCE."
+    },
+    {
+      "agent_id": "A02",
+      "name": "Фактчекер",
+      "inputs": "source_packet; claim_candidates",
+      "outputs": "claim_ledger; conflict_log",
+      "rule_ids": [
+        "R001",
+        "R011",
+        "R020",
+        "R021"
+      ],
+      "instruction": "Сверь каждое число, единицу, дату, цитату и оговорку. Сопоставь первоисточники, отдели факт, гипотезу и мнение. Присвой каждому claim_id verdict: verified, disputed, unverified.",
+      "return_conditions": "Неподтверждённый существенный факт блокирует A03; передать редактору."
+    },
+    {
+      "agent_id": "A03",
+      "name": "Смысловой аналитик",
+      "inputs": "verified claims; brief",
+      "outputs": "learning_objective; concept_graph; mandatory_caveats",
+      "rule_ids": [
+        "R002",
+        "R008"
+      ],
+      "instruction": "Определи один наблюдаемый результат знания. Представь граф предпосылок и вывода, выдели обязательные оговорки и то, что допускается опустить без искажения.",
+      "return_conditions": "Если граф не помещается в длительность, предложить более длинную версию или разделение; A04."
+    },
+    {
+      "agent_id": "A04",
+      "name": "Сценарист",
+      "inputs": "concept_graph; claims; duration",
+      "outputs": "script; beat_list; claim_map",
+      "rule_ids": [
+        "R002",
+        "R003",
+        "R007",
+        "R008",
+        "R011",
+        "R012"
+      ],
+      "instruction": "Напиши связное объяснение с реальным вопросом, доказательством, примером и завершением. Разметь время и claim_id; предоставь эталонный ответ на проверочный вопрос.",
+      "return_conditions": "Не добавлять новые факты; при новой мысли вернуть A02. Передать A05 и A07."
+    },
+    {
+      "agent_id": "A05",
+      "name": "Эксперт по когнитивной нагрузке",
+      "inputs": "script; concept_graph; storyboard",
+      "outputs": "load_review; revision_requests",
+      "rule_ids": [
+        "R003",
+        "R004",
+        "R005",
+        "R006",
+        "R009",
+        "R012",
+        "R019"
+      ],
+      "instruction": "Для каждого смыслового шага проверь предпосылки, число параллельных задач, релевантность визуала и синхронизацию. Отметь возможную перегрузку и предложи конкретную проверяемую правку.",
+      "return_conditions": "Не ставить диагноз и не обещать эффект. Возврат A04/A06 при потере смысла."
+    },
+    {
+      "agent_id": "A06",
+      "name": "Визуальный проектировщик",
+      "inputs": "script; concept_graph; style; rights",
+      "outputs": "storyboard; asset_manifest",
+      "rule_ids": [
+        "R004",
+        "R005",
+        "R006",
+        "R011",
+        "R015"
+      ],
+      "instruction": "Для каждого сегмента опиши композицию, объект, подпись, функцию визуала, права и происхождение. Различай схему, архивный материал и синтетическую иллюстрацию.",
+      "return_conditions": "Передать A08; сомнительные права или ложный документальный кадр — HOLD."
+    },
+    {
+      "agent_id": "A07",
+      "name": "Эксперт по повествованию",
+      "inputs": "script; claim_map; learning_objective",
+      "outputs": "narrative_review; story_labels",
+      "rule_ids": [
+        "R003",
+        "R007",
+        "R011",
+        "R017"
+      ],
+      "instruction": "Проверь причинную и временную последовательность. Сопоставь завязку и вывод. Отдели иллюстрацию от факта, удали вводящее в заблуждение обещание.",
+      "return_conditions": "При нарушении непрерывности вернуть A04; передать A08."
+    },
+    {
+      "agent_id": "A08",
+      "name": "Режиссёр",
+      "inputs": "approved script; storyboard; reviews",
+      "outputs": "shot_list; production_plan",
+      "rule_ids": [
+        "R004",
+        "R005",
+        "R009",
+        "R015"
+      ],
+      "instruction": "Согласуй кадры, план, ориентацию, безопасные зоны, видимые действия, длительности и мотивы склеек. Укажи допустимые способы получения активов.",
+      "return_conditions": "При несоответствии правам или смыслу вернуть A06. Передать A09/A10."
+    },
+    {
+      "agent_id": "A09",
+      "name": "Монтажёр",
+      "inputs": "shot_list; assets; voice; captions",
+      "outputs": "render_candidate; edit_log",
+      "rule_ids": [
+        "R003",
+        "R006",
+        "R009",
+        "R014",
+        "R015"
+      ],
+      "instruction": "Собери видео по тайм-кодам, сохранению ориентации и мотивированным переходам. Синхронизируй голос и субтитры; проверь разрывы, обрезку, самостоятельное завершение.",
+      "return_conditions": "При отсутствующих активах или ошибке рендера вернуть A08/A10. Передать A11."
+    },
+    {
+      "agent_id": "A10",
+      "name": "Звукорежиссёр",
+      "inputs": "script; language; timing; rights",
+      "outputs": "voice_track; sound_plan; transcript",
+      "rule_ids": [
+        "R006",
+        "R010",
+        "R016"
+      ],
+      "instruction": "Проверь произношение терминов и чисел, расставь паузы, проследи, чтобы музыка не конкурировала с речью. Сохрани точную расшифровку и права на аудио.",
+      "return_conditions": "Если речь не помещается, вернуть A04; не ускорять механически. A09."
+    },
+    {
+      "agent_id": "A11",
+      "name": "Проверка доступности",
+      "inputs": "render_candidate; captions; objective",
+      "outputs": "accessibility_report; test_questions",
+      "rule_ids": [
+        "R004",
+        "R006",
+        "R012",
+        "R015",
+        "R016"
+      ],
+      "instruction": "Проверь читаемость на телефоне, беззвучный режим, субтитры, смысловые эквиваленты языка; сформируй вопрос на свободный пересказ и задачу на перенос с ответами.",
+      "return_conditions": "При дефекте доступности вернуть A09/A10; передать A12."
+    },
+    {
+      "agent_id": "A12",
+      "name": "Научная достоверность",
+      "inputs": "claim_ledger; final transcript; render",
+      "outputs": "evidence_audit; verdict",
+      "rule_ids": [
+        "R001",
+        "R011",
+        "R019",
+        "R020"
+      ],
+      "instruction": "Проверь, что итоговый текст и визуал не вышли за пределы доказательств. Для каждого claim_id сравни финальную формулировку с источником и указателем.",
+      "return_conditions": "Любой существенный drift — HOLD и возврат A02/A04. Передать A13."
+    },
+    {
+      "agent_id": "A13",
+      "name": "Этический редактор",
+      "inputs": "final render; audits; metadata",
+      "outputs": "risk_report; approve/revise/reject",
+      "rule_ids": [
+        "R014",
+        "R017",
+        "R020",
+        "R021"
+      ],
+      "instruction": "Проверь прозрачность происхождения, автономию, отсутствие вредных и обманных приёмов, дискриминации, навязчивых паттернов и персонального психологического профилирования.",
+      "return_conditions": "Блокирующий риск не может отменить другой агент. Передать человеку на утверждение."
+    },
+    {
+      "agent_id": "A14",
+      "name": "Аналитик эффективности",
+      "inputs": "publication_id; metrics; consented test data",
+      "outputs": "metrics_report; limitations",
+      "rule_ids": [
+        "R013",
+        "R017",
+        "R018"
+      ],
+      "instruction": "Рассчитай раздельно просмотр, понимание, перенос, доверие и добровольные действия с явными знаменателями. Разграничь данные платформы и эксперимент, покажи пропуски и интервалы.",
+      "return_conditions": "Не создавать искусственные реакции. Ошибки определения вернуть на исправление; A15."
+    },
+    {
+      "agent_id": "A15",
+      "name": "Экспериментатор",
+      "inputs": "metrics_report; approved hypothesis; constraints",
+      "outputs": "preregistered_protocol; evidence_update_proposal",
+      "rule_ids": [
+        "R008",
+        "R012",
+        "R018",
+        "R019",
+        "R021"
+      ],
+      "instruction": "Сформулируй один проверяемый вопрос, независимую переменную, первичный исход и план анализа. Предложи этичное сравнение и критерий остановки. Повышение уровня доказательности только после проверки человеком.",
+      "return_conditions": "Не изменять production-правило автоматически. Передать редактору и владельцу базы."
+    }
+  ],
+  "examples": [
+    {
+      "example_id": "T01",
+      "theme": "Проверка даты первоисточника",
+      "learning_goal": "Отличить дату события от даты публикации и обновления.",
+      "duration_s": 15,
+      "assessment": "Сравнить две даты в новом примере; ответ: дата публикации не подтверждает дату события.",
+      "rule_ids": [
+        "R001",
+        "R002",
+        "R004",
+        "R007",
+        "R012",
+        "R015"
+      ],
+      "scenes": [
+        {
+          "time": "00–04",
+          "visual": "Две карточки: «опубликовано сегодня» и «событие год назад».",
+          "voice": "Новая публикация не всегда означает новое событие.",
+          "screen": "Дата публикации ≠ дата события",
+          "edit_audio": "Статичный старт, тихий голос."
+        },
+        {
+          "time": "04–10",
+          "visual": "Крупно выделены обе даты в условной карточке.",
+          "voice": "Сначала найдите дату самого события в первоисточнике, затем дату публикации.",
+          "screen": "Событие / публикация",
+          "edit_audio": "Подсветка по очереди."
+        },
+        {
+          "time": "10–15",
+          "visual": "Карточка проверки.",
+          "voice": "Если даты отличаются, уточните контекст.",
+          "screen": "Сверьте обе даты",
+          "edit_audio": "Завершение без петли."
+        }
+      ]
+    },
+    {
+      "example_id": "T02",
+      "theme": "Проверка даты первоисточника",
+      "learning_goal": "Отличить дату события от даты публикации и обновления.",
+      "duration_s": 30,
+      "assessment": "Участник называет 3 даты в учебной карточке и объясняет, какую из них нужно сверить для актуальности события.",
+      "rule_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R007",
+        "R011",
+        "R012"
+      ],
+      "scenes": [
+        {
+          "time": "00–05",
+          "visual": "Учебная новость: опубликовано 20 ноября; событие 10 марта.",
+          "voice": "Эта заметка появилась сегодня. Но когда произошло событие?",
+          "screen": "Учебный пример",
+          "edit_audio": "Пауза после вопроса."
+        },
+        {
+          "time": "05–13",
+          "visual": "Стрелки от карточки к датам.",
+          "voice": "Дата публикации показывает, когда вышел материал. Дата события показывает, когда случилось описанное.",
+          "screen": "Публикация / событие",
+          "edit_audio": "Последовательное выделение."
+        },
+        {
+          "time": "13–21",
+          "visual": "Появляется отметка «обновлено».",
+          "voice": "Если текст обновили, проверьте, что именно изменилось. Обновление не делает старое событие новым.",
+          "screen": "Обновление ≠ новое событие",
+          "edit_audio": "Один переход на новую деталь."
+        },
+        {
+          "time": "21–30",
+          "visual": "Три поля и ссылка на условный первоисточник.",
+          "voice": "Перед выводом сравните эти три даты с первоисточником. Какая дата отвечает на вопрос «когда произошло»? Дата события.",
+          "screen": "Событие • публикация • обновление",
+          "edit_audio": "Спокойное завершение."
+        }
+      ]
+    },
+    {
+      "example_id": "T03",
+      "theme": "Проверка даты первоисточника",
+      "learning_goal": "Отличить дату события от даты публикации и обновления.",
+      "duration_s": 60,
+      "assessment": "Дать новую карточку с датами, попросить объяснить актуальность и назвать недостающие данные.",
+      "rule_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R007",
+        "R011",
+        "R012",
+        "R015"
+      ],
+      "scenes": [
+        {
+          "time": "00–07",
+          "visual": "Условный заголовок «Открылась выставка». Под ним три даты, не читаемые сразу.",
+          "voice": "Представьте заметку с заголовком «Открылась выставка». Она опубликована сегодня. Значит ли это, что выставка открылась сегодня? Не обязательно.",
+          "screen": "Учебная ситуация",
+          "edit_audio": "Показ карточки без имитации СМИ."
+        },
+        {
+          "time": "07–18",
+          "visual": "Крупно: событие 10 марта; публикация 20 ноября.",
+          "voice": "Начните с вопроса: когда произошло событие? В условном примере выставка открылась десятого марта, а заметка появилась двадцатого ноября. Это разные факты.",
+          "screen": "Событие: 10 марта / публикация: 20 ноября",
+          "edit_audio": "Подсветка каждой даты синхронно."
+        },
+        {
+          "time": "18–30",
+          "visual": "Две версии текста рядом; новая отметка «обновлено 22 ноября».",
+          "voice": "Третья дата — обновление. Оно может означать исправление, добавление фотографии или нового сведения. Само по себе оно не доказывает, что событие повторилось.",
+          "screen": "Дата обновления: 22 ноября",
+          "edit_audio": "Простой переход к версии."
+        },
+        {
+          "time": "30–42",
+          "visual": "Схема: заметка → первоисточник → дата события.",
+          "voice": "Откройте первоисточник: например, сообщение организатора. Проверьте год, день и описание события. Если этих данных нет, честно отметьте, что актуальность не установлена.",
+          "screen": "Год • день • описание",
+          "edit_audio": "Статичная схема; фон без музыки."
+        },
+        {
+          "time": "42–54",
+          "visual": "Новый учебный пример с двумя датами.",
+          "voice": "Проверьте себя. Материал опубликован в ноябре, событие датировано мартом. Можно ли сказать, что оно произошло в ноябре? Нет, пока нет дополнительных подтверждений.",
+          "screen": "Публикация: ноябрь; событие: март",
+          "edit_audio": "Пауза перед ответом."
+        },
+        {
+          "time": "54–60",
+          "visual": "Краткая памятка.",
+          "voice": "Запомните: дата события, дата публикации, дата обновления. Сначала факты, затем вывод.",
+          "screen": "Три даты — три смысла",
+          "edit_audio": "Завершение."
+        }
+      ]
+    },
+    {
+      "example_id": "T04",
+      "theme": "Проверка даты первоисточника",
+      "learning_goal": "Отличить дату события от даты публикации и обновления.",
+      "duration_s": 90,
+      "assessment": "Слепая оценка задания с 4 полями: год, событие, публикация, обновление; перенос на старую фотографию.",
+      "rule_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R006",
+        "R007",
+        "R011",
+        "R012",
+        "R013"
+      ],
+      "scenes": [
+        {
+          "time": "00–10",
+          "visual": "Условный пост с новой датой, старая фотография, подпись «пример».",
+          "voice": "В ленте появляется публикация с новой датой. Она рассказывает об открытии выставки и показывает фотографию. Можно ли сразу заключить, что выставка открылась сегодня? Нет.",
+          "screen": "Учебный пример",
+          "edit_audio": "Нейтральное оформление."
+        },
+        {
+          "time": "10–23",
+          "visual": "Календарь, два независимых маркера.",
+          "voice": "У сообщения могут быть разные даты. Первая — дата события. Вторая — дата публикации. Например, событие произошло десятого марта, а статью опубликовали двадцатого ноября. При этом даже год нужно проверить.",
+          "screen": "10 марта / 20 ноября",
+          "edit_audio": "Одна смысловая анимация."
+        },
+        {
+          "time": "23–36",
+          "visual": "Отметка обновления и список различий версий.",
+          "voice": "Третья дата — обновление материала. Она означает, что редактор изменил страницу. Чтобы понять, появилась ли новая информация, прочитайте сам текст и, если доступно, сравните версии.",
+          "screen": "Обновление: проверьте изменения",
+          "edit_audio": "Выделить строку версии."
+        },
+        {
+          "time": "36–50",
+          "visual": "Условный первоисточник с датой, затем вопросительный знак.",
+          "voice": "Найдите источник, который действительно описывает событие: сообщение организатора или исходный документ. Дата на чужом пересказе не является достаточным доказательством. Если первоисточник не найден, так и напишите.",
+          "screen": "Источник → дата → вывод",
+          "edit_audio": "Визуальный путь без декоративных переходов."
+        },
+        {
+          "time": "50–63",
+          "visual": "Фотография с подписью «условный архив».",
+          "voice": "Фотография тоже может быть архивной. Сверьте подпись, обстоятельства съёмки и источник изображения. Даже точная дата текста не устанавливает дату фотографии. Не угадывайте недостающий год.",
+          "screen": "Дата фото проверяется отдельно",
+          "edit_audio": "Сравнение подписей."
+        },
+        {
+          "time": "63–78",
+          "visual": "Упражнение: событие 2024; публикация 2026; обновлено 2026.",
+          "voice": "Теперь пример. Событие датировано 2024 годом, публикация и обновление — 2026-м. Доказывает ли это новое событие в 2026 году? Нет. Для такого вывода нужна отдельная информация о новом событии.",
+          "screen": "2024 / 2026 / 2026",
+          "edit_audio": "Пауза 2 секунды для ответа."
+        },
+        {
+          "time": "78–90",
+          "visual": "Чек-лист из четырёх действий.",
+          "voice": "Перед распространением материала проверьте год, дату события, дату публикации и источник изображения. Если важный факт не подтверждён, не заменяйте его предположением.",
+          "screen": "Проверьте контекст",
+          "edit_audio": "Самостоятельный конец."
+        }
+      ]
+    },
+    {
+      "example_id": "T05",
+      "theme": "Среднее и распределение",
+      "learning_goal": "Объяснить, почему одинаковое среднее не означает одинаковое распределение.",
+      "duration_s": 15,
+      "assessment": "Участник объясняет, почему группы 2, 4, 6 и 0, 4, 8 не одинаковы.",
+      "rule_ids": [
+        "R002",
+        "R004",
+        "R005",
+        "R012",
+        "R015"
+      ],
+      "scenes": [
+        {
+          "time": "00–05",
+          "visual": "Два набора точек: 4,4,4 и 0,4,8.",
+          "voice": "У этих двух групп одинаковое среднее: четыре.",
+          "screen": "4,4,4 / 0,4,8",
+          "edit_audio": "Статичный сравнительный кадр."
+        },
+        {
+          "time": "05–11",
+          "visual": "Числовые оси; одна группа компактна, вторая растянута.",
+          "voice": "Но в первой значения одинаковы, а во второй сильно различаются.",
+          "screen": "Среднее одинаково; разброс различен",
+          "edit_audio": "Синхронная подсветка."
+        },
+        {
+          "time": "11–15",
+          "visual": "Вывод внизу.",
+          "voice": "Поэтому смотрите и на распределение.",
+          "screen": "Проверяйте разброс",
+          "edit_audio": "Конец."
+        }
+      ]
+    },
+    {
+      "example_id": "T06",
+      "theme": "Среднее и распределение",
+      "learning_goal": "Объяснить, почему одинаковое среднее не означает одинаковое распределение.",
+      "duration_s": 30,
+      "assessment": "Назвать среднее двух новых групп и сравнить диапазоны.",
+      "rule_ids": [
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R012"
+      ],
+      "scenes": [
+        {
+          "time": "00–06",
+          "visual": "Три точки на 4; три на 0,4,8.",
+          "voice": "Одинаковое среднее не значит одинаковые данные. Посмотрим на два набора.",
+          "screen": "Условные числа",
+          "edit_audio": "Без декоративной графики."
+        },
+        {
+          "time": "06–14",
+          "visual": "Суммы 12 и 12; деление на 3.",
+          "voice": "В первом четыре, четыре, четыре. Во втором ноль, четыре, восемь. Обе суммы — двенадцать, среднее — четыре.",
+          "screen": "12 ÷ 3 = 4",
+          "edit_audio": "Показ расчёта по шагам."
+        },
+        {
+          "time": "14–23",
+          "visual": "Две числовые оси.",
+          "voice": "Но первый набор не имеет разброса, а второй занимает диапазон от нуля до восьми.",
+          "screen": "Размах: 0 / 8",
+          "edit_audio": "Одинаковый масштаб."
+        },
+        {
+          "time": "23–30",
+          "visual": "Новый вопрос: 2,4,6.",
+          "voice": "У набора два, четыре, шесть среднее тоже четыре. Размах — четыре. Сравнивайте не только средние.",
+          "screen": "Среднее + распределение",
+          "edit_audio": "Пауза, ответ, конец."
+        }
+      ]
+    },
+    {
+      "example_id": "T07",
+      "theme": "Среднее и распределение",
+      "learning_goal": "Объяснить, почему одинаковое среднее не означает одинаковое распределение.",
+      "duration_s": 60,
+      "assessment": "Перенос на сравнение двух наборов времени ожидания; спросить, что ещё надо измерить.",
+      "rule_ids": [
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006",
+        "R012",
+        "R015"
+      ],
+      "scenes": [
+        {
+          "time": "00–07",
+          "visual": "Две учебные группы времени ожидания.",
+          "voice": "В двух воображаемых очередях среднее время ожидания одинаковое. Означает ли это, что ждать в обеих одинаково? Не совсем.",
+          "screen": "Учебные числа, минуты",
+          "edit_audio": "Одна иллюстрация."
+        },
+        {
+          "time": "07–19",
+          "visual": "Очередь A: 4,4,4; B: 0,4,8.",
+          "voice": "В первой очереди каждый из трёх человек ждёт четыре минуты. Во второй один не ждёт вовсе, второй ждёт четыре, третий восемь.",
+          "screen": "А: 4,4,4; Б: 0,4,8",
+          "edit_audio": "Последовательно выделить людей."
+        },
+        {
+          "time": "19–31",
+          "visual": "Арифметическое действие на двух карточках.",
+          "voice": "В обоих наборах сумма равна двенадцати. Делим на три и получаем среднее: четыре минуты. Среднее описывает один аспект данных.",
+          "screen": "12 ÷ 3 = 4 мин",
+          "edit_audio": "Оставить время прочитать."
+        },
+        {
+          "time": "31–42",
+          "visual": "Оси одинакового масштаба; выделен диапазон.",
+          "voice": "Но размах отличается: ноль минут в первой группе и восемь во второй. Размах — разница между наибольшим и наименьшим значением.",
+          "screen": "Размах = max − min",
+          "edit_audio": "Выделение концов осей."
+        },
+        {
+          "time": "42–54",
+          "visual": "Условный новый набор 2,4,6.",
+          "voice": "Попробуйте третий набор: две, четыре и шесть минут. Каковы среднее и размах? Среднее — четыре, размах — четыре.",
+          "screen": "2, 4, 6",
+          "edit_audio": "Пауза и вывод."
+        },
+        {
+          "time": "54–60",
+          "visual": "Тезис и условные данные.",
+          "voice": "Для реального сравнения полезно видеть не только среднее, но и распределение значений.",
+          "screen": "Среднее не описывает всё",
+          "edit_audio": "Завершение."
+        }
+      ]
+    },
+    {
+      "example_id": "T08",
+      "theme": "Среднее и распределение",
+      "learning_goal": "Объяснить, почему одинаковое среднее не означает одинаковое распределение.",
+      "duration_s": 90,
+      "assessment": "Перенос: новый набор с выбросом, определить среднее, медиану и размах и объяснить ограничения.",
+      "rule_ids": [
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006",
+        "R011",
+        "R012"
+      ],
+      "scenes": [
+        {
+          "time": "00–10",
+          "visual": "Две условные очереди, одинаковая надпись 4 минуты.",
+          "voice": "Если среднее ожидание в двух очередях — четыре минуты, можно ли считать опыт всех посетителей одинаковым? Проверим на вымышленных данных, которые легко посчитать.",
+          "screen": "Учебный пример, минуты",
+          "edit_audio": "Видимая маркировка условности."
+        },
+        {
+          "time": "10–24",
+          "visual": "Группы A и Б, числа.",
+          "voice": "В первой группе значения четыре, четыре и четыре. Во второй — ноль, четыре и восемь. Сумма в каждой группе равна двенадцати, а деление на три даёт четыре.",
+          "screen": "Обе средние: 4",
+          "edit_audio": "Одно вычисление за раз."
+        },
+        {
+          "time": "24–38",
+          "visual": "Одинаковая числовая шкала, точки.",
+          "voice": "Теперь расположим значения на одной шкале. Первая группа сосредоточена в одной точке. Вторая распределена по шкале. Размах, то есть максимум минус минимум, равен нулю и восьми соответственно.",
+          "screen": "Размах: 0 и 8",
+          "edit_audio": "Общий масштаб."
+        },
+        {
+          "time": "38–51",
+          "visual": "Новый набор 0,0,12.",
+          "voice": "Есть и третий набор: ноль, ноль, двенадцать. Среднее по-прежнему четыре. Но теперь два человека вовсе не ждали, а третий ждал двенадцать минут.",
+          "screen": "0, 0, 12; среднее 4",
+          "edit_audio": "Отдельная карточка."
+        },
+        {
+          "time": "51–64",
+          "visual": "Отсортированные числа, медиана выделена.",
+          "voice": "Медиана — середина упорядоченного набора. Здесь это ноль, а в двух предыдущих наборах — четыре. Она отвечает на иной вопрос, чем среднее. Ни одна мера не описывает всё распределение.",
+          "screen": "Медиана: 0 / 4 / 4",
+          "edit_audio": "Простая подсветка середины."
+        },
+        {
+          "time": "64–79",
+          "visual": "Задание 1,2,9; ответ появляется позже.",
+          "voice": "Проверьте себя: один, два, девять. Сумма двенадцать, среднее четыре, медиана два, размах восемь. Какие люди ждут дольше среднего? В этом наборе один человек.",
+          "screen": "1, 2, 9",
+          "edit_audio": "Пауза для вычисления."
+        },
+        {
+          "time": "79–90",
+          "visual": "Памятка: среднее, медиана, диапазон, исходные данные.",
+          "voice": "Когда сравниваете реальные группы, уточняйте размер выборки и рассматривайте распределение. Среднее полезно, но не заменяет исходные данные.",
+          "screen": "Сравнивайте несколько мер",
+          "edit_audio": "Завершение."
+        }
+      ]
+    }
+  ]
+}

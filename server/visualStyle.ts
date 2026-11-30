@@ -1,0 +1,247 @@
+import { getCharacterById } from "./cast.js";
+import type {
+  EpisodeVisualBible,
+  ResolvedWanMode,
+  SceneItem,
+  SettingSheetId,
+  ShotPlan,
+  WanMode,
+} from "./types.js";
+
+export const STYLE_PROFILE_VERSION = "sunny-2d-canon-v1";
+
+export const CANONICAL_STYLE_PROFILE =
+  "Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor.";
+
+export const NEGATIVE_KEYFRAME_PROMPT =
+  "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi";
+
+export const NEGATIVE_MOTION_PROMPT =
+  "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic";
+
+export function sanitizePublicVisualPrompt(text: string): string {
+  return text
+    .replace(/\b[\w\-/]+\.(png|jpg|jpeg|json|mp4|wav|txt|md)\b/gi, "")
+    .replace(/\b(MASHA|MADINA|P\d{2})\b/g, (m) => {
+      try {
+        return getCharacterById(m).nameRu;
+      } catch {
+        return m;
+      }
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function describeCharacterAppearanceForPrompt(characterId: string): string {
+  const id = characterId.trim().toUpperCase();
+  if (id === "MASHA") {
+    return "Masha: wheat-blonde bob haircut, subtle freckles, teal-green dress with large bold Uzbek ikat pattern, dark trousers";
+  }
+  if (id === "MADINA") {
+    return "Madina: long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress";
+  }
+  const hero = getCharacterById(id);
+  return `${hero.nameRu} (${hero.occupation}): ${sanitizePublicVisualPrompt(hero.wardrobe)}`;
+}
+
+const RESULT_ACTION_RE =
+  /мазок|крас|рису|кист|пиал|пиш|став|клад|переда|откры|закры|берет|берёт|подним|сгреб|убира|ремонт|измер|реж|налив|смеш|кле|paint|brush|stroke|piala|draw|write|hand|open|close|pick|place|pour|fix|wipe/i;
+
+export function buildDefaultShotPlan(scene: SceneItem, topic = ""): ShotPlan {
+  if (scene.shotPlan) {
+    return scene.shotPlan;
+  }
+  const combined = `${scene.action} ${scene.visualDirection} ${topic}`.toLowerCase();
+  const isWorkshopTopic =
+    combined.includes("мастерск") ||
+    combined.includes("пиал") ||
+    combined.includes("керам") ||
+    combined.includes("гончар") ||
+    combined.includes("workshop") ||
+    scene.settingSheet === "work";
+
+  const hasResultChange = RESULT_ACTION_RE.test(combined);
+
+  return {
+    participants:
+      scene.visibleIds && scene.visibleIds.length > 0
+        ? scene.visibleIds
+        : [scene.characterId],
+    locationId: isWorkshopTopic ? "workshop" : scene.settingSheet || "courtyard",
+    locationDescription: isWorkshopTopic
+      ? "Traditional Uzbek artisan craft workshop with wooden workbench, ceramic vessels on shelves, and sunlit window"
+      : scene.settingSheet === "bazaar"
+        ? "Warm evening Uzbek bazaar stall with pomegranates and hanging lamp"
+        : "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+    timeOfDay: scene.settingSheet === "bazaar" ? "warm evening dusk" : "warm golden daylight",
+    lightingDirection: "soft directional sunlight from upper-left casting two-tone shadows",
+    patternScaleNote: "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+    isNewLocation: isWorkshopTopic,
+    shotSize: hasResultChange ? "medium_closeup" : "medium",
+    observableAction: sanitizePublicVisualPrompt(scene.action || scene.visualDirection),
+    propStartState: hasResultChange
+      ? "prop cleanly held/placed before the action begins"
+      : "character in natural resting pose in environment",
+    propEndState: hasResultChange
+      ? "visible completed trace or changed prop position after the hand action"
+      : "subtle natural posture shift and expressive reaction",
+    cameraMotion: "locked calm camera, zero artificial zoom",
+    envMotion: "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+    recommendedWanMode: hasResultChange ? "wan_first_last" : "wan_fast",
+  };
+}
+
+export function chooseWanModeForScene(
+  scene: SceneItem,
+  requestedMode: WanMode = "auto"
+): ResolvedWanMode {
+  if (requestedMode === "wan_fast") return "wan_fast";
+  if (requestedMode === "wan_first_last") return "wan_first_last";
+  if (requestedMode === "animatic") return "animatic";
+  if (requestedMode === "compare") return "wan_first_last";
+
+  const plan = scene.shotPlan ?? buildDefaultShotPlan(scene);
+  if (plan.recommendedWanMode === "wan_first_last") {
+    return "wan_first_last";
+  }
+  const startNorm = plan.propStartState.trim().toLowerCase();
+  const endNorm = plan.propEndState.trim().toLowerCase();
+  if (startNorm && endNorm && startNorm !== endNorm && RESULT_ACTION_RE.test(`${plan.observableAction} ${plan.propEndState}`)) {
+    return "wan_first_last";
+  }
+  return "wan_fast";
+}
+
+export function pickStyleSheetForBackdrop(settingSheet: SettingSheetId): SettingSheetId {
+  if (settingSheet === "bazaar") return "bazaar";
+  return "courtyard";
+}
+
+export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
+  prompt: string;
+  negativePrompt: string;
+} {
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Use Image 1 ONLY for its 2D sepia-brown ink line art, light paper grain, two-tone cel shading, and warm sunlit color palette.",
+      "Completely REMOVE all people, women, sketchbooks, and foreground seating benches from Image 1 so ZERO characters remain.",
+      `Paint a 100% empty vertical 9:16 interior environment of: ${bible.locationDescription}.`,
+      `Time of day and lighting: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      `Pattern and detail scale: ${bible.patternScaleNote}.`,
+      CANONICAL_STYLE_PROFILE,
+      "Empty room with zero people, clean wooden workbench/floor surface ready for staging, no borders, no frames, no text, no signatures.",
+    ].join(" ")
+  );
+
+  return {
+    prompt,
+    negativePrompt: `${NEGATIVE_KEYFRAME_PROMPT}, people, person, human, crowd`,
+  };
+}
+
+export function buildStartKeyframePrompt(params: {
+  scene: SceneItem;
+  bible: EpisodeVisualBible;
+  hasBackdropImage: boolean;
+  hasStyleSheetImage: boolean;
+  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+}): { prompt: string; negativePrompt: string } {
+  const { scene, bible, hasBackdropImage, hasStyleSheetImage, referenceRoles } = params;
+  const plan = buildDefaultShotPlan(scene);
+
+  const roleInstructions: string[] = [];
+  for (const r of referenceRoles) {
+    roleInstructions.push(
+      `Image ${r.imageIndex} defines the exact face, hair, proportions, and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+    );
+  }
+  let nextIdx = referenceRoles.length + 1;
+  if (hasStyleSheetImage) {
+    roleInstructions.push(
+      `Image ${nextIdx} is ONLY a visual style sheet for warm dark outlines, paper grain, and two-tone shadow; do NOT copy any extra people from Image ${nextIdx}.`
+    );
+    nextIdx++;
+  }
+  if (hasBackdropImage) {
+    roleInstructions.push(
+      `Image ${nextIdx} is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (${bible.lightingDirection}), and furniture consistent.`
+    );
+  }
+
+  const hasResultChange =
+    plan.propStartState.trim().toLowerCase() !== plan.propEndState.trim().toLowerCase();
+
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      ...roleInstructions,
+      `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card) featuring ONLY ${referenceRoles.length === 1 ? "that single character" : "the specified characters"}:`,
+      `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
+      hasResultChange
+        ? `Start frame BEFORE the action completes (${plan.observableAction}): ${plan.propStartState}. Show the poised starting pose just before contact, with the prop completely clean and unpainted/untouched yet.`
+        : `Action at start frame: ${plan.observableAction}. Initial prop state: ${plan.propStartState}.`,
+      "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
+      "Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles).",
+      CANONICAL_STYLE_PROFILE,
+      "No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+    ].join(" ")
+  );
+
+  return {
+    prompt,
+    negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
+  };
+}
+
+export function buildEndKeyframePrompt(params: {
+  scene: SceneItem;
+  bible: EpisodeVisualBible;
+}): { prompt: string; negativePrompt: string } {
+  const { scene, bible } = params;
+  const plan = buildDefaultShotPlan(scene);
+  const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
+
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions.",
+      `Keep ${heroDesc} recognizable and anchored in the exact same position in ${bible.locationDescription}.`,
+      `Show ONLY the completed next moment of the action: ${plan.observableAction}.`,
+      `Final prop state: ${plan.propEndState}.`,
+      "Ensure realistic hand/tool contact at the exact outer interaction point with one crisp visible mark/result, natural contact shadow, and subtle sleeve fold reaction — do not flood the vessel or move the camera.",
+      "Keep all hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+    ].join(" ")
+  );
+
+  return {
+    prompt,
+    negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
+  };
+}
+
+export function buildWanMotionPrompt(params: {
+  scene: SceneItem;
+  mode: "wan_fast" | "wan_first_last";
+}): { prompt: string; negativePrompt: string } {
+  const { scene, mode } = params;
+  const plan = buildDefaultShotPlan(scene);
+  const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
+
+  const actionClause =
+    mode === "wan_first_last"
+      ? `Smooth continuous 2D hand-drawn animation transitioning from start to end frame: ${plan.observableAction}, transitioning from ${plan.propStartState} to ${plan.propEndState}.`
+      : `Subtle, natural 2D hand-drawn animation: ${plan.observableAction}.`;
+
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      actionClause,
+      `Preserve ${heroDesc}, exact facial features, fabric ikat/chapan pattern scale, warm dark ink outlines, paper grain texture, two-tone shadow, and lighting.`,
+      `Environmental nuance: ${plan.envMotion}. Camera: ${plan.cameraMotion}.`,
+      "No morphing of props, no extra fingers, no text overlays, no photorealism.",
+    ].join(" ")
+  );
+
+  return {
+    prompt,
+    negativePrompt: NEGATIVE_MOTION_PROMPT,
+  };
+}

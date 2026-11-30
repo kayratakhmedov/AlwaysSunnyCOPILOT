@@ -1,0 +1,1524 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { getCharacterImageDiskPath, getStyleSheetAsset } from "./cast.js";
+import { diffScenesForPartialEdit } from "./editorialRules.js";
+import {
+  applyPartialEdit,
+  auditEpisode,
+  factCheckTopic,
+  generateScriptAndCast,
+  synthesizeSceneSpeech,
+} from "./geminiPipeline.js";
+import {
+  GradioSpaceError,
+  SpaceVisualService,
+  defaultSpaceVisualService,
+  getConfiguredHfToken,
+  getHfQuotaCostNote,
+  inspectHfAccount,
+} from "./gradioSpaces.js";
+import type {
+  AudienceType,
+  DurationMode,
+  EditorialMode,
+  EpisodeVisualBible,
+  ResolvedWanMode,
+  SceneItem,
+  VideoOrder,
+  VisualLogEntry,
+  WanMode,
+} from "./types.js";
+import {
+  extractComparisonFrames,
+  getAudioDuration,
+  muxLanguageVideoWithSubtitles,
+  probeMedia,
+  renderMergedLanguageAudio,
+  renderSharedVisualTrack,
+} from "./videoRenderer.js";
+import {
+  STYLE_PROFILE_VERSION,
+  buildDefaultShotPlan,
+  buildEndKeyframePrompt,
+  buildEpisodeVisualBiblePrompt,
+  buildStartKeyframePrompt,
+  buildWanMotionPrompt,
+  chooseWanModeForScene,
+  pickStyleSheetForBackdrop,
+} from "./visualStyle.js";
+
+const DATA_ROOT = path.resolve(process.cwd(), "data");
+const ORDERS_FILE = path.join(DATA_ROOT, "orders.json");
+const RENDERS_DIR = path.join(DATA_ROOT, "renders");
+const SETTINGS_FILE = path.join(DATA_ROOT, "studio-settings.json");
+
+const ordersMap = new Map<string, VideoOrder>();
+const activeRuns = new Set<string>();
+const quotaTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+let writeQueue: Promise<void> = Promise.resolve();
+let initialized = false;
+let studioPaused = false;
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    const st = await fs.stat(filePath);
+    return st.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function persistOrders(): Promise<void> {
+  const list = Array.from(ordersMap.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+  writeQueue = writeQueue.then(async () => {
+    await fs.mkdir(DATA_ROOT, { recursive: true });
+    const tmp = `${ORDERS_FILE}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf8");
+    await fs.rename(tmp, ORDERS_FILE);
+  });
+  return writeQueue;
+}
+
+function scheduleQuotaResume(orderId: string, resetAtIso?: string): void {
+  const existing = quotaTimers.get(orderId);
+  if (existing) {
+    clearTimeout(existing);
+    quotaTimers.delete(orderId);
+  }
+  if (!resetAtIso) return;
+  const targetMs = new Date(resetAtIso).getTime();
+  if (!Number.isFinite(targetMs)) return;
+
+  const delayMs = Math.max(2000, targetMs - Date.now() + 2000);
+  // Node timers max out at ~24.8 days (2^31-1 ms); skip if beyond 25h
+  if (delayMs > 25 * 3600 * 1000) return;
+
+  const timer = setTimeout(() => {
+    quotaTimers.delete(orderId);
+    const ord = ordersMap.get(orderId);
+    if (ord && ord.status === "waiting_quota" && !activeRuns.has(orderId)) {
+      void resumeOrder(orderId).catch(() => undefined);
+    }
+  }, delayMs);
+  timer.unref();
+  quotaTimers.set(orderId, timer);
+}
+
+export async function initOrderStore(): Promise<void> {
+  if (initialized) return;
+  await fs.mkdir(RENDERS_DIR, { recursive: true });
+  try {
+    const rawSettings = await fs.readFile(SETTINGS_FILE, "utf8");
+    const parsedSettings = JSON.parse(rawSettings) as { studioPaused?: boolean };
+    studioPaused = Boolean(parsedSettings.studioPaused);
+  } catch {
+    studioPaused = false;
+  }
+  try {
+    const raw = await fs.readFile(ORDERS_FILE, "utf8");
+    const parsed = JSON.parse(raw) as VideoOrder[];
+    for (const order of parsed) {
+      if (order.status === "waiting_quota") {
+        ordersMap.set(order.id, order);
+        if (order.quotaResetAt) {
+          scheduleQuotaResume(order.id, order.quotaResetAt);
+        }
+        continue;
+      }
+      if (order.status !== "completed" && order.status !== "failed") {
+        order.status = "failed";
+        order.stageMessage = "Обработка прервана при перезапуске сервера";
+        order.errorMessage =
+          "Сервер перезагрузился во время фоновой сборки. Нажмите «Продолжить сборку», чтобы возобновить с сохранённого шага.";
+      }
+      ordersMap.set(order.id, order);
+    }
+  } catch {
+    // No existing orders file yet
+  }
+  initialized = true;
+}
+
+export function isStudioPaused(): boolean {
+  return studioPaused;
+}
+
+export async function setStudioPaused(paused: boolean): Promise<boolean> {
+  studioPaused = paused;
+  await fs.mkdir(DATA_ROOT, { recursive: true });
+  await fs.writeFile(
+    SETTINGS_FILE,
+    JSON.stringify({ studioPaused }, null, 2),
+    "utf8"
+  );
+  return studioPaused;
+}
+
+export function listOrders(): VideoOrder[] {
+  return Array.from(ordersMap.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+export function getOrder(id: string): VideoOrder | undefined {
+  return ordersMap.get(id);
+}
+
+export function findOrderByIdempotencyKey(key: string): VideoOrder | undefined {
+  if (!key) return undefined;
+  for (const order of ordersMap.values()) {
+    if (order.idempotencyKey === key) {
+      return order;
+    }
+  }
+  return undefined;
+}
+
+export function getOrderDir(id: string): string {
+  return path.join(RENDERS_DIR, id);
+}
+
+export function getOrderVisualsDir(id: string): string {
+  return path.join(getOrderDir(id), "visuals");
+}
+
+export async function deleteOrder(id: string): Promise<boolean> {
+  const timer = quotaTimers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    quotaTimers.delete(id);
+  }
+  const existed = ordersMap.delete(id);
+  if (!existed) return false;
+  await persistOrders();
+  await fs.rm(getOrderDir(id), { recursive: true, force: true });
+  return true;
+}
+
+function updateOrder(
+  id: string,
+  patch: Partial<VideoOrder>
+): VideoOrder | undefined {
+  const current = ordersMap.get(id);
+  if (!current) return undefined;
+  const updated: VideoOrder = {
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  ordersMap.set(id, updated);
+  void persistOrders();
+  return updated;
+}
+
+function appendVisualLog(
+  id: string,
+  entry: Omit<VisualLogEntry, "timestamp">
+): void {
+  const current = ordersMap.get(id);
+  if (!current) return;
+  const logs = [
+    ...(current.visualLogs ?? []),
+    { ...entry, timestamp: new Date().toISOString() },
+  ].slice(-80);
+  updateOrder(id, { visualLogs: logs });
+}
+
+export async function createOrder(params: {
+  topic: string;
+  theses: string;
+  durationMode: DurationMode;
+  audience: AudienceType;
+  editorialMode: EditorialMode;
+  viewerGoal?: string;
+  wanMode?: WanMode;
+  idempotencyKey?: string;
+}): Promise<VideoOrder> {
+  await initOrderStore();
+  if (studioPaused) {
+    throw new Error(
+      "Приём новых заказов приостановлен владельцем в разделе «Регламент»."
+    );
+  }
+  if (params.idempotencyKey) {
+    const existing = findOrderByIdempotencyKey(params.idempotencyKey);
+    if (existing) return existing;
+  }
+
+  const id = `sun_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
+  const now = new Date().toISOString();
+
+  const order: VideoOrder = {
+    id,
+    idempotencyKey: params.idempotencyKey,
+    topic: params.topic.trim(),
+    theses: params.theses.trim(),
+    durationMode: params.durationMode,
+    audience: params.audience,
+    editorialMode: params.editorialMode,
+    viewerGoal: params.viewerGoal?.trim() || undefined,
+    wanMode: params.wanMode ?? "auto",
+    styleProfileVersion: STYLE_PROFILE_VERSION,
+    status: "queued",
+    stageMessage: "Заказ принят в фоновую очередь",
+    progressPercent: 5,
+    createdAt: now,
+    updatedAt: now,
+    verifiedFacts: [],
+    sources: [],
+    selectedCharacterIds: [],
+    titleRu: params.topic.trim(),
+    titleUz: params.topic.trim(),
+    hookRu: "",
+    hookUz: "",
+    openingOptions: [],
+    scenes: [],
+    visualLogs: [],
+    cost: {
+      currency: "USD",
+      totalUsd: 0,
+      tierLabel: "Free Tier ($0.00)",
+      inputTokens: 0,
+      outputTokens: 0,
+      ttsCharactersRu: 0,
+      ttsCharactersUz: 0,
+      renderSeconds: 0,
+      modelsUsed: [],
+      reusedAssetsCount: 0,
+      gpuCostNote: "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+    },
+    outputs: {},
+    editHistory: [],
+  };
+
+  ordersMap.set(id, order);
+  await persistOrders();
+
+  void runOrderFromCheckpoint(id);
+  return order;
+}
+
+export async function resumeOrder(
+  id: string,
+  spaceService: SpaceVisualService = defaultSpaceVisualService
+): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) {
+    throw new Error("Заказ не найден");
+  }
+  if (activeRuns.has(id)) {
+    return current;
+  }
+  if (current.status === "completed") {
+    return current;
+  }
+
+  const timer = quotaTimers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    quotaTimers.delete(id);
+  }
+
+  const updated = updateOrder(id, {
+    status: "queued",
+    errorMessage: undefined,
+    quotaResetAt: undefined,
+    quotaErrorMessage: undefined,
+    stageMessage: "Возобновляем сборку с последнего сохранённого шага",
+  })!;
+
+  void runOrderFromCheckpoint(id, spaceService);
+  return updated;
+}
+
+function buildVisualBibleFromOrder(order: VideoOrder): EpisodeVisualBible {
+  if (order.episodeVisualBible) return order.episodeVisualBible;
+  const firstScene = order.scenes[0];
+  const plan = firstScene ? buildDefaultShotPlan(firstScene, order.topic) : undefined;
+  return {
+    locationId: plan?.locationId ?? firstScene?.settingSheet ?? "courtyard",
+    locationDescription:
+      plan?.locationDescription ??
+      "Sunny Uzbek mahalla courtyard with tapchan under grapevine trellis",
+    timeOfDay: plan?.timeOfDay ?? "warm golden daylight",
+    lightingDirection:
+      plan?.lightingDirection ?? "soft directional daylight from upper-left",
+    patternScaleNote:
+      plan?.patternScaleNote ?? "bold medium-large Uzbek ikat and chapan stripes",
+  };
+}
+
+async function generateVisualsForOrder(
+  id: string,
+  spaceService: SpaceVisualService
+): Promise<"ready" | "paused_quota"> {
+  const order = ordersMap.get(id);
+  if (!order) return "ready";
+
+  const visualsDir = getOrderVisualsDir(id);
+  await fs.mkdir(visualsDir, { recursive: true });
+
+  const requestedMode: WanMode = order.wanMode ?? "auto";
+  const bible = buildVisualBibleFromOrder(order);
+  const dynamicGpuCostNote = await getHfQuotaCostNote();
+  updateOrder(id, {
+    styleProfileVersion: STYLE_PROFILE_VERSION,
+    episodeVisualBible: bible,
+    status: "visual_generating",
+    stageMessage: "Готовим единый визуальный эталон и ключевые кадры сцен",
+    progressPercent: 68,
+    cost: {
+      ...order.cost,
+      gpuCostNote: dynamicGpuCostNote,
+    },
+  });
+
+  const isNewLocation =
+    order.scenes.some((s) => buildDefaultShotPlan(s, order.topic).isNewLocation) ||
+    (bible.locationId !== "courtyard" && bible.locationId !== "bazaar");
+
+  if (requestedMode !== "animatic" && isNewLocation) {
+    const existingBackdrop = bible.backdropAsset;
+    const hasBackdropOnDisk =
+      existingBackdrop?.localPath && (await fileExists(existingBackdrop.localPath));
+
+    if (!hasBackdropOnDisk) {
+      const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}.png`);
+      const styleRefId = pickStyleSheetForBackdrop(
+        order.scenes[0]?.settingSheet ?? "courtyard"
+      );
+      const styleRefPath = getStyleSheetAsset(styleRefId).diskPath;
+      const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
+
+      try {
+        updateOrder(id, {
+          stageMessage: `Рисуем единый фон локации (${bible.locationId}) в стиле студии`,
+          progressPercent: 70,
+        });
+        const asset = await spaceService.generateKeyframe({
+          kind: "backdrop",
+          destPath: backdropPath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
+          inputImages: [{ path: styleRefPath, caption: "style_only_sheet" }],
+          prompt,
+          negativePrompt,
+          onLog: (msg, level = "info") =>
+            appendVisualLog(id, {
+              level,
+              category: msg.includes("Кэш") ? "cache" : "space",
+              source: "live_space",
+              message: msg,
+            }),
+        });
+        bible.backdropAsset = asset;
+        updateOrder(id, { episodeVisualBible: { ...bible } });
+        appendVisualLog(id, {
+          level: "info",
+          category: asset.cached ? "cache" : "space",
+          source: asset.source,
+          message: `Сохранён фон локации ${bible.locationId} (${asset.width}×${asset.height}, ${asset.sha256.slice(0, 10)}).`,
+        });
+      } catch (err) {
+        if (
+          err instanceof GradioSpaceError &&
+          (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+        ) {
+          return handleQuotaPause(id, "episode_backdrop", err);
+        }
+        throw err;
+      }
+    }
+  }
+
+  const updatedScenes: SceneItem[] = [...order.scenes];
+
+  for (let i = 0; i < updatedScenes.length; i++) {
+    const scene = { ...updatedScenes[i] };
+    scene.shotPlan = buildDefaultShotPlan(scene, order.topic);
+    const resolvedMode: ResolvedWanMode = chooseWanModeForScene(scene, requestedMode);
+    scene.visualMode = resolvedMode;
+    scene.visualAssets = { ...(scene.visualAssets ?? {}) };
+    if (bible.backdropAsset) {
+      scene.visualAssets.backdrop = bible.backdropAsset;
+    }
+
+    if (resolvedMode === "animatic") {
+      appendVisualLog(id, {
+        level: "info",
+        category: "animatic",
+        source: "animatic",
+        message: `Сцена ${i + 1}: выбран режим «аниматик» — сборка без вызова Wan.`,
+      });
+      updatedScenes[i] = scene;
+      updateOrder(id, { scenes: [...updatedScenes] });
+      continue;
+    }
+
+    // 1. Start keyframe
+    const startFilename = `scene_${i}_start.png`;
+    const startPath = path.join(visualsDir, startFilename);
+    const hasStart =
+      scene.visualAssets.startFrame?.localPath &&
+      (await fileExists(scene.visualAssets.startFrame.localPath));
+
+    if (!hasStart) {
+      const refIds = Array.from(
+        new Set([scene.characterId, ...(scene.visibleIds ?? [])])
+      ).slice(0, 3);
+      const inputImages: Array<{ path: string; caption?: string }> = [];
+      const referenceRoles: Array<{ imageIndex: number; characterId: string }> = [];
+
+      for (const charId of refIds) {
+        const diskPath = getCharacterImageDiskPath(charId);
+        if (await fileExists(diskPath)) {
+          inputImages.push({ path: diskPath, caption: charId });
+          referenceRoles.push({ imageIndex: inputImages.length, characterId: charId });
+        }
+      }
+
+      const hasBackdrop =
+        bible.backdropAsset?.localPath &&
+        (await fileExists(bible.backdropAsset.localPath));
+
+      const styleSheetPath = getStyleSheetAsset(scene.settingSheet).diskPath;
+      const hasStyleSheet = !hasBackdrop && (await fileExists(styleSheetPath));
+      if (hasStyleSheet) {
+        inputImages.push({ path: styleSheetPath, caption: "style_sheet_only" });
+      }
+
+      if (hasBackdrop) {
+        inputImages.push({
+          path: bible.backdropAsset!.localPath,
+          caption: "fixed_location_backdrop",
+        });
+      }
+
+      const { prompt, negativePrompt } = buildStartKeyframePrompt({
+        scene,
+        bible,
+        hasBackdropImage: Boolean(hasBackdrop),
+        hasStyleSheetImage: hasStyleSheet,
+        referenceRoles,
+      });
+
+      try {
+        updateOrder(id, {
+          stageMessage: `Сцена ${i + 1}/${updatedScenes.length}: рисуем начальный кадр (Qwen 2.1)`,
+          progressPercent: 72 + Math.round((i / updatedScenes.length) * 6),
+        });
+        const startAsset = await spaceService.generateKeyframe({
+          kind: "start_frame",
+          destPath: startPath,
+          previewUrl: `/api/orders/${id}/visuals/${startFilename}`,
+          inputImages,
+          prompt,
+          negativePrompt,
+          onLog: (msg, level = "info") =>
+            appendVisualLog(id, {
+              level,
+              category: msg.includes("Кэш") ? "cache" : "space",
+              source: "live_space",
+              message: msg,
+            }),
+        });
+        scene.visualAssets.startFrame = startAsset;
+        updatedScenes[i] = scene;
+        updateOrder(id, { scenes: [...updatedScenes] });
+        appendVisualLog(id, {
+          level: "info",
+          category: startAsset.cached ? "cache" : "space",
+          source: startAsset.source,
+          message: `Сцена ${i + 1}: сохранён startFrame (${startAsset.model}, ${startAsset.width}×${startAsset.height}, seed=${startAsset.seed ?? "—"}).`,
+        });
+      } catch (err) {
+        if (
+          err instanceof GradioSpaceError &&
+          (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+        ) {
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          return handleQuotaPause(id, `scene_${i}_start_frame`, err);
+        }
+        if (err instanceof GradioSpaceError && err.kind === "moderation_refusal") {
+          appendVisualLog(id, {
+            level: "error",
+            category: "moderation",
+            source: "live_space",
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    }
+
+    // 2. End keyframe (for wan_first_last or compare mode)
+    const needEndFrame =
+      resolvedMode === "wan_first_last" || requestedMode === "compare";
+    if (needEndFrame) {
+      const endFilename = `scene_${i}_end.png`;
+      const endPath = path.join(visualsDir, endFilename);
+      const hasEnd =
+        scene.visualAssets.endFrame?.localPath &&
+        (await fileExists(scene.visualAssets.endFrame.localPath));
+
+      if (!hasEnd) {
+        const { prompt, negativePrompt } = buildEndKeyframePrompt({ scene, bible });
+        try {
+          updateOrder(id, {
+            stageMessage: `Сцена ${i + 1}/${updatedScenes.length}: редактируем конечный кадр (Qwen 2.1)`,
+            progressPercent: 74 + Math.round((i / updatedScenes.length) * 6),
+          });
+          const endAsset = await spaceService.generateKeyframe({
+            kind: "end_frame",
+            destPath: endPath,
+            previewUrl: `/api/orders/${id}/visuals/${endFilename}`,
+            inputImages: [
+              {
+                path: scene.visualAssets.startFrame!.localPath,
+                caption: "start_frame",
+              },
+            ],
+            prompt,
+            negativePrompt,
+            onLog: (msg, level = "info") =>
+              appendVisualLog(id, {
+                level,
+                category: msg.includes("Кэш") ? "cache" : "space",
+                source: "live_space",
+                message: msg,
+              }),
+          });
+          scene.visualAssets.endFrame = endAsset;
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          appendVisualLog(id, {
+            level: "info",
+            category: endAsset.cached ? "cache" : "space",
+            source: endAsset.source,
+            message: `Сцена ${i + 1}: сохранён endFrame (${endAsset.width}×${endAsset.height}).`,
+          });
+        } catch (err) {
+          if (
+            err instanceof GradioSpaceError &&
+            (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+          ) {
+            updatedScenes[i] = scene;
+            updateOrder(id, { scenes: [...updatedScenes] });
+            return handleQuotaPause(id, `scene_${i}_end_frame`, err);
+          }
+          throw err;
+        }
+      }
+    }
+
+    // 3. Motion clips (Wan Fast / Wan First-Last / Compare for pilot)
+    const clipDuration = Math.max(
+      2.2,
+      Math.min(4.2, scene.actualRuSeconds ?? scene.targetSeconds ?? 3.2)
+    );
+
+    if (requestedMode === "compare") {
+      // Compare both Wan Fast and Wan First/Last for pilot trial
+      if (
+        !scene.visualAssets.comparedFastClip?.localPath ||
+        !(await fileExists(scene.visualAssets.comparedFastClip.localPath))
+      ) {
+        const fastFilename = `scene_${i}_wan_fast.mp4`;
+        const fastPath = path.join(visualsDir, fastFilename);
+        const { prompt, negativePrompt } = buildWanMotionPrompt({
+          scene,
+          mode: "wan_fast",
+        });
+        try {
+          updateOrder(id, {
+            stageMessage: `Сцена ${i + 1}: анимация Wan Fast для сравнения режимов`,
+            progressPercent: 76,
+          });
+          const fastClip = await spaceService.generateMotionClip({
+            mode: "wan_fast",
+            destPath: fastPath,
+            previewUrl: `/api/orders/${id}/visuals/${fastFilename}`,
+            startFramePath: scene.visualAssets.startFrame!.localPath,
+            prompt,
+            negativePrompt,
+            durationSeconds: clipDuration,
+          });
+          scene.visualAssets.comparedFastClip = fastClip;
+          scene.visualAssets.clip = scene.visualAssets.clip ?? fastClip;
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          await extractComparisonFrames({
+            mp4Path: fastPath,
+            outDir: visualsDir,
+            prefix: `scene_${i}_fast`,
+          });
+        } catch (err) {
+          if (
+            err instanceof GradioSpaceError &&
+            (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+          ) {
+            updatedScenes[i] = scene;
+            updateOrder(id, { scenes: [...updatedScenes] });
+            return handleQuotaPause(id, `scene_${i}_wan_fast`, err);
+          }
+          throw err;
+        }
+      }
+
+      if (
+        !scene.visualAssets.comparedFirstLastClip?.localPath ||
+        !(await fileExists(scene.visualAssets.comparedFirstLastClip.localPath))
+      ) {
+        const flFilename = `scene_${i}_wan_first_last.mp4`;
+        const flPath = path.join(visualsDir, flFilename);
+        const { prompt, negativePrompt } = buildWanMotionPrompt({
+          scene,
+          mode: "wan_first_last",
+        });
+        try {
+          updateOrder(id, {
+            stageMessage: `Сцена ${i + 1}: анимация Wan First/Last для сравнения режимов`,
+            progressPercent: 78,
+          });
+          const flClip = await spaceService.generateMotionClip({
+            mode: "wan_first_last",
+            destPath: flPath,
+            previewUrl: `/api/orders/${id}/visuals/${flFilename}`,
+            startFramePath: scene.visualAssets.startFrame!.localPath,
+            endFramePath: scene.visualAssets.endFrame!.localPath,
+            prompt,
+            negativePrompt,
+            durationSeconds: clipDuration,
+          });
+          scene.visualAssets.comparedFirstLastClip = flClip;
+          scene.visualAssets.clip = flClip;
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          await extractComparisonFrames({
+            mp4Path: flPath,
+            outDir: visualsDir,
+            prefix: `scene_${i}_fl`,
+          });
+        } catch (err) {
+          if (
+            err instanceof GradioSpaceError &&
+            (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+          ) {
+            updatedScenes[i] = scene;
+            updateOrder(id, { scenes: [...updatedScenes] });
+            return handleQuotaPause(id, `scene_${i}_wan_first_last`, err);
+          }
+          throw err;
+        }
+      }
+    } else {
+      const targetMode = resolvedMode as Exclude<ResolvedWanMode, "animatic">;
+      const hasClip =
+        scene.visualAssets.clip?.localPath &&
+        scene.visualAssets.clip.mode === targetMode &&
+        (await fileExists(scene.visualAssets.clip.localPath));
+
+      if (!hasClip) {
+        const clipFilename = `scene_${i}_${targetMode}.mp4`;
+        const clipPath = path.join(visualsDir, clipFilename);
+        const { prompt, negativePrompt } = buildWanMotionPrompt({
+          scene,
+          mode: targetMode,
+        });
+        try {
+          updateOrder(id, {
+            stageMessage: `Сцена ${i + 1}/${updatedScenes.length}: анимация движения (${targetMode === "wan_first_last" ? "Wan First/Last" : "Wan Fast"})`,
+            progressPercent: 76 + Math.round((i / updatedScenes.length) * 6),
+          });
+          const clipAsset = await spaceService.generateMotionClip({
+            mode: targetMode,
+            destPath: clipPath,
+            previewUrl: `/api/orders/${id}/visuals/${clipFilename}`,
+            startFramePath: scene.visualAssets.startFrame!.localPath,
+            endFramePath: scene.visualAssets.endFrame?.localPath,
+            prompt,
+            negativePrompt,
+            durationSeconds: clipDuration,
+            onLog: (msg, level = "info") =>
+              appendVisualLog(id, {
+                level,
+                category: msg.includes("Кэш") ? "cache" : "space",
+                source: "live_space",
+                message: msg,
+              }),
+          });
+          scene.visualAssets.clip = clipAsset;
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          appendVisualLog(id, {
+            level: "info",
+            category: clipAsset.cached ? "cache" : "space",
+            source: clipAsset.source,
+            message: `Сцена ${i + 1}: сохранён клип ${targetMode} (${clipAsset.width}×${clipAsset.height} @ ${clipAsset.fps ?? 16}fps, ${clipAsset.durationSec ?? clipDuration}с, ${clipAsset.sha256.slice(0, 10)}).`,
+          });
+        } catch (err) {
+          if (
+            err instanceof GradioSpaceError &&
+            (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")
+          ) {
+            updatedScenes[i] = scene;
+            updateOrder(id, { scenes: [...updatedScenes] });
+            return handleQuotaPause(id, `scene_${i}_${targetMode}`, err);
+          }
+          throw err;
+        }
+      }
+    }
+
+    updatedScenes[i] = scene;
+  }
+
+  return "ready";
+}
+
+async function handleQuotaPause(
+  id: string,
+  stepName: string,
+  err: GradioSpaceError
+): Promise<"paused_quota"> {
+  const hasToken = Boolean(getConfiguredHfToken());
+  const acct = await inspectHfAccount().catch(() => null);
+  const resetInfo = err.resetAt
+    ? ` до ${new Date(err.resetAt).toLocaleString("ru-RU", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}`
+    : "";
+
+  const stageMessage =
+    !hasToken || (acct?.configured && acct.valid === false)
+      ? `Ожидает квоты ZeroGPU: требуется действующий HF_TOKEN в Settings > Secrets (шаг: ${stepName})`
+      : acct?.isPro
+        ? `Ожидает квоты ZeroGPU (подписка HF PRO${acct.username ? ` @${acct.username}` : ""})${resetInfo} (шаг: ${stepName})`
+        : `Ожидает квоты ZeroGPU (${acct?.username ? `@${acct.username}` : "бесплатная квота"})${resetInfo} (шаг: ${stepName})`;
+
+  appendVisualLog(id, {
+    level: "warn",
+    category: "quota",
+    source: "live_space",
+    message: `${stageMessage}. Ответ HF: ${err.message}`,
+  });
+
+  const current = ordersMap.get(id);
+  const gpuCostNote = await getHfQuotaCostNote();
+
+  updateOrder(id, {
+    status: "waiting_quota",
+    stageMessage,
+    quotaResetAt: err.resetAt,
+    quotaPauseStep: stepName,
+    quotaErrorMessage: err.message,
+    errorMessage: undefined,
+    cost: current
+      ? {
+          ...current.cost,
+          gpuCostNote,
+        }
+      : undefined,
+  });
+
+  if (err.resetAt) {
+    scheduleQuotaResume(id, err.resetAt);
+  }
+
+  return "paused_quota";
+}
+
+export async function runOrderFromCheckpoint(
+  id: string,
+  spaceService: SpaceVisualService = defaultSpaceVisualService
+): Promise<void> {
+  if (activeRuns.has(id)) return;
+  activeRuns.add(id);
+
+  const startTime = Date.now();
+  const orderDir = getOrderDir(id);
+  await fs.mkdir(orderDir, { recursive: true });
+
+  try {
+    const initial = ordersMap.get(id);
+    if (!initial) return;
+
+    // 1. Fact check
+    if (initial.verifiedFacts.length === 0) {
+      updateOrder(id, {
+        status: "fact_checking",
+        stageMessage: "Проверяем факты по Узбекистану и подбираем источники",
+        progressPercent: 18,
+      });
+
+      const factRes = await factCheckTopic(initial.topic, initial.theses);
+      const afterFacts = ordersMap.get(id)!;
+      updateOrder(id, {
+        verifiedFacts: factRes.facts,
+        sources: factRes.sources,
+        cost: {
+          ...afterFacts.cost,
+          inputTokens: afterFacts.cost.inputTokens + factRes.inputTokens,
+          outputTokens: afterFacts.cost.outputTokens + factRes.outputTokens,
+          modelsUsed: Array.from(
+            new Set([...afterFacts.cost.modelsUsed, "gemini-4-hydrogen"])
+          ),
+        },
+      });
+    }
+
+    // 2. Script
+    let current = ordersMap.get(id)!;
+    if (current.scenes.length === 0) {
+      updateOrder(id, {
+        status: "scripting",
+        stageMessage:
+          "Подбираем героев из 14 карточек и пишем двуязычный сценарий RU + UZ",
+        progressPercent: 36,
+      });
+
+      const scriptRes = await generateScriptAndCast({
+        topic: current.topic,
+        theses: current.theses,
+        facts: current.verifiedFacts,
+        durationMode: current.durationMode,
+        audience: current.audience,
+        editorialMode: current.editorialMode,
+        viewerGoal: current.viewerGoal,
+      });
+
+      const afterScript = ordersMap.get(id)!;
+      updateOrder(id, {
+        titleRu: scriptRes.titleRu,
+        titleUz: scriptRes.titleUz,
+        hookRu: scriptRes.hookRu,
+        hookUz: scriptRes.hookUz,
+        openingOptions: scriptRes.openingOptions,
+        selectedCharacterIds: scriptRes.selectedCharacterIds,
+        scenes: scriptRes.scenes,
+        cost: {
+          ...afterScript.cost,
+          inputTokens: afterScript.cost.inputTokens + scriptRes.inputTokens,
+          outputTokens: afterScript.cost.outputTokens + scriptRes.outputTokens,
+        },
+      });
+    }
+
+    // 3. Voicing (reusing any already-written WAV files on disk)
+    current = ordersMap.get(id)!;
+    updateOrder(id, {
+      status: "voicing",
+      stageMessage: "Озвучиваем сцены голосами Маши, Мадины и актёров студии",
+      progressPercent: 52,
+    });
+
+    const ruWavPaths: string[] = [];
+    const uzWavPaths: string[] = [];
+    const sharedDurations: number[] = [];
+    let ttsCharsRu = 0;
+    let ttsCharsUz = 0;
+    const scenesCopy = [...current.scenes];
+
+    for (let i = 0; i < scenesCopy.length; i++) {
+      const scene = { ...scenesCopy[i] };
+      const ruPath = path.join(orderDir, `voice_ru_${i}.wav`);
+      const uzPath = path.join(orderDir, `voice_uz_${i}.wav`);
+
+      if (!(await fileExists(ruPath))) {
+        updateOrder(id, {
+          stageMessage: `Озвучка RU сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameRu})`,
+          progressPercent: 52 + Math.round(((i + 0.3) / scenesCopy.length) * 14),
+        });
+        const ruWav = await synthesizeSceneSpeech(
+          scene.ruNarration,
+          scene.speakerRuId,
+          "ru"
+        );
+        await fs.writeFile(ruPath, ruWav);
+        ttsCharsRu += scene.ruNarration.length;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+
+      if (!(await fileExists(uzPath))) {
+        updateOrder(id, {
+          stageMessage: `Озвучка UZ сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameUz})`,
+          progressPercent: 52 + Math.round(((i + 0.7) / scenesCopy.length) * 14),
+        });
+        const uzWav = await synthesizeSceneSpeech(
+          scene.uzNarration,
+          scene.speakerUzId,
+          "uz"
+        );
+        await fs.writeFile(uzPath, uzWav);
+        ttsCharsUz += scene.uzNarration.length;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+
+      const [ruDur, uzDur] = await Promise.all([
+        getAudioDuration(ruPath),
+        getAudioDuration(uzPath),
+      ]);
+
+      const sharedDur = Math.max(
+        2.4,
+        Number((Math.max(ruDur, uzDur) + 0.25).toFixed(3))
+      );
+      scene.actualRuSeconds = Number(ruDur.toFixed(2));
+      scene.actualUzSeconds = Number(uzDur.toFixed(2));
+      scenesCopy[i] = scene;
+
+      ruWavPaths.push(ruPath);
+      uzWavPaths.push(uzPath);
+      sharedDurations.push(sharedDur);
+    }
+
+    const afterVoice = ordersMap.get(id)!;
+    updateOrder(id, {
+      scenes: scenesCopy,
+      cost: {
+        ...afterVoice.cost,
+        ttsCharactersRu: afterVoice.cost.ttsCharactersRu + ttsCharsRu,
+        ttsCharactersUz: afterVoice.cost.ttsCharactersUz + ttsCharsUz,
+        modelsUsed: Array.from(
+          new Set([...afterVoice.cost.modelsUsed, "gemini-3.8-flash-lite-tts"])
+        ),
+      },
+    });
+
+    // 4. Visual Generation (Qwen 2.1 + Wan Fast / First-Last)
+    const visualStatus = await generateVisualsForOrder(id, spaceService);
+    if (visualStatus === "paused_quota") {
+      return;
+    }
+
+    // 5. Render 1080x1920 RU + UZ MP4
+    const readyOrder = ordersMap.get(id)!;
+    updateOrder(id, {
+      status: "rendering",
+      stageMessage:
+        "Собираем общий видеоряд 1080×1920 и две языковые версии MP4 (RU + UZ)",
+      progressPercent: 84,
+    });
+
+    const [sharedVisual, mergedRuAudio, mergedUzAudio] = await Promise.all([
+      renderSharedVisualTrack({
+        orderDir,
+        scenes: readyOrder.scenes,
+        sceneDurations: sharedDurations,
+      }),
+      renderMergedLanguageAudio({
+        orderDir,
+        language: "ru",
+        wavPaths: ruWavPaths,
+        sceneDurations: sharedDurations,
+      }),
+      renderMergedLanguageAudio({
+        orderDir,
+        language: "uz",
+        wavPaths: uzWavPaths,
+        sceneDurations: sharedDurations,
+      }),
+    ]);
+
+    const [ruRender, uzRender] = await Promise.all([
+      muxLanguageVideoWithSubtitles({
+        orderDir,
+        language: "ru",
+        title: readyOrder.titleRu,
+        scenes: readyOrder.scenes,
+        sceneDurations: sharedDurations,
+        visualPath: sharedVisual.visualPath,
+        mergedAudioPath: mergedRuAudio,
+      }),
+      muxLanguageVideoWithSubtitles({
+        orderDir,
+        language: "uz",
+        title: readyOrder.titleUz,
+        scenes: readyOrder.scenes,
+        sceneDurations: sharedDurations,
+        visualPath: sharedVisual.visualPath,
+        mergedAudioPath: mergedUzAudio,
+      }),
+    ]);
+
+    const usedVisualModels = Array.from(
+      new Set(
+        readyOrder.scenes.flatMap((s) =>
+          [
+            s.visualAssets?.startFrame?.model,
+            s.visualAssets?.endFrame?.model,
+            s.visualAssets?.clip?.model,
+          ].filter((x): x is string => Boolean(x))
+        )
+      )
+    );
+
+    const visualModeLabel = sharedVisual.isAnimatic
+      ? "аниматик"
+      : sharedVisual.resolvedModes.includes("wan_first_last")
+        ? "Wan First/Last"
+        : "Wan Fast";
+
+    updateOrder(id, {
+      visualTrackHash: sharedVisual.visualHash,
+      status: "auditing",
+      stageMessage: "Проверяем факты, узбекскую речь и параметры 1080×1920 MP4",
+      progressPercent: 93,
+    });
+
+    const latestForAudit = ordersMap.get(id)!;
+    const auditRes = await auditEpisode(
+      latestForAudit,
+      ruRender.probe.durationSec,
+      uzRender.probe.durationSec,
+      ruRender.probe.sizeBytes,
+      uzRender.probe.sizeBytes,
+      `${ruRender.probe.width}×${ruRender.probe.height}`
+    );
+
+    const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    const versionTag = Date.now();
+
+    updateOrder(id, {
+      status: "completed",
+      quotaResetAt: undefined,
+      quotaPauseStep: undefined,
+      quotaErrorMessage: undefined,
+      stageMessage: sharedVisual.isAnimatic
+        ? "Готово (аниматик): оба вертикальных MP4 (1080×1920) собраны"
+        : `Готово (${visualModeLabel}): оба вертикальных MP4 (1080×1920) собраны`,
+      progressPercent: 100,
+      audit: auditRes.report,
+      cost: {
+        ...latestForAudit.cost,
+        inputTokens: latestForAudit.cost.inputTokens + auditRes.inputTokens,
+        outputTokens: latestForAudit.cost.outputTokens + auditRes.outputTokens,
+        renderSeconds: latestForAudit.cost.renderSeconds + elapsedSec,
+        modelsUsed: Array.from(
+          new Set([...latestForAudit.cost.modelsUsed, ...usedVisualModels])
+        ),
+      },
+      outputs: {
+        ru: {
+          language: "ru",
+          ready: true,
+          downloadUrl: `/api/orders/${id}/download/ru?v=${versionTag}`,
+          subtitleUrl: `/api/orders/${id}/subtitles/ru?v=${versionTag}`,
+          durationSec: Number(ruRender.probe.durationSec.toFixed(1)),
+          width: ruRender.probe.width,
+          height: ruRender.probe.height,
+          sizeBytes: ruRender.probe.sizeBytes,
+          sha256: ruRender.probe.sha256,
+          visualModeLabel,
+        },
+        uz: {
+          language: "uz",
+          ready: true,
+          downloadUrl: `/api/orders/${id}/download/uz?v=${versionTag}`,
+          subtitleUrl: `/api/orders/${id}/subtitles/uz?v=${versionTag}`,
+          durationSec: Number(uzRender.probe.durationSec.toFixed(1)),
+          width: uzRender.probe.width,
+          height: uzRender.probe.height,
+          sizeBytes: uzRender.probe.sizeBytes,
+          sha256: uzRender.probe.sha256,
+          visualModeLabel,
+        },
+      },
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Неизвестная ошибка сборки";
+    updateOrder(id, {
+      status: "failed",
+      stageMessage: "Сборка остановлена",
+      errorMessage: message,
+    });
+  } finally {
+    activeRuns.delete(id);
+  }
+}
+
+export async function enqueuePartialEdit(
+  id: string,
+  instruction: string
+): Promise<VideoOrder> {
+  const existing = ordersMap.get(id);
+  if (!existing) {
+    throw new Error("Заказ не найден");
+  }
+  if (existing.status !== "completed" && existing.status !== "failed") {
+    throw new Error("Дождитесь завершения текущей сборки перед правкой");
+  }
+
+  const updated = updateOrder(id, {
+    status: "scripting",
+    stageMessage: "Применяем точечную правку к сценарию",
+    progressPercent: 35,
+    errorMessage: undefined,
+  })!;
+
+  void runPartialEditPipeline(id, instruction.trim());
+  return updated;
+}
+
+async function runPartialEditPipeline(
+  id: string,
+  instruction: string
+): Promise<void> {
+  if (activeRuns.has(id)) return;
+  activeRuns.add(id);
+
+  const startTime = Date.now();
+  const orderDir = getOrderDir(id);
+  await fs.mkdir(orderDir, { recursive: true });
+
+  try {
+    const current = ordersMap.get(id);
+    if (!current) return;
+
+    const editRes = await applyPartialEdit(current, instruction);
+    const diff = diffScenesForPartialEdit(
+      current.scenes,
+      editRes.scenes,
+      current.titleRu,
+      editRes.titleRu,
+      current.titleUz,
+      editRes.titleUz
+    );
+
+    const ruChangedSet = new Set(diff.ruAudioChangedScenes);
+    const uzChangedSet = new Set(diff.uzAudioChangedScenes);
+
+    const needAnyTts =
+      diff.ruAudioChangedScenes.length > 0 || diff.uzAudioChangedScenes.length > 0;
+
+    updateOrder(id, {
+      titleRu: editRes.titleRu,
+      titleUz: editRes.titleUz,
+      scenes: editRes.scenes,
+      selectedCharacterIds: Array.from(
+        new Set(editRes.scenes.flatMap((s) => [s.characterId, ...s.visibleIds]))
+      ),
+      status: needAnyTts ? "voicing" : "rendering",
+      stageMessage: needAnyTts
+        ? `Переозвучиваем затронутые реплики (сцены ${diff.changedScenes.map((n) => n + 1).join(", ") || "1"})`
+        : "Обновляем только субтитры и затронутый MP4 без вызова генерации видео",
+      progressPercent: needAnyTts ? 60 : 82,
+    });
+
+    const ruWavPaths: string[] = [];
+    const uzWavPaths: string[] = [];
+    const sharedDurations: number[] = [];
+    let addedTtsRu = 0;
+    let addedTtsUz = 0;
+    let reusedAssetsCount = 0;
+
+    for (let i = 0; i < editRes.scenes.length; i++) {
+      const scene = editRes.scenes[i];
+      const ruPath = path.join(orderDir, `voice_ru_${i}.wav`);
+      const uzPath = path.join(orderDir, `voice_uz_${i}.wav`);
+
+      let needRuSynth = ruChangedSet.has(i);
+      let needUzSynth = uzChangedSet.has(i);
+
+      if (!needRuSynth) {
+        if (await fileExists(ruPath)) {
+          reusedAssetsCount++;
+        } else {
+          needRuSynth = true;
+        }
+      }
+      if (!needUzSynth) {
+        if (await fileExists(uzPath)) {
+          reusedAssetsCount++;
+        } else {
+          needUzSynth = true;
+        }
+      }
+
+      if (needRuSynth) {
+        const ruWav = await synthesizeSceneSpeech(
+          scene.ruNarration,
+          scene.speakerRuId,
+          "ru"
+        );
+        addedTtsRu += scene.ruNarration.length;
+        await fs.writeFile(ruPath, ruWav);
+      }
+      if (needUzSynth) {
+        const uzWav = await synthesizeSceneSpeech(
+          scene.uzNarration,
+          scene.speakerUzId,
+          "uz"
+        );
+        addedTtsUz += scene.uzNarration.length;
+        await fs.writeFile(uzPath, uzWav);
+      }
+
+      const [ruDur, uzDur] = await Promise.all([
+        getAudioDuration(ruPath),
+        getAudioDuration(uzPath),
+      ]);
+      const sharedDur = Math.max(
+        2.4,
+        Number((Math.max(ruDur, uzDur) + 0.25).toFixed(3))
+      );
+      scene.actualRuSeconds = Number(ruDur.toFixed(2));
+      scene.actualUzSeconds = Number(uzDur.toFixed(2));
+
+      ruWavPaths.push(ruPath);
+      uzWavPaths.push(uzPath);
+      sharedDurations.push(sharedDur);
+    }
+
+    // If visual fields of a scene actually changed, invalidate that scene's visualAssets and re-run visual step cleanly
+    if (diff.visualChanged) {
+      const nextScenes = editRes.scenes.map((sc, idx) => {
+        const prev = current.scenes[idx];
+        const changed =
+          !prev ||
+          prev.characterId !== sc.characterId ||
+          prev.settingSheet !== sc.settingSheet ||
+          prev.action !== sc.action ||
+          prev.visualDirection !== sc.visualDirection;
+        return changed ? { ...sc, visualAssets: undefined } : sc;
+      });
+      updateOrder(id, { scenes: nextScenes });
+      const visualStatus = await generateVisualsForOrder(id, defaultSpaceVisualService);
+      if (visualStatus === "paused_quota") {
+        return;
+      }
+    }
+
+    const latestOrder = ordersMap.get(id)!;
+    const visualPath = path.join(orderDir, "visual_shared.mp4");
+    const mergedRuAudioPath = path.join(orderDir, "merged_ru.wav");
+    const mergedUzAudioPath = path.join(orderDir, "merged_uz.wav");
+
+    let needVisualRebuild = diff.visualChanged;
+    if (!needVisualRebuild) {
+      if (await fileExists(visualPath)) {
+        reusedAssetsCount++;
+      } else {
+        needVisualRebuild = true;
+      }
+    }
+
+    if (
+      !needVisualRebuild &&
+      (diff.ruAudioChangedScenes.length > 0 || diff.uzAudioChangedScenes.length > 0)
+    ) {
+      needVisualRebuild = true;
+    }
+
+    let visualHash = latestOrder.visualTrackHash;
+    let visualModeLabel =
+      latestOrder.outputs.ru?.visualModeLabel ||
+      latestOrder.outputs.uz?.visualModeLabel;
+
+    if (needVisualRebuild) {
+      const sharedVisual = await renderSharedVisualTrack({
+        orderDir,
+        scenes: latestOrder.scenes,
+        sceneDurations: sharedDurations,
+      });
+      visualHash = sharedVisual.visualHash;
+      visualModeLabel = sharedVisual.isAnimatic
+        ? "аниматик"
+        : sharedVisual.resolvedModes.includes("wan_first_last")
+          ? "Wan First/Last"
+          : "Wan Fast";
+    }
+
+    if (diff.ruAudioChangedScenes.length > 0 || needVisualRebuild) {
+      await renderMergedLanguageAudio({
+        orderDir,
+        language: "ru",
+        wavPaths: ruWavPaths,
+        sceneDurations: sharedDurations,
+      });
+    } else if (await fileExists(mergedRuAudioPath)) {
+      reusedAssetsCount++;
+    } else {
+      await renderMergedLanguageAudio({
+        orderDir,
+        language: "ru",
+        wavPaths: ruWavPaths,
+        sceneDurations: sharedDurations,
+      });
+    }
+
+    if (diff.uzAudioChangedScenes.length > 0 || needVisualRebuild) {
+      await renderMergedLanguageAudio({
+        orderDir,
+        language: "uz",
+        wavPaths: uzWavPaths,
+        sceneDurations: sharedDurations,
+      });
+    } else if (await fileExists(mergedUzAudioPath)) {
+      reusedAssetsCount++;
+    } else {
+      await renderMergedLanguageAudio({
+        orderDir,
+        language: "uz",
+        wavPaths: uzWavPaths,
+        sceneDurations: sharedDurations,
+      });
+    }
+
+    const ruMp4Path = path.join(orderDir, "video-ru.mp4");
+    const uzMp4Path = path.join(orderDir, "video-uz.mp4");
+    let needRuVideo = diff.ruVideoNeedsRender || needVisualRebuild;
+    let needUzVideo = diff.uzVideoNeedsRender || needVisualRebuild;
+
+    if (!needRuVideo) {
+      if (await fileExists(ruMp4Path)) {
+        reusedAssetsCount++;
+      } else {
+        needRuVideo = true;
+      }
+    }
+    if (!needUzVideo) {
+      if (await fileExists(uzMp4Path)) {
+        reusedAssetsCount++;
+      } else {
+        needUzVideo = true;
+      }
+    }
+
+    updateOrder(id, {
+      scenes: [...latestOrder.scenes],
+      visualTrackHash: visualHash,
+      status: "rendering",
+      stageMessage:
+        !needRuVideo && needUzVideo
+          ? "Пересобираем только узбекский MP4 (русский файл не изменён)"
+          : "Пересобираем обновлённые MP4",
+      progressPercent: 86,
+    });
+
+    const [ruProbe, uzProbe] = await Promise.all([
+      needRuVideo
+        ? muxLanguageVideoWithSubtitles({
+            orderDir,
+            language: "ru",
+            title: editRes.titleRu,
+            scenes: latestOrder.scenes,
+            sceneDurations: sharedDurations,
+            visualPath,
+            mergedAudioPath: mergedRuAudioPath,
+          }).then((r) => r.probe)
+        : probeMedia(ruMp4Path),
+      needUzVideo
+        ? muxLanguageVideoWithSubtitles({
+            orderDir,
+            language: "uz",
+            title: editRes.titleUz,
+            scenes: latestOrder.scenes,
+            sceneDurations: sharedDurations,
+            visualPath,
+            mergedAudioPath: mergedUzAudioPath,
+          }).then((r) => r.probe)
+        : probeMedia(uzMp4Path),
+    ]);
+
+    updateOrder(id, {
+      status: "auditing",
+      stageMessage: "Повторная проверка ОТК после правки",
+      progressPercent: 94,
+    });
+
+    const latest = ordersMap.get(id)!;
+    const auditRes = await auditEpisode(
+      latest,
+      ruProbe.durationSec,
+      uzProbe.durationSec,
+      ruProbe.sizeBytes,
+      uzProbe.sizeBytes,
+      `${ruProbe.width}×${ruProbe.height}`
+    );
+
+    const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+    const versionTag = Date.now();
+
+    updateOrder(id, {
+      status: "completed",
+      stageMessage: !needRuVideo
+        ? "Правка применена: обновлён только UZ, русский MP4 сохранён без изменений"
+        : "Правка применена: выпуск обновлён",
+      progressPercent: 100,
+      audit: auditRes.report,
+      cost: {
+        ...latest.cost,
+        inputTokens:
+          latest.cost.inputTokens + editRes.inputTokens + auditRes.inputTokens,
+        outputTokens:
+          latest.cost.outputTokens +
+          editRes.outputTokens +
+          auditRes.outputTokens,
+        ttsCharactersRu: latest.cost.ttsCharactersRu + addedTtsRu,
+        ttsCharactersUz: latest.cost.ttsCharactersUz + addedTtsUz,
+        renderSeconds: latest.cost.renderSeconds + elapsedSec,
+        reusedAssetsCount:
+          (latest.cost.reusedAssetsCount ?? 0) + reusedAssetsCount,
+      },
+      outputs: {
+        ru: {
+          language: "ru",
+          ready: true,
+          downloadUrl: needRuVideo
+            ? `/api/orders/${id}/download/ru?v=${versionTag}`
+            : current.outputs.ru?.downloadUrl ||
+              `/api/orders/${id}/download/ru?v=${versionTag}`,
+          subtitleUrl: needRuVideo
+            ? `/api/orders/${id}/subtitles/ru?v=${versionTag}`
+            : current.outputs.ru?.subtitleUrl ||
+              `/api/orders/${id}/subtitles/ru?v=${versionTag}`,
+          durationSec: Number(ruProbe.durationSec.toFixed(1)),
+          width: ruProbe.width,
+          height: ruProbe.height,
+          sizeBytes: ruProbe.sizeBytes,
+          sha256: ruProbe.sha256,
+          visualModeLabel,
+        },
+        uz: {
+          language: "uz",
+          ready: true,
+          downloadUrl: `/api/orders/${id}/download/uz?v=${versionTag}`,
+          subtitleUrl: `/api/orders/${id}/subtitles/uz?v=${versionTag}`,
+          durationSec: Number(uzProbe.durationSec.toFixed(1)),
+          width: uzProbe.width,
+          height: uzProbe.height,
+          sizeBytes: uzProbe.sizeBytes,
+          sha256: uzProbe.sha256,
+          visualModeLabel,
+        },
+      },
+      editHistory: [
+        {
+          id: `edit_${Date.now().toString(36)}`,
+          instruction,
+          appliedAt: new Date().toISOString(),
+          summary: editRes.summary,
+          changedScenes: diff.changedScenes,
+          preservedRuVideo: !needRuVideo,
+          preservedUzAudio: addedTtsUz === 0,
+        },
+        ...latest.editHistory,
+      ],
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Ошибка при применении правки";
+    updateOrder(id, {
+      status: "failed",
+      stageMessage: "Правка не применена",
+      errorMessage: message,
+    });
+  } finally {
+    activeRuns.delete(id);
+  }
+}
