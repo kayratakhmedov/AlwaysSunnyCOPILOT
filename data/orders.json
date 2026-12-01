@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 5: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "stageMessage": "План 6: начальный кадр (новый план)",
     "progressPercent": 77,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:29:29.228Z",
+    "updatedAt": "2026-12-01T18:30:50.547Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -841,8 +841,41 @@
             "model": "claude-sonnet-5-5",
             "checkedAt": "2026-12-01T18:29:03.118Z",
             "costUsd": 0.012984
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "Кадры 0,02–5,09 с: в кадре только три персонажа (Зилола, двое мужчин), лишних людей и рук нет. Одежда, причёска и лица стабильны. Пиала в руках Зилолы на 0,02–0,94 с, затем она склоняется к столу (1,40–3,24 с) и ставит пиалу у ближнего правого угла стола, где она остаётся до 5,09 с без скачков. Чайник на подносе не меняется. Пар над пиалой на 0,48–0,94 с — не след. Мелочи: на 3,70 с она снова держит чайник, хотя по плану брала пиалу — на фоне пиалы чайник чуть сдвигается, но это не телепортация. Взгляд опущен, мимика меняется плавно, на 4,17–5,09 с удержание. Руки в конце опущены вниз и не точно лежат на коленях, а наклон корпуса остаётся — незначительное отклонение от плана, зритель не заметит.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:30:48.845Z",
+            "costUsd": 0.012334
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_4_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_4_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "aa5b37fcd46f631a2a44df3865052eea96715975104338534e353cde2acd57d9",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Зилола (Школьница, ведёт календарь школьного кружка) performs on camera, in this order: 0-1s: she lifts the full piala from the tray with her right hand, left fingertips touch her right forearm; Rustam and Anvar stop talking; 1-3s: she carries the piala slowly over the table corner past Rustam, not toward Anvar; 3-4s: she sets the piala on the bare spot at the table corner beside Rustam's seat and withdraws her hand; 4-5s: both hands go to her lap, eyes lowered, hold. Staging: Right hand holds the full palm-sized plain white piala by its rim and base; left fingertips touch her right forearm near the elbow; teapot stays on the tray; empty upright pialas before Rustam and Anvar; her backpack stands at her hip with its strap slack on the cushion. Reaction: Rustam's brows lift and his lips part as the piala passes him; Anvar's eyes follow it and his mustache twitches once.. Facial acting: the shot opens with Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame); between about 1.5 s and 3.5 s the expression changes gradually and visibly to Eyes lowered to the table edge, brows slightly higher and drawn, lips pressed tight, shoulders drawn slightly up (no sudden snap), then holds. The motion ends exactly on the last frame: The full piala stands alone at the bare near-right corner of the table where nobody sits; Rustam's and Anvar's pialas are still empty; the teapot is on the tray.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static.. Background motion: A wisp of steam rises from the piala; TV glow flickers faintly.. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:30:40.846Z"
           }
-        }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 5,
@@ -1153,27 +1186,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно трое: Рустам со спины (слева на переднем плане, тюбетейка, серая стёганая куртка), Анвар напротив (полосатый халат, тюбетейка, седые усы), Муборак в светлом дверном проёме спиной к комнате (малиновое икатное платье, тёмный пучок). Лишних людей нет. Плов дымится в центре стола рядом с лепёшками, чайник на подносе, пиалы пустые, так что состояние предмета соответствует плану. Анвар слегка улыбается, глаза опущены к пиале, ожидание читается. Мелкие отклонения, не влияющие на вердикт: Муборак уже у двери, а не склонена над столом (это финальная поза, всё верно); на подносе две перевёрнутые пиалы, а у Рустама и Анвара пиал стоит меньше, чем указано, у Анвара пиалы не видно прямо перед ним, одна стоит ближе к центру; руки Анвара скрыты за столом. Следов инструмента нет, пар не считается.",
-        "timestamp": "2026-12-01T17:49:45.394Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
-        "timestamp": "2026-12-01T17:49:46.350Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
-        "timestamp": "2026-12-01T17:51:28.196Z"
-      },
       {
         "level": "warn",
         "category": "qa",
@@ -1712,11 +1724,32 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
         "timestamp": "2026-12-01T18:29:29.228Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:30:40.846Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 5: проверка клипа пройдена (claude-sonnet-5-5). Кадры 0,02–5,09 с: в кадре только три персонажа (Зилола, двое мужчин), лишних людей и рук нет. Одежда, причёска и лица стабильны. Пиала в руках Зилолы на 0,02–0,94 с, затем она склоняется к столу (1,40–3,24 с) и ставит пиалу у ближнего правого угла стола, где она остаётся до 5,09 с без скачков. Чайник на подносе не меняется. Пар над пиалой на 0,48–0,94 с — не след. Мелочи: на 3,70 с она снова держит чайник, хотя по плану брала пиалу — на фоне пиалы чайник чуть сдвигается, но это не телепортация. Взгляд опущен, мимика меняется плавно, на 4,17–5,09 с удержание. Руки в конце опущены вниз и не точно лежат на коленях, а наклон корпуса остаётся — незначительное отклонение от плана, зритель не заметит.",
+        "timestamp": "2026-12-01T18:30:48.846Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:30:50.547Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.866544,
+      "totalUsd": 3.878878,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1729,7 +1762,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.965544,
+      "thinkingUsd": 1.977878,
       "visualGenerationUsd": 1.901
     },
     "outputs": {},
