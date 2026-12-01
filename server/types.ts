@@ -136,6 +136,8 @@ export interface KeyframeQaReport {
   expressionOk?: boolean;
   /** A change on the prop sits exactly under the tool that makes it. */
   causalityOk?: boolean;
+  /** End frame: nothing the shot does not change vanished or appeared compared with the start frame. */
+  persistenceOk?: boolean;
 }
 
 /** Claude's check of a generated clip from frames sampled across it. */

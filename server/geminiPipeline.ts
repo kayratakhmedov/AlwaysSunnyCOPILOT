@@ -802,6 +802,7 @@ const KEYFRAME_QA_SCHEMA = js.obj({
   actionReadable: js.bool,
   expressionOk: js.bool,
   causalityOk: js.bool,
+  persistenceOk: js.bool,
   notes: js.str,
 });
 
@@ -816,6 +817,8 @@ export async function inspectKeyframe(params: {
   scene: SceneItem;
   /** Which frame of the shot this is. The end frame is judged against the end state. */
   which?: "start" | "end";
+  /** For an end frame: the start frame of the same shot, to catch objects that vanish or appear. */
+  startFramePath?: string;
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const { scene } = params;
@@ -848,6 +851,9 @@ export async function inspectKeyframe(params: {
     params.which === "end" && plan?.toolContact
       ? `Причинность (causalityOk): ${plan.toolContact}. Новый след на предмете должен заканчиваться ровно под кончиком инструмента и быть не больше одного короткого мазка; след там, где инструмента не было, или инструмент в стороне от следа — кадр не проходит.`
       : "causalityOk = true, если в кадре нет следа от инструмента (краска, надпись, разрез), который мог бы появиться сам по себе.",
+    params.which === "end" && params.startFramePath
+      ? "persistenceOk: сравни с начальным кадром этого плана — всё, что по плану не меняется (посуда, еда, пиалы, чайник, мебель), должно остаться на месте; предмет исчез или появился без причины — кадр не проходит: видеомодель доведёт клип именно до этого кадра."
+      : "persistenceOk = true (сравнивать не с чем).",
     "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и поза, чтобы аниматор мог показать действие; выражение лица; причинность следа.",
     "Шкала строгости (каждый провал стоит денег и останавливает выпуск): passed=false только при настоящем дефекте — лишний или пропавший герой; лицо, причёска или костюм не узнаются; главный предмет или главное действие плана не читаются или противоречат плану; выражение лица противоположно заданному; след инструмента не под инструментом. Второстепенное (расстановка мелкой посуды, руки героев, не участвующих в действии, направление взгляда, «на пару сантиметров не там») опиши в notes, но не проваливай из-за него кадр. Пар, дым, жидкость, отражения и свет — не след инструмента.",
   ]
@@ -861,6 +867,9 @@ export async function inspectKeyframe(params: {
     prompt,
     images: [
       { path: params.keyframePath, caption: "Сгенерированный кадр:", maxSide: 1024 },
+      ...(params.which === "end" && params.startFramePath
+        ? [{ path: params.startFramePath, caption: "Начальный кадр этого же плана (для сравнения):", maxSide: 768 }]
+        : []),
       ...params.referencePaths.slice(0, 3).map((ref) => ({
         path: ref.path,
         caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
@@ -881,12 +890,14 @@ export async function inspectKeyframe(params: {
       parsed.identityOk !== false &&
       parsed.actionReadable !== false &&
       parsed.expressionOk !== false &&
-      parsed.causalityOk !== false,
+      parsed.causalityOk !== false &&
+      parsed.persistenceOk !== false,
     extraPeople: parsed.extraPeople === true,
     identityOk: parsed.identityOk !== false,
     actionReadable: parsed.actionReadable !== false,
     expressionOk: parsed.expressionOk !== false,
     causalityOk: parsed.causalityOk !== false,
+    persistenceOk: parsed.persistenceOk !== false,
     notes: parsed.notes ?? "",
     model,
     checkedAt: new Date().toISOString(),

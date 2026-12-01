@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 2: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "status": "waiting_visual_review",
+    "stageMessage": "План 2: конечный кадр перерисовывается — на столе пропадала стопка лепёшек.",
     "progressPercent": 74,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:58:07.599Z",
+    "updatedAt": "2026-12-01T17:59:12.997Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -321,41 +321,10 @@
             "checkedAt": "2026-12-01T17:54:42.148Z",
             "costUsd": 0.00864
           },
-          "endFrame": {
-            "kind": "end_frame",
-            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
-            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
-            "sha256": "47a169b79bd53a33c692bd35a8e60c0aa06e8c556178d6bda0d49ba7a8289b12",
-            "width": 768,
-            "height": 1376,
-            "originalWidth": 768,
-            "originalHeight": 1376,
-            "model": "google/nano-banana-2.1/edit",
-            "operation": "google/nano-banana-2.1/edit",
-            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4.2-5s: she chews standing, hands back on the counter edge, shoulders squared, hold. Final prop state: Flatbread with one torn-off corner on the plate; pot lid set aside on the pot rim; a bite of bread in her mouth; both hands on the counter edge.. Facial expression at this last moment: Seen in partial profile: cheek moving as she chews, eyes on the stove, shoulders squared. Staging of hands and props (keep consistent): Right hand holds the pot lid by its knob then sets it aside on the pot rim; left hand holds a round flatbread (non) about 20 cm across on a small plate and tears a corner off it; no apron, a plain white towel hangs on the wall hook. A previous attempt was rejected for this reason, avoid it: Один герой в кадре, лишних людей нет. Муборак узнаётся: икатное бордово-жёлтое платье, шаровары, тёмные волосы в пучке. Выражение (профиль, жуёт, смотрит в сторону плиты) в целом соответствует. Но финальная поза и состояние предмета не соответствуют плану. Кусок лепёшки торчит у неё изо рта, а не откусывается и не жуётся. Обе руки должны лежать на краю столешницы, плечи расправлены, а здесь правая рука на столешнице, левая опущена, поза не читается как «руки на краю». Лепёшка на тарелке на столешнице выглядит целой, оторванный уголок не виден. Крышка кастрюли приподнята и стоит на краю кастрюли, это ок. Ещё одна лепёшка лежит на столе в центре комнаты, что создаёт путаницу с главным предметом. Полотенце на крючке есть, фартука нет, это ок. Следов инструмента нет, причинность в порядке. Кадр не проходит из-за главного предмета и действия: оторванный уголок на тарелке не читается, а поза рук не совпадает с финальной. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
-            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
-            "paramsSummary": "768×1344",
-            "costNote": "WaveSpeed · резерв $0.039600",
-            "source": "wavespeed",
-            "createdAt": "2026-12-01T17:56:54.223Z"
-          },
-          "endFrameQa": {
-            "passed": true,
-            "extraPeople": false,
-            "identityOk": true,
-            "actionReadable": true,
-            "expressionOk": true,
-            "causalityOk": true,
-            "notes": "В кадре одна героиня, лишних людей нет. Причёска (тёмный пучок), красно-малиновое икатное платье и шаровары совпадают с эталоном P07; лицо видно в частичном профиле, оно узнаваемо. Поза соответствует финалу: она стоит у стойки, рука на краю, плечи расправлены, взгляд на плиту. Крышка снята и стоит на кастрюле, на тарелке лежит лепёшка с отломанным краем, виден пар. Белое полотенце висит на крючке, фартука нет. Мелкие замечания: жевание и кусок хлеба во рту читаются слабо, выражение нейтральное, крышка лежит скорее поверх кастрюли, чем сбоку на ободе. Вторая рука видна плохо. Эти недочёты второстепенные. Следов инструмента нет.",
-            "model": "claude-sonnet-5-5",
-            "checkedAt": "2026-12-01T17:56:58.876Z",
-            "costUsd": 0.008224
-          },
-          "endAttempts": 1,
-          "endRejectNote": "Один герой в кадре, лишних людей нет. Муборак узнаётся: икатное бордово-жёлтое платье, шаровары, тёмные волосы в пучке. Выражение (профиль, жуёт, смотрит в сторону плиты) в целом соответствует. Но финальная поза и состояние предмета не соответствуют плану. Кусок лепёшки торчит у неё изо рта, а не откусывается и не жуётся. Обе руки должны лежать на краю столешницы, плечи расправлены, а здесь правая рука на столешнице, левая опущена, поза не читается как «руки на краю». Лепёшка на тарелке на столешнице выглядит целой, оторванный уголок не виден. Крышка кастрюли приподнята и стоит на краю кастрюли, это ок. Ещё одна лепёшка лежит на столе в центре комнаты, что создаёт путаницу с главным предметом. Полотенце на крючке есть, фартука нет, это ок. Следов инструмента нет, причинность в порядке. Кадр не проходит из-за главного предмета и действия: оторванный уголок на тарелке не читается, а поза рук не совпадает с финальной.",
-          "clipAttempts": 1,
-          "clipGeneration": 1,
-          "clipRejectNote": "Главный дефект: лепёшка на столе. 0,02–4,63 с стопка лепёшек на тарелке на низком столе стоит на месте, а на 5,09 с она исчезает без причины — героиня к столу не подходила. Лепёшка на тарелке у плиты: на 0,02 с целая, на 1,86 с её держит в руке, а на 2,32 с тарелка на столешнице пустая. На 2,78–3,24 с лепёшка у лица, на 3,70 с лежит на тарелке, на 4,17–5,09 с тарелка с лепёшкой на месте. Это допустимо, но поза рук и положение предмета скачут. Крышка: на 0,02 с она в руке и поднята, на 0,48 с держит её сбоку, к 2,32 с кастрюля с крышкой на месте без показанного возврата, пар пропадает и появляется. Героиня сначала почти спиной, затем в профиль и ближе к плану, повернулась больше, чем задумано, но это в пределах нормы. Лицо меняется плавно, жевание на 3,24–5,09 с едва заметно. Лишних людей нет, следов без инструмента нет."
+          "endAttempts": 2,
+          "endRejectNote": "The stack of round flatbreads on a plate on the low table in the foreground disappeared. Keep it exactly as in Image 1, together with the teapot, the tray and the upturned pialas.",
+          "clipAttempts": 0,
+          "clipGeneration": 2
         },
         "visualMode": "wan_first_last"
       },
@@ -1241,11 +1210,25 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
         "timestamp": "2026-12-01T17:58:07.599Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T17:59:05.632Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: проверка клипа НЕ пройдена (claude-sonnet-5-5). Лепёшка на столе: 0,02–4,63 с стопка лепёшек на подносе в центре стола, а на 5,09 с она исчезает без причины, никто её не брал (героиня у плиты) — телепортация/исчезновение предмета. Поднос с чайником и пиалами остаётся. Также героиня почти весь клип не «спиной», а в профиль, и на 1,86 с стоит спиной, а на 2,32 с уже повернута в профиль: поза меняется быстро, но за 0,46 с допустимо. Лепёшка в руках появляется на 2,32 с после отламывания, это в рамках плана; крышка кастрюли смещается и пар идёт, это не след. Лишних людей нет. Выражение лица меняется плавно (зов → жевание), рывков нет.",
+        "timestamp": "2026-12-01T17:59:12.994Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.418216,
+      "totalUsd": 2.748592,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1258,8 +1241,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.775216,
-      "visualGenerationUsd": 0.643
+      "thinkingUsd": 1.786792,
+      "visualGenerationUsd": 0.9618
     },
     "outputs": {},
     "editHistory": [],
@@ -1356,8 +1339,8 @@
         "createdAt": "2026-12-01T17:35:45.629Z"
       }
     },
-    "visualReviewPending": false,
-    "visualReviewSceneIndex": 0
+    "visualReviewPending": true,
+    "visualReviewSceneIndex": 1
   },
   {
     "id": "sun_mx4wyibq_afe915",

@@ -1206,7 +1206,13 @@ async function generateWaveSpeedVisuals(
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
         .slice(0, 3)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
-      const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene, which });
+      const qa = await inspectKeyframe({
+        keyframePath: framePath,
+        referencePaths: refs,
+        scene,
+        which,
+        startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
+      });
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");

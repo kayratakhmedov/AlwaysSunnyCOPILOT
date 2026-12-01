@@ -546,3 +546,13 @@ test("the framing in the approved staging decides the technical shot size", asyn
   assert.equal(shotSizeFromStaging("Сверхкрупно: носик белого чайника."), "closeup");
   assert.equal(shotSizeFromStaging("Муборак входит в комнату."), undefined);
 });
+
+
+test("the end frame keeps every object the shot does not change", async () => {
+  const { buildEndKeyframePrompt } = await import("./visualStyle");
+  const p = buildEndKeyframePrompt({
+    scene: scene({ characterId: "P07", visibleIds: ["P07"] }),
+    bible: { locationId: "home", locationDescription: "home", timeOfDay: "evening", lightingDirection: "lamp", patternScaleNote: "" },
+  }).prompt;
+  assert.match(p, /Every object the shot does not change stays exactly where it is in Image 1/);
+});

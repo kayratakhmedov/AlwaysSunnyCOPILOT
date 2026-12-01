@@ -257,6 +257,7 @@ export function buildEndKeyframePrompt(params: {
   const prompt = sanitizePublicVisualPrompt(
     [
       "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions.",
+      "Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action.",
       params.hasIdentityReference
         ? "Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it."
         : "",
