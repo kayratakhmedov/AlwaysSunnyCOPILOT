@@ -266,8 +266,9 @@ function mapError(err: unknown, role: string): Error {
     const source = thinkingKeySource();
     const value = source ? process.env[source]?.trim() ?? "" : "";
     // A hint about the shape only; the value itself is never shown.
-    const formatHint =
-      value && !value.startsWith("sk-ant-")
+    const formatHint = value.startsWith("apikey_")
+      ? " Сохранён ID ключа из списка в Console (начинается с «apikey_»), а не сам ключ. Нужен секретный ключ, начинающийся с «sk-ant-»: он показывается один раз в окне сразу после Create Key; если он не сохранён, создайте новый ключ."
+      : value && !value.startsWith("sk-ant-")
         ? " Значение не похоже на ключ Claude API: такие ключи начинаются с «sk-ant-» и создаются в console.anthropic.com → API Keys (полностью показываются один раз при создании)."
         : "";
     return new ThinkingUnavailableError(
