@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 5: конечный кадр действия",
-    "progressPercent": 76,
+    "stageMessage": "План 5: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "progressPercent": 77,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:27:50.668Z",
+    "updatedAt": "2026-12-01T18:29:29.228Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -810,7 +810,38 @@
           "endAttempts": 2,
           "endRejectNote": "The full piala ended up in front of Rustam, which reads as serving the father. It must stand ALONE at the bare near-right corner of the table where nobody sits and there is no cushion, clearly apart from Rustam's and Anvar's pialas, which stay EMPTY. Zilola has just set it down and stands back with her hands together, eyes lowered.",
           "clipGeneration": 1,
-          "clipAttempts": 0
+          "clipAttempts": 0,
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_4_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_4_end.png",
+            "sha256": "a8c9a7a26b09ed6f83d1f44a5d2a30a1b0757f5f695fe0b9d451e01468578f0b",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: both hands go to her lap, eyes lowered, hold. Final prop state: The full piala stands alone at the bare near-right corner of the table where nobody sits; Rustam's and Anvar's pialas are still empty; the teapot is on the tray.. Facial expression at this last moment: Eyes lowered to the table edge, brows slightly higher and drawn, lips pressed tight, shoulders drawn slightly up. Staging of hands and props (keep consistent): Right hand holds the full palm-sized plain white piala by its rim and base; left fingertips touch her right forearm near the elbow; teapot stays on the tray; empty upright pialas before Rustam and Anvar; her backpack stands at her hip with its strap slack on the cushion. Second character at the end: Rustam's brows lift and his lips part as the piala passes him; Anvar's eyes follow it and his mustache twitches once.. A previous attempt was rejected for this reason, avoid it: The full piala ended up in front of Rustam, which reads as serving the father. It must stand ALONE at the bare near-right corner of the table where nobody sits and there is no cushion, clearly apart from Rustam's and Anvar's pialas, which stay EMPTY. Zilola has just set it down and stands back with her hands together, eyes lowered. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:28:57.178Z"
+          },
+          "endFrameQa": {
+            "passed": false,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": false,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Три героя на месте, лишних людей нет; Зилола, Рустам и Анвар узнаются по эталонам (косы, бордовое платье, рюкзак; тюбетейки, куртка и халат). Выражение подходит: глаза опущены, плечи слегка подняты. Главный провал: финальное состояние предмета противоречит плану. Полная пиала не стоит одна на пустом ближнем правом углу стола. Пиала рядом с Рустамом (слева) стоит у его места, а у Анвара пиала тоже на столе. На столе есть три пиалы плюс одна на подносе, и ни одна не выглядит отдельно стоящей на пустом углу у места Рустама. Пиала у ближнего правого края стола (перед Зилолой) стоит с жидкостью, а у Рустама (слева) пиала стоит пустая. Читаемость того, что Зилола перенесла полную пиалу на пустой угол, слабая. Позу рук можно считать условно верной: руки сложены перед собой у талии, но не явно на коленях, что допустимо для второстепенного. Чайник на подносе, еда и мебель сохранены по сравнению с начальным кадром. Дополнительный мелкий момент: пиала в руках Зилолы из начального кадра исчезла, а полная пиала на столе у переднего края — вероятно, результат действия, но ее расположение не соответствует заданному углу рядом с местом Рустама. Следов инструмента нет.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:29:03.118Z",
+            "costUsd": 0.012984
+          }
         }
       },
       {
@@ -1122,27 +1153,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1, начальный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно три героя: Муборак, Рустам со спины и Анвар. Лишних людей нет. Муборак узнаётся: малиновое ikat-платье, тёмные волосы собраны сзади, без платка. Burgundy-шаровары скрыты столом и позой, это некритично. Анвар узнаётся по тюбетейке, усам и полосатому халату. Рустам со спины в тюбетейке и тёмной полосатой куртке, для вида сзади допустимо. Блюдо с пловом держится над столом рядом с лепёшками, пар идёт, действие читается. Выражение Анвара спокойное, с лёгкой улыбкой, соответствует заданному. Следов инструмента нет, пар не считается. Второстепенные расхождения: Рустам сидит на подушке в левом переднем плане, но руки на бёдрах почти не видны. Пиал на столе меньше, чем в описании: одна пиала стоит перед Рустамом, а рядом с чайником стоят две пиалы, одна из них не перевёрнута. Муборак стоит скорее у левого дальнего края стола и слегка наклонена, что допустимо. Анвар смотрит скорее в сторону Муборак, а не в центр стола, это мелочь.",
-        "timestamp": "2026-12-01T17:49:00.675Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:49:01.504Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T17:49:40.513Z"
-      },
       {
         "level": "info",
         "category": "qa",
@@ -1681,11 +1691,32 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:27:50.668Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:28:57.178Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 5, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Три героя на месте, лишних людей нет; Зилола, Рустам и Анвар узнаются по эталонам (косы, бордовое платье, рюкзак; тюбетейки, куртка и халат). Выражение подходит: глаза опущены, плечи слегка подняты. Главный провал: финальное состояние предмета противоречит плану. Полная пиала не стоит одна на пустом ближнем правом углу стола. Пиала рядом с Рустамом (слева) стоит у его места, а у Анвара пиала тоже на столе. На столе есть три пиалы плюс одна на подносе, и ни одна не выглядит отдельно стоящей на пустом углу у места Рустама. Пиала у ближнего правого края стола (перед Зилолой) стоит с жидкостью, а у Рустама (слева) пиала стоит пустая. Читаемость того, что Зилола перенесла полную пиалу на пустой угол, слабая. Позу рук можно считать условно верной: руки сложены перед собой у талии, но не явно на коленях, что допустимо для второстепенного. Чайник на подносе, еда и мебель сохранены по сравнению с начальным кадром. Дополнительный мелкий момент: пиала в руках Зилолы из начального кадра исчезла, а полная пиала на столе у переднего края — вероятно, результат действия, но ее расположение не соответствует заданному углу рядом с местом Рустама. Следов инструмента нет.",
+        "timestamp": "2026-12-01T18:29:03.118Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:29:29.228Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.81396,
+      "totalUsd": 3.866544,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1698,8 +1729,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.95256,
-      "visualGenerationUsd": 1.8614
+      "thinkingUsd": 1.965544,
+      "visualGenerationUsd": 1.901
     },
     "outputs": {},
     "editHistory": [],
