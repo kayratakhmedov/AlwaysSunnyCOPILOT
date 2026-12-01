@@ -118,7 +118,7 @@ export async function startMockClaude(): Promise<MockClaude> {
         blocks.push({
           start: { type: "text", text: "", citations: [] },
           deltas: [
-            { type: "text_delta", text: "ФАКТ: мок-факт подтверждён источником" },
+            { type: "text_delta", text: "ФАКТ: мок-факт подтверждён источником — ИСТОЧНИК: https://lex.uz/mock" },
             {
               type: "citations_delta",
               citation: { type: "web_search_result_location", url: "https://lex.uz/mock", title: "Lex.uz", cited_text: "мок", encrypted_index: "i" },

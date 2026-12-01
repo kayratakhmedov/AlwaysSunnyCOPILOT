@@ -477,3 +477,28 @@ test("audit frames are labelled start, middle and last moment of each shot", asy
   assert.equal(auditFrameCaption("/x/audit_00_start.jpg", 0), "План 1 · начало:");
   assert.equal(auditFrameCaption("/x/audit_02_end.jpg", 5), "План 3 · последний момент:");
 });
+
+
+test("a fact stays a fact only with a URL the search really returned", async () => {
+  const { groundFactLines } = await import("./geminiPipeline");
+  const found = [
+    { title: "Lex.uz", uri: "https://lex.uz/docs/4494873", checkedAt: "2026-12-01" },
+    { title: "Gazeta", uri: "https://www.gazeta.uz/ru/2019/09/05/equality/", checkedAt: "2026-12-01" },
+  ];
+  const res = groundFactLines(
+    [
+      "ФАКТ: закон о равных правах подписан 2 сентября 2019 года — ИСТОЧНИК: https://lex.uz/docs/4494873/",
+      "ФАКТ: введён отпуск для отцов на 30 дней — ИСТОЧНИК: https://example.com/made-up",
+      "ФАКТ: число отцов в декрете выросло вдвое",
+      "НАБЛЮДЕНИЕ: отцы редко ходят на родительские собрания",
+      "- ФАКТ: обсуждение шло в Сенате (ИСТОЧНИК: gazeta.uz/ru/2019/09/05/equality)",
+    ].join("\n"),
+    found
+  );
+  assert.equal(res.facts[0], "ФАКТ: закон о равных правах подписан 2 сентября 2019 года");
+  assert.match(res.facts[1], /^НЕ ПРОВЕРЕНО: введён отпуск/);
+  assert.match(res.facts[2], /^НЕ ПРОВЕРЕНО: число отцов/);
+  assert.match(res.facts[3], /^НАБЛЮДЕНИЕ/);
+  assert.equal(res.facts[4], "ФАКТ: обсуждение шло в Сенате");
+  assert.deepEqual(res.sources.map((x) => x.uri).sort(), found.map((x) => x.uri).sort());
+});

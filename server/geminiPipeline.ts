@@ -228,6 +228,50 @@ export function parseFactLines(rawText: string, grounded: boolean): string[] {
     });
 }
 
+/** "https://www.Lex.uz/docs/123/?x=1#a" -> "lex.uz/docs/123". */
+export function normalizeSourceUrl(url: string): string {
+  return url
+    .trim()
+    .replace(/[)\].,;»"']+$/, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+}
+
+/**
+ * Per-line grounding. The current Claude web search filters results with its
+ * own code and answers without inline citations, so every «ФАКТ» line must
+ * end with «ИСТОЧНИК: <URL>», and it stays a fact only if that URL really was
+ * among the pages the search returned (or the answer cited). Otherwise the
+ * line becomes «НЕ ПРОВЕРЕНО». Exported for tests.
+ */
+export function groundFactLines(
+  rawText: string,
+  found: GroundingSource[]
+): { facts: string[]; sources: GroundingSource[] } {
+  const byUrl = new Map(found.map((s) => [normalizeSourceUrl(s.uri), s]));
+  const used = new Map<string, GroundingSource>();
+  const facts = rawText
+    .split(/\n+/)
+    .map((line) => line.replace(/^[\s\-*•\d.)]+/, "").trim())
+    .filter((line) => line.length > 12)
+    .slice(0, 8)
+    .map((line) => {
+      const m = line.match(/^(.*?)\s*[—–-]*\s*\(?\s*ИСТОЧНИК:\s*(\S+)\s*\)?\s*$/i);
+      const text = (m ? m[1] : line).replace(/[\s—–-]+$/, "").trim();
+      if (/^(НАБЛЮДЕНИЕ|ЖИТЕЙСКАЯ СИТУАЦИЯ|НЕ ПРОВЕРЕНО)/i.test(text)) return text;
+      const source = m ? byUrl.get(normalizeSourceUrl(m[2])) : undefined;
+      if (/^ФАКТ/i.test(text) && source) {
+        used.set(source.uri, source);
+        return text;
+      }
+      return `НЕ ПРОВЕРЕНО: ${text.replace(/^ФАКТ:\s*/i, "")}`;
+    });
+  return { facts, sources: Array.from(used.values()) };
+}
+
 export async function factCheckTopic(
   topic: string,
   theses: string,
@@ -246,7 +290,7 @@ export async function factCheckTopic(
     [
       "Найди первоисточники поиском в интернете: сайты госорганов Узбекистана (gov.uz, lex.uz, профильные министерства), крупные СМИ (kun.uz, gazeta.uz, daryo.uz, uza.uz), международные организации.",
       "Затем составь до 6 строк, по одной на строку, без маркдауна и без вступления.",
-      "Строка «ФАКТ: …» — только то, что подтверждают найденные источники (точные условия, сроки, для кого, с какой даты). Если владелец назвал госинициативу или льготу, обязательно уточни: что изменилось, для кого, на каких условиях, с какой даты.",
+      "Строка «ФАКТ: …» — только то, что подтверждают найденные источники (точные условия, сроки, для кого, с какой даты), и в конце строки « — ИСТОЧНИК: <точный URL найденной страницы>». Только URL из результатов поиска, ничего не придумывай. Если владелец назвал госинициативу или льготу, обязательно уточни: что изменилось, для кого, на каких условиях, с какой даты.",
       "Строка «НАБЛЮДЕНИЕ: …» — житейская ситуация, которой не нужен источник.",
       "Не придумывай цифры и даты. Если источник не найден, напиши «НЕ ПРОВЕРЕНО: …» вместо «ФАКТ».",
     ].join(" "),
@@ -264,7 +308,8 @@ export async function factCheckTopic(
       role: "factcheck",
       system,
       prompt,
-      webSearch: { maxUses: 5 },
+      // Each search returns ~20K tokens of pages (~$0.05 with the search fee).
+      webSearch: { maxUses: 3 },
       effort: "medium",
       maxTokens: 12000,
       timeoutMs: 300_000,
@@ -283,13 +328,13 @@ export async function factCheckTopic(
     });
   }
 
-  // Grounded only when the answer actually cites pages it found.
-  const grounded = res.citedSources.length > 0;
-  const facts = parseFactLines(res.text, grounded);
+  // A fact counts only with a source the search really returned.
+  const grounded = groundFactLines(res.text, [...res.citedSources, ...res.searchedSources]);
+  const facts = grounded.facts;
 
   const seenUris = new Set<string>();
   const sources: GroundingSource[] = [];
-  for (const s of [...res.citedSources, ...wiki.sources]) {
+  for (const s of [...grounded.sources, ...res.citedSources, ...wiki.sources]) {
     if (!seenUris.has(s.uri)) {
       seenUris.add(s.uri);
       sources.push(s);

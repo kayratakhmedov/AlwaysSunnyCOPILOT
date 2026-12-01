@@ -69,9 +69,9 @@ const search = await runThinking({
 });
 spent += search.usage.usd;
 console.log(
-  `web search: «${search.text.slice(0, 160)}» · searches ${search.usage.webSearches} · cited ${
-    search.citedSources.map((s) => s.uri).join(", ") || "—"
-  } · $${search.usage.usd.toFixed(4)}`
+  `web search: «${search.text.slice(0, 160)}» · searches ${search.usage.webSearches} · pages found ${
+    search.searchedSources.length
+  } (cited inline ${search.citedSources.length}) · $${search.usage.usd.toFixed(4)}`
 );
 console.log(`smoke total: $${spent.toFixed(4)}`);
 if (mode !== "script") process.exit(0);
