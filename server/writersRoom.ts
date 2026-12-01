@@ -618,7 +618,7 @@ export async function generateScriptAndCast(
       prompt: buildScriptPrompt(brief, concept, dossiers, notes),
       schema: SCRIPT_SCHEMA,
       effort: WRITERS_EFFORT,
-      maxTokens: 32000,
+      maxTokens: 64000,
     });
     usage = addUsage(usage, res.usage);
     return res;
@@ -826,7 +826,7 @@ ${dossiers}`;
           : prompt,
       schema: SCRIPT_SCHEMA,
       effort: WRITERS_EFFORT,
-      maxTokens: 32000,
+      maxTokens: 64000,
     });
     usage = addUsage(usage, r.usage);
     return r;
