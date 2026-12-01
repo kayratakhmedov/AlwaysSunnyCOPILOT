@@ -135,7 +135,7 @@ test("fact desk: web search citations become sources and a paused turn is resume
     assert.equal(res.usage.webSearches, 1);
     assert.match(res.text, /ФАКТ: правило действует/);
     const tools = fake.calls[0].tools as Array<Record<string, unknown>>;
-    assert.equal(tools[0].type, "web_search_20260209");
+    assert.equal(tools[0].type, "web_search_20250305");
   } finally {
     setThinkingClientForTests(null);
   }

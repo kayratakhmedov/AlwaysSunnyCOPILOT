@@ -28,6 +28,13 @@ export const THINKING_PRICE_PER_M = {
 };
 /** Claude web search: $10 per 1,000 searches. */
 export const WEB_SEARCH_PRICE_USD = 0.01;
+/**
+ * Web search tool version. Live check 2026-12-01: web_search_20260209 filters
+ * results through its own code, answered without citations and in a real
+ * fact check ran out of searches with nothing readable; web_search_20250305
+ * returned the pages with inline citations at about half the tokens.
+ */
+export const WEB_SEARCH_TOOL = process.env.CLAUDE_WEB_SEARCH_TOOL?.trim() || "web_search_20250305";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -184,7 +191,7 @@ export interface ThinkingRequest {
   effort?: Effort;
   maxTokens?: number;
   /** Lets the model search the web (fact desk). Incompatible with `schema`. */
-  webSearch?: { maxUses: number };
+  webSearch?: { maxUses: number; toolType?: string };
   timeoutMs?: number;
 }
 
@@ -361,7 +368,9 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
       output_config: outputConfig,
     };
     if (req.webSearch) {
-      params.tools = [{ type: "web_search_20260209", name: "web_search", max_uses: req.webSearch.maxUses }];
+      params.tools = [
+        { type: req.webSearch.toolType ?? WEB_SEARCH_TOOL, name: "web_search", max_uses: req.webSearch.maxUses },
+      ];
     }
     const send = async (withFallback: boolean) => {
       const p = withFallback

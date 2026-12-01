@@ -83,7 +83,7 @@ test("fact desk: only cited pages count as sources", async () => {
   assert.ok(!res.sources.some((s) => s.uri === "https://kun.uz/mock"), "uncited search hits are not sources");
   assert.equal(res.usage.webSearches, 1);
   const tools = lastBody().tools as Array<Record<string, unknown>>;
-  assert.equal(tools[0].type, "web_search_20260209");
+  assert.equal(tools[0].type, "web_search_20250305");
   assert.equal(lastBody().output_config.format, undefined);
 });
 
