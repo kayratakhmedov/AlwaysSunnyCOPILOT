@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 9: начальный кадр (новый ракурс того же момента)",
-    "progressPercent": 80,
+    "stageMessage": "План 10: начальный кадр (новый план)",
+    "progressPercent": 81,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:43:07.005Z",
+    "updatedAt": "2026-12-01T18:47:11.123Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -1417,7 +1417,105 @@
           "recommendedWanMode": "wan_first_last"
         },
         "actualRuSeconds": 5,
-        "actualUzSeconds": 5
+        "actualUzSeconds": 5,
+        "visualAssets": {
+          "continuity": "reframe",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_8_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_8_start.png",
+            "sha256": "93a7e2b0f1fdacf3b2863b30900a517f4c64120736005240c84599015af33391",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the previous moment of this same scene. Keep exactly the same room, light, colours, the characters' faces and outfits, and every prop in its current state. The prop carries over unchanged from the previous shot: Rustam standing one pace behind the head cushion; the cushion empty with a visible dent; piala unchanged on the corner spot.. Keep its shape, colour and any pattern or mark exactly as in Image 1. Image 2 defines the exact face, hair, proportions and outfit of Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.. Image 3 defines the exact face, hair, proportions and outfit of Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка.. Image 4 defines the exact face, hair, proportions and outfit of Анвар (Пенсионер, в прошлом водитель городского автобуса): Серебристые усы, тёмная четырёхгранная тюбетейка, длинный полосатый чапан с зелёным поясом, сложенная газета.. Now reframe as a vertical 9:16 medium 2D hand-drawn frame of the next moment. Framing: medium shot from the knees up; hands and the prop clearly visible. Exactly 3 people are in the frame: Муборак (Хозяйка небольшого магазина в махалле) and Рустам (Столяр, ремонтирует двери и мебель в мастерской) and Анвар (Пенсионер, в прошлом водитель городского автобуса). Nobody else: no children, no background figures, no partial faces at the edges. Pose at the start of this shot: 0-1.2s: her eyes move from the empty cushion to Rustam, who keeps looking at the floor; she takes two measured steps toward the table. Prop state now: Head cushion empty with a dent; piala full on the corner spot; Rustam standing one pace behind it.. Facial expression, unchanged from Image 1: Eyes fixed on the piala, brows slightly drawn, lips parted, face still. Hands and props, exactly: Muborak's right hand on the table edge as she sits, then both hands in her lap; Rustam's hands hang at his sides; the filled palm-sized plain white piala stands at the corner spot within a hand-span of her left hand; Anvar's hands rest on his knees. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No borders, no split screens, no extra people, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.043200",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:44:28.106Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "В кадре ровно трое: Муборак (ikat-платье, тёмные волосы в пучке), Рустам (полосатая куртка, тюбетейка, седая борода), Анвар (полосатый халат с зелёным поясом, тюбетейка). Все узнаются по эталонам. Мелкие расхождения, не проваливающие кадр: Муборак уже стоит на коленях у стола, а не идёт от двери; Анвар сидит справа, а не у главной подушки; Рустам стоит рядом с ней, а не на шаг позади подушки; рядом с ней несколько пиал и чайник. Пиала у её левой руки читается, поза и пустая подушка для аниматора понятны. Лицо Муборак с приоткрытыми губами и слегка нахмуренными бровями близко к заданному; взгляд направлен вверх, на Рустама, а не на пиалу. Следов инструмента нет.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:44:32.980Z",
+            "costUsd": 0.010026
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_8_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_8_end.png",
+            "sha256": "a01dd49d54ea96e58f98a50acaf44876e9d5d434d07b990c32158a4d06783188",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: she settles with her back straight and her hands in her lap, eyes on the piala, hold. Final prop state: Muborak seated on the head cushion, hands in her lap; piala full within a hand-span of her left hand; Rustam standing at the side.. Facial expression at this last moment: Lips pressed, brows slightly raised, eyes on the piala, chin level. Staging of hands and props (keep consistent): Muborak's right hand on the table edge as she sits, then both hands in her lap; Rustam's hands hang at his sides; the filled palm-sized plain white piala stands at the corner spot within a hand-span of her left hand; Anvar's hands rest on his knees. Second character at the end: Rustam does not look at her; his fingers twitch once at his side. Anvar's nod is small and unhurried.. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:45:56.427Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "В кадре ровно три героя: Муборак, Рустам, Анвар. Костюмы, причёски и лица соответствуют эталонам: икатное платье и тёмные волосы у Муборак, полосатый пиджак и тюбетейка у Рустама, полосатый халат с зелёным поясом и тюбетейка у Анвара. Муборак сидит на коленях на подушке у стола, руки в основном внизу, спина прямая, взгляд опущен к пиале. Рустам стоит сбоку, руки опущены. Анвар сидит справа, хотя его руки не видны на коленях, это второстепенно. Выражение у Муборак серьёзное, губы сжаты, брови слегка приподняты, что близко к заданному. Предметы сохранились: лепёшки, чайник на подносе, две пиалы на подносе, пиала на скатерти, скатерть и подушки на месте. Небольшие отличия в ракурсе и кадрировании второстепенны. Пиала слева от Муборак стоит недалеко от её руки. Следов инструмента нет.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:46:00.894Z",
+            "costUsd": 0.011668
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "Во всех кадрах Муборак уже стоит на коленях у стола, а не входит от двери: задуманные два шага и опускание на подушку не показаны (0,02–5,09 с). Это расхождение с планом, а не скачок. Рустам стоит за ней, Анвар сидит справа, их позы почти не меняются, кивка Анвара не видно. Лицо Муборак меняется плавно: брови и рот чуть меняются, взгляд опущен к пиале, рывков нет. Предметы на столе (лепёшка, чайник, пиалы, поднос) на месте, не перескакивают и не дублируются. Одежда и причёска стабильны. Лишних людей и рук нет. Мелкие колебания позы и формы подушки на переднем плане незаметны зрителю.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:47:10.321Z",
+            "costUsd": 0.011486
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_8_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_8_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "0fed0e18a46630640f41db338d359abef44c1b1107c4a4151ec67c5b34455596",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Муборак (Хозяйка небольшого магазина в махалле) performs on camera, in this order: 0-1.2s: her eyes move from the empty cushion to Rustam, who keeps looking at the floor; she takes two measured steps toward the table; 1.2-3s: she lowers herself onto the head cushion, one hand on the table edge; 3-4s: Anvar, looking at her, gives one slow nod; 4-5s: she settles with her back straight and her hands in her lap, eyes on the piala, hold. Staging: Muborak's right hand on the table edge as she sits, then both hands in her lap; Rustam's hands hang at his sides; the filled palm-sized plain white piala stands at the corner spot within a hand-span of her left hand; Anvar's hands rest on his knees. Reaction: Rustam does not look at her; his fingers twitch once at his side. Anvar's nod is small and unhurried.. Facial acting: the shot opens with Eyes fixed on the piala, brows slightly drawn, lips parted, face still; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Lips pressed, brows slightly raised, eyes on the piala, chin level (no sudden snap), then holds. The motion ends exactly on the last frame: Muborak seated on the head cushion, hands in her lap; piala full within a hand-span of her left hand; Rustam standing at the side.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static.. Background motion: Steam rises from the piala; TV glow flickers faintly.. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:47:03.115Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 9,
@@ -1483,69 +1581,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
-        "timestamp": "2026-12-01T18:04:57.662Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 2: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,94 с → 1,40 с: в кадре 0,02 с крышка у неё в руке над кастрюлей, потом она держит тарелку/крышку у шкафа, а в 1,40 с стоит спиной и возится у стойки. Предметы меняют положение без видимой причины. Плоская тарелка с лепёшкой на стойке то есть, то исчезает (0,48–0,94 с у кастрюли видна белая тарелка в руке, а на стойке лепёшка слева остаётся). Белое полотенце на двери появляется с 0,48 с, хотя в 0,02 с его нет. 1,86 с → 2,32 с: крышка оказывается на кастрюле, лепёшка внезапно целая и круглая в руках, пустая тарелка слева. Фаза «отодвигает крышку, зовёт через плечо» сыграна не по плану: героиня почти не поворачивается к гостиной, 3,70–4,17 с она вновь кладёт лепёшку на стойку, вместо удержания с руками на краю. Лишних людей нет, выражение меняется плавно.",
-        "timestamp": "2026-12-01T18:05:05.975Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T18:05:40.504Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T18:06:56.680Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 3, начальный кадр: проверка пройдена (claude-sonnet-5-5). Только Зилола в кадре, лишних людей нет. Лицо, две длинные тёмные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном (брюк и туфель не видно из-за кадрирования, это не дефект). Левый кулак сжимает ручку или лямку чёрного рюкзака у левого бедра, правые пальцы на краю стола у подноса. На подносе белый чайник носиком в её сторону и две перевёрнутые пиалы, предметы читаются. Взгляд направлен в освещённый кухонный проём, брови слегка приподняты, губы сжаты, это соответствует заданному выражению. Мелкие замечания: рюкзак больше стоит на полу на переднем плане и держится за верхнюю ручку, а не за плечевую лямку; пиалы крупноваты. Следов инструмента нет, остальное не влияет на решение.",
-        "timestamp": "2026-12-01T18:07:01.135Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T18:07:01.795Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T18:08:59.216Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 3, конечный кадр: проверка пройдена (claude-sonnet-5-5). Одна героиня, лишних людей нет. Лицо, две длинные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном P01. Левый кулак сжимает лямку чёрного рюкзака у левого бедра, правые пальцы лежат на краю стола у подноса. Взгляд опущен к чайнику, брови слегка сведены, губы сжаты, выражение соответствует заданному. Чайник и две перевёрнутые пиалы на подносе остались как в начальном кадре, носиком к героине. Дверь на кухню, шкаф с посудой, лампа, ковёр и лепёшка на заднем плане на месте. Следов инструмента нет. Второстепенное: кадр слегка шире и кроп другой, поза корпуса чуть развёрнута, пиалы видны сверху крупнее. Это не влияет на непрерывность.",
-        "timestamp": "2026-12-01T18:09:03.663Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
-        "timestamp": "2026-12-01T18:09:04.837Z"
-      },
       {
         "level": "info",
         "category": "space",
@@ -2042,11 +2077,74 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:43:07.005Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.043200.",
+        "timestamp": "2026-12-01T18:44:28.106Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 9, начальный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно трое: Муборак (ikat-платье, тёмные волосы в пучке), Рустам (полосатая куртка, тюбетейка, седая борода), Анвар (полосатый халат с зелёным поясом, тюбетейка). Все узнаются по эталонам. Мелкие расхождения, не проваливающие кадр: Муборак уже стоит на коленях у стола, а не идёт от двери; Анвар сидит справа, а не у главной подушки; Рустам стоит рядом с ней, а не на шаг позади подушки; рядом с ней несколько пиал и чайник. Пиала у её левой руки читается, поза и пустая подушка для аниматора понятны. Лицо Муборак с приоткрытыми губами и слегка нахмуренными бровями близко к заданному; взгляд направлен вверх, на Рустама, а не на пиалу. Следов инструмента нет.",
+        "timestamp": "2026-12-01T18:44:32.980Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:44:33.672Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:45:56.427Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 9, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно три героя: Муборак, Рустам, Анвар. Костюмы, причёски и лица соответствуют эталонам: икатное платье и тёмные волосы у Муборак, полосатый пиджак и тюбетейка у Рустама, полосатый халат с зелёным поясом и тюбетейка у Анвара. Муборак сидит на коленях на подушке у стола, руки в основном внизу, спина прямая, взгляд опущен к пиале. Рустам стоит сбоку, руки опущены. Анвар сидит справа, хотя его руки не видны на коленях, это второстепенно. Выражение у Муборак серьёзное, губы сжаты, брови слегка приподняты, что близко к заданному. Предметы сохранились: лепёшки, чайник на подносе, две пиалы на подносе, пиала на скатерти, скатерть и подушки на месте. Небольшие отличия в ракурсе и кадрировании второстепенны. Пиала слева от Муборак стоит недалеко от её руки. Следов инструмента нет.",
+        "timestamp": "2026-12-01T18:46:00.895Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:46:02.857Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:47:03.115Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 9: проверка клипа пройдена (claude-sonnet-5-5). Во всех кадрах Муборак уже стоит на коленях у стола, а не входит от двери: задуманные два шага и опускание на подушку не показаны (0,02–5,09 с). Это расхождение с планом, а не скачок. Рустам стоит за ней, Анвар сидит справа, их позы почти не меняются, кивка Анвара не видно. Лицо Муборак меняется плавно: брови и рот чуть меняются, взгляд опущен к пиале, рывков нет. Предметы на столе (лепёшка, чайник, пиалы, поднос) на месте, не перескакивают и не дублируются. Одежда и причёска стабильны. Лишних людей и рук нет. Мелкие колебания позы и формы подушки на переднем плане незаметны зрителю.",
+        "timestamp": "2026-12-01T18:47:10.322Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:47:11.123Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.987812,
+      "totalUsd": 4.020992,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -2059,7 +2157,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 2.086812,
+      "thinkingUsd": 2.119992,
       "visualGenerationUsd": 1.901
     },
     "outputs": {},
