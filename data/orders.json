@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 4: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
-    "progressPercent": 75,
+    "status": "waiting_visual_review",
+    "stageMessage": "План 4 включает налив чая; отдельный план налива убран (выпуск 50 с).",
+    "progressPercent": 76,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:17:26.689Z",
+    "updatedAt": "2026-12-01T18:20:05.671Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -565,10 +565,11 @@
         "action": "Зилола отпускает лямку, тихо говорит «Сейчас», переворачивает пиалу и поднимает чайник.",
         "emotionBefore": "сомнение",
         "emotionAfter": "решимость",
-        "soundEvent": "Тихое «Сейчас», стук фарфора о поднос при переворачивании пиалы.",
-        "stagingRu": "Крупный план рук и подноса, лицо Зилолы над кадром. В первую секунду её левый кулак разжимается, лямка соскальзывает на подушку, и она тихо произносит «Сейчас.». Левая рука переворачивает ближайшую пиалу ободком вверх, вторая остаётся перевёрнутой. Правая рука берёт чайник за ручку и поднимает его так, что носик повисает примерно в пяти сантиметрах над пустой пиалой. Последнюю секунду чайник стоит неподвижно.",
+        "soundEvent": "Тихое «Сейчас», стук фарфора о поднос, тонкая струя чая.",
+        "stagingRu": "Крупный план рук и подноса, лицо Зилолы над кадром. Левый кулак разжимается, лямка рюкзака соскальзывает на подушку. Левая рука переворачивает ближайшую пиалу ободком вверх, Зилола тихо говорит «Сейчас.», правая рука поднимает чайник и наливает чай: тонкая струя из носика точно в центр пиалы, пока пиала не наполнится почти до края. Затем чайник приподнимается, полная пиала стоит на подносе.",
         "sfxTags": [
-          "ceramic_set_down"
+          "ceramic_set_down",
+          "tea_pour"
         ],
         "ruNarration": "Сейчас.",
         "uzNarration": "Hozir.",
@@ -588,17 +589,17 @@
           "shotSize": "closeup",
           "observableAction": "Zilola releases the backpack strap, turns the nearest upturned piala rim-up, and lifts the teapot so its spout hangs just above the empty piala.",
           "motionBeats": [
-            "0-1s: her left fist opens and the strap slides out of her fingers onto the cushion; she speaks one quiet word",
-            "1-2.2s: her left hand turns the nearest upturned piala rim-up on the tray",
-            "2.2-4s: her right hand takes the teapot handle and lifts it until the spout hangs about 5 cm above the empty piala",
-            "4-5s: she holds the teapot steady above the piala"
+            "0-1s: her left fist opens and the backpack strap slides onto the cushion",
+            "1-2s: her left hand turns the nearest piala upright on the tray; she says one quiet word",
+            "2-4s: her right hand tilts the teapot and a thin stream of tea falls from the spout into the center of the piala until it is nearly full",
+            "4-4.6s: the teapot lifts back; the full piala stands on the tray"
           ],
           "handsAndProps": "Left hand first on the strap, then turns the nearest piala (palm-sized, plain white); right hand grips the handle of a white ceramic teapot about 20 cm tall; the second piala stays upturned at the tray's right edge; backpack leans against her hip, strap lying slack on the cushion.",
           "propStartState": "Backpack strap in her left fist; teapot on the tray; two upturned pialas in a row on the tray.",
-          "propEndState": "Strap released and lying slack on the cushion; nearest piala upright and empty on the tray, second still upturned; teapot in her right hand with the spout about 5 cm above the upright piala.",
+          "propEndState": "The nearest piala stands full of tea on the tray; the teapot is lifted back in her right hand; the strap lies on the cushion.",
           "expressionStart": "Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set",
           "expressionEnd": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
-          "toolContact": "The teapot spout hangs about 5 cm above the rim of the upright piala at the end, not yet touching it.",
+          "toolContact": "The tea stream falls from the spout tip into the center of the piala; the tea appears only under the stream.",
           "cameraMotion": "Static.",
           "envMotion": "A thin wisp of steam from the spout.",
           "recommendedWanMode": "wan_first_last"
@@ -672,70 +673,47 @@
             "costUsd": 0.010676
           },
           "endAttempts": 1,
-          "endRejectNote": "Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание."
-        }
+          "endRejectNote": "Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание.",
+          "clipQa": {
+            "passed": false,
+            "expressionSmooth": true,
+            "noTeleport": false,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "0,02 с → 0,48 с: ремень рюкзака появляется в левой руке и тянется петлёй, хотя в первом кадре её рука лежала на столе у пиалы, ремня в кадре не было. К 0,94 с ремень почти исчезает, к 1,40 с его нет на подушке, а по плану он должен лежать расслабленно. В 0,02 с чайник стоит на подносе и держится правой рукой, потом правая рука на ручке, при этом чайник в 0,48 с стоит ровно. Левая рука в 0,02 с уже на ближней пиале (перевёрнутая), а в 0,48 с она ушла к ремню: порядок действий не по плану. В 1,40 с пиала переворачивается рукой, в 1,86 с она уже стоит вверх дном → вверх ободом, это ок. По плану чайник должен просто зависнуть над пиалой, но в 2,78–3,70 с из носика льётся чай и пиала наполняется, а в 4,17–4,63 с чай остаётся в пиале; в 5,09 с пиала снова пустая: жидкость исчезла без причины. Мимика в целом плавная: рот открывается и закрывается постепенно, лицо в основном обрезано. Лишних людей нет. Пар и жидкость сами по себе не считаются следом.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:20:05.668Z",
+            "costUsd": 0.01346
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_3_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_3_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "90566d511e85ea080f82976abb182a39faa39da02760e6a64b7c73bfbec20307",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 4.6,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Зилола (Школьница, ведёт календарь школьного кружка) performs on camera, in this order: 0-1s: her left fist opens and the strap slides out of her fingers onto the cushion; she speaks one quiet word; 1-2.2s: her left hand turns the nearest upturned piala rim-up on the tray; 2.2-4s: her right hand takes the teapot handle and lifts it until the spout hangs about 5 cm above the empty piala; 4-5s: she holds the teapot steady above the piala. Staging: Left hand first on the strap, then turns the nearest piala (palm-sized, plain white); right hand grips the handle of a white ceramic teapot about 20 cm tall; the second piala stays upturned at the tray's right edge; backpack leans against her hip, strap lying slack on the cushion. Facial acting: the shot opens with Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame) (no sudden snap), then holds. Cause and effect: new paint or marks appear only at the point where the tool tip touches the prop, growing stroke by stroke with the tool's movement, never ahead of it or away from it; at the end The teapot spout hangs about 5 cm above the rim of the upright piala at the end, not yet touching it.. The motion ends exactly on the last frame: Strap released and lying slack on the cushion; nearest piala upright and empty on the tray, second still upturned; teapot in her right hand with the spout about 5 cm above the upright piala.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. A previous version of this shot was rejected, avoid it: 0,48 с: рядом с чайником возникает пустой плоский коричневый поднос/рамка (лишняя копия подноса), которую она держит левой рукой; на 0,94 с она лежит ремнём/рамкой у рюкзака, а на 1,40 с исчезает — предмет появляется из ниоткуда и пропадает. 0,02 с: обе пиалы перевёрнуты, на 0,48 с ближняя пиала скрыта рамкой. 1,86 с → 2,32 с: пиала переворачивается нормально. 4,17 с → 4,63 с: из носика льётся струйка чая в пиалу, хотя по плану носик висит в 5 см и не касается, чай не должен литься — отступление от замысла, но жидкость не считается следом инструмента. Ремень рюкзака в левой руке на 0,02 с не виден, рука лежит на пиале. Мимика меняется плавно (рот открыт на 0,48, 1,86–2,78 с, к 3,24 с закрыт), лицо и одежда стабильны. Лишних людей нет. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static.. Background motion: A thin wisp of steam from the spout.. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:19:57.175Z"
+          },
+          "clipAttempts": 1,
+          "clipGeneration": 1,
+          "clipRejectNote": "0,48 с: рядом с чайником возникает пустой плоский коричневый поднос/рамка (лишняя копия подноса), которую она держит левой рукой; на 0,94 с она лежит ремнём/рамкой у рюкзака, а на 1,40 с исчезает — предмет появляется из ниоткуда и пропадает. 0,02 с: обе пиалы перевёрнуты, на 0,48 с ближняя пиала скрыта рамкой. 1,86 с → 2,32 с: пиала переворачивается нормально. 4,17 с → 4,63 с: из носика льётся струйка чая в пиалу, хотя по плану носик висит в 5 см и не касается, чай не должен литься — отступление от замысла, но жидкость не считается следом инструмента. Ремень рюкзака в левой руке на 0,02 с не виден, рука лежит на пиале. Мимика меняется плавно (рот открыт на 0,48, 1,86–2,78 с, к 3,24 с закрыт), лицо и одежда стабильны. Лишних людей нет."
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 4,
-        "characterId": "P01",
-        "characterNameRu": "Зилола",
-        "characterNameUz": "Zilola",
-        "visibleIds": [
-          "P01"
-        ],
-        "speakerRuId": "P01",
-        "speakerUzId": "P01",
-        "speechType": "off_screen",
-        "settingSheet": "study",
-        "sceneTitleRu": "Первая пиала",
-        "sceneTitleUz": "Birinchi piyola",
-        "visualDirection": "Сверхкрупно: носик чайника и пиала, струя падает ровно в центр; на заднем плане размыто.",
-        "action": "Чай льётся из носика чайника прямо в пиалу.",
-        "emotionBefore": "решимость",
-        "emotionAfter": "решимость",
-        "soundEvent": "Тонкая ровная струя чая, затем тишина.",
-        "stagingRu": "Сверхкрупно: носик белого чайника над пустой пиалой. Первую секунду чайник замирает, затем из носика идёт тонкая ровная струя бледно-золотистого чая точно в центр пиалы, и уровень поднимается примерно до пальца от края. На четвёртой секунде чайник отклоняется назад, струя обрывается, и рука опускает чайник на поднос. Последнюю секунду рука лежит на ручке, полная пиала стоит рядом, больше ничего не меняется.",
-        "sfxTags": [
-          "tea_pour"
-        ],
-        "ruNarration": "",
-        "uzNarration": "",
-        "ruSubtitle": "",
-        "uzSubtitle": "",
-        "targetSeconds": 5,
-        "shotPlan": {
-          "participants": [
-            "P01"
-          ],
-          "locationId": "home_dastarkhan_evening",
-          "locationDescription": "Tray on the low table of the same living room: a white ceramic teapot, one upright plain white piala and one upturned piala, a patterned carpet blurred behind.",
-          "timeOfDay": "evening",
-          "lightingDirection": "Warm ceiling lamp from above, a soft glint along the teapot and piala rim.",
-          "patternScaleNote": "Plain white pialas with a thin blue rim line; blurred carpet pattern medium-scale; no text.",
-          "isNewLocation": false,
-          "shotSize": "closeup",
-          "observableAction": "Tea falls from the teapot spout in a thin stream straight into the upright piala until it is almost full, then the teapot tips back and is set on the tray.",
-          "motionBeats": [
-            "0-1s: the spout hangs steady about 5 cm above the empty piala",
-            "1-3.5s: a thin steady stream of pale golden tea falls from the spout tip into the piala; the level rises to about a finger below the rim",
-            "3.5-4s: the teapot tips back and the stream stops",
-            "4-5s: the teapot is lowered to the tray and her right hand rests on its handle, hold"
-          ],
-          "handsAndProps": "Right hand holds the handle of the white ceramic teapot; the piala (palm-sized, plain white, thin blue rim line) stands upright on the tray; the second piala remains upturned at the tray's right edge; left hand is out of frame in her lap.",
-          "propStartState": "Empty upright piala on the tray; teapot in her right hand with the spout about 5 cm above it; second piala upturned.",
-          "propEndState": "Piala filled with pale golden tea to about one finger below the rim, on the tray; teapot set back on the tray beside it with her right hand resting on its handle.",
-          "expressionStart": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
-          "expressionEnd": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
-          "toolContact": "The teapot spout tip stays about 5 cm above the piala rim while the tea stream falls from it into the piala; at the end the spout is raised and the stream stops.",
-          "cameraMotion": "Static.",
-          "envMotion": "A wisp of steam rises from the filled piala.",
-          "recommendedWanMode": "wan_first_last"
-        },
-        "actualRuSeconds": 5,
-        "actualUzSeconds": 5
-      },
-      {
-        "index": 5,
         "characterId": "P01",
         "characterNameRu": "Зилола",
         "characterNameUz": "Zilola",
@@ -798,7 +776,7 @@
         "actualUzSeconds": 5
       },
       {
-        "index": 6,
+        "index": 5,
         "characterId": "P08",
         "characterNameRu": "Рустам",
         "characterNameUz": "Rustam",
@@ -857,7 +835,7 @@
         "actualUzSeconds": 5
       },
       {
-        "index": 7,
+        "index": 6,
         "characterId": "P07",
         "characterNameRu": "Муборак",
         "characterNameUz": "Muborak",
@@ -916,7 +894,7 @@
         "actualUzSeconds": 5
       },
       {
-        "index": 8,
+        "index": 7,
         "characterId": "P08",
         "characterNameRu": "Рустам",
         "characterNameUz": "Rustam",
@@ -979,7 +957,7 @@
         "actualUzSeconds": 1.2
       },
       {
-        "index": 9,
+        "index": 8,
         "characterId": "P07",
         "characterNameRu": "Муборак",
         "characterNameUz": "Muborak",
@@ -1043,7 +1021,7 @@
         "actualUzSeconds": 5
       },
       {
-        "index": 10,
+        "index": 9,
         "characterId": "P07",
         "characterNameRu": "Муборак",
         "characterNameUz": "Muborak",
@@ -1106,48 +1084,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1, начальный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Лишних людей нет: Рустам со спины, Анвар напротив, Муборак только рукой слева. Идентичность в порядке: тюбетейки, полосатая стёганая куртка Рустама и халат Анвара с зелёным поясом соответствуют эталонам. Выражение Анвара подходит: лёгкая вежливая улыбка, взгляд к центру стола. Брак по предмету и позе. Плов уже поднесён, но в стартовом кадре блюдо должно только входить в кадр. Здесь рука с блюдом уже на уровне двери и стоит не у левого края, а рядом с дверным проёмом, поэтому вход руки не читается. Предплечье в красном рукаве есть, но левая рука Муборак, придерживающая борт блюда, не видна. Блюдо с паром выглядит готовым к постановке, но до стола далеко. Руки Рустама не видны (он со спины), положение на бёдрах не подтверждено. Перед Рустамом стоит пиала на столе, но она пустая и вертикальная, это нормально. На подносе чайник и две пиалы, перевёрнутые только частично: одна стоит боком или вертикально, а не вверх дном. Перед Анваром стоит пиала, но вторая пиала у подноса расположена нечётко. Причинность нарушена: пар поднимается от плова и дальше в воздухе над дверью, но блюдо ещё не на столе, а в состоянии предмета плова быть не должно. Также у блюда нет подтверждённого размера порядка 35 см. Нужна перегенерация.",
-        "timestamp": "2026-12-01T17:36:44.995Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1: начальный кадр перерисовывается (попытка 2).",
-        "timestamp": "2026-12-01T17:36:44.995Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:36:46.525Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
-        "timestamp": "2026-12-01T17:38:51.359Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1, начальный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Лишних людей нет: Рустам со спины, Анвар справа, Муборак только как рука и предплечье в кадре слева. Идентичность в порядке: Рустам в тёмной полосатой куртке и тюбетейке, Анвар в полосатом халате с зелёным кушаком и тюбетейкой. Выражение Анвара (лёгкая вежливая улыбка) соответствует заданию, но глаза направлены на Рустама, а не в центр стола, это мелкое замечание. Провал по реквизиту и причинности: 1) Плов уже в кадре, на блюде в руке Муборак, и он дымится. По заданию это должен быть вход руки без плова на столе, но блюдо уже занесено и видно полностью, а не только входит из-за края. 2) Муборак держит блюдо одной рукой снизу, левая рука не придерживает борт, поза не совпадает со стартовой. 3) Пиал перед Рустамом и Анваром нет: на столе три пиалы вразброс (одна стоит перед Рустамом, одна ближе к Анвару, две стоят на подносе), а не две перевёрнутые на подносе плюс по одной пустой перед героями. Неверная расстановка. 4) Руки Рустама не видны, руки Анвара скрыты столом, положение на коленях не читается. 5) Причинность: пар от блюда уже идёт и пар виден также у двери, то есть след действия появился до его начала. Кадр не проходит, нужна перегенерация.",
-        "timestamp": "2026-12-01T17:38:57.462Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:40:12.656Z"
-      },
       {
         "level": "info",
         "category": "space",
@@ -1665,11 +1601,53 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
         "timestamp": "2026-12-01T18:17:26.689Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:18:25.188Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,48 с: рядом с чайником возникает пустой плоский коричневый поднос/рамка (лишняя копия подноса), которую она держит левой рукой; на 0,94 с она лежит ремнём/рамкой у рюкзака, а на 1,40 с исчезает — предмет появляется из ниоткуда и пропадает. 0,02 с: обе пиалы перевёрнуты, на 0,48 с ближняя пиала скрыта рамкой. 1,86 с → 2,32 с: пиала переворачивается нормально. 4,17 с → 4,63 с: из носика льётся струйка чая в пиалу, хотя по плану носик висит в 5 см и не касается, чай не должен литься — отступление от замысла, но жидкость не считается следом инструмента. Ремень рюкзака в левой руке на 0,02 с не виден, рука лежит на пиале. Мимика меняется плавно (рот открыт на 0,48, 1,86–2,78 с, к 3,24 с закрыт), лицо и одежда стабильны. Лишних людей нет.",
+        "timestamp": "2026-12-01T18:18:32.853Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: клип переделывается (попытка 2): 0,48 с: рядом с чайником возникает пустой плоский коричневый поднос/рамка (лишняя копия подноса), которую она держит левой рукой; на 0,94 с она лежит ремнём/рамкой у рюкзака, а на 1,40 с исчезает — предмет появляется из ниоткуда и пропадает. 0,02 с: обе пиалы перевёрнуты, на 0,48 с ближняя пиала скрыта рамкой. 1,86 с → 2,32 с: пиала переворачивается нормально. 4,17 с → 4,63 с: из носика льётся струйка чая в пиалу, хотя по плану носик висит в 5 см и не касается, чай не должен литься — отступление от замысла, но жидкость не считается следом инструмента. Ремень рюкзака в левой руке на 0,02 с не виден, рука лежит на пиале. Мимика меняется плавно (рот открыт на 0,48, 1,86–2,78 с, к 3,24 с закрыт), лицо и одежда стабильны. Лишних людей нет.",
+        "timestamp": "2026-12-01T18:18:32.853Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:18:33.969Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:19:57.175Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,02 с → 0,48 с: ремень рюкзака появляется в левой руке и тянется петлёй, хотя в первом кадре её рука лежала на столе у пиалы, ремня в кадре не было. К 0,94 с ремень почти исчезает, к 1,40 с его нет на подушке, а по плану он должен лежать расслабленно. В 0,02 с чайник стоит на подносе и держится правой рукой, потом правая рука на ручке, при этом чайник в 0,48 с стоит ровно. Левая рука в 0,02 с уже на ближней пиале (перевёрнутая), а в 0,48 с она ушла к ремню: порядок действий не по плану. В 1,40 с пиала переворачивается рукой, в 1,86 с она уже стоит вверх дном → вверх ободом, это ок. По плану чайник должен просто зависнуть над пиалой, но в 2,78–3,70 с из носика льётся чай и пиала наполняется, а в 4,17–4,63 с чай остаётся в пиале; в 5,09 с пиала снова пустая: жидкость исчезла без причины. Мимика в целом плавная: рот открывается и закрывается постепенно, лицо в основном обрезано. Лишних людей нет. Пар и жидкость сами по себе не считаются следом.",
+        "timestamp": "2026-12-01T18:20:05.668Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.430392,
+      "totalUsd": 3.656482,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1682,8 +1660,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.891392,
-      "visualGenerationUsd": 1.539
+      "thinkingUsd": 1.917482,
+      "visualGenerationUsd": 1.739
     },
     "outputs": {},
     "editHistory": [],
@@ -1780,7 +1758,7 @@
         "createdAt": "2026-12-01T17:35:45.629Z"
       }
     },
-    "visualReviewPending": false,
+    "visualReviewPending": true,
     "visualReviewSceneIndex": 3
   },
   {
