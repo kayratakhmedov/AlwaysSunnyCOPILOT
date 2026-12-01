@@ -196,6 +196,13 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
   },
 };
 
+/**
+ * Default keyframe model for new orders. Live pilot 2026-12-01: Qwen Image
+ * Edit 2511 passed the keyframe check 0 of 4 times on a hands-and-prop shot,
+ * Nano Banana 2.1 passed 4 of 4 (one rejection was a checker bug).
+ */
+export const DEFAULT_ORDER_IMAGE_MODEL = "google/nano-banana-2.1/edit";
+
 export function resolveWaveSpeedImageModel(requested?: string): WaveSpeedImageModel {
   for (const c of [requested, process.env.WAVESPEED_IMAGE_MODEL]) {
     if (c && WAVESPEED_IMAGE_MODELS[c]) return WAVESPEED_IMAGE_MODELS[c];

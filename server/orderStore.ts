@@ -68,6 +68,7 @@ import {
   defaultWaveSpeedVisualService,
   getWaveSpeedOrderCostMicros,
   isWaveSpeedVideoModel,
+  DEFAULT_ORDER_IMAGE_MODEL,
   resolveWaveSpeedImageModel,
   resolveWaveSpeedVideoModel,
   toWaveSpeedCostUsd,
@@ -367,7 +368,9 @@ export async function createOrder(params: {
         : undefined,
     imageModel:
       (params.visualProvider ?? "gradio") === "wavespeed"
-        ? resolveWaveSpeedImageModel(params.imageModel).id
+        ? resolveWaveSpeedImageModel(
+            params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL
+          ).id
         : undefined,
     approveScriptBeforeVisuals: Boolean(params.approveScriptBeforeVisuals),
     styleProfileVersion: STYLE_PROFILE_VERSION,

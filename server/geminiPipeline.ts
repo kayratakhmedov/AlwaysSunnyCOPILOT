@@ -783,7 +783,7 @@ ${scriptDigest}
 - RU MP4: ${videoDims}, ${ruDurationSec.toFixed(1)} сек, ${Math.round(ruSizeBytes / 1024)} КБ
 - UZ MP4: ${videoDims}, ${uzDurationSec.toFixed(1)} сек, ${Math.round(uzSizeBytes / 1024)} КБ
 
-${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из реального RU-экспорта, по одному из середины каждого плана, по порядку.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
+${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из реального RU-экспорта: по два на каждый план (середина и последний момент), по порядку.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
 
 Оцени:
 1. retelling: перескажи 2–3 предложениями, что зритель видит на кадрах, не опираясь на план.
@@ -798,7 +798,7 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
   const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
     { text: prompt },
   ];
-  for (const fp of framePaths.slice(0, 14)) {
+  for (const fp of framePaths.slice(0, 24)) {
     try {
       parts.push(await imagePart(fp));
     } catch {

@@ -13,11 +13,11 @@
     "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "failed",
-    "stageMessage": "Ожидает пополнения WaveSpeed",
-    "progressPercent": 73,
+    "status": "completed",
+    "stageMessage": "Готово (WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)): оба вертикальных MP4 (1080×1920) собраны",
+    "progressPercent": 100,
     "createdAt": "2026-12-01T07:15:21.308Z",
-    "updatedAt": "2026-12-01T07:23:18.178Z",
+    "updatedAt": "2026-12-01T08:33:10.916Z",
     "verifiedFacts": [
       "НЕ ПРОВЕРЕНО: Обучение традиционной росписи керамики в рамках программы поддержки ремесленничества требует базовой подготовки, а мастера Риштана и Гиждувана обучают технике «ислими» с использованием натуральных пигментов.",
       "НАБЛЮДЕНИЕ: Когда рука дрожит от волнения, случайная клякса на краю пиалы часто превращается в лепесток цветка или завиток орнамента.",
@@ -70,30 +70,108 @@
             "P03"
           ],
           "locationId": "RISHTAN_STUDIO_01",
-          "locationDescription": "Bright ceramic studio with paint jars on table",
+          "locationDescription": "Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window",
           "timeOfDay": "Day",
           "lightingDirection": "Soft side light",
           "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
           "isNewLocation": true,
           "shotSize": "medium_closeup",
-          "observableAction": "Nilufar grips the brush tightly and makes a slight mistake on the bowl rim.",
+          "observableAction": "Nilufar grips the brush tightly and makes a slight mistake on the piala rim.",
           "motionBeats": [
             "0-2s: Hand tightening grip on the brush handle",
             "2-4s: Hand trembles and leaves a smudge on the rim"
           ],
           "reactionNote": "Nilufar eyes widen in frustration",
-          "propStartState": "Clean porcelain bowl rim",
-          "propEndState": "Bowl rim with a blue smudge",
+          "propStartState": "small palm-sized white Uzbek tea bowl (piala) rim",
+          "propEndState": "Rim of the small palm-sized white Uzbek tea bowl (piala) with a blue smudge",
           "cameraMotion": "Static",
           "envMotion": "None",
-          "recommendedWanMode": "wan_first_last"
+          "recommendedWanMode": "wan_first_last",
+          "handsAndProps": "Her LEFT hand holds an EMPTY, dry, plain white piala (a small palm-sized Uzbek tea bowl, no paint inside, no pattern yet) tilted toward the camera. Her RIGHT hand holds a thin pointed brush whose tip carries cobalt-blue paint, about to touch the OUTER rim of the piala from outside. A small separate glass jar of blue paint stands on the table beside her. Nothing is inside the piala."
         },
         "actualRuSeconds": 2.96,
         "actualUzSeconds": 2.45,
         "visualAssets": {
-          "startAttempts": 1,
-          "defectNote": "Первый кадр отклонён вручную: лишний ребёнок в углу, большая миска вместо пиалы; фон с виноградом внутри мастерской."
-        }
+          "startAttempts": 4,
+          "defectNote": "Первый кадр отклонён вручную: лишний ребёнок в углу, большая миска вместо пиалы; фон с виноградом внутри мастерской.",
+          "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_0_start.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_0_start.png",
+            "sha256": "8542acf5ffc83ec27458da1fff13de9ec34221150c5faefc9f7e4a80b649a2fb",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках.. Image 2 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Soft side light), and furniture consistent. Compose a single cohesive vertical 9:16 medium closeup 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: medium close-up from the chest up. The hands, the tool and the prop are large in the lower half of the frame; legs and feet are NOT visible. Exactly 1 person is in the frame: Нилуфар (Студентка дизайна, верстает афиши студенческих событий). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window (Day, Soft side light). This is the FIRST frame of the shot, before the action (Nilufar grips the brush tightly and makes a slight mistake on the piala rim.). Prop state now: small palm-sized white Uzbek tea bowl (piala) rim. Pose: 0-2s: Hand tightening grip on the brush handle. The prop is clearly visible, untouched and not yet changed. Hands and props, exactly: Her LEFT hand holds an EMPTY, dry, plain white piala (a small palm-sized Uzbek tea bowl, no paint inside, no pattern yet) tilted toward the camera. Her RIGHT hand holds a thin pointed brush whose tip carries cobalt-blue paint, about to touch the OUTER rim of the piala from outside. A small separate glass jar of blue paint stands on the table beside her. Nothing is inside the piala. Second character placement: Nilufar eyes widen in frustration. A previous attempt was rejected for this reason, avoid it: Персонаж соответствует эталону, лишних людей нет. Однако предмет и действие не читаются: вместо небольшой белой пиалы для росписи ободка в руках крупная миска, наполненная синей краской, куда опущена кисть, а взгляд героини направлен в сторону, а не на объект. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:11:48.317Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "notes": "The character Nilufar is correctly depicted with her signature hairstyle, glasses, and ikat-patterned clothing. The pose clearly shows her holding the piala and brush, ready to perform the specified action. No extra people present.",
+            "model": "gemini-3.1-flash-lite",
+            "checkedAt": "2026-12-01T08:12:49.685Z"
+          },
+          "startRejectNote": "Персонаж соответствует эталону, лишних людей нет. Однако предмет и действие не читаются: вместо небольшой белой пиалы для росписи ободка в руках крупная миска, наполненная синей краской, куда опущена кисть, а взгляд героини направлен в сторону, а не на объект.",
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_0_end.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_0_end.png",
+            "sha256": "2bddff25f4d27bcc735e6152a492c652692b2c0a7b9e7dfd329408c50f7ec8e9",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках. recognizable and anchored in the same place in Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Show the LAST moment of the shot, after the action: 2-4s: Hand trembles and leaves a smudge on the rim. Final prop state: Rim of the small palm-sized white Uzbek tea bowl (piala) with a blue smudge. Staging of hands and props (keep consistent): Her LEFT hand holds an EMPTY, dry, plain white piala (a small palm-sized Uzbek tea bowl, no paint inside, no pattern yet) tilted toward the camera. Her RIGHT hand holds a thin pointed brush whose tip carries cobalt-blue paint, about to touch the OUTER rim of the piala from outside. A small separate glass jar of blue paint stands on the table beside her. Nothing is inside the piala. Second character at the end: Nilufar eyes widen in frustration. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:14:29.701Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "notes": "The character, attire, and setting are consistent with the model sheet. The action of making a mistake on the piala is clearly readable and fits the required starting pose.",
+            "model": "gemini-3.1-flash-lite",
+            "checkedAt": "2026-12-01T08:14:55.214Z"
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_0_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_0_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "3b6799f19d47df26eeb939c5403df27180fae2472519ff47809ffe68fa41f827",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Нилуфар (Студентка дизайна, верстает афиши студенческих событий) performs on camera, in this order: 0-2s: Hand tightening grip on the brush handle; 2-4s: Hand trembles and leaves a smudge on the rim. Staging: Her LEFT hand holds an EMPTY, dry, plain white piala (a small palm-sized Uzbek tea bowl, no paint inside, no pattern yet) tilted toward the camera. Her RIGHT hand holds a thin pointed brush whose tip carries cobalt-blue paint, about to touch the OUTER rim of the piala from outside. A small separate glass jar of blue paint stands on the table beside her. Nothing is inside the piala. Reaction: Nilufar eyes widen in frustration. The motion ends exactly on the last frame: Rim of the small palm-sized white Uzbek tea bowl (piala) with a blue smudge. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static. Background motion: None. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:15:55.723Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 1,
@@ -127,7 +205,7 @@
             "P03"
           ],
           "locationId": "RISHTAN_STUDIO_01",
-          "locationDescription": "Bright ceramic studio",
+          "locationDescription": "Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window",
           "timeOfDay": "Day",
           "lightingDirection": "Soft side light",
           "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
@@ -139,14 +217,86 @@
             "1-4s: Quick, deliberate strokes to add edges and turn the smudge into a leaf"
           ],
           "reactionNote": "Satisfied smirk",
-          "propStartState": "Bowl rim with blue smudge",
-          "propEndState": "Bowl rim with a stylized leaf pattern incorporating the smudge",
+          "propStartState": "Rim of the small palm-sized white Uzbek tea bowl (piala) with blue smudge",
+          "propEndState": "Rim of the small palm-sized white Uzbek tea bowl (piala) with a stylized leaf pattern incorporating the smudge",
           "cameraMotion": "Slow zoom in",
           "envMotion": "None",
-          "recommendedWanMode": "wan_first_last"
+          "recommendedWanMode": "wan_first_last",
+          "handsAndProps": "Her LEFT hand holds the same white piala turned toward the camera; on its OUTER rim there is one irregular cobalt-blue smudge. Her RIGHT hand holds the thin brush and adds two or three precise blue strokes around the smudge so it becomes a stylized leaf. The piala stays empty inside."
         },
         "actualRuSeconds": 3.14,
-        "actualUzSeconds": 2.84
+        "actualUzSeconds": 2.84,
+        "visualAssets": {
+          "continuity": "continuous",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_1_start.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_1_start.png",
+            "sha256": "2bddff25f4d27bcc735e6152a492c652692b2c0a7b9e7dfd329408c50f7ec8e9",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "inherit:scene_0_end",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках. recognizable and anchored in the same place in Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Show the LAST moment of the shot, after the action: 2-4s: Hand trembles and leaves a smudge on the rim. Final prop state: Rim of the small palm-sized white Uzbek tea bowl (piala) with a blue smudge. Staging of hands and props (keep consistent): Her LEFT hand holds an EMPTY, dry, plain white piala (a small palm-sized Uzbek tea bowl, no paint inside, no pattern yet) tilted toward the camera. Her RIGHT hand holds a thin pointed brush whose tip carries cobalt-blue paint, about to touch the OUTER rim of the piala from outside. A small separate glass jar of blue paint stands on the table beside her. Nothing is inside the piala. Second character at the end: Nilufar eyes widen in frustration. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "Унаследован от конечного кадра предыдущего плана ($0)",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:15:55.724Z"
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_1_end.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_1_end.png",
+            "sha256": "adae2a13947a5d12fca7855e0aa2f1c85264eddd51362ff1c25ca2d6311687f9",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках. recognizable and anchored in the same place in Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Show the LAST moment of the shot, after the action: 1-4s: Quick, deliberate strokes to add edges and turn the smudge into a leaf. Final prop state: Rim of the small palm-sized white Uzbek tea bowl (piala) with a stylized leaf pattern incorporating the smudge. Staging of hands and props (keep consistent): Her LEFT hand holds the same white piala turned toward the camera; on its OUTER rim there is one irregular cobalt-blue smudge. Her RIGHT hand holds the thin brush and adds two or three precise blue strokes around the smudge so it becomes a stylized leaf. The piala stays empty inside. Second character at the end: Satisfied smirk. A previous attempt was rejected for this reason, avoid it: Героиня уже рисует на пиале, хотя по ТЗ она должна только изучать пятно (scrutinizing). Также на пиале уже готовый узор, а не пятно (smudge), которое нужно трансформировать. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:22:59.820Z"
+          },
+          "endFrameQa": {
+            "passed": false,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": false,
+            "notes": "The state of the prop is incorrect: the piala already features a finished painting of a leaf/petal instead of a smudge, which contradicts the required start state for the animation sequence.",
+            "model": "gemini-3.1-flash-lite",
+            "checkedAt": "2026-12-01T08:23:27.087Z"
+          },
+          "endAttempts": 1,
+          "endRejectNote": "Героиня уже рисует на пиале, хотя по ТЗ она должна только изучать пятно (scrutinizing). Также на пиале уже готовый узор, а не пятно (smudge), которое нужно трансформировать.",
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_1_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_1_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "3f630624d2e7036f08a7dc05ff56ba998e56098fec666053faf01ed6722e35ed",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Нилуфар (Студентка дизайна, верстает афиши студенческих событий) performs on camera, in this order: 0-1s: Nilufar pauses and scrutinizes the smudge; 1-4s: Quick, deliberate strokes to add edges and turn the smudge into a leaf. Staging: Her LEFT hand holds the same white piala turned toward the camera; on its OUTER rim there is one irregular cobalt-blue smudge. Her RIGHT hand holds the thin brush and adds two or three precise blue strokes around the smudge so it becomes a stylized leaf. The piala stays empty inside. Reaction: Satisfied smirk. The motion ends exactly on the last frame: Rim of the small palm-sized white Uzbek tea bowl (piala) with a stylized leaf pattern incorporating the smudge. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Slow zoom in. Background motion: None. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:25:42.908Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 2,
@@ -180,26 +330,96 @@
             "P03"
           ],
           "locationId": "RISHTAN_STUDIO_01",
-          "locationDescription": "Bright ceramic studio",
+          "locationDescription": "Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window",
           "timeOfDay": "Day",
           "lightingDirection": "Soft side light",
           "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
           "isNewLocation": false,
           "shotSize": "medium_closeup",
-          "observableAction": "Nilufar turns the bowl; the second person reacts with a nod.",
+          "observableAction": "Nilufar slides the piala toward someone off-screen; a second person's hand lifts it carefully.",
           "motionBeats": [
-            "0-2s: Nilufar slides the bowl across the table toward someone off-screen, the new blue leaf on the rim facing them",
-            "2-5s: a second person's hand enters the frame and carefully lifts the bowl; Nilufar watches and holds her breath"
+            "0-2s: Nilufar slides the piala across the table toward someone off-screen, the new blue leaf on the rim facing them",
+            "2-5s: a second person's hand enters the frame and carefully lifts the piala; Nilufar watches and holds her breath"
           ],
           "reactionNote": "Nilufar's shoulders relax and she gives a small proud smile",
-          "propStartState": "Bowl with the stylized blue leaf on the rim, in front of Nilufar",
-          "propEndState": "The bowl lifted by a second person's hand, the blue leaf clearly visible",
+          "propStartState": "The small white piala with the stylized blue leaf on the rim, in front of Nilufar",
+          "propEndState": "the piala lifted by a second person's hand, the blue leaf clearly visible",
           "cameraMotion": "Static",
           "envMotion": "None",
-          "recommendedWanMode": "wan_first_last"
+          "recommendedWanMode": "wan_first_last",
+          "handsAndProps": "Both of her hands push the white piala with the blue leaf on its outer rim across the table toward the right edge of the frame. At the end only a second person's hand and sleeve enter from the right edge and lift the piala; no second face is shown."
         },
         "actualRuSeconds": 1.1,
-        "actualUzSeconds": 1.05
+        "actualUzSeconds": 1.05,
+        "visualAssets": {
+          "continuity": "continuous",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_2_start.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_2_start.png",
+            "sha256": "adae2a13947a5d12fca7855e0aa2f1c85264eddd51362ff1c25ca2d6311687f9",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "inherit:scene_1_end",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках. recognizable and anchored in the same place in Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Show the LAST moment of the shot, after the action: 1-4s: Quick, deliberate strokes to add edges and turn the smudge into a leaf. Final prop state: Rim of the small palm-sized white Uzbek tea bowl (piala) with a stylized leaf pattern incorporating the smudge. Staging of hands and props (keep consistent): Her LEFT hand holds the same white piala turned toward the camera; on its OUTER rim there is one irregular cobalt-blue smudge. Her RIGHT hand holds the thin brush and adds two or three precise blue strokes around the smudge so it becomes a stylized leaf. The piala stays empty inside. Second character at the end: Satisfied smirk. A previous attempt was rejected for this reason, avoid it: Героиня уже рисует на пиале, хотя по ТЗ она должна только изучать пятно (scrutinizing). Также на пиале уже готовый узор, а не пятно (smudge), которое нужно трансформировать. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "Унаследован от конечного кадра предыдущего плана ($0)",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:25:42.910Z"
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_2_end.png",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_2_end.png",
+            "sha256": "4c24feaa4409d2f7a4a17d8de591f53256a32660f8f6b9e76555d4ef513c0631",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках. recognizable and anchored in the same place in Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Show the LAST moment of the shot, after the action: 2-5s: a second person's hand enters the frame and carefully lifts the piala; Nilufar watches and holds her breath. Final prop state: the piala lifted by a second person's hand, the blue leaf clearly visible. Staging of hands and props (keep consistent): Both of her hands push the white piala with the blue leaf on its outer rim across the table toward the right edge of the frame. At the end only a second person's hand and sleeve enter from the right edge and lift the piala; no second face is shown. Second character at the end: Nilufar's shoulders relax and she gives a small proud smile. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:27:55.079Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "notes": "The frame correctly depicts Nilufar with the piala being lifted by a second person's hand. The character identity, clothing, and the specific leaf pattern on the piala match the requirements perfectly.",
+            "model": "gemini-3.1-flash-lite",
+            "checkedAt": "2026-12-01T08:29:42.775Z"
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/scene_2_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/scene_2_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "1d3932d5f6b0349eb2c63df47c4a919bdd4da2b845c5a5a0bd004c1b8857bcf4",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Нилуфар (Студентка дизайна, верстает афиши студенческих событий) performs on camera, in this order: 0-2s: Nilufar slides the piala across the table toward someone off-screen, the new blue leaf on the rim facing them; 2-5s: a second person's hand enters the frame and carefully lifts the piala; Nilufar watches and holds her breath. Staging: Both of her hands push the white piala with the blue leaf on its outer rim across the table toward the right edge of the frame. At the end only a second person's hand and sleeve enter from the right edge and lift the piala; no second face is shown. Reaction: Nilufar's shoulders relax and she gives a small proud smile. The motion ends exactly on the last frame: the piala lifted by a second person's hand, the blue leaf clearly visible. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static. Background motion: None. Keep Нилуфар (Студентка дизайна, верстает афиши студенческих событий): Тонкие круглые очки, низкий пучок, длинное платье из цветного адраса, альбомы в руках.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T08:31:07.651Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       }
     ],
     "visualLogs": [
@@ -244,27 +464,334 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
         "timestamp": "2026-12-01T07:23:16.557Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T08:00:04.338Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T08:00:17.876Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T08:00:18.710Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T08:00:30.359Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка НЕ пройдена (gemini-3.1-flash-lite). The object in the hand is a bowl, not a piala, and the subject is painting the inside of the bowl rather than focusing on gripping the brush at the rim as requested for the action. The pose needs to be adjusted to emphasize the grip on the brush handle near the rim of a small piala.",
+        "timestamp": "2026-12-01T08:03:45.643Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T08:05:09.287Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T08:05:23.076Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка НЕ пройдена (gemini-3.1-flash-lite). The action is incorrect. The prompt requires Nilufar to grip a brush and make a mistake on the rim of the piala. In the image, she is holding the brush inside the piala, dipping it into paint, rather than touching the rim with the tip to make a mistake.",
+        "timestamp": "2026-12-01T08:07:34.641Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T08:08:45.126Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T08:08:58.901Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка НЕ пройдена (gemini-4-hydrogen). Персонаж соответствует эталону, лишних людей нет. Однако предмет и действие не читаются: вместо небольшой белой пиалы для росписи ободка в руках крупная миска, наполненная синей краской, куда опущена кисть, а взгляд героини направлен в сторону, а не на объект.",
+        "timestamp": "2026-12-01T08:09:13.654Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:10:44.309Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T08:11:48.317Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка пройдена (gemini-3.1-flash-lite). The character Nilufar is correctly depicted with her signature hairstyle, glasses, and ikat-patterned clothing. The pose clearly shows her holding the piala and brush, ready to perform the specified action. No extra people present.",
+        "timestamp": "2026-12-01T08:12:49.685Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:12:50.686Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T08:14:29.701Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, конечный кадр: проверка пройдена (gemini-3.1-flash-lite). The character, attire, and setting are consistent with the model sheet. The action of making a mistake on the piala is clearly readable and fits the required starting pose.",
+        "timestamp": "2026-12-01T08:14:55.214Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T08:14:55.905Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T08:15:55.723Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "План 2: начинается с последнего кадра плана 1 (непрерывное действие, $0).",
+        "timestamp": "2026-12-01T08:15:55.724Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:15:56.514Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T08:16:52.123Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка не выполнена ([keyframe_qa:gemini-3.1-flash-lite] TIMEOUT (90000ms) [keyframe_qa:gemini-3.1-flash-lite]).",
+        "timestamp": "2026-12-01T08:18:43.799Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка НЕ пройдена (gemini-3.1-flash-lite). Героиня уже рисует на пиале, хотя по ТЗ она должна только изучать пятно (scrutinizing). Также на пиале уже готовый узор, а не пятно (smudge), которое нужно трансформировать.",
+        "timestamp": "2026-12-01T08:22:20.037Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: конечный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-01T08:22:20.037Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:22:21.716Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T08:22:59.820Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка НЕ пройдена (gemini-3.1-flash-lite). The state of the prop is incorrect: the piala already features a finished painting of a leaf/petal instead of a smudge, which contradicts the required start state for the animation sequence.",
+        "timestamp": "2026-12-01T08:23:27.087Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T08:24:37.716Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T08:25:42.908Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "План 3: начинается с последнего кадра плана 2 (непрерывное действие, $0).",
+        "timestamp": "2026-12-01T08:25:42.910Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:25:44.077Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T08:26:00.190Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T08:27:55.079Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, конечный кадр: проверка пройдена (gemini-3.1-flash-lite). The frame correctly depicts Nilufar with the piala being lifted by a second person's hand. The character identity, clothing, and the specific leaf pattern on the piala match the requirements perfectly.",
+        "timestamp": "2026-12-01T08:29:42.775Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T08:29:43.501Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T08:31:07.651Z"
+      },
+      {
+        "level": "info",
+        "category": "sound",
+        "source": "wavespeed",
+        "message": "Шумы по изображению, часть 1/1: MMAudio, $0.012.",
+        "timestamp": "2026-12-01T08:32:01.300Z"
+      },
+      {
+        "level": "info",
+        "category": "sound",
+        "source": "wavespeed",
+        "message": "Фон локации «workshop» сгенерирован один раз и сохранён в sound/library ($0.040).",
+        "timestamp": "2026-12-01T08:32:07.968Z"
+      },
+      {
+        "level": "warn",
+        "category": "sound",
+        "source": "animatic",
+        "message": "Звук: использованы [ambience_workshop, foley_from_picture]; нет в sound/library: [brush_stroke, cup_set_down].",
+        "timestamp": "2026-12-01T08:32:08.046Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.04,
+      "totalUsd": 0.67,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
-      "inputTokens": 31670,
-      "outputTokens": 4289,
+      "inputTokens": 35855,
+      "outputTokens": 4660,
       "ttsCharactersRu": 71,
       "ttsCharactersUz": 81,
-      "renderSeconds": 0,
+      "renderSeconds": 432,
       "modelsUsed": [
         "gemini-4-hydrogen",
         "gemini-3.1-flash-lite (резервная модель)",
-        "gemini-3.8-flash-lite-tts"
+        "gemini-3.8-flash-lite-tts",
+        "google/nano-banana-2.1/edit",
+        "bytedance/seedance-v1.5-pro/image-to-video-fast"
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "visualGenerationUsd": 0.04
+      "visualGenerationUsd": 0.67
     },
-    "outputs": {},
+    "outputs": {
+      "ru": {
+        "language": "ru",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx4d45zw_5acb92/download/ru?v=1796113990914",
+        "subtitleUrl": "/api/orders/sun_mx4d45zw_5acb92/subtitles/ru?v=1796113990914",
+        "durationSec": 12,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 3733390,
+        "sha256": "5981779158da59cf899def3b10e735ac5adbd35b5c220145eee96bda1cd6db9b",
+        "visualModeLabel": "WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)"
+      },
+      "uz": {
+        "language": "uz",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx4d45zw_5acb92/download/uz?v=1796113990914",
+        "subtitleUrl": "/api/orders/sun_mx4d45zw_5acb92/subtitles/uz?v=1796113990914",
+        "durationSec": 12,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 3739643,
+        "sha256": "49acea1608a4c064694679b123f7afa25050cc6cf1f3fc3b97047a68112004b9",
+        "visualModeLabel": "WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)"
+      }
+    },
     "editHistory": [],
     "storyConcepts": [
       {
@@ -326,15 +853,59 @@
     },
     "scriptModel": "gemini-3.1-flash-lite (резервная модель)",
     "ambience": "workshop",
-    "errorMessage": "WaveSpeed требует пополнить счёт: пробные кредиты не работают через API. После пополнения нажмите «Продолжить».",
     "visualReviewPending": false,
     "scriptApproved": true,
     "episodeVisualBible": {
       "locationId": "RISHTAN_STUDIO_01",
-      "locationDescription": "Bright ceramic studio with paint jars on table",
+      "locationDescription": "Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window",
       "timeOfDay": "Day",
       "lightingDirection": "Soft side light",
-      "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale"
+      "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+      "backdropAsset": {
+        "kind": "backdrop",
+        "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4d45zw_5acb92/visuals/backdrop_RISHTAN_STUDIO_01_v2.png",
+        "previewUrl": "/api/orders/sun_mx4d45zw_5acb92/visuals/backdrop_RISHTAN_STUDIO_01_v2.png",
+        "sha256": "f28901d0db5e1e3c4f2cb709878eb09028349bc6f11b1c3eb3e678be9be26c5e",
+        "width": 768,
+        "height": 1344,
+        "originalWidth": 768,
+        "originalHeight": 1344,
+        "model": "wavespeed-ai/qwen-image/edit-2511",
+        "operation": "wavespeed-ai/qwen-image/edit-2511",
+        "prompt": "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D sepia-brown ink line art, light paper grain, two-tone cel shading and warm color palette, not its layout. Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind. Do not copy trees, vines, sky or other outdoor elements from Image 1 into an indoor location. Paint a 100% empty vertical 9:16 interior environment of: Bright ceramics workshop in Rishtan: wooden table with small paint jars and thin brushes, shelves with finished blue-and-white piala tea bowls, sunlit window. Time of day and lighting: Day, Soft side light. Pattern and detail scale: bold medium-large Uzbek ikat and chapan stripes matching reference scale. Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. Empty room with zero people, clean wooden workbench/floor surface ready for staging, no borders, no frames, no text, no signatures.",
+        "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, people, person, human, crowd",
+        "paramsSummary": "768×1344",
+        "costNote": "WaveSpeed · резерв $0.020000",
+        "source": "wavespeed",
+        "createdAt": "2026-12-01T08:00:17.876Z"
+      }
+    },
+    "visualReviewSceneIndex": 1,
+    "imageModel": "google/nano-banana-2.1/edit",
+    "visualTrackHash": "ef312cb086af48c4eaf97fc9efeb15673272cdfe6979942d9d2517ace4ed9d3c",
+    "uzReview": {
+      "status": "pending",
+      "updatedAt": "2026-12-01T08:33:10.914Z"
+    },
+    "audit": {
+      "passed": false,
+      "checkedAt": "2026-12-01T08:33:10.914Z",
+      "factAlignmentNote": "Использованные факты носят художественный характер (наблюдение), поэтому фактических противоречий нет. Программные требования в контент не включены, что допустимо.",
+      "uzbekNaturalnessNote": "Реплики звучат естественно и передают эмоциональный контекст, соответствующий ситуации в мастерской.",
+      "technicalCheckRu": "1080×1920 MP4 · 12.0 с · 3646 КБ",
+      "technicalCheckUz": "1080×1920 MP4 · 12.0 с · 3652 КБ",
+      "warnings": [
+        "Кадр 3: В плане указано, что пиалу забирает рука собеседника, в кадре пиалу держит сама героиня, собеседник отсутствует.",
+        "Кадр 1: Недостаточно акцентировано внимание на «побелении костяшек» кисти, что было в задании для драматизма."
+      ],
+      "retelling": "Художница работает над росписью пиалы, но случайно допускает ошибку, оставляя лишний мазок краски. Вместо того чтобы расстроиться, она обыгрывает этот дефект, превращая его в часть цветочного орнамента. В конце она демонстрирует готовый результат, превратив оплошность в художественный элемент.",
+      "messageLanded": true,
+      "framesChecked": 3,
+      "shotNotes": [
+        "Кадр 1: Видно Нилуфар с кистью и пиалой, действие совершено, эмоция разочарования считывается.",
+        "Кадр 2: Видно процесс исправления пятна в лепесток, действие соответствует плану.",
+        "Кадр 3: Нилуфар держит пиалу, демонстрируя результат, однако рука собеседника отсутствует, что является расхождением с планом."
+      ]
     }
   },
   {

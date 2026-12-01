@@ -90,6 +90,7 @@ export const App: React.FC = () => {
     useState<VisualProvider>("gradio");
   const [videoModel, setVideoModel] = useState("bytedance/seedance-v1.5-pro/image-to-video-fast");
   const [approveScriptFirst, setApproveScriptFirst] = useState(true);
+  const [imageModel, setImageModel] = useState("google/nano-banana-2.1/edit");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -267,6 +268,7 @@ export const App: React.FC = () => {
           wanMode,
           visualProvider,
           videoModel: visualProvider === "wavespeed" ? videoModel : undefined,
+          imageModel: visualProvider === "wavespeed" ? imageModel : undefined,
           approveScriptBeforeVisuals: visualProvider === "wavespeed" && approveScriptFirst,
           idempotencyKey,
         }),
@@ -623,6 +625,19 @@ export const App: React.FC = () => {
                               <option value="minimax/h3-lite/image-to-video">MiniMax H3 lite · $0.20</option>
                               <option value="kwaivgi/kling-v3.0-std/image-to-video">Kling 3.0 Standard · $0.42</option>
                               <option value="wavespeed-ai/wan-2.2/i2v-5b-720p">Wan 2.2 5B · $0.05 (без конечного кадра)</option>
+                            </select>
+                            <label htmlFor="image-model-select" className="block text-xs font-semibold text-[#29231E]">
+                              Модель ключевых кадров (цена за кадр)
+                            </label>
+                            <select
+                              id="image-model-select"
+                              value={imageModel}
+                              onChange={(e) => setImageModel(e.target.value)}
+                              className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
+                            >
+                              <option value="google/nano-banana-2.1/edit">Nano Banana 2.1 · $0.04 (рекомендуется)</option>
+                              <option value="bytedance/seedream-v5.5/edit">Seedream 5.5 · $0.034</option>
+                              <option value="wavespeed-ai/qwen-image/edit-2511">Qwen Image Edit 2511 · $0.02</option>
                             </select>
                             <label className="flex items-center gap-2 text-xs text-[#29231E]">
                               <input

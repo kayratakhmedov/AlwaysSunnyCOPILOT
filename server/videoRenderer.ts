@@ -150,29 +150,37 @@ export async function extractAuditFrames(params: {
   const out: string[] = [];
   let cursor = 0;
   for (let i = 0; i < params.sceneDurations.length; i++) {
-    const mid = cursor + params.sceneDurations[i] * 0.6;
-    cursor += params.sceneDurations[i];
-    const framePath = path.join(params.outDir, `audit_${String(i).padStart(2, "0")}.jpg`);
-    try {
-      await execFileAsync("ffmpeg", [
-        "-y",
-        "-v",
-        "error",
-        "-ss",
-        mid.toFixed(3),
-        "-i",
-        params.mp4Path,
-        "-frames:v",
-        "1",
-        "-vf",
-        "scale=432:-2",
-        "-q:v",
-        "4",
-        framePath,
-      ]);
-      out.push(framePath);
-    } catch {
-      // skip a frame that cannot be extracted
+    const dur = params.sceneDurations[i];
+    // Middle and last moment of every shot: the first live audit looked only
+    // at the middle and missed a hand that enters in the final second.
+    const moments = [cursor + dur * 0.5, cursor + Math.max(dur * 0.5, dur - 0.25)];
+    cursor += dur;
+    for (let k = 0; k < moments.length; k++) {
+      const framePath = path.join(
+        params.outDir,
+        `audit_${String(i).padStart(2, "0")}_${k === 0 ? "mid" : "end"}.jpg`
+      );
+      try {
+        await execFileAsync("ffmpeg", [
+          "-y",
+          "-v",
+          "error",
+          "-ss",
+          moments[k].toFixed(3),
+          "-i",
+          params.mp4Path,
+          "-frames:v",
+          "1",
+          "-vf",
+          "scale=432:-2",
+          "-q:v",
+          "4",
+          framePath,
+        ]);
+        out.push(framePath);
+      } catch {
+        // skip a frame that cannot be extracted
+      }
     }
   }
   return out;
