@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 3: начальный кадр (новый план)",
-    "progressPercent": 74,
+    "stageMessage": "План 4: начальный кадр (новый ракурс того же момента)",
+    "progressPercent": 75,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:05:40.504Z",
+    "updatedAt": "2026-12-01T18:10:41.404Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -447,7 +447,105 @@
           "recommendedWanMode": "wan_fast"
         },
         "actualRuSeconds": 5,
-        "actualUzSeconds": 5
+        "actualUzSeconds": 5,
+        "visualAssets": {
+          "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_2_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_2_start.png",
+            "sha256": "fd030cf49df9c760392b1374e1a881382edf4eaed1b692fea7e93a146e432c68",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.. Image 2 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.), and furniture consistent. Compose a single cohesive vertical 9:16 medium closeup 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: medium close-up from the chest up. The hands, the tool and the prop are large in the lower half of the frame; legs and feet are NOT visible. Exactly 1 person is in the frame: Зилола (Школьница, ведёт календарь школьного кружка). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). This is the FIRST frame of the shot, before the action (Zilola looks toward the lit kitchen doorway, parts her lips as if to speak, glances at her father's side and back, closes her mouth and lowers her eyes to the teapot.). Prop state now: Backpack at her left hip with its strap in her left fist; tray with teapot and two upturned pialas; right fingertips on the table edge.. Pose: 0-1.5s: eyes rest on the lit kitchen doorway, left fist on the backpack strap. The prop is clearly visible, untouched and not yet changed. Facial expression in this frame: Eyes on the lit kitchen doorway, brows slightly raised, lips pressed. Hands and props, exactly: Left fist closed around the shoulder strap of a black backpack that stands on the floor at her left hip; right fingertips rest on the table edge beside the tray; on the tray a white ceramic teapot with its spout toward her and a row of two upturned plain white palm-sized pialas. Second character placement: The men's low voices continue at the edge of the frame; she does not look at them for long.. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:06:56.680Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Только Зилола в кадре, лишних людей нет. Лицо, две длинные тёмные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном (брюк и туфель не видно из-за кадрирования, это не дефект). Левый кулак сжимает ручку или лямку чёрного рюкзака у левого бедра, правые пальцы на краю стола у подноса. На подносе белый чайник носиком в её сторону и две перевёрнутые пиалы, предметы читаются. Взгляд направлен в освещённый кухонный проём, брови слегка приподняты, губы сжаты, это соответствует заданному выражению. Мелкие замечания: рюкзак больше стоит на полу на переднем плане и держится за верхнюю ручку, а не за плечевую лямку; пиалы крупноваты. Следов инструмента нет, остальное не влияет на решение.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:07:01.135Z",
+            "costUsd": 0.008452
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_2_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_2_end.png",
+            "sha256": "50abcf95540049ad21115f37a5725e0f4e74d19ce1608a4644f234620ad18bbd",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: hold, left fist still on the strap, right fingertips on the table edge near the tray. Final prop state: Unchanged: backpack at her left hip, strap in her left fist; teapot and two upturned pialas on the tray; right fingertips on the table edge.. Facial expression at this last moment: Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set. Staging of hands and props (keep consistent): Left fist closed around the shoulder strap of a black backpack that stands on the floor at her left hip; right fingertips rest on the table edge beside the tray; on the tray a white ceramic teapot with its spout toward her and a row of two upturned plain white palm-sized pialas. Second character at the end: The men's low voices continue at the edge of the frame; she does not look at them for long.. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:08:59.216Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Одна героиня, лишних людей нет. Лицо, две длинные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном P01. Левый кулак сжимает лямку чёрного рюкзака у левого бедра, правые пальцы лежат на краю стола у подноса. Взгляд опущен к чайнику, брови слегка сведены, губы сжаты, выражение соответствует заданному. Чайник и две перевёрнутые пиалы на подносе остались как в начальном кадре, носиком к героине. Дверь на кухню, шкаф с посудой, лампа, ковёр и лепёшка на заднем плане на месте. Следов инструмента нет. Второстепенное: кадр слегка шире и кроп другой, поза корпуса чуть развёрнута, пиалы видны сверху крупнее. Это не влияет на непрерывность.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:09:03.663Z",
+            "costUsd": 0.00953
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "Выражение меняется плавно: 0,02–0,94 с взгляд на дверь, 1,40 с губы приоткрыты, 1,86 с взгляд чуть в сторону, с 2,32 с глаза опущены к чайнику и держатся до конца. Рывков лица нет, причёска и одежда стабильны. Рюкзак, ремень в левом кулаке, чайник, две пиалы и пальцы правой руки на краю стола неподвижны. Из носика чайника с 0,48 с идёт пар и постепенно усиливается к 2,32 с, потом рассеивается. Это пар, а не след инструмента, поэтому не провал. В 1,86 с пар выглядит чуть крупнее и расплывчатее, чем нужно, но зритель на телефоне этого не заметит. Лишних людей и рук нет. Взгляд на отца виден слабо (около 1,86 с), это несыгранная мелкая деталь, не провал.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:10:40.586Z",
+            "costUsd": 0.012072
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_2_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_2_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "a41ceba56378d665692c3f390a2280f42dcbcb0baaa4ea7868ca59a5e542de09",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Зилола (Школьница, ведёт календарь школьного кружка) performs on camera, in this order: 0-1.5s: eyes rest on the lit kitchen doorway, left fist on the backpack strap; 1.5-3s: lips part, eyes flick toward her father's side and back, a short breath; 3-4s: lips close, eyes drop to the teapot on the tray; 4-5s: hold, left fist still on the strap, right fingertips on the table edge near the tray. Staging: Left fist closed around the shoulder strap of a black backpack that stands on the floor at her left hip; right fingertips rest on the table edge beside the tray; on the tray a white ceramic teapot with its spout toward her and a row of two upturned plain white palm-sized pialas. Reaction: The men's low voices continue at the edge of the frame; she does not look at them for long.. Facial acting: the shot opens with Eyes on the lit kitchen doorway, brows slightly raised, lips pressed; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set (no sudden snap), then holds. The motion ends exactly on the last frame: Unchanged: backpack at her left hip, strap in her left fist; teapot and two upturned pialas on the tray; right fingertips on the table edge.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static with a barely perceptible drift.. Background motion: A thin wisp of steam from the teapot spout; faint TV flicker.. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:10:33.105Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 3,
@@ -1365,11 +1463,74 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:05:40.504Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:06:56.680Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, начальный кадр: проверка пройдена (claude-sonnet-5-5). Только Зилола в кадре, лишних людей нет. Лицо, две длинные тёмные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном (брюк и туфель не видно из-за кадрирования, это не дефект). Левый кулак сжимает ручку или лямку чёрного рюкзака у левого бедра, правые пальцы на краю стола у подноса. На подносе белый чайник носиком в её сторону и две перевёрнутые пиалы, предметы читаются. Взгляд направлен в освещённый кухонный проём, брови слегка приподняты, губы сжаты, это соответствует заданному выражению. Мелкие замечания: рюкзак больше стоит на полу на переднем плане и держится за верхнюю ручку, а не за плечевую лямку; пиалы крупноваты. Следов инструмента нет, остальное не влияет на решение.",
+        "timestamp": "2026-12-01T18:07:01.135Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:07:01.795Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:08:59.216Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, конечный кадр: проверка пройдена (claude-sonnet-5-5). Одна героиня, лишних людей нет. Лицо, две длинные косы, серьга и бордовое платье с цветочным узором совпадают с эталоном P01. Левый кулак сжимает лямку чёрного рюкзака у левого бедра, правые пальцы лежат на краю стола у подноса. Взгляд опущен к чайнику, брови слегка сведены, губы сжаты, выражение соответствует заданному. Чайник и две перевёрнутые пиалы на подносе остались как в начальном кадре, носиком к героине. Дверь на кухню, шкаф с посудой, лампа, ковёр и лепёшка на заднем плане на месте. Следов инструмента нет. Второстепенное: кадр слегка шире и кроп другой, поза корпуса чуть развёрнута, пиалы видны сверху крупнее. Это не влияет на непрерывность.",
+        "timestamp": "2026-12-01T18:09:03.663Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:09:04.837Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:10:33.105Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: проверка клипа пройдена (claude-sonnet-5-5). Выражение меняется плавно: 0,02–0,94 с взгляд на дверь, 1,40 с губы приоткрыты, 1,86 с взгляд чуть в сторону, с 2,32 с глаза опущены к чайнику и держатся до конца. Рывков лица нет, причёска и одежда стабильны. Рюкзак, ремень в левом кулаке, чайник, две пиалы и пальцы правой руки на краю стола неподвижны. Из носика чайника с 0,48 с идёт пар и постепенно усиливается к 2,32 с, потом рассеивается. Это пар, а не след инструмента, поэтому не провал. В 1,86 с пар выглядит чуть крупнее и расплывчатее, чем нужно, но зритель на телефоне этого не заметит. Лишних людей и рук нет. Взгляд на отца виден слабо (около 1,86 с), это несыгранная мелкая деталь, не провал.",
+        "timestamp": "2026-12-01T18:10:40.586Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:10:41.403Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.023568,
+      "totalUsd": 3.053622,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1382,7 +1543,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.822168,
+      "thinkingUsd": 1.852222,
       "visualGenerationUsd": 1.2014
     },
     "outputs": {},
