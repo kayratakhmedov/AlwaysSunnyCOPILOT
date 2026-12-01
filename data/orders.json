@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "scripting",
-    "stageMessage": "Комната сценаристов: три замысла, сценарий по лучшему, проверка критиком",
-    "progressPercent": 36,
+    "status": "script_ready",
+    "stageMessage": "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
+    "progressPercent": 45,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:09:08.356Z",
+    "updatedAt": "2026-12-01T17:24:34.819Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -54,20 +54,672 @@
         "checkedAt": "2026-12-01"
       }
     ],
-    "selectedCharacterIds": [],
-    "titleRu": "Первая пиала: гендерное равенство и стереотипы за семейным дастарханом",
-    "titleUz": "Первая пиала: гендерное равенство и стереотипы за семейным дастарханом",
-    "hookRu": "",
-    "hookUz": "",
-    "openingOptions": [],
-    "scenes": [],
+    "selectedCharacterIds": [
+      "P08",
+      "P10",
+      "P07",
+      "P01"
+    ],
+    "titleRu": "Первая пиала",
+    "titleUz": "Birinchi piyola",
+    "hookRu": "Рука в малиновом рукаве ставит на стол плов и исчезает за краем кадра, на кухне гремит посуда, а отец, не оборачиваясь, просит дочь налить чаю гостю.",
+    "hookUz": "Qizil adras yengli qo‘l dasturxonga osh qo‘yib ko‘zdan g‘oyib bo‘ladi, oshxonada idishlar jaranglaydi, ota esa o‘girilmay qizidan mehmonga choy quyishni so‘raydi.",
+    "openingOptions": [
+      "Рука в рукаве из малинового адраса опускает большое блюдо плова на низкий стол и тут же уходит за край кадра; перед двумя мужчинами стоят пустые пиалы.",
+      "Крупно: пустая белая пиала на подносе рядом с чайником, из кухни слышен звон посуды, и никто за столом не смотрит в ту сторону.",
+      "Светлый проём кухни, в нём спина женщины у плиты; на переднем плане за столом мужчины беседуют и не оборачиваются."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P10",
+          "P07"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Плов подан",
+        "sceneTitleUz": "Osh tortildi",
+        "visualDirection": "Общий план на уровне стола: Рустам со спины на переднем плане слева, напротив лицом к камере Анвар, Муборак видна только рукой и рукавом, входящими слева. Зилола сидит за правым краем кадра.",
+        "action": "Муборак ставит на стол блюдо плова и сразу уходит; Рустам, не оборачиваясь, просит Зилолу налить чаю гостю.",
+        "emotionBefore": "будничность",
+        "emotionAfter": "ожидание",
+        "soundEvent": "Блюдо опускается на стол, приглушённый телевизор, шипение сковороды из кухни, сухой низкий голос Рустама.",
+        "stagingRu": "Общий план на уровне стола. Слева на переднем плане Рустам со спины в стёганой куртке и тёмной тюбетейке, напротив него лицом к нам Анвар в полосатом чапане; Зилола сидит за правым краем кадра. В первую секунду слева в кадр входит рука Муборак в малиновом рукаве с большим круглым блюдом плова, опускает его на стол рядом с лепёшками и сразу уходит за край. Рустам, не оборачиваясь, чуть поворачивает голову вправо, к дочери, и сухо просит налить гостю чаю. Анвар вежливо смотрит на блюдо, потом на пустую пиалу перед собой и ждёт. В итоге блюдо дымится в центре стола, пиалы остаются пустыми.",
+        "sfxTags": [
+          "ceramic_set_down"
+        ],
+        "ruNarration": "Зилола, налей Анвару-ака чаю.",
+        "uzNarration": "Zilola, Anvar akaga choy quyib ber.",
+        "ruSubtitle": "Зилола, налей Анвару-ака чаю.",
+        "uzSubtitle": "Zilola, Anvar akaga choy quyib ber.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P10",
+            "P07"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.",
+          "patternScaleNote": "Muborak's crimson adras sleeve shows large bold ikat stripes; the carpet has a medium-scale pattern; pialas are plain white with one thin blue line under the rim; no text anywhere.",
+          "isNewLocation": true,
+          "shotSize": "wide",
+          "observableAction": "A forearm in a crimson adras sleeve sets a large plov dish on the low table and withdraws; Rustam, seen from behind, turns his head slightly to the right and asks his daughter to pour tea for the guest.",
+          "motionBeats": [
+            "0-0.8s: Muborak's right hand and forearm enter from the left edge carrying a large round plov dish, left hand steadying its side",
+            "0.8-1.8s: the dish touches the table beside the flatbreads and her hands withdraw out of frame; Anvar's eyes follow the dish",
+            "1.8-3.8s: Rustam, still seen from behind, turns his head slightly to the right toward the off-frame Zilola and speaks",
+            "3.8-5s: Rustam turns back toward Anvar; Anvar rests both hands on his knees and waits, eyes on the empty piala before him"
+          ],
+          "reactionNote": "Anvar's eyes follow the dish, then flick to the empty pialas and back; he says nothing and waits politely.",
+          "handsAndProps": "Muborak's right hand under the rim of a large round ceramic plov dish (about 35 cm across, steaming), left hand on its side, both leave the frame after setting it down. Rustam's hands rest on his thighs. Anvar's hands rest on his knees. An empty upright plain white palm-sized piala stands in front of Rustam and another in front of Anvar; the tray in the table center holds a white teapot and two upturned pialas.",
+          "propStartState": "Table with a stack of flatbreads and the tray with teapot and two upturned pialas; empty upright pialas before Rustam and Anvar; no plov dish yet.",
+          "propEndState": "Steaming plov dish stands in the table center beside the flatbreads; both pialas before the men still empty; tray unchanged.",
+          "expressionStart": "Anvar: relaxed brows, faint polite smile, eyes on the center of the table",
+          "expressionEnd": "Anvar: polite half-smile, eyes lowered to the empty piala before him, waiting",
+          "cameraMotion": "Static, very slow push-in toward the table.",
+          "envMotion": "Steam rises from the plov; faint flicker of TV glow in the corner.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P07",
+        "characterNameRu": "Муборак",
+        "characterNameUz": "Muborak",
+        "visibleIds": [
+          "P07"
+        ],
+        "speakerRuId": "P07",
+        "speakerUzId": "P07",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Я потом",
+        "sceneTitleUz": "Men keyin",
+        "visualDirection": "Средний план со спины на кухне: Муборак у плиты, лицо почти не видно, голос уходит в сторону комнаты.",
+        "action": "Муборак у плиты, не оборачиваясь, зовёт всех есть горячее и на ходу отрывает кусок лепёшки и ест его стоя.",
+        "emotionBefore": "энергия",
+        "emotionAfter": "спешка",
+        "soundEvent": "Плотный энергичный голос через плечо, шипение сковороды, негромкое бульканье кастрюли.",
+        "stagingRu": "Средний план со спины на небольшой кухне. Муборак в малиновом платье из адраса и бордовых лозимах стоит у плиты, волосы собраны на затылке, на крючке рядом висит простое белое полотенце. В первую секунду правая рука сдвигает крышку кастрюли, пар поднимается вверх. Она бросает через плечо плотным уверенным голосом, что плов горячий и она потом, ей ещё посуду; левая рука в это время отрывает уголок от лепёшки на тарелке у плиты. К четвёртой секунде она откусывает кусок прямо у плиты и жуёт, не отводя взгляда от кастрюль; на лепёшке видно оторванный край.",
+        "sfxTags": [],
+        "ruNarration": "Ешьте, пока горячий! Я потом, мне ещё посуду.",
+        "uzNarration": "Yenglar, issiq! Men keyin, hali idishlar turibdi.",
+        "ruSubtitle": "Ешьте, пока горячий! Я потом, мне ещё посуду.",
+        "uzSubtitle": "Yenglar, issiq! Men keyin, hali idishlar turibdi.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P07"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Small lit kitchen of the same apartment: a gas stove with a steaming pot, a counter with a small plate holding a round flatbread, a stack of used plates in the sink, a plain white towel on a hook, warm yellow ceiling light, a doorway to the dim living room on the right.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm yellow ceiling light from above, stove steam catching the light from the front.",
+          "patternScaleNote": "Crimson adras dress with large ikat pattern and burgundy lozim trousers keep the same bold pattern scale as in the living room.",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Muborak at the stove, seen from behind, lifts a pot lid aside, calls over her shoulder toward the living room, tears a corner off a flatbread and bites it standing.",
+          "motionBeats": [
+            "0-1s: her right hand slides the pot lid aside and steam rises; her left hand rests on the counter by the flatbread plate",
+            "1-3.5s: she calls over her shoulder toward the living room while her left hand tears a corner off the flatbread",
+            "3.5-4.2s: she lifts the torn piece to her mouth and bites it, eyes still on the stove",
+            "4.2-5s: she chews standing, hands back on the counter edge, shoulders squared, hold"
+          ],
+          "handsAndProps": "Right hand holds the pot lid by its knob then sets it aside on the pot rim; left hand holds a round flatbread (non) about 20 cm across on a small plate and tears a corner off it; no apron, a plain white towel hangs on the wall hook.",
+          "propStartState": "Whole round flatbread on a small plate by the stove; pot lid on the pot.",
+          "propEndState": "Flatbread with one torn-off corner on the plate; pot lid set aside on the pot rim; a bite of bread in her mouth; both hands on the counter edge.",
+          "expressionStart": "Seen from behind and slightly in profile: chin raised, shoulders squared, energetic stance",
+          "expressionEnd": "Seen in partial profile: cheek moving as she chews, eyes on the stove, shoulders squared",
+          "cameraMotion": "Static.",
+          "envMotion": "Steam rises from the pot; faint bubbling in the pot.",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 2,
+        "characterId": "P01",
+        "characterNameRu": "Зилола",
+        "characterNameUz": "Zilola",
+        "visibleIds": [
+          "P01"
+        ],
+        "speakerRuId": "P01",
+        "speakerUzId": "P01",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Полшага",
+        "sceneTitleUz": "Aytilmagan gap",
+        "visualDirection": "Средне-крупный план Зилолы чуть сбоку: на переднем плане поднос с чайником, на заднем размытый светлый проём кухни.",
+        "action": "Зилола слушает голос из кухни, пытается что-то сказать и не решается.",
+        "emotionBefore": "тревога",
+        "emotionAfter": "сомнение",
+        "soundEvent": "Приглушённый разговор мужчин, далёкий звон посуды из кухни, тихий выдох.",
+        "stagingRu": "Средне-крупный план Зилолы чуть сбоку. Левый кулак сжимает лямку чёрного рюкзака, который стоит на полу у её бедра; правые пальцы лежат на краю стола рядом с подносом. На подносе белый чайник носиком к ней и ряд из двух перевёрнутых белых пиал. Первые полторы секунды она смотрит в светлый проём кухни, затем губы чуть размыкаются и взгляд срывается к отцу и возвращается: слов нет. К четвёртой секунде рот сжат, глаза опущены на чайник, лямка всё ещё в кулаке.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P01"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of the same Tashkent apartment: low table on a patterned carpet with quilted floor cushions, tray with a white ceramic teapot and a row of two upturned plain white pialas, a muted TV glowing softly in the corner, a blurred lit kitchen doorway in the background.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, yellow kitchen light from behind her left, faint TV glow from the right.",
+          "patternScaleNote": "Zilola's plum tunic has a small fine print, consistent across shots; the cushion pattern is bold and medium-scale; pialas plain white with a thin blue rim line; no text.",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Zilola looks toward the lit kitchen doorway, parts her lips as if to speak, glances at her father's side and back, closes her mouth and lowers her eyes to the teapot.",
+          "motionBeats": [
+            "0-1.5s: eyes rest on the lit kitchen doorway, left fist on the backpack strap",
+            "1.5-3s: lips part, eyes flick toward her father's side and back, a short breath",
+            "3-4s: lips close, eyes drop to the teapot on the tray",
+            "4-5s: hold, left fist still on the strap, right fingertips on the table edge near the tray"
+          ],
+          "reactionNote": "The men's low voices continue at the edge of the frame; she does not look at them for long.",
+          "handsAndProps": "Left fist closed around the shoulder strap of a black backpack that stands on the floor at her left hip; right fingertips rest on the table edge beside the tray; on the tray a white ceramic teapot with its spout toward her and a row of two upturned plain white palm-sized pialas.",
+          "propStartState": "Backpack at her left hip with its strap in her left fist; tray with teapot and two upturned pialas; right fingertips on the table edge.",
+          "propEndState": "Unchanged: backpack at her left hip, strap in her left fist; teapot and two upturned pialas on the tray; right fingertips on the table edge.",
+          "expressionStart": "Eyes on the lit kitchen doorway, brows slightly raised, lips pressed",
+          "expressionEnd": "Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set",
+          "cameraMotion": "Static with a barely perceptible drift.",
+          "envMotion": "A thin wisp of steam from the teapot spout; faint TV flicker.",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 3,
+        "characterId": "P01",
+        "characterNameRu": "Зилола",
+        "characterNameUz": "Zilola",
+        "visibleIds": [
+          "P01"
+        ],
+        "speakerRuId": "P01",
+        "speakerUzId": "P01",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Сейчас",
+        "sceneTitleUz": "Hozir",
+        "visualDirection": "Крупный план рук и подноса: лицо Зилолы остаётся над кадром.",
+        "action": "Зилола отпускает лямку, тихо говорит «Сейчас», переворачивает пиалу и поднимает чайник.",
+        "emotionBefore": "сомнение",
+        "emotionAfter": "решимость",
+        "soundEvent": "Тихое «Сейчас», стук фарфора о поднос при переворачивании пиалы.",
+        "stagingRu": "Крупный план рук и подноса, лицо Зилолы над кадром. В первую секунду её левый кулак разжимается, лямка соскальзывает на подушку, и она тихо произносит «Сейчас.». Левая рука переворачивает ближайшую пиалу ободком вверх, вторая остаётся перевёрнутой. Правая рука берёт чайник за ручку и поднимает его так, что носик повисает примерно в пяти сантиметрах над пустой пиалой. Последнюю секунду чайник стоит неподвижно.",
+        "sfxTags": [
+          "ceramic_set_down"
+        ],
+        "ruNarration": "Сейчас.",
+        "uzNarration": "Hozir.",
+        "ruSubtitle": "Сейчас.",
+        "uzSubtitle": "Hozir.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P01"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Tray on the low table of the same living room: a white ceramic teapot and a row of two upturned plain white pialas on a plain tray, a patterned carpet and a quilted cushion beside it.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, soft cool TV glow from the right.",
+          "patternScaleNote": "Plum tunic sleeve with small fine print visible at the frame edge; pialas plain white with a thin blue rim line; no text.",
+          "isNewLocation": false,
+          "shotSize": "closeup",
+          "observableAction": "Zilola releases the backpack strap, turns the nearest upturned piala rim-up, and lifts the teapot so its spout hangs just above the empty piala.",
+          "motionBeats": [
+            "0-1s: her left fist opens and the strap slides out of her fingers onto the cushion; she speaks one quiet word",
+            "1-2.2s: her left hand turns the nearest upturned piala rim-up on the tray",
+            "2.2-4s: her right hand takes the teapot handle and lifts it until the spout hangs about 5 cm above the empty piala",
+            "4-5s: she holds the teapot steady above the piala"
+          ],
+          "handsAndProps": "Left hand first on the strap, then turns the nearest piala (palm-sized, plain white); right hand grips the handle of a white ceramic teapot about 20 cm tall; the second piala stays upturned at the tray's right edge; backpack leans against her hip, strap lying slack on the cushion.",
+          "propStartState": "Backpack strap in her left fist; teapot on the tray; two upturned pialas in a row on the tray.",
+          "propEndState": "Strap released and lying slack on the cushion; nearest piala upright and empty on the tray, second still upturned; teapot in her right hand with the spout about 5 cm above the upright piala.",
+          "expressionStart": "Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set",
+          "expressionEnd": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
+          "toolContact": "The teapot spout hangs about 5 cm above the rim of the upright piala at the end, not yet touching it.",
+          "cameraMotion": "Static.",
+          "envMotion": "A thin wisp of steam from the spout.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 4,
+        "characterId": "P01",
+        "characterNameRu": "Зилола",
+        "characterNameUz": "Zilola",
+        "visibleIds": [
+          "P01"
+        ],
+        "speakerRuId": "P01",
+        "speakerUzId": "P01",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Первая пиала",
+        "sceneTitleUz": "Birinchi piyola",
+        "visualDirection": "Сверхкрупно: носик чайника и пиала, струя падает ровно в центр; на заднем плане размыто.",
+        "action": "Чай льётся из носика чайника прямо в пиалу.",
+        "emotionBefore": "решимость",
+        "emotionAfter": "решимость",
+        "soundEvent": "Тонкая ровная струя чая, затем тишина.",
+        "stagingRu": "Сверхкрупно: носик белого чайника над пустой пиалой. Первую секунду чайник замирает, затем из носика идёт тонкая ровная струя бледно-золотистого чая точно в центр пиалы, и уровень поднимается примерно до пальца от края. На четвёртой секунде чайник отклоняется назад, струя обрывается, и рука опускает чайник на поднос. Последнюю секунду рука лежит на ручке, полная пиала стоит рядом, больше ничего не меняется.",
+        "sfxTags": [
+          "tea_pour"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P01"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Tray on the low table of the same living room: a white ceramic teapot, one upright plain white piala and one upturned piala, a patterned carpet blurred behind.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, a soft glint along the teapot and piala rim.",
+          "patternScaleNote": "Plain white pialas with a thin blue rim line; blurred carpet pattern medium-scale; no text.",
+          "isNewLocation": false,
+          "shotSize": "closeup",
+          "observableAction": "Tea falls from the teapot spout in a thin stream straight into the upright piala until it is almost full, then the teapot tips back and is set on the tray.",
+          "motionBeats": [
+            "0-1s: the spout hangs steady about 5 cm above the empty piala",
+            "1-3.5s: a thin steady stream of pale golden tea falls from the spout tip into the piala; the level rises to about a finger below the rim",
+            "3.5-4s: the teapot tips back and the stream stops",
+            "4-5s: the teapot is lowered to the tray and her right hand rests on its handle, hold"
+          ],
+          "handsAndProps": "Right hand holds the handle of the white ceramic teapot; the piala (palm-sized, plain white, thin blue rim line) stands upright on the tray; the second piala remains upturned at the tray's right edge; left hand is out of frame in her lap.",
+          "propStartState": "Empty upright piala on the tray; teapot in her right hand with the spout about 5 cm above it; second piala upturned.",
+          "propEndState": "Piala filled with pale golden tea to about one finger below the rim, on the tray; teapot set back on the tray beside it with her right hand resting on its handle.",
+          "expressionStart": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
+          "expressionEnd": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
+          "toolContact": "The teapot spout tip stays about 5 cm above the piala rim while the tea stream falls from it into the piala; at the end the spout is raised and the stream stops.",
+          "cameraMotion": "Static.",
+          "envMotion": "A wisp of steam rises from the filled piala.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 5,
+        "characterId": "P01",
+        "characterNameRu": "Зилола",
+        "characterNameUz": "Zilola",
+        "visibleIds": [
+          "P01",
+          "P08",
+          "P10"
+        ],
+        "speakerRuId": "P01",
+        "speakerUzId": "P01",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Пустое место",
+        "sceneTitleUz": "Bo‘sh joy",
+        "visualDirection": "Средний план от конца стола: справа на переднем плане Зилола в профиль, в глубине Рустам у изголовья, слева Анвар.",
+        "action": "Зилола берёт полную пиалу и ставит её на свободное место рядом с отцом, минуя и отца, и гостя.",
+        "emotionBefore": "решимость",
+        "emotionAfter": "страх",
+        "soundEvent": "Тихий стук фарфора о стол, внезапно стихающий разговор мужчин.",
+        "stagingRu": "Средний план от конца стола. Справа на переднем плане Зилола в профиль, в глубине у изголовья Рустам, слева Анвар, перед обоими стоят пустые пиалы. Зилола берёт полную пиалу правой рукой, пальцы левой касаются правого предплечья, и несёт её над краем стола мимо отца к свободному месту у угла, где нет подушки. Рустам и Анвар замолкают и следят за пиалой взглядом. На четвёртой секунде она ставит пиалу на стол, убирает руки на колени и опускает глаза.",
+        "sfxTags": [
+          "ceramic_set_down"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P01",
+            "P08",
+            "P10"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of the same Tashkent apartment seen from the foot of the low table: patterned carpet and quilted cushions, tray with white teapot in the table center, plov dish and flatbreads, a bare strip of table at the corner by the head seat with no cushion behind it, muted TV glow in the corner.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, soft TV glow from the left, a thin yellow strip of kitchen light at the right edge.",
+          "patternScaleNote": "Rustam's quilted jacket plain dark; Anvar's chapan with medium stripes and a green sash; Zilola's plum tunic small fine print; pialas plain white with a thin blue rim line; no text.",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Zilola lifts the full piala with her right hand, left fingertips on her right forearm, carries it past her father and the guest and sets it on the bare corner spot beside Rustam's seat.",
+          "motionBeats": [
+            "0-1s: she lifts the full piala from the tray with her right hand, left fingertips touch her right forearm; Rustam and Anvar stop talking",
+            "1-3s: she carries the piala slowly over the table corner past Rustam, not toward Anvar",
+            "3-4s: she sets the piala on the bare spot at the table corner beside Rustam's seat and withdraws her hand",
+            "4-5s: both hands go to her lap, eyes lowered, hold"
+          ],
+          "reactionNote": "Rustam's brows lift and his lips part as the piala passes him; Anvar's eyes follow it and his mustache twitches once.",
+          "handsAndProps": "Right hand holds the full palm-sized plain white piala by its rim and base; left fingertips touch her right forearm near the elbow; teapot stays on the tray; empty upright pialas before Rustam and Anvar; her backpack stands at her hip with its strap slack on the cushion.",
+          "propStartState": "Piala full of tea on the tray; teapot beside it; backpack strap slack on the cushion.",
+          "propEndState": "Piala full of tea stands on the table at the bare corner spot beside Rustam's seat; teapot on the tray; her hands in her lap; empty pialas before Rustam and Anvar unchanged.",
+          "expressionStart": "Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame)",
+          "expressionEnd": "Eyes lowered to the table edge, brows slightly higher and drawn, lips pressed tight, shoulders drawn slightly up",
+          "cameraMotion": "Static.",
+          "envMotion": "A wisp of steam rises from the piala; TV glow flickers faintly.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 6,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P01"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Пауза",
+        "sceneTitleUz": "Sukunat",
+        "visualDirection": "Средне-крупный план Рустама, на переднем плане размытое плечо и коса Зилолы с опущенной головой.",
+        "action": "Рустам смотрит на пиалу, потом в пустой проём кухни; челюсть напрягается, пауза.",
+        "emotionBefore": "недоумение",
+        "emotionAfter": "сдержанность",
+        "soundEvent": "Тишина: только приглушённый телевизор и далёкий звон посуды.",
+        "stagingRu": "Средне-крупный план Рустама, на переднем плане размытое плечо и тёмная коса Зилолы с опущенной головой, плечи чуть подняты. Первую секунду Рустам смотрит на пиалу на углу стола, затем поднимает взгляд к проёму кухни. Под щетиной видно, как напрягается челюсть, он сглатывает. Потом взгляд возвращается к пиале, правая рука на колене давит вниз, будто он готов подняться. Последнюю секунду он держит эту позу молча.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P01"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of the same Tashkent apartment: head of the low table with a quilted cushion, a bare corner spot with a filled piala, a lit kitchen doorway blurred in the background.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, yellow kitchen light from the doorway behind him, soft TV glow on the side.",
+          "patternScaleNote": "Rustam's dark quilted jacket and dark tubeteika stay plain; the cushion pattern is bold and medium-scale; no text.",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Rustam looks at the piala on the corner spot, lifts his eyes to the empty kitchen doorway, his jaw tightens, his eyes return to the piala and his right hand presses on his knee.",
+          "motionBeats": [
+            "0-1.2s: his eyes rest on the piala at the table corner",
+            "1.2-2.6s: his eyes lift to the kitchen doorway, he swallows, the jaw muscle tightens under the stubble",
+            "2.6-4s: his eyes return to the piala, right hand presses on his knee",
+            "4-5s: hold, jaw tight, eyes on the piala"
+          ],
+          "reactionNote": "Zilola's blurred shoulder in the foreground stays rigid; she does not look up.",
+          "handsAndProps": "Rustam's right hand rests on his knee and presses down; his left hand lies on his thigh; the filled palm-sized plain white piala stands on the bare corner spot of the table beside his seat; blurred in the foreground Zilola's clasped hands lie in her lap.",
+          "propStartState": "Piala full of tea stands on the bare corner spot beside Rustam's seat; Zilola's hands in her lap; empty pialas before Rustam and Anvar.",
+          "propEndState": "Unchanged: piala full on the corner spot; Rustam's right hand pressing on his knee.",
+          "expressionStart": "Brows lifted, lips parted, eyes turning toward the piala",
+          "expressionEnd": "Brows lowered, jaw clenched, lips pressed, eyes fixed on the piala",
+          "cameraMotion": "Static with a very slow push-in on his face.",
+          "envMotion": "Steam curls up from the piala; kitchen light flickers faintly.",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 7,
+        "characterId": "P07",
+        "characterNameRu": "Муборак",
+        "characterNameUz": "Muborak",
+        "visibleIds": [
+          "P07"
+        ],
+        "speakerRuId": "P07",
+        "speakerUzId": "P07",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "На пороге",
+        "sceneTitleUz": "Ostonada",
+        "visualDirection": "Средний план: Муборак в светлом проёме кухни, камера на уровне груди, стол остаётся за кадром.",
+        "action": "Муборак быстро входит в проём, обтирая пальцы о платье, и замирает, увидев пиалу.",
+        "emotionBefore": "хлопотливость",
+        "emotionAfter": "растерянность",
+        "soundEvent": "Быстрые шаги по полу, затем тишина.",
+        "stagingRu": "Средний план: Муборак появляется в светлом проёме кухни, волосы собраны на затылке, руки пусты. Она входит быстрым шагом и обтирает кончики пальцев о перед малинового платья, рот приоткрыт, будто она сейчас что-то скажет. Взгляд скользит по столу и находит пиалу на углу, рука замирает на полпути. К четвёртой секунде она стоит неподвижно, рука повисла у бедра, губы приоткрыты, глаза не отрываются от пиалы.",
+        "sfxTags": [
+          "footsteps"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P07"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "The lit kitchen doorway of the same apartment on the left wall of the living room, yellow light behind it, a plain white towel on a hook just inside, dim living room in front.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Strong yellow kitchen light from behind her, warm ceiling lamp on her face from the front.",
+          "patternScaleNote": "Crimson adras dress with large bold ikat pattern and burgundy lozim trousers; the pattern scale stays large and consistent; no text.",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Muborak steps briskly into the doorway wiping her fingertips on the front of her dress, her eyes find the piala off-frame and she stops mid-motion.",
+          "motionBeats": [
+            "0-1.5s: she steps briskly into the doorway light, right fingertips brushing the front of her crimson dress, mouth half-open as if to call",
+            "1.5-2.5s: her eyes travel along the table and land on the piala off-frame",
+            "2.5-3.5s: her hand stops mid-wipe, mouth closing slowly",
+            "3.5-5s: she stands still, hand hanging at her hip, lips parted, eyes fixed on the piala"
+          ],
+          "reactionNote": "Her chest rises once and does not fall for a moment.",
+          "handsAndProps": "Both hands empty; right fingertips wipe the front of her dress then stop at her hip; left hand hangs at her side; the filled piala sits on the table corner off-frame.",
+          "propStartState": "Piala full of tea on the corner spot (off-frame); Muborak's hands empty, right fingertips brushing her dress.",
+          "propEndState": "Piala unchanged off-frame; Muborak's right hand stopped at her hip, left hand empty at her side.",
+          "expressionStart": "Brisk, brows raised, mouth half-open as if about to call",
+          "expressionEnd": "Eyes fixed on the piala, brows slightly drawn, lips parted, face still",
+          "cameraMotion": "Static.",
+          "envMotion": "Steam from the kitchen drifts behind her.",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 8,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P07",
+          "P10"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Остынет",
+        "sceneTitleUz": "Sovib qoladi",
+        "visualDirection": "Общий план под углом от конца стола: у изголовья Рустам в профиль, слева Анвар, вдали слева в проёме Муборак.",
+        "action": "Рустам медленно встаёт, отступает от своей подушки и сухо бросает одно слово в сторону проёма.",
+        "emotionBefore": "сдержанность",
+        "emotionAfter": "уступка",
+        "soundEvent": "Шорох ткани и подушки при вставании, сухое слово Рустама низким голосом.",
+        "stagingRu": "Общий план под углом от конца стола. У изголовья Рустам в профиль, слева Анвар, вдали слева в проёме неподвижная Муборак. Первую секунду Рустам давит ладонями на бёдра, затем медленно поднимается с подушки одним движением. Он отступает на шаг от изголовья, оставляя примятую пустую подушку рядом с пиалой на углу стола, и сухо произносит одно слово в сторону проёма. Последнюю секунду он стоит, руки опущены, взгляд на пустой подушке.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "Остынет.",
+        "uzNarration": "Sovib qoladi.",
+        "ruSubtitle": "Остынет.",
+        "uzSubtitle": "Sovib qoladi.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P07",
+            "P10"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of the same apartment seen at a slight angle from the foot of the low table: head cushion with a dent, filled piala at the corner spot beside it, kitchen doorway on the left with yellow light.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, yellow kitchen light from the left doorway, soft TV glow from the right.",
+          "patternScaleNote": "Rustam's dark quilted jacket plain; Muborak small in the doorway with large ikat pattern of her crimson dress still readable; Anvar's striped chapan and green sash medium-scale; no text.",
+          "isNewLocation": false,
+          "shotSize": "wide",
+          "observableAction": "Rustam presses his palms on his thighs, rises slowly from the head cushion, steps back from it and says one dry word toward the doorway.",
+          "motionBeats": [
+            "0-1s: Rustam presses both palms on his thighs, eyes on the piala",
+            "1-3s: he rises slowly from the head cushion in one motion",
+            "3-4s: he steps one pace back from the cushion, leaving it empty, and says one dry word toward the doorway",
+            "4-5s: he stands with arms hanging, eyes on the vacated cushion, hold"
+          ],
+          "reactionNote": "Anvar lowers his eyes to the table and does not move; Muborak in the doorway does not move either.",
+          "handsAndProps": "Rustam's palms on his thighs, then hanging at his sides; the quilted head cushion shows a dent after he rises; the filled palm-sized plain white piala stands on the corner spot beside the head cushion; Muborak's hands hang empty in the doorway.",
+          "propStartState": "Piala full on the corner spot; Rustam seated on the head cushion with his hands on his thighs.",
+          "propEndState": "Rustam standing one pace behind the head cushion; the cushion empty with a visible dent; piala unchanged on the corner spot.",
+          "expressionStart": "Jaw clenched, lips pressed, eyes fixed on the piala",
+          "expressionEnd": "Jaw loosened slightly, lips pressed, eyes lowered to the vacated cushion",
+          "cameraMotion": "Static.",
+          "envMotion": "Steam from the piala; faint TV flicker.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 9,
+        "characterId": "P07",
+        "characterNameRu": "Муборак",
+        "characterNameUz": "Muborak",
+        "visibleIds": [
+          "P07",
+          "P08",
+          "P10"
+        ],
+        "speakerRuId": "P07",
+        "speakerUzId": "P07",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Место за столом",
+        "sceneTitleUz": "Dasturxondagi joy",
+        "visualDirection": "Средний план от конца стола: Муборак входит слева и садится на изголовье, справа Рустам стоит боком, слева Анвар.",
+        "action": "Муборак делает два шага, медленно опускается на подушку Рустама; Анвар один раз кивает.",
+        "emotionBefore": "растерянность",
+        "emotionAfter": "сдержанность",
+        "soundEvent": "Два шага по ковру, шорох ткани при посадке, тишина.",
+        "stagingRu": "Средний план от конца стола. Муборак входит слева, Рустам стоит боком справа и смотрит в пол, Анвар сидит слева за столом. Муборак смотрит на подушку, затем на мужа, который не поднимает глаз, делает два размеренных шага к столу. Одной рукой опираясь на край стола, она опускается на подушку у изголовья. Анвар смотрит на неё и один раз медленно кивает. К концу кадра она сидит прямо, руки на коленях, взгляд на пиале, которая стоит в ладони от её левой руки.",
+        "sfxTags": [
+          "footsteps",
+          "fabric_slide"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P07",
+            "P08",
+            "P10"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Evening living room of the same apartment from the foot of the low table: the head cushion, the filled piala at the corner spot beside it, plov dish and flatbreads, tray with teapot in the table center, kitchen doorway at the left edge.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above, yellow kitchen light from the left, soft TV glow from the right.",
+          "patternScaleNote": "Muborak's crimson adras dress with large bold ikat pattern and burgundy lozim trousers, same scale as before; Rustam's jacket plain; Anvar's chapan striped with a green sash; no text.",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Muborak crosses two steps from the doorway to the head cushion and lowers herself onto it; Anvar gives one slow nod as she sits.",
+          "motionBeats": [
+            "0-1.2s: her eyes move from the empty cushion to Rustam, who keeps looking at the floor; she takes two measured steps toward the table",
+            "1.2-3s: she lowers herself onto the head cushion, one hand on the table edge",
+            "3-4s: Anvar, looking at her, gives one slow nod",
+            "4-5s: she settles with her back straight and her hands in her lap, eyes on the piala, hold"
+          ],
+          "reactionNote": "Rustam does not look at her; his fingers twitch once at his side. Anvar's nod is small and unhurried.",
+          "handsAndProps": "Muborak's right hand on the table edge as she sits, then both hands in her lap; Rustam's hands hang at his sides; the filled palm-sized plain white piala stands at the corner spot within a hand-span of her left hand; Anvar's hands rest on his knees.",
+          "propStartState": "Head cushion empty with a dent; piala full on the corner spot; Rustam standing one pace behind it.",
+          "propEndState": "Muborak seated on the head cushion, hands in her lap; piala full within a hand-span of her left hand; Rustam standing at the side.",
+          "expressionStart": "Eyes fixed on the piala, brows slightly drawn, lips parted, face still",
+          "expressionEnd": "Lips pressed, brows slightly raised, eyes on the piala, chin level",
+          "cameraMotion": "Static.",
+          "envMotion": "Steam rises from the piala; TV glow flickers faintly.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 10,
+        "characterId": "P07",
+        "characterNameRu": "Муборак",
+        "characterNameUz": "Muborak",
+        "visibleIds": [
+          "P07",
+          "P10"
+        ],
+        "speakerRuId": "P07",
+        "speakerUzId": "P07",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Ладони на пиале",
+        "sceneTitleUz": "Piyola atrofida kaftlar",
+        "visualDirection": "Крупный план Муборак чуть сбоку: лицо и руки у пиалы, справа размытая рука Анвара у подноса.",
+        "action": "Муборак после паузы обхватывает пиалу ладонями; Анвар сам наливает себе чай.",
+        "emotionBefore": "сдержанность",
+        "emotionAfter": "тишина",
+        "soundEvent": "Тишина комнаты, тонкая струя чая из чайника Анвара на заднем плане.",
+        "stagingRu": "Крупный план Муборак чуть сбоку: лицо, плечи и руки у пиалы, справа в расфокусе Анвар и поднос с чайником. Полторы секунды она неподвижна, губы сжаты, глаза на пиале, руки на коленях. Затем ладони поднимаются и медленно смыкаются вокруг пиалы, придвигая её на ладонь к себе. На третьей секунде Анвар сам берёт чайник и из носика наливает чай в свою пиалу; она на это не смотрит. Последнюю секунду она держит пиалу в ладонях, взгляд на чае, губы сжаты.",
+        "sfxTags": [
+          "tea_pour"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P07",
+            "P10"
+          ],
+          "locationId": "home_dastarkhan_evening",
+          "locationDescription": "Head of the low table of the same living room in close view: quilted cushion, filled plain white piala at the table corner, tray with white teapot at the right edge, patterned carpet and plov dish blurred behind.",
+          "timeOfDay": "evening",
+          "lightingDirection": "Warm ceiling lamp from above on her face and hands, soft glow from the TV at the side.",
+          "patternScaleNote": "Crimson adras dress with large bold ikat pattern in the foreground; pialas plain white with a thin blue rim line; no text.",
+          "isNewLocation": false,
+          "shotSize": "closeup",
+          "observableAction": "Muborak's palms close around the filled piala and draw it a hand-span toward her after a pause; in the soft-focus background Anvar tips the teapot and fills his own piala.",
+          "motionBeats": [
+            "0-1.5s: eyes on the piala, lips pressed, hands still in her lap",
+            "1.5-3s: her hands rise and slowly close around the piala, drawing it a hand-span toward her",
+            "3-4s: in the soft-focus background Anvar's hand takes the teapot and pours a thin stream from the spout into his own piala",
+            "4-5s: her palms stay cupped around the piala, eyes on the tea, hold"
+          ],
+          "reactionNote": "Her chest rises in one slow breath through the nose; she does not look at Anvar or Zilola.",
+          "handsAndProps": "Both of Muborak's hands cupped around a filled palm-sized plain white piala; in soft focus at the right edge Anvar's hand holds the teapot handle and a second plain white piala stands before him; tray with teapot at the right edge.",
+          "propStartState": "Piala full of tea on the corner spot, her hands in her lap; Anvar's piala before him empty.",
+          "propEndState": "Piala full of tea, her palms cupped around it a hand-span closer to her; Anvar's own piala now filled with tea; teapot set back on the tray.",
+          "expressionStart": "Lips pressed, brows slightly raised, eyes on the piala, chin level",
+          "expressionEnd": "Lips pressed tight, brows slightly raised, eyes lowered to the tea, slow breath",
+          "toolContact": "In the background the teapot spout tip stays above the rim of Anvar's piala while the tea stream falls from it into the piala.",
+          "cameraMotion": "Static with a very slow push-in on her face and hands.",
+          "envMotion": "Steam rises from both pialas; faint TV flicker.",
+          "recommendedWanMode": "wan_first_last"
+        }
+      }
+    ],
     "visualLogs": [],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.104656,
-      "tierLabel": "Claude · сценарий и проверки",
-      "inputTokens": 27053,
-      "outputTokens": 2055,
+      "totalUsd": 1.629508,
+      "tierLabel": "WaveSpeed · цена проверяется перед заданием",
+      "inputTokens": 140566,
+      "outputTokens": 127667,
       "ttsCharactersRu": 0,
       "ttsCharactersUz": 0,
       "renderSeconds": 0,
@@ -76,10 +728,78 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.104656
+      "thinkingUsd": 1.629508,
+      "visualGenerationUsd": 0
     },
     "outputs": {},
-    "editHistory": []
+    "editHistory": [],
+    "storyConcepts": [
+      {
+        "logline": "Зилола хочет, чтобы мама хоть раз села за общий стол, но молчит, потому что боится показаться занудой при госте, и тогда без единого слова наливает первую пиалу маме и ставит её на свободное место.",
+        "heroId": "P01",
+        "partnerId": "P07",
+        "want": "Чтобы мама поела вместе со всеми, а не стоя на кухне между подачей блюд.",
+        "obstacle": "Её собственное слепое пятно: она молчит именно тогда, когда её замечание нужно всем. К тому же за столом гость, и порядок «так было всегда» никто не замечает.",
+        "choice": "Перед гостем, отцом и соседом она нарушает ритуал: наливает первой не старшему, а маме. Это стоит ей неловкости, возможного окрика отца и взглядов всего стола. Назад дороги нет, потому что пиала уже стоит.",
+        "visibleTurn": "Зилола отпускает лямку рюкзака на спинке стула, берёт чайник, и чай льётся из носика в пиалу, которую она ставит перед пустым местом. Пауза. Рустам смотрит на пиалу и медленно встаёт, уступая место жене. Муборак впервые за вечер садится.",
+        "howViewerGetsMessage": "По тому, кому досталась первая пиала и кто встал из-за стола. Никто не называет причину. Зритель сам считает: кто весь вечер подавал, кто ел стоя, и почему пиала на свободном месте оказалась громче любой фразы.",
+        "whyNotPreachy": "Здесь нет урока: героиня ошибается и боится, а отец не злодей, он просто не замечал. Никто не произносит вывод, поворот держится на предмете и паузе. Это узнаваемая сцена из своего дома, а не плакат. Реплики бытовые («Мам, сядь», «Чай остынет»), и каждый зритель переживает неловкость сам.",
+        "locationIdea": "Вечерний дастархан в гостиной обычной ташкентской квартиры: низкий стол с лепёшками и пловом, телевизор приглушён в углу, в проёме кухни горит свет и виден фартук на крючке."
+      },
+      {
+        "logline": "Анвар хочет вежливо принять честь первой пиалы как гость, но видит, что хозяйка ещё не присела, и тогда без слов передаёт пиалу ей, хотя это ломает ритуал, в котором он сам вырос.",
+        "heroId": "P10",
+        "partnerId": "P07",
+        "want": "Достойно отсидеть вечер у соседей и не обидеть хозяина отказом от почётного места.",
+        "obstacle": "Привычка и гордость: всю жизнь ему первому подавали пиалу, а он привык видеть порядок «как положено». Отказ при всех может выглядеть как упрёк хозяину дома.",
+        "choice": "Старик рискует показаться неучтивым и задеть Рустама, зато сам делает движение, которое никто не ждёт. Он платит собственной гордостью и привычным местом почётного гостя.",
+        "visibleTurn": "Муборак ставит пиалу перед Анваром. Он смотрит на неё, потом на фартук в проёме кухни и двумя пальцами, как карту маршрута, чуть двигает пиалу по скатерти в сторону пустого места рядом. Муборак замирает, рука с чайником остаётся в воздухе.",
+        "howViewerGetsMessage": "По жесту человека, которому по возрасту положено принимать почёт, а он отдаёт его. Зритель понимает, что «правило» держится на молчаливом согласии, и одного тихого движения хватает, чтобы оно сдвинулось.",
+        "whyNotPreachy": "Мораль не нужна: старик не учит молодых, он сам что-то увидел, и это неловко. Юмор сухой, из наблюдения: Анвар по привычке говорит о «старой остановке» как о существующей и так же путает правило, которое давно не работает. Зритель досматривает, чтобы увидеть реакцию Рустама и Муборак.",
+        "locationIdea": "Дастархан во дворе-айване частного дома в махалле: виноградная лоза над головой, чайник на мангале в углу, узорчатые курпачи на топчане."
+      },
+      {
+        "logline": "Малика хочет быстро накрыть на стол и успеть на вечерний матч во дворе, но считает пиалы как состав команды и замечает, что мамы в списке нет, и тогда она ставит ещё одну пиалу на свободное место.",
+        "heroId": "P11",
+        "partnerId": "P07",
+        "want": "Побыстрее расставить пиалы по правилам и убежать на игру, пока во дворе ещё светло.",
+        "obstacle": "Спешка и привычка: пиал положено столько, сколько гостей и мужчин за столом. Её слепое пятно в том, что она хочет и честной игры, и победы, а время идёт.",
+        "choice": "Она задерживается, рискуя опоздать на матч, и сама несёт лишнюю пиалу из кухни. Придётся выдержать недоумённый взгляд отца и ждать, пока мама сядет.",
+        "visibleTurn": "Малика раскладывает пять пиал, как игроков на поле, считает по пальцам и упирается взглядом в кухонный проём. Она берёт шестую пиалу с полки и ставит её на пустое место. Мяч под локтем остаётся на стуле, не тронутый.",
+        "howViewerGetsMessage": "По счёту на пальцах и по лишней пиале. Зритель сам видит, что в «команде» не хватало того, кто весь вечер на ногах. Девочка не объясняет, она просто доигрывает состав.",
+        "whyNotPreachy": "Это детская логика игры: правила, составы, честность. Взрослого, который объясняет, нет, а шутка в том, что ребёнок видит очевидное раньше всех. Но при 9-летней героине выбор остаётся совсем малым, и драма получается мягче, без цены для взрослых, поэтому зрителю 20 лет идти за ней труднее.",
+        "locationIdea": "Квартирная кухня-гостиная перед ужином: футбольный мяч на подоконнике, полка с пиалами, окно во двор, где видны ворота из двух бутылок."
+      }
+    ],
+    "chosenConceptIndex": 0,
+    "conceptChoiceReason": "Выбран замысел с Зилолой: он точно следует утверждённому замыслу и её карточке. Она молчит ровно тогда, когда слово нужно всем, поэтому поворот делается действием: рука отпускает лямку, берёт чайник, чай появляется в пиале под струёй. Цена героини реальна: неловкость при госте и риск раздражить отца. Мысль доходит без морали по тому, кому досталась первая пиала и кто встал из-за стола. Тон взрослый и тихий, без лекции и без высмеивания Рустама. Снимать просто: три человека в кадре, реакции, пиала и чайник крупно, реплики можно давать со спины или на руки. Вариант с Анваром хорош как усиление (кивок гостя показывает, что старшие тоже видят), но как главный герой он отвлекает от поступка подростка. Вариант с Маликой мягче и менее остро для аудитории 17–25.",
+    "scriptCritique": {
+      "verdict": "revise",
+      "scores": {
+        "story": 3,
+        "messageWithoutMoral": 4,
+        "characterTruth": 3,
+        "dialogue": 3,
+        "filmability": 3,
+        "facts": 5,
+        "tone": 4,
+        "continuity": 3
+      },
+      "mustFix": [],
+      "revised": true,
+      "checkedAt": "2026-12-01T17:17:43.777Z"
+    },
+    "scriptModel": "claude-sonnet-5-5",
+    "ambience": "home",
+    "costEstimate": {
+      "baseUsd": 2.91,
+      "withReserveUsd": 3.78,
+      "provider": "wavespeed",
+      "imageModel": "google/nano-banana-2.1/edit",
+      "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+      "shots": 11,
+      "note": "11 план(ов): кадры Nano Banana 2.1 ($0.04), анимация Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20), шумы MMAudio, фон локации (один раз), проверки кадров и клипов, аудит Claude ≈ $0.84. Запас 30% — на перерисовку забракованных кадров."
+    }
   },
   {
     "id": "sun_mx4wyibq_afe915",

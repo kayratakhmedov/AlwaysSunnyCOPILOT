@@ -535,3 +535,14 @@ test("a fact line with two links counts if one of them was found", async () => {
   );
   assert.equal(res.facts[0], "ФАКТ: закон подписан 2 сентября 2019 года");
 });
+
+
+test("the framing in the approved staging decides the technical shot size", async () => {
+  const { shotSizeFromStaging } = await import("./writersRoom");
+  assert.equal(shotSizeFromStaging("Общий план на уровне стола. Слева Рустам"), "wide");
+  assert.equal(shotSizeFromStaging("Средний план со спины на кухне."), "medium");
+  assert.equal(shotSizeFromStaging("Средне-крупный план Зилолы чуть сбоку."), "medium_closeup");
+  assert.equal(shotSizeFromStaging("Крупный план рук и подноса, лицо над кадром."), "closeup");
+  assert.equal(shotSizeFromStaging("Сверхкрупно: носик белого чайника."), "closeup");
+  assert.equal(shotSizeFromStaging("Муборак входит в комнату."), undefined);
+});

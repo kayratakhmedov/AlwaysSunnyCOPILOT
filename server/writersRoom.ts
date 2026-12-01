@@ -439,6 +439,22 @@ interface RawScene {
 }
 
 /**
+ * The framing the owner reads and approves in stagingRu wins over the
+ * technical field: a live script said «общий план», «крупный план рук»,
+ * «сверхкрупно» in the staging but put medium_closeup into every shotPlan,
+ * which would have merged three planned close-ups into one continuous shot.
+ */
+export function shotSizeFromStaging(stagingRu: string | undefined): ShotPlan["shotSize"] | undefined {
+  const head = (stagingRu ?? "").split(/[.:]/)[0].toLowerCase();
+  if (!head) return undefined;
+  if (/средне-?\s*крупн|средний крупн|по грудь/.test(head)) return "medium_closeup";
+  if (/сверхкрупн|крупный план|крупно/.test(head)) return "closeup";
+  if (/общий план|общий двойной|общий вид/.test(head)) return "wide";
+  if (/средний (двойной )?план|средний общий|по пояс/.test(head)) return "medium";
+  return undefined;
+}
+
+/**
  * The emotional state and the face carry over from shot to shot of the same
  * hero: a shot starts exactly as the previous one ended. Without this the
  * image model invented a new expression for every keyframe and the edit
@@ -511,12 +527,13 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
     const fallbackPlan = buildDefaultShotPlan(baseScene, topic);
     const rawPlan = s.shotPlan;
     const shotSize =
-      rawPlan?.shotSize === "wide" ||
+      shotSizeFromStaging(s.stagingRu) ??
+      (rawPlan?.shotSize === "wide" ||
       rawPlan?.shotSize === "medium" ||
       rawPlan?.shotSize === "medium_closeup" ||
       rawPlan?.shotSize === "closeup"
         ? rawPlan.shotSize
-        : fallbackPlan.shotSize;
+        : fallbackPlan.shotSize);
     const motionBeats = (rawPlan?.motionBeats ?? [])
       .map((b) => String(b).trim())
       .filter(Boolean)
