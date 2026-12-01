@@ -324,6 +324,8 @@ async function startServer(): Promise<void> {
     const videoModel =
       typeof req.body?.videoModel === "string" ? req.body.videoModel.trim() : undefined;
     const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals === true;
+    const imageModel =
+      typeof req.body?.imageModel === "string" ? req.body.imageModel.trim() : undefined;
 
     const rawVisualProvider = req.body?.visualProvider;
     const visualProvider: VisualProvider =
@@ -356,6 +358,7 @@ async function startServer(): Promise<void> {
         wanMode,
         visualProvider,
         videoModel,
+        imageModel,
         approveScriptBeforeVisuals,
         idempotencyKey,
       });
