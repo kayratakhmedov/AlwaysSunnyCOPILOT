@@ -2,6 +2,7 @@ export type OrderStatus =
   | "queued"
   | "fact_checking"
   | "scripting"
+  | "script_ready"
   | "voicing"
   | "visual_generating"
   | "waiting_quota"
@@ -261,6 +262,12 @@ export interface SceneItem {
   emotionBefore: string;
   emotionAfter: string;
   soundEvent: string;
+  /**
+   * Shot described for a human reader in Russian: framing, who is where, what
+   * is in the hands, how the action unfolds, the reaction, what changes in the
+   * prop. Must match the English technical fields used for the AI models.
+   */
+  stagingRu?: string;
   /** Tags from SFX_VOCABULARY; resolved to files in sound/library by the mixer. */
   sfxTags?: string[];
   ruNarration: string;
@@ -347,9 +354,22 @@ export interface VideoOrder {
   videoModel?: string;
   /** WaveSpeed keyframe (image edit) model id (see WAVESPEED_IMAGE_MODELS). */
   imageModel?: string;
-  /** Stop after script and voice so the owner reads the script before paid visuals. */
+  /**
+   * Script-first flow: stop after the writers' room (status "script_ready")
+   * so the owner reads and corrects the script before anything is paid for.
+   */
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;
+  scriptRevisions?: Array<{ instruction: string; appliedAt: string; summary: string }>;
+  costEstimate?: {
+    baseUsd: number;
+    withReserveUsd: number;
+    provider: "gradio" | "wavespeed";
+    imageModel?: string;
+    videoModel?: string;
+    shots: number;
+    note: string;
+  };
   /** Native-speaker check of the Uzbek version. */
   uzReview?: {
     status: "pending" | "approved";

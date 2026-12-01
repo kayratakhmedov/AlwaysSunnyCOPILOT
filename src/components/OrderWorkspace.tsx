@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { CharacterCard, VideoOrder } from "../types";
+import { ScriptReview } from "./ScriptReview";
 
 interface OrderWorkspaceProps {
   order: VideoOrder;
@@ -23,6 +24,13 @@ interface OrderWorkspaceProps {
   onResumeOrder?: (orderId: string) => Promise<void>;
   onUzReview?: (orderId: string, approved: boolean, note?: string) => Promise<void>;
   onRedrawFrame?: (orderId: string, sceneIndex: number, which: "start" | "end") => Promise<void>;
+  onApproveScript?: (orderId: string) => Promise<void>;
+  onReviseScript?: (orderId: string, instruction: string) => Promise<void>;
+  onEditScriptLine?: (
+    orderId: string,
+    index: number,
+    patch: { ruNarration?: string; uzNarration?: string }
+  ) => Promise<void>;
 }
 
 type DetailTab = "sources" | "script" | "cost";
@@ -30,6 +38,7 @@ type DetailTab = "sources" | "script" | "cost";
 const PIPELINE_STEPS: Array<{ key: VideoOrder["status"]; label: string }> = [
   { key: "fact_checking", label: "Фактчекинг" },
   { key: "scripting", label: "Сценарий и планы" },
+  { key: "script_ready", label: "Утверждение сценария" },
   { key: "voicing", label: "Озвучка RU/UZ" },
   { key: "visual_generating", label: "Кадры и Wan" },
   { key: "rendering", label: "Монтаж 1080×1920" },
@@ -52,6 +61,8 @@ function getStageStatusLabel(status: VideoOrder["status"]): string {
       return "Фактчекинг";
     case "scripting":
       return "Сценарий";
+    case "script_ready":
+      return "Сценарий на утверждении";
     case "voicing":
       return "Озвучка";
     case "visual_generating":
@@ -80,6 +91,9 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onResumeOrder,
   onUzReview,
   onRedrawFrame,
+  onApproveScript,
+  onReviseScript,
+  onEditScriptLine,
 }) => {
   const withAuthToken = (url: string): string => {
     if (!authToken) return url;
@@ -112,7 +126,8 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
     order.status !== "completed" &&
     order.status !== "failed" &&
     order.status !== "waiting_quota" &&
-    order.status !== "waiting_visual_review";
+    order.status !== "waiting_visual_review" &&
+    order.status !== "script_ready";
 
   const currentStepIdx = PIPELINE_STEPS.findIndex(
     (s) => s.key === order.status
@@ -303,6 +318,21 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      {onApproveScript &&
+        onReviseScript &&
+        onEditScriptLine &&
+        order.scenes.length > 0 &&
+        (order.status === "script_ready" ||
+          (order.status === "scripting" && order.approveScriptBeforeVisuals && !order.scriptApproved)) && (
+          <ScriptReview
+            order={order}
+            cast={cast}
+            onApprove={onApproveScript}
+            onRevise={onReviseScript}
+            onEditLine={onEditScriptLine}
+          />
+        )}
 
       {order.status === "waiting_visual_review" && (
         <div className="space-y-4 rounded-xl border border-sky-300 bg-sky-50/90 p-5 text-sm text-sky-950">

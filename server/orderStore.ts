@@ -12,7 +12,7 @@ import {
   inspectKeyframe,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
-import { generateScriptAndCast } from "./writersRoom.js";
+import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -157,7 +157,8 @@ export async function initOrderStore(): Promise<void> {
     for (const order of parsed) {
       if (
         order.status === "waiting_quota" ||
-        order.status === "waiting_visual_review"
+        order.status === "waiting_visual_review" ||
+        order.status === "script_ready"
       ) {
         ordersMap.set(order.id, order);
         if (order.status === "waiting_quota" && order.quotaResetAt) {
@@ -372,7 +373,7 @@ export async function createOrder(params: {
             params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL
           ).id
         : undefined,
-    approveScriptBeforeVisuals: Boolean(params.approveScriptBeforeVisuals),
+    approveScriptBeforeVisuals: params.approveScriptBeforeVisuals ?? true,
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -425,7 +426,8 @@ export async function resumeOrder(
   if (activeRuns.has(id)) {
     return current;
   }
-  if (current.status === "completed") {
+  if (current.status === "completed" || current.status === "script_ready") {
+    // A script waiting for approval continues only via approveScript().
     return current;
   }
 
@@ -443,10 +445,6 @@ export async function resumeOrder(
     stageMessage: "Возобновляем сборку с последнего сохранённого шага",
     visualReviewPending:
       current.status === "waiting_visual_review" ? false : current.visualReviewPending,
-    scriptApproved:
-      current.status === "waiting_visual_review" && current.approveScriptBeforeVisuals
-        ? true
-        : current.scriptApproved,
   })!;
 
   void runOrderFromCheckpoint(id, spaceService);
@@ -1534,6 +1532,20 @@ export async function runOrderFromCheckpoint(
       });
     }
 
+    // 2b. Script-first: the owner reads and corrects the script before
+    // voice, keyframes or clips are produced. Nothing paid has run yet.
+    const gateOrder = ordersMap.get(id)!;
+    if (gateOrder.approveScriptBeforeVisuals && !gateOrder.scriptApproved) {
+      updateOrder(id, {
+        status: "script_ready",
+        stageMessage:
+          "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
+        progressPercent: 45,
+        costEstimate: estimateOrderCost(gateOrder),
+      });
+      return;
+    }
+
     // 3. Voicing (reusing any already-written WAV files on disk)
     current = ordersMap.get(id)!;
     updateOrder(id, {
@@ -1621,18 +1633,6 @@ export async function runOrderFromCheckpoint(
             ),
       },
     });
-
-    // 3b. Optional owner gate: read the script for free before paid visuals.
-    const gateOrder = ordersMap.get(id)!;
-    if (gateOrder.approveScriptBeforeVisuals && !gateOrder.scriptApproved) {
-      updateOrder(id, {
-        status: "waiting_visual_review",
-        stageMessage:
-          "Сценарий и озвучка готовы. Прочитайте сценарий и нажмите «Продолжить», чтобы запустить платные кадры и анимацию.",
-        progressPercent: 66,
-      });
-      return;
-    }
 
     // 4. Visual Generation
     const visualStatus =
@@ -1899,6 +1899,192 @@ export async function runOrderFromCheckpoint(
     }
     activeRuns.delete(id);
   }
+}
+
+/**
+ * Approximate spend for an order before it runs. WaveSpeed only; the free
+ * Gradio path costs $0. Continuity is predicted from the shot plans the same
+ * way the visual step decides it, so inherited start frames are not counted.
+ */
+export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["costEstimate"]> {
+  const provider = order.visualProvider ?? "gradio";
+  const shots = order.scenes.length;
+  if (provider !== "wavespeed") {
+    return {
+      baseUsd: 0,
+      withReserveUsd: 0,
+      provider,
+      shots,
+      note: "Бесплатная квота Hugging Face ZeroGPU: $0, но возможны паузы до восстановления квоты.",
+    };
+  }
+  const video = resolveWaveSpeedVideoModel(order.videoModel);
+  const image = resolveWaveSpeedImageModel(order.imageModel);
+  let images = order.episodeVisualBible?.backdropAsset ? 0 : 1;
+  order.scenes.forEach((scene, i) => {
+    if (decideShotContinuity(i > 0 ? order.scenes[i - 1] : undefined, scene) !== "continuous") images += 1;
+    if (video.supportsLastImage) images += 1;
+  });
+  const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
+  const ambience = normalizeAmbience(order.ambience) !== "none" ? 0.04 : 0;
+  const base = images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience;
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return {
+    baseUsd: round(base),
+    withReserveUsd: round(base * 1.3),
+    provider,
+    imageModel: image.id,
+    videoModel: video.id,
+    shots,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}. Запас 30% — на перерисовку забракованных кадров.`,
+  };
+}
+
+/** Owner approves the script: voice, keyframes, clips and edit run now. */
+export async function approveScript(id: string): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "script_ready") {
+    throw new Error("Сценарий не ждёт утверждения");
+  }
+  const updated = updateOrder(id, {
+    scriptApproved: true,
+    status: "queued",
+    stageMessage: "Сценарий утверждён: озвучиваем и рисуем",
+    progressPercent: 50,
+    errorMessage: undefined,
+  })!;
+  void runOrderFromCheckpoint(id);
+  return updated;
+}
+
+/** Owner asks for script changes in plain words (free: Gemini). */
+export async function reviseScript(id: string, instruction: string): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "script_ready") {
+    throw new Error("Править словами можно сценарий, который ждёт утверждения");
+  }
+  if (activeRuns.has(id)) throw new Error("Сценарий уже переписывается");
+  const text = instruction.trim();
+  if (text.length < 3) throw new Error("Опишите правку");
+  const updated = updateOrder(id, {
+    status: "scripting",
+    stageMessage: `Переписываем сценарий по правке: «${text.slice(0, 120)}»`,
+    progressPercent: 40,
+    errorMessage: undefined,
+  })!;
+  activeRuns.add(id);
+  void (async () => {
+    try {
+      const concept =
+        current.storyConcepts?.[current.chosenConceptIndex ?? 0] ?? {
+          logline: current.titleRu,
+          heroId: current.scenes[0]?.characterId ?? "MASHA",
+          want: "",
+          obstacle: "",
+          choice: "",
+          visibleTurn: "",
+          howViewerGetsMessage: current.coreMessage ?? "",
+          whyNotPreachy: "",
+          locationIdea: current.episodeVisualBible?.locationDescription ?? "",
+        };
+      const res = await reviseScriptForOwner({
+        brief: {
+          topic: current.topic,
+          theses: current.theses,
+          coreMessage: current.coreMessage,
+          facts: current.verifiedFacts,
+          durationMode: current.durationMode,
+          audience: current.audience,
+          editorialMode: current.editorialMode,
+          viewerGoal: current.viewerGoal,
+        },
+        concept,
+        currentScenes: current.scenes,
+        titleRu: current.titleRu,
+        titleUz: current.titleUz,
+        hookRu: current.hookRu,
+        hookUz: current.hookUz,
+        ambience: current.ambience,
+        instruction: text,
+      });
+      const latest = ordersMap.get(id)!;
+      const next = {
+        ...latest,
+        scenes: res.scenes,
+        titleRu: res.titleRu,
+        titleUz: res.titleUz,
+        hookRu: res.hookRu,
+        hookUz: res.hookUz,
+        ambience: res.ambience,
+      };
+      updateOrder(id, {
+        scenes: res.scenes,
+        titleRu: res.titleRu,
+        titleUz: res.titleUz,
+        hookRu: res.hookRu,
+        hookUz: res.hookUz,
+        ambience: res.ambience,
+        scriptModel: res.scriptModel,
+        scriptCritique: res.scriptCritique ?? latest.scriptCritique,
+        selectedCharacterIds: Array.from(new Set(res.scenes.flatMap((s) => [s.characterId, ...s.visibleIds]))),
+        scriptRevisions: [
+          ...(latest.scriptRevisions ?? []),
+          { instruction: text, appliedAt: new Date().toISOString(), summary: `${res.scenes.length} план(ов) после правки` },
+        ],
+        costEstimate: estimateOrderCost(next),
+        cost: {
+          ...latest.cost,
+          inputTokens: latest.cost.inputTokens + res.inputTokens,
+          outputTokens: latest.cost.outputTokens + res.outputTokens,
+        },
+        status: "script_ready",
+        stageMessage: "Сценарий переписан по вашей правке. Прочитайте и нажмите «Создать видео» или внесите ещё правку.",
+        progressPercent: 45,
+      });
+    } catch (err) {
+      updateOrder(id, {
+        status: "script_ready",
+        stageMessage: "Правка сценария не применилась; прежний сценарий сохранён.",
+        errorMessage: err instanceof Error ? err.message.slice(0, 300) : "Ошибка правки сценария",
+        progressPercent: 45,
+      });
+    } finally {
+      activeRuns.delete(id);
+    }
+  })();
+  return updated;
+}
+
+/** Direct edit of one spoken line (and its subtitle) while the script awaits approval. */
+export async function editScriptLine(
+  id: string,
+  index: number,
+  patch: { ruNarration?: string; uzNarration?: string }
+): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "script_ready") {
+    throw new Error("Реплики правятся до утверждения сценария; после — через «Что исправить?»");
+  }
+  const scenes = [...current.scenes];
+  const scene = scenes[index];
+  if (!scene) throw new Error("Нет такого плана");
+  const next = { ...scene };
+  if (typeof patch.ruNarration === "string") {
+    next.ruNarration = patch.ruNarration.trim().slice(0, 300);
+    next.ruSubtitle = next.ruNarration;
+  }
+  if (typeof patch.uzNarration === "string") {
+    next.uzNarration = patch.uzNarration.trim().slice(0, 300);
+    next.uzSubtitle = next.uzNarration;
+  }
+  scenes[index] = next;
+  return updateOrder(id, { scenes })!;
 }
 
 /**

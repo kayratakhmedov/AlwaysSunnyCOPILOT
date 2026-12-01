@@ -48,6 +48,8 @@ function formatOrderStatusShort(status: VideoOrder["status"]): string {
       return "Факты";
     case "scripting":
       return "Сценарий";
+    case "script_ready":
+      return "На утверждении";
     case "voicing":
       return "Озвучка";
     case "visual_generating":
@@ -84,13 +86,7 @@ export const App: React.FC = () => {
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("youth");
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
-  const [viewerGoal, setViewerGoal] = useState("");
-  const [wanMode, setWanMode] = useState<WanMode>("auto");
-  const [visualProvider, setVisualProvider] =
-    useState<VisualProvider>("gradio");
-  const [videoModel, setVideoModel] = useState("bytedance/seedance-v1.5-pro/image-to-video-fast");
-  const [approveScriptFirst, setApproveScriptFirst] = useState(true);
-  const [imageModel, setImageModel] = useState("google/nano-banana-2.1/edit");
+
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -264,12 +260,7 @@ export const App: React.FC = () => {
           durationMode,
           audience,
           editorialMode,
-          viewerGoal: viewerGoal.trim(),
-          wanMode,
-          visualProvider,
-          videoModel: visualProvider === "wavespeed" ? videoModel : undefined,
-          imageModel: visualProvider === "wavespeed" ? imageModel : undefined,
-          approveScriptBeforeVisuals: visualProvider === "wavespeed" && approveScriptFirst,
+          // Provider, keyframe and video models are chosen by the server.
           idempotencyKey,
         }),
       });
@@ -285,7 +276,6 @@ export const App: React.FC = () => {
       setTopic("");
       setTheses("");
       setCoreMessage("");
-      setViewerGoal("");
       setActiveTab("studio");
     } catch {
       setCreateError("Ошибка соединения с сервером студии");
@@ -308,6 +298,28 @@ export const App: React.FC = () => {
       prev.map((o) => (o.id === orderId ? json.order! : o))
     );
   };
+
+  const postOrderAction = async (orderId: string, action: string, body?: unknown) => {
+    const res = await apiFetch(`/api/orders/${orderId}/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body ?? {}),
+    });
+    const json = (await res.json().catch(() => ({}))) as { order?: VideoOrder; error?: string };
+    if (!res.ok || !json.order) {
+      throw new Error(json.error || "Действие не выполнено");
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
+  };
+
+  const handleApproveScript = (orderId: string) => postOrderAction(orderId, "approve-script");
+  const handleReviseScript = (orderId: string, instruction: string) =>
+    postOrderAction(orderId, "revise-script", { instruction });
+  const handleEditScriptLine = (
+    orderId: string,
+    index: number,
+    patch: { ruNarration?: string; uzNarration?: string }
+  ) => postOrderAction(orderId, "script-line", { index, ...patch });
 
   const handleRedrawFrame = async (orderId: string, sceneIndex: number, which: "start" | "end") => {
     const res = await apiFetch(`/api/orders/${orderId}/redraw-frame`, {
@@ -582,78 +594,6 @@ export const App: React.FC = () => {
 
                       <div className="space-y-1">
                         <label
-                          htmlFor="visual-provider-select"
-                          className="block text-xs font-semibold text-[#29231E]"
-                        >
-                          Визуальный провайдер
-                        </label>
-                        <select
-                          id="visual-provider-select"
-                          value={visualProvider}
-                          onChange={(e) =>
-                            setVisualProvider(e.target.value as VisualProvider)
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                        >
-                          <option value="gradio">
-                            Gradio / ZeroGPU · бесплатная квота
-                          </option>
-                          <option value="wavespeed">
-                            WaveSpeed · платно, лимит задан на сервере
-                          </option>
-                        </select>
-                        <p className="text-[11px] leading-relaxed text-[#655240]">
-                          Кадры — Qwen Image Edit ($0.02), анимация — выбранная модель
-                          с начальным и конечным кадром. Цена сверяется перед каждым
-                          заданием; кадр проверяется до оплаты анимации.
-                        </p>
-                        {visualProvider === "wavespeed" && (
-                          <div className="space-y-2 pt-1">
-                            <label htmlFor="video-model-select" className="block text-xs font-semibold text-[#29231E]">
-                              Видеомодель (цена за план 5 с)
-                            </label>
-                            <select
-                              id="video-model-select"
-                              value={videoModel}
-                              onChange={(e) => setVideoModel(e.target.value)}
-                              className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                            >
-                              <option value="vidu/q2-pro/start-end-to-video-fast">Vidu Q2 Pro · $0.08</option>
-                              <option value="wavespeed-ai/wan-2.2/i2v-720p-ultra-fast">Wan 2.2 720p ultra-fast · $0.10</option>
-                              <option value="bytedance/seedance-v1.5-pro/image-to-video-fast">Seedance 1.5 Pro fast · $0.10</option>
-                              <option value="wavespeed-ai/wan-2.2/i2v-480p">Wan 2.2 480p · $0.15</option>
-                              <option value="minimax/h3-lite/image-to-video">MiniMax H3 lite · $0.20</option>
-                              <option value="kwaivgi/kling-v3.0-std/image-to-video">Kling 3.0 Standard · $0.42</option>
-                              <option value="wavespeed-ai/wan-2.2/i2v-5b-720p">Wan 2.2 5B · $0.05 (без конечного кадра)</option>
-                            </select>
-                            <label htmlFor="image-model-select" className="block text-xs font-semibold text-[#29231E]">
-                              Модель ключевых кадров (цена за кадр)
-                            </label>
-                            <select
-                              id="image-model-select"
-                              value={imageModel}
-                              onChange={(e) => setImageModel(e.target.value)}
-                              className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                            >
-                              <option value="google/nano-banana-2.1/edit">Nano Banana 2.1 · $0.04 (рекомендуется)</option>
-                              <option value="bytedance/seedream-v5.5/edit">Seedream 5.5 · $0.034</option>
-                              <option value="wavespeed-ai/qwen-image/edit-2511">Qwen Image Edit 2511 · $0.02</option>
-                            </select>
-                            <label className="flex items-center gap-2 text-xs text-[#29231E]">
-                              <input
-                                id="approve-script-first"
-                                type="checkbox"
-                                checked={approveScriptFirst}
-                                onChange={(e) => setApproveScriptFirst(e.target.checked)}
-                              />
-                              Показать сценарий до платной анимации
-                            </label>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-1">
-                        <label
                           htmlFor="mode-select"
                           className="block text-xs font-semibold text-[#29231E]"
                         >
@@ -675,23 +615,6 @@ export const App: React.FC = () => {
                           <option value="bold">Дерзко</option>
                           <option value="documentary">Документально</option>
                         </select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="goal-input"
-                          className="block text-xs font-semibold text-[#29231E]"
-                        >
-                          Что зритель сможет сделать после просмотра?
-                        </label>
-                        <input
-                          id="goal-input"
-                          type="text"
-                          value={viewerGoal}
-                          onChange={(e) => setViewerGoal(e.target.value)}
-                          placeholder="Необязательно — предложит сценарист"
-                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
-                        />
                       </div>
 
                       <div className="space-y-1.5">
@@ -724,26 +647,6 @@ export const App: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="wan-mode-select"
-                          className="block text-xs font-semibold text-[#29231E]"
-                        >
-                          Режим движения (Wan)
-                        </label>
-                        <select
-                          id="wan-mode-select"
-                          value={wanMode}
-                          onChange={(e) => setWanMode(e.target.value as WanMode)}
-                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                        >
-                          <option value="auto">Автовыбор по действию (1 режим на план)</option>
-                          <option value="wan_fast">Wan Fast (взгляд, поворот, ткань)</option>
-                          <option value="wan_first_last">Wan First/Last (действие с результатом)</option>
-                          <option value="compare">Сравнить Fast и First/Last (пилот)</option>
-                          <option value="animatic">Аниматик (без генерации движения)</option>
-                        </select>
-                      </div>
                     </div>
                   )}
                 </div>
@@ -762,7 +665,7 @@ export const App: React.FC = () => {
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A5C5F] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Clapperboard className="h-4 w-4" />
-                  <span>{creating ? "Отправка..." : "Создать видео"}</span>
+                  <span>{creating ? "Отправка..." : "Написать сценарий"}</span>
                 </button>
               </form>
 
@@ -835,6 +738,9 @@ export const App: React.FC = () => {
                   onResumeOrder={handleResumeOrder}
                   onUzReview={handleUzReview}
                   onRedrawFrame={handleRedrawFrame}
+                  onApproveScript={handleApproveScript}
+                  onReviseScript={handleReviseScript}
+                  onEditScriptLine={handleEditScriptLine}
                 />
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">
@@ -847,7 +753,7 @@ export const App: React.FC = () => {
                         Один экран от идеи до двух готовых MP4
                       </h1>
                       <p className="text-sm leading-relaxed text-[#655240]">
-                        Введите тему слева и нажмите «Создать видео». Можно закрыть
+                        Введите тему слева и нажмите «Написать сценарий». Сценарий бесплатный; видео создаётся после вашего утверждения. Можно закрыть
                         страницу — сервер завершит фактчекинг, подбор из 14 героев
                         (Маша, Мадина и P01–P12), озвучку на русском и узбекском, монтаж
                         1080×1920 и проверку ОТК.

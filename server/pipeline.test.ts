@@ -319,3 +319,48 @@ test("sound bed mixes picture-driven foley with the library", async () => {
   assert.ok(res.usedTags.includes("foley_from_picture"));
   await fs.rm(dir, { recursive: true, force: true });
 });
+
+test("cost estimate counts inherited start frames as free and matches the live pilot", async () => {
+  const { estimateOrderCost } = await import("./orderStore");
+  const plan = {
+    participants: ["P03"],
+    locationId: "studio",
+    locationDescription: "",
+    timeOfDay: "",
+    lightingDirection: "",
+    patternScaleNote: "",
+    isNewLocation: true,
+    shotSize: "medium_closeup" as const,
+    observableAction: "",
+    propStartState: "a",
+    propEndState: "b",
+    cameraMotion: "locked",
+    envMotion: "",
+    recommendedWanMode: "wan_first_last" as const,
+  };
+  const scenes = [0, 1, 2].map((i) =>
+    scene({ index: i, characterId: "P03", visibleIds: ["P03"], targetSeconds: 4, shotPlan: plan })
+  );
+  const est = estimateOrderCost({
+    visualProvider: "wavespeed",
+    videoModel: "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    imageModel: "google/nano-banana-2.1/edit",
+    ambience: "workshop",
+    scenes,
+  } as unknown as Parameters<typeof estimateOrderCost>[0]);
+  // backdrop + first start + 3 end frames = 5 images; 3 clips; 12 s foley; ambience.
+  assert.equal(est.baseUsd, 0.55);
+  assert.equal(est.withReserveUsd, 0.72);
+  const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
+  assert.equal(free.baseUsd, 0);
+});
+
+test("format check flags a 4-shot script for a 40–60 s episode", async () => {
+  const { checkScriptFormat } = await import("./writersRoom");
+  const four = [0, 1, 2, 3].map((i) => scene({ index: i, targetSeconds: 4 }));
+  const issues = checkScriptFormat("standard", four);
+  assert.equal(issues.length, 2);
+  assert.match(issues[0], /4 кадр/);
+  const pilot = [0, 1, 2].map((i) => scene({ index: i, targetSeconds: 4 }));
+  assert.deepEqual(checkScriptFormat("pilot", pilot), []);
+});

@@ -1,5 +1,395 @@
 [
   {
+    "id": "sun_mx4l0twz_668c08",
+    "idempotencyKey": "script_first_test_1",
+    "topic": "Слух в студенческом чате",
+    "theses": "Студент пересылает в группу непроверенное сообщение об отмене экзамена; из-за этого друг принимает неверное решение. Герой сам пытается всё исправить.",
+    "durationMode": "standard",
+    "audience": "youth",
+    "editorialMode": "auto",
+    "coreMessage": "За пересланное сообщение отвечает тот, кто его переслал",
+    "wanMode": "auto",
+    "visualProvider": "wavespeed",
+    "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    "imageModel": "google/nano-banana-2.1/edit",
+    "approveScriptBeforeVisuals": true,
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "script_ready",
+    "stageMessage": "Сценарий переписан по вашей правке. Прочитайте и нажмите «Создать видео» или внесите ещё правку.",
+    "progressPercent": 45,
+    "createdAt": "2026-12-01T10:56:42.611Z",
+    "updatedAt": "2026-12-01T11:07:02.246Z",
+    "verifiedFacts": [
+      "НЕ ПРОВЕРЕНО: Статья 202-2 Уголовного кодекса Республики Узбекистан предусматривает ответственность за распространение ложной информации, в том числе в интернете, повлекшее причинение вреда правам или законным интересам граждан.",
+      "НЕ ПРОВЕРЕНО: В соответствии с внутренними правилами вузов, официальная информация об изменении расписания экзаменов публикуется исключительно на сайте образовательного учреждения или через личный кабинет студента в системе Hemis.",
+      "НАБЛЮДЕНИЕ: Пересылка сообщения в группу — это действие, которое многие ошибочно воспринимают как «я просто передал», снимая с себя ответственность за чужую панику.",
+      "НАБЛЮДЕНИЕ: Когда в студенческом чате появляется фейк, исправить ситуацию сложнее, чем дождаться официального подтверждения, так как доверие к «своим» обычно выше, чем к документам."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "P04"
+    ],
+    "titleRu": "Слух в чате",
+    "titleUz": "Chatdagi mish-mish",
+    "hookRu": "Экзамен отменили? Перешлю-ка всем!",
+    "hookUz": "Imtihon bekor bo'ldimi? Hammaga ulashaman!",
+    "openingOptions": [
+      "Камол отправляет сообщение",
+      "Камол в коридоре с телефоном",
+      "Крупный план экрана телефона"
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кадр 1",
+        "sceneTitleUz": "Kadr 1",
+        "visualDirection": "Средний план, Камол в коридоре университета, доволен собой.",
+        "action": "Камол видит в телефоне сообщение об отмене экзамена, с энтузиазмом пересылает его в группу и убирает телефон.",
+        "emotionBefore": "интерес",
+        "emotionAfter": "ясность",
+        "soundEvent": "Звук отправки сообщения.",
+        "stagingRu": "Камол быстро пересылает сообщение в чат. Он чувствует себя лидером, принесшим важную новость. Довольный, прячет телефон в карман.",
+        "sfxTags": [],
+        "ruNarration": "Всё, группа в курсе! Первым делом — своим.",
+        "uzNarration": "Bo'ldi, guruh xabardor! Birinchi bo'lib o'zinikilarga aytish kerak.",
+        "ruSubtitle": "Всё, группа в курсе! Первым делом — своим.",
+        "uzSubtitle": "Bo'ldi, guruh xabardor! Birinchi bo'lib o'zinikilarga aytish kerak.",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P04"
+          ],
+          "locationId": "study",
+          "locationDescription": "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+          "timeOfDay": "warm golden daylight",
+          "lightingDirection": "soft directional sunlight from upper-left casting two-tone shadows",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "typing and hitting forward button on smartphone",
+          "motionBeats": [
+            "0-2s: thumbs tapping screen",
+            "2-4s: phone slides into pocket"
+          ],
+          "handsAndProps": "P04 holds a dark blue smartphone in right hand",
+          "propStartState": "message open",
+          "propEndState": "phone in pocket",
+          "cameraMotion": "locked calm camera, zero artificial zoom",
+          "envMotion": "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кадр 2",
+        "sceneTitleUz": "Kadr 2",
+        "visualDirection": "Средний план, Камол проходит мимо друга.",
+        "action": "Камол идет по коридору, видит своего друга, сидящего на скамейке в телефоне, и приветственно машет рукой.",
+        "emotionBefore": "интерес",
+        "emotionAfter": "ясность",
+        "soundEvent": "Гул коридора.",
+        "stagingRu": "Камол идет по коридору, замечает друга, занятого телефоном, машет ему рукой, тот отвечает жестом, не поднимая головы.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P04"
+          ],
+          "locationId": "study",
+          "locationDescription": "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+          "timeOfDay": "warm golden daylight",
+          "lightingDirection": "soft directional sunlight from upper-left casting two-tone shadows",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "waving at a friend in corridor",
+          "motionBeats": [
+            "0-2s: walking and waving",
+            "2-4s: friend acknowledges with a nod"
+          ],
+          "handsAndProps": "P04 waves hand",
+          "propStartState": "empty",
+          "propEndState": "empty",
+          "cameraMotion": "locked calm camera, zero artificial zoom",
+          "envMotion": "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 2,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кадр 3",
+        "sceneTitleUz": "Kadr 3",
+        "visualDirection": "Крупный план экрана телефона Камола.",
+        "action": "Камол открывает чат, видит сообщение друга: «Раз отменили, иду гулять». Лицо Камола меняется.",
+        "emotionBefore": "интерес",
+        "emotionAfter": "ясность",
+        "soundEvent": "Тишина.",
+        "stagingRu": "Камол читает сообщение друга в чате. Его улыбка сменяется тревогой. Он открывает сайт Hemis, там пусто.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P04"
+          ],
+          "locationId": "study",
+          "locationDescription": "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+          "timeOfDay": "warm golden daylight",
+          "lightingDirection": "soft directional sunlight from upper-left casting two-tone shadows",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "reading messages and checking Hemis website",
+          "motionBeats": [
+            "0-2s: reading text",
+            "2-5s: face expression changes to shock"
+          ],
+          "handsAndProps": "holding phone with both hands",
+          "propStartState": "chat window with friend's message",
+          "propEndState": "empty official website page",
+          "cameraMotion": "locked calm camera, zero artificial zoom",
+          "envMotion": "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 3,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кадр 4",
+        "sceneTitleUz": "Kadr 4",
+        "visualDirection": "Средний план, разговор двух студентов.",
+        "action": "Камол находит друга в коридоре, жестикулирует, признаваясь в ошибке.",
+        "emotionBefore": "интерес",
+        "emotionAfter": "ясность",
+        "soundEvent": "Приглушенный разговор.",
+        "stagingRu": "Камол находит друга. Он нервно держится за сумку, виновато объясняя, что переслал непроверенный слух.",
+        "sfxTags": [],
+        "ruNarration": "Я переслал не глядя, это был фейк. Экзамен будет!",
+        "uzNarration": "Tekshirmay yuborgan ekanman, xato bo'libdi. Imtihon bo'ladi!",
+        "ruSubtitle": "Я переслал не глядя, это был фейк. Экзамен будет!",
+        "uzSubtitle": "Tekshirmay yuborgan ekanman, xato bo'libdi. Imtihon bo'ladi!",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P04"
+          ],
+          "locationId": "study",
+          "locationDescription": "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+          "timeOfDay": "warm golden daylight",
+          "lightingDirection": "soft directional sunlight from upper-left casting two-tone shadows",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "explaining and gesturing",
+          "motionBeats": [
+            "0-3s: talking urgently",
+            "3-5s: friend looks annoyed"
+          ],
+          "handsAndProps": "P04 holding bag strap",
+          "propStartState": "none",
+          "propEndState": "none",
+          "cameraMotion": "locked calm camera, zero artificial zoom",
+          "envMotion": "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 4,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кадр 5",
+        "sceneTitleUz": "Kadr 5",
+        "visualDirection": "Средний план, реакция друга.",
+        "action": "Друг Камола тяжело вздыхает, прячет телефон и встает со скамейки, глядя на Камола без слов.",
+        "emotionBefore": "интерес",
+        "emotionAfter": "ясность",
+        "soundEvent": "Звук шагов.",
+        "stagingRu": "Друг Камола разочарованно качает головой, молча встает и идет к аудитории. Камол остается стоять в коридоре.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P04"
+          ],
+          "locationId": "study",
+          "locationDescription": "Sunny Uzbek mahalla courtyard with wooden tapchan under grapevine trellis",
+          "timeOfDay": "warm golden daylight",
+          "lightingDirection": "soft directional sunlight from upper-left casting two-tone shadows",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "getting up and leaving",
+          "motionBeats": [
+            "0-2s: sighing and putting phone away",
+            "2-4s: walking away"
+          ],
+          "handsAndProps": "friend puts phone in pocket",
+          "propStartState": "phone in hand",
+          "propEndState": "phone in pocket",
+          "cameraMotion": "locked calm camera, zero artificial zoom",
+          "envMotion": "subtle movement of fabric edge or chapan sleeve reacting to torso turn",
+          "recommendedWanMode": "wan_fast"
+        }
+      }
+    ],
+    "visualLogs": [],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0,
+      "tierLabel": "WaveSpeed · цена проверяется перед заданием",
+      "inputTokens": 46235,
+      "outputTokens": 7297,
+      "ttsCharactersRu": 0,
+      "ttsCharactersUz": 0,
+      "renderSeconds": 0,
+      "modelsUsed": [
+        "gemini-4-hydrogen",
+        "gemini-3.1-flash-lite (резервная модель)"
+      ],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+      "visualGenerationUsd": 0
+    },
+    "outputs": {},
+    "editHistory": [],
+    "storyConcepts": [
+      {
+        "logline": "Камол хочет поскорее закрыть вопрос с экзаменом, но пересылает фейк в чат, и тогда из-за его поспешности лучший друг пропускает реальную консультацию.",
+        "heroId": "P04",
+        "want": "Быстро оповестить группу, чтобы почувствовать себя полезным лидером.",
+        "obstacle": "Нетерпение и желание быть первым, кто принесет новость, мешает проверить первоисточник.",
+        "choice": "Признать ошибку публично или позволить другу винить обстоятельства.",
+        "visibleTurn": "Камол видит в чате сообщение друга «Я пошел гулять, раз отменили» и смотрит на телефон, где открыт пустой сайт Hemis.",
+        "howViewerGetsMessage": "Зритель видит переход от «пересланного скриншота с замазанной датой» к «официальному расписанию» и осознает, что именно действие Камола сбило друга с толку.",
+        "whyNotPreachy": "История фокусируется на неловкости момента и честной попытке Камола всё исправить, а не на теории закона.",
+        "locationIdea": "Университетский коридор с яркими плакатами, студенты смотрят в телефоны, на фоне — монитор с расписанием."
+      },
+      {
+        "logline": "Нилуфар хочет помочь однокурсникам, но случайно пересылает фейковый приказ об отмене, и тогда она вынуждена сама обходить аудитории, чтобы исправить последствия.",
+        "heroId": "P03",
+        "want": "Сэкономить время другим студентам, быстро распространив важную, на ее взгляд, информацию.",
+        "obstacle": "Гордость за свою «осведомленность» не дает ей заглянуть в личный кабинет системы Hemis перед нажатием кнопки «Переслать».",
+        "choice": "Потратить вечер на личное извинение перед каждым или просто удалить свое сообщение.",
+        "visibleTurn": "Нилуфар видит в пустом коридоре профессора, который готовится к экзамену, и роняет свои альбомы.",
+        "howViewerGetsMessage": "Через наглядное сопоставление поддельной картинки в телефоне и реального расписания на двери аудитории.",
+        "whyNotPreachy": "Показано реальное усилие героини исправить свой промах, без нравоучений о том, как надо было сделать сразу.",
+        "locationIdea": "Кафедра дизайна в вузе: на столах лежат макеты, на стене — доска объявлений, студенты обсуждают экзамен."
+      },
+      {
+        "logline": "Бехруз хочет пропустить сложный экзамен, но вместо проверки фактов пересылает слух, и тогда его действия приводят к отчислению сокурсника за прогул.",
+        "heroId": "P02",
+        "want": "Поверить в «удачу» и подтвердить ее для всех, чтобы снизить общее напряжение перед сессией.",
+        "obstacle": "Слепое пятно: вера в «своих» выше, чем в официальные документы вуза.",
+        "choice": "Молча уйти с экзамена или вернуться в чат и взять ответственность за свои слова.",
+        "visibleTurn": "Бехруз прикладывает линейку к чертежу, но его руки дрожат, когда он слышит, что его друга не пустили на экзамен из-за прогула.",
+        "howViewerGetsMessage": "Зритель сопоставляет время, указанное в официальном кабинете, и время, указанное в «слухе» из чата.",
+        "whyNotPreachy": "Акцент на личном чувстве вины и тяжести осознания содеянного, без внешних морализаторов.",
+        "locationIdea": "Техническая мастерская, где студенты готовят чертежи; повсюду бумажные макеты и линейки."
+      }
+    ],
+    "chosenConceptIndex": 0,
+    "conceptChoiceReason": "Замысел с Камолом (P04) идеально попадает в психологию студенческого лидера, который хочет казаться важным. Это позволяет показать цену ошибки через отношения с другом, что сильнее всего бьет по чувствам зрителя, не превращая историю в лекцию по правоведению.",
+    "scriptCritique": {
+      "verdict": "revise",
+      "scores": {
+        "story": 2,
+        "messageWithoutMoral": 3,
+        "characterTruth": 3,
+        "dialogue": 3,
+        "filmability": 2,
+        "facts": 4
+      },
+      "mustFix": [
+        "Формат: сейчас 5 кадр(ов), нужно 8–12. Добавь кадры, которые развивают историю (реакция второго героя, деталь, последствие поступка), а не повторы.",
+        "Формат: суммарная длительность 22 с, нужно 36–60 с (каждый кадр 3–5 с).",
+        "Кадры 1–5: Нарушен формат хронометража: написано всего 5 кадров (22 секунды) вместо обязательных 8–11 кадров (40–55 секунд). Необходимо дописать историю, добавив развитие и реальную цену ошибки.",
+        "Кадры 2, 4, 5: Нарушено правило вселенной «только герои из карточек». Введен безымянный «друг», карточки которого нет в ТЗ. Необходимо заменить его на персонажа из карточек либо прописать взаимодействие без ввода посторонних лиц.",
+        "Кадры 1–5: Полностью проигнорирован техформат под видеомодель: реквизит не описан по-английски с размерами (нужен visual prompt для генерации), звуки прописаны текстом вместо точных тегов ambience (corridor) и sfxTags (phone_typing, sigh, footsteps и др.).",
+        "Кадр 3: Клип физически нереализуем за 5 секунд (чтение чата, перемена лица, открывание сайта Hemis). Действие нужно разбить: реакция на чат в одном кадре, экран с проверкой расписания — в отдельном.",
+        "Кадр 4: Нарушено правило лип-синка и запрет на прямое проговаривание: Камол говорит on_screen длинную объяснительную фразу («Я переслал не глядя, это был фейк»). Переведите реплику за кадр/на спину, а факт ошибки покажите через визуал.",
+        "Кадр 1, 3: Заявленный в замысле визуальный ход (контраст замазанной даты на фейковом скриншоте и официального графика) на экране не показан. Без этого зритель не считывает, в чем именно заключался обман пересылки."
+      ],
+      "revised": false,
+      "checkedAt": "2026-12-01T11:07:02.245Z"
+    },
+    "scriptModel": "gemini-3.1-flash-lite (резервная модель)",
+    "ambience": "corridor",
+    "costEstimate": {
+      "baseUsd": 0.92,
+      "withReserveUsd": 1.19,
+      "provider": "wavespeed",
+      "imageModel": "google/nano-banana-2.1/edit",
+      "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+      "shots": 5,
+      "note": "5 план(ов): кадры Nano Banana 2.1 ($0.04), анимация Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20), шумы MMAudio, фон локации (один раз). Запас 30% — на перерисовку забракованных кадров."
+    },
+    "scriptRevisions": [
+      {
+        "instruction": "История должна быть на 40–60 секунд. Покажи друга Камола: он видит пересланное сообщение, не идёт на консультацию, а потом мы видим последствия. Камол сам находит друга и признаёт, что переслал непроверенное. Финал без морали — реакция друга.",
+        "appliedAt": "2026-12-01T11:07:02.246Z",
+        "summary": "5 план(ов) после правки"
+      }
+    ]
+  },
+  {
     "id": "sun_mx4d45zw_5acb92",
     "idempotencyKey": "pilot_1796109321308",
     "topic": "Первая роспись пиалы: рука дрогнула",

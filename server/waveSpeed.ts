@@ -36,6 +36,8 @@ export interface WaveSpeedVideoModel {
   requiresLastImage?: boolean;
   /** Clip length the model produces with our input (seconds). */
   clipSeconds: number;
+  /** Quote for one 5-second clip on 2026-12-01 (estimate only; live price is asked before each job). */
+  approxPriceUsd: number;
   buildInput(p: VideoModelInputParams): Record<string, unknown>;
 }
 
@@ -46,6 +48,7 @@ export interface WaveSpeedVideoModel {
  */
 export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
   "wavespeed-ai/wan-2.2/i2v-5b-720p": {
+    approxPriceUsd: 0.05,
     id: "wavespeed-ai/wan-2.2/i2v-5b-720p",
     label: "Wan 2.2 5B 720p ($0.05, без конечного кадра)",
     supportsLastImage: false,
@@ -53,6 +56,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     buildInput: (p) => ({ image: p.image, prompt: p.prompt, seed: p.seed }),
   },
   "vidu/q2-pro/start-end-to-video-fast": {
+    approxPriceUsd: 0.08,
     id: "vidu/q2-pro/start-end-to-video-fast",
     label: "Vidu Q2 Pro start-end fast 720p ($0.08)",
     supportsLastImage: true,
@@ -70,6 +74,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     }),
   },
   "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast": {
+    approxPriceUsd: 0.1,
     id: "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast",
     label: "Wan 2.2 720p ultra-fast ($0.10)",
     supportsLastImage: true,
@@ -84,6 +89,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     }),
   },
   "wavespeed-ai/wan-2.2/i2v-480p": {
+    approxPriceUsd: 0.15,
     id: "wavespeed-ai/wan-2.2/i2v-480p",
     label: "Wan 2.2 480p ($0.15)",
     supportsLastImage: true,
@@ -98,6 +104,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     }),
   },
   "bytedance/seedance-v1.5-pro/image-to-video-fast": {
+    approxPriceUsd: 0.1,
     id: "bytedance/seedance-v1.5-pro/image-to-video-fast",
     label: "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)",
     supportsLastImage: true,
@@ -115,6 +122,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     }),
   },
   "minimax/h3-lite/image-to-video": {
+    approxPriceUsd: 0.2,
     id: "minimax/h3-lite/image-to-video",
     label: "MiniMax H3 lite 768p ($0.20)",
     supportsLastImage: true,
@@ -128,6 +136,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     }),
   },
   "kwaivgi/kling-v3.0-std/image-to-video": {
+    approxPriceUsd: 0.42,
     id: "kwaivgi/kling-v3.0-std/image-to-video",
     label: "Kling 3.0 Standard ($0.42, со звуком $0.63)",
     supportsLastImage: true,
@@ -148,6 +157,8 @@ export interface WaveSpeedImageModel {
   id: string;
   label: string;
   maxImages: number;
+  /** Quote per image on 2026-12-01 (estimate only). */
+  approxPriceUsd: number;
   buildInput(p: { prompt: string; images: string[]; seed: number; width: number; height: number }): Record<string, unknown>;
 }
 
@@ -159,6 +170,7 @@ export interface WaveSpeedImageModel {
  */
 export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
   [WAVESPEED_QWEN_MODEL]: {
+    approxPriceUsd: 0.02,
     id: WAVESPEED_QWEN_MODEL,
     label: "Qwen Image Edit 2511 ($0.02)",
     maxImages: 3,
@@ -171,6 +183,7 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     }),
   },
   "google/nano-banana-2.1/edit": {
+    approxPriceUsd: 0.0396,
     id: "google/nano-banana-2.1/edit",
     label: "Nano Banana 2.1 ($0.04)",
     maxImages: 6,
@@ -183,6 +196,7 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     }),
   },
   "bytedance/seedream-v5.5/edit": {
+    approxPriceUsd: 0.0342,
     id: "bytedance/seedream-v5.5/edit",
     label: "Seedream 5.5 ($0.034)",
     maxImages: 6,

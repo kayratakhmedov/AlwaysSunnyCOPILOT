@@ -2,6 +2,7 @@ export type OrderStatus =
   | "queued"
   | "fact_checking"
   | "scripting"
+  | "script_ready"
   | "voicing"
   | "visual_generating"
   | "waiting_quota"
@@ -102,6 +103,9 @@ export interface ShotPlan {
   isNewLocation: boolean;
   shotSize: "wide" | "medium" | "medium_closeup" | "closeup";
   observableAction: string;
+  motionBeats?: string[];
+  handsAndProps?: string;
+  reactionNote?: string;
   propStartState: string;
   propEndState: string;
   cameraMotion: string;
@@ -188,6 +192,7 @@ export interface SceneItem {
   emotionBefore?: string;
   emotionAfter?: string;
   soundEvent?: string;
+  stagingRu?: string;
   ruNarration: string;
   uzNarration: string;
   ruSubtitle: string;
@@ -262,6 +267,19 @@ export interface VideoOrder {
   viewerGoal?: string;
   coreMessage?: string;
   videoModel?: string;
+  imageModel?: string;
+  approveScriptBeforeVisuals?: boolean;
+  scriptApproved?: boolean;
+  scriptRevisions?: Array<{ instruction: string; appliedAt: string; summary: string }>;
+  costEstimate?: {
+    baseUsd: number;
+    withReserveUsd: number;
+    provider: "gradio" | "wavespeed";
+    imageModel?: string;
+    videoModel?: string;
+    shots: number;
+    note: string;
+  };
   uzReview?: { status: "pending" | "approved"; note?: string; updatedAt: string };
   wanMode?: WanMode;
   visualProvider?: VisualProvider;

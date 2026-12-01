@@ -103,6 +103,32 @@ export function resolveFormat(brief: Pick<WritersRoomBrief, "durationMode" | "to
   };
 }
 
+/**
+ * Hard format limits per episode kind. A live run on the lite fallback model
+ * returned 4 shots (16 s) for a 40–60 s episode; the writer gets this back as
+ * a must-fix note instead of the owner discovering it.
+ */
+export const FORMAT_LIMITS: Record<EpisodeFormatKind, { minShots: number; maxShots: number; minSec: number; maxSec: number }> = {
+  single: { minShots: 1, maxShots: 1, minSec: 3, maxSec: 6 },
+  pilot: { minShots: 3, maxShots: 3, minSec: 10, maxSec: 16 },
+  standard: { minShots: 8, maxShots: 12, minSec: 36, maxSec: 60 },
+};
+
+export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
+  const lim = FORMAT_LIMITS[kind];
+  const seconds = scenes.reduce((acc, s) => acc + (s.targetSeconds || 0), 0);
+  const issues: string[] = [];
+  if (scenes.length < lim.minShots || scenes.length > lim.maxShots) {
+    issues.push(
+      `Формат: сейчас ${scenes.length} кадр(ов), нужно ${lim.minShots === lim.maxShots ? lim.minShots : `${lim.minShots}–${lim.maxShots}`}. ${scenes.length < lim.minShots ? "Добавь кадры, которые развивают историю (реакция второго героя, деталь, последствие поступка), а не повторы." : "Объедини лишние кадры."}`
+    );
+  }
+  if (seconds < lim.minSec || seconds > lim.maxSec) {
+    issues.push(`Формат: суммарная длительность ${seconds} с, нужно ${lim.minSec}–${lim.maxSec} с (каждый кадр 3–5 с).`);
+  }
+  return issues;
+}
+
 export const CRAFT_RULES = `ПРАВИЛА РЕМЕСЛА (обязательны):
 - Мысль выпуска не произносит вслух ни герой, ни ведущая. Зритель приходит к ней сам по поступку героя и его цене.
 - У героя есть конкретное желание прямо сейчас, препятствие (внешнее или его собственное слепое пятно из карточки) и выбор, который ему чего-то стоит: неловкость, гордость, время, деньги, отношения.
@@ -191,7 +217,8 @@ ${FILMABILITY_RULES}
 - characterId — герой кадра; visibleIds — все, кто в кадре (минимум людей).
 - speechType: "on_screen" (говорит в кадре), "off_screen" (говорит за кадром), "narration" (голос ведущей: RU — MASHA, UZ — MADINA; используй редко).
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
-- action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter.
+- action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
+- stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
 - soundEvent — звук по-русски; sfxTags — из словаря.
 - targetSeconds — 3–5.
 - shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом, англ.), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
@@ -210,6 +237,7 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
       (s, i) =>
         `Кадр ${i + 1} (${s.targetSeconds} с) [${s.characterId}; в кадре: ${s.visibleIds.join(", ")}; ${s.speechType}]
 Действие: ${s.action}
+Постановка: ${s.stagingRu ?? "—"}
 Фазы: ${(s.shotPlan?.motionBeats ?? []).join(" | ") || "—"}
 Реакция: ${s.shotPlan?.reactionNote || "—"}
 Предмет: ${s.shotPlan?.propStartState ?? "—"} → ${s.shotPlan?.propEndState ?? "—"}
@@ -303,6 +331,7 @@ const SCRIPT_SCHEMA = {
           emotionBefore: { type: Type.STRING },
           emotionAfter: { type: Type.STRING },
           soundEvent: { type: Type.STRING },
+          stagingRu: { type: Type.STRING },
           sfxTags: { type: Type.ARRAY, items: { type: Type.STRING } },
           ruNarration: { type: Type.STRING },
           uzNarration: { type: Type.STRING },
@@ -317,6 +346,7 @@ const SCRIPT_SCHEMA = {
           "speechType",
           "action",
           "visualDirection",
+          "stagingRu",
           "soundEvent",
           "ruNarration",
           "uzNarration",
@@ -328,6 +358,46 @@ const SCRIPT_SCHEMA = {
   },
   required: ["titleRu", "titleUz", "hookRu", "hookUz", "scenes", "ambience"],
 };
+
+const CRITIQUE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    verdict: { type: Type.STRING },
+    scores: {
+      type: Type.OBJECT,
+      properties: {
+        story: { type: Type.INTEGER },
+        messageWithoutMoral: { type: Type.INTEGER },
+        characterTruth: { type: Type.INTEGER },
+        dialogue: { type: Type.INTEGER },
+        filmability: { type: Type.INTEGER },
+        facts: { type: Type.INTEGER },
+      },
+      required: ["story", "messageWithoutMoral", "characterTruth", "dialogue", "filmability", "facts"],
+    },
+    mustFix: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: ["verdict", "scores", "mustFix"],
+};
+
+function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritique {
+  const scores = {
+    story: c.scores?.story ?? 3,
+    messageWithoutMoral: c.scores?.messageWithoutMoral ?? 3,
+    characterTruth: c.scores?.characterTruth ?? 3,
+    dialogue: c.scores?.dialogue ?? 3,
+    filmability: c.scores?.filmability ?? 3,
+    facts: c.scores?.facts ?? 3,
+  };
+  const anyLow = Object.values(scores).some((v) => v <= 3);
+  return {
+    verdict: c.verdict === "approve" && !anyLow ? "approve" : "revise",
+    scores,
+    mustFix: (c.mustFix ?? []).slice(0, 6),
+    revised,
+    checkedAt: new Date().toISOString(),
+  };
+}
 
 interface RawScene {
   characterId: string;
@@ -341,6 +411,7 @@ interface RawScene {
   emotionBefore?: string;
   emotionAfter?: string;
   soundEvent?: string;
+  stagingRu?: string;
   sfxTags?: string[];
   ruNarration?: string;
   uzNarration?: string;
@@ -387,6 +458,7 @@ export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem
       emotionBefore: s.emotionBefore || "интерес",
       emotionAfter: s.emotionAfter || "ясность",
       soundEvent: s.soundEvent || "тишина",
+      stagingRu: s.stagingRu?.trim() || undefined,
       sfxTags: normalizeSfxTags(s.sfxTags),
       ruNarration,
       uzNarration,
@@ -577,56 +649,19 @@ export async function generateScriptAndCast(
           systemInstruction:
             "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
           responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              verdict: { type: Type.STRING },
-              scores: {
-                type: Type.OBJECT,
-                properties: {
-                  story: { type: Type.INTEGER },
-                  messageWithoutMoral: { type: Type.INTEGER },
-                  characterTruth: { type: Type.INTEGER },
-                  dialogue: { type: Type.INTEGER },
-                  filmability: { type: Type.INTEGER },
-                  facts: { type: Type.INTEGER },
-                },
-                required: [
-                  "story",
-                  "messageWithoutMoral",
-                  "characterTruth",
-                  "dialogue",
-                  "filmability",
-                  "facts",
-                ],
-              },
-              mustFix: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-            required: ["verdict", "scores", "mustFix"],
-          },
+          responseSchema: CRITIQUE_SCHEMA,
         },
       },
       "critique",
       { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000, fallbackTimeoutMs: 60000 }
     );
     track(critRes.response.usageMetadata);
-    const c = parseJson<Partial<ScriptCritique>>(critRes.response.text);
-    const scores = {
-      story: c.scores?.story ?? 3,
-      messageWithoutMoral: c.scores?.messageWithoutMoral ?? 3,
-      characterTruth: c.scores?.characterTruth ?? 3,
-      dialogue: c.scores?.dialogue ?? 3,
-      filmability: c.scores?.filmability ?? 3,
-      facts: c.scores?.facts ?? 3,
-    };
-    const anyLow = Object.values(scores).some((v) => v <= 3);
-    critique = {
-      verdict: c.verdict === "approve" && !anyLow ? "approve" : "revise",
-      scores,
-      mustFix: (c.mustFix ?? []).slice(0, 6),
-      revised: false,
-      checkedAt: new Date().toISOString(),
-    };
+    critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
+    const formatIssues = checkScriptFormat(resolveFormat(brief).kind, scenes);
+    if (formatIssues.length > 0) {
+      critique.verdict = "revise";
+      critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
+    }
     if (critique.verdict === "revise" && critique.mustFix.length > 0) {
       const revisedRes = await writeScript(critique.mustFix);
       const revisedParsed = parseJson<typeof parsed>(revisedRes.response.text);
@@ -636,11 +671,26 @@ export async function generateScriptAndCast(
         parsed = revisedParsed;
         scenes = revisedScenes;
         critique.revised = true;
+        // The notes were applied; only problems that remain are shown below.
+        critique.mustFix = [];
       }
     }
   } catch {
     // Critic is advisory: a quota error here must not lose the written script.
     critique = undefined;
+  }
+  // Whatever happened above, a remaining format problem is shown to the owner.
+  const remaining = checkScriptFormat(resolveFormat(brief).kind, scenes);
+  if (remaining.length > 0) {
+    critique = critique ?? {
+      verdict: "revise",
+      scores: { story: 3, messageWithoutMoral: 3, characterTruth: 3, dialogue: 3, filmability: 3, facts: 3 },
+      mustFix: [],
+      revised: false,
+      checkedAt: new Date().toISOString(),
+    };
+    critique.verdict = "revise";
+    critique.mustFix = Array.from(new Set([...remaining, ...critique.mustFix])).slice(0, 8);
   }
 
   const usedIds = Array.from(new Set(scenes.flatMap((s) => [s.characterId, ...s.visibleIds])));
@@ -661,6 +711,199 @@ export async function generateScriptAndCast(
     scriptCritique: critique,
     scriptModel: scriptRes.usedFallback ? `${scriptRes.model} (резервная модель)` : scriptRes.model,
     ambience: normalizeAmbience(parsed.ambience),
+    inputTokens,
+    outputTokens,
+  };
+}
+
+
+export interface OwnerRevisionResult {
+  scenes: SceneItem[];
+  titleRu: string;
+  titleUz: string;
+  hookRu: string;
+  hookUz: string;
+  ambience: string;
+  scriptModel: string;
+  scriptCritique?: ScriptCritique;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Owner asks for changes in plain words before anything is paid for. The
+ * writer gets the current script and the instruction, changes only what the
+ * instruction touches, and keeps the Russian staging and the English
+ * technical fields in sync. The critic re-scores the result for information.
+ */
+export async function reviseScriptForOwner(params: {
+  brief: WritersRoomBrief;
+  concept: StoryConcept;
+  currentScenes: SceneItem[];
+  titleRu: string;
+  titleUz: string;
+  hookRu: string;
+  hookUz: string;
+  ambience?: string;
+  instruction: string;
+}): Promise<OwnerRevisionResult> {
+  const standard = await loadEditorialStandardFull();
+  const castIds = Array.from(
+    new Set([
+      params.concept.heroId,
+      params.concept.partnerId,
+      ...params.currentScenes.flatMap((s) => [s.characterId, ...s.visibleIds]),
+      "MASHA",
+      "MADINA",
+    ].filter((x): x is string => Boolean(x)))
+  );
+  const dossiers = dossiersFor(castIds);
+  const current = {
+    titleRu: params.titleRu,
+    titleUz: params.titleUz,
+    hookRu: params.hookRu,
+    hookUz: params.hookUz,
+    ambience: params.ambience ?? "none",
+    scenes: params.currentScenes.map((s) => ({
+      characterId: s.characterId,
+      visibleIds: s.visibleIds,
+      speechType: s.speechType,
+      settingSheet: s.settingSheet,
+      sceneTitleRu: s.sceneTitleRu,
+      sceneTitleUz: s.sceneTitleUz,
+      visualDirection: s.visualDirection,
+      action: s.action,
+      stagingRu: s.stagingRu,
+      emotionBefore: s.emotionBefore,
+      emotionAfter: s.emotionAfter,
+      soundEvent: s.soundEvent,
+      sfxTags: s.sfxTags,
+      ruNarration: s.ruNarration,
+      uzNarration: s.uzNarration,
+      ruSubtitle: s.ruSubtitle,
+      uzSubtitle: s.uzSubtitle,
+      targetSeconds: s.targetSeconds,
+      shotPlan: s.shotPlan,
+    })),
+  };
+  const prompt = `Владелец студии прочитал сценарий и просит правку. Видео ещё не создавалось.
+
+ПРАВКА ВЛАДЕЛЬЦА
+«${params.instruction}»
+
+Правила:
+- Измени только то, что затрагивает правка; всё остальное верни без изменений.
+- Если меняется действие, синхронно обнови stagingRu (по-русски) и технические поля shotPlan (по-английски): motionBeats, handsAndProps, observableAction, propStartState/propEndState.
+- Если меняется реплика, обнови и субтитры на том же языке; узбекская реплика — естественная разговорная, не дословный перевод.
+- Сохрани формат выпуска и правила ремесла ниже. Если правка им противоречит (например, просит вставить мораль), выполни её максимально бережно и тонко.
+
+ЗАДАНИЕ
+${briefBlock(params.brief)}
+
+ЗАМЫСЕЛ
+${JSON.stringify(params.concept, null, 2)}
+
+ТЕКУЩИЙ СЦЕНАРИЙ (JSON)
+${JSON.stringify(current, null, 2)}
+
+${CRAFT_RULES}
+
+${FILMABILITY_RULES}
+
+КАРТОЧКИ ГЕРОЕВ
+${dossiers}
+
+РЕДАКЦИОННЫЙ СТАНДАРТ (полностью)
+${standard}`;
+
+  let inputTokens = 0;
+  let outputTokens = 0;
+  const callWriter = (extraNotes: string[]) => generateText(
+    {
+      contents:
+        extraNotes.length > 0
+          ? `${prompt}\n\nПРЕДЫДУЩИЙ ВАРИАНТ НЕ ПРОШЁЛ ПРОВЕРКУ ФОРМАТА — исправь:\n${extraNotes.map((n) => `- ${n}`).join("\n")}`
+          : prompt,
+      config: {
+        systemInstruction:
+          "Ты сценарист и режиссёр-постановщик рисованной анимации. Вносишь правки владельца точно и бережно, не ломая остальное.",
+        responseMimeType: "application/json",
+        responseSchema: SCRIPT_SCHEMA,
+      },
+    },
+    "owner_revision",
+    { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 150000, fallbackTimeoutMs: 60000 }
+  );
+  type Parsed = {
+    titleRu?: string;
+    titleUz?: string;
+    hookRu?: string;
+    hookUz?: string;
+    ambience?: string;
+    scenes?: RawScene[];
+  };
+  let res = await callWriter([]);
+  inputTokens += res.response.usageMetadata?.promptTokenCount ?? 0;
+  outputTokens += res.response.usageMetadata?.candidatesTokenCount ?? 0;
+  let parsed = parseJson<Parsed>(res.response.text);
+  let scenes = normalizeScenes(parsed.scenes ?? [], params.brief.topic);
+  if (scenes.length === 0) {
+    throw new Error("Сценарист не вернул сценарий после правки.");
+  }
+  // One automatic pass if the format is broken (too few shots or seconds).
+  const firstIssues = checkScriptFormat(resolveFormat(params.brief).kind, scenes);
+  if (firstIssues.length > 0) {
+    try {
+      const second = await callWriter(firstIssues);
+      inputTokens += second.response.usageMetadata?.promptTokenCount ?? 0;
+      outputTokens += second.response.usageMetadata?.candidatesTokenCount ?? 0;
+      const p2 = parseJson<Parsed>(second.response.text);
+      const s2 = normalizeScenes(p2.scenes ?? [], params.brief.topic);
+      if (s2.length > 0 && checkScriptFormat(resolveFormat(params.brief).kind, s2).length < firstIssues.length) {
+        res = second;
+        parsed = p2;
+        scenes = s2;
+      }
+    } catch {
+      // keep the first version; the format issue is reported below
+    }
+  }
+
+  let critique: ScriptCritique | undefined;
+  try {
+    const critRes = await generateText(
+      {
+        contents: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers),
+        config: {
+          systemInstruction: "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
+          responseMimeType: "application/json",
+          responseSchema: CRITIQUE_SCHEMA,
+        },
+      },
+      "critique",
+      { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000, fallbackTimeoutMs: 60000 }
+    );
+    inputTokens += critRes.response.usageMetadata?.promptTokenCount ?? 0;
+    outputTokens += critRes.response.usageMetadata?.candidatesTokenCount ?? 0;
+    critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
+  } catch {
+    critique = undefined;
+  }
+  const formatIssues = checkScriptFormat(resolveFormat(params.brief).kind, scenes);
+  if (formatIssues.length > 0 && critique) {
+    critique.verdict = "revise";
+    critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
+  }
+
+  return {
+    scenes,
+    titleRu: parsed.titleRu || params.titleRu,
+    titleUz: parsed.titleUz || params.titleUz,
+    hookRu: parsed.hookRu || params.hookRu,
+    hookUz: parsed.hookUz || params.hookUz,
+    ambience: normalizeAmbience(parsed.ambience ?? params.ambience),
+    scriptModel: res.usedFallback ? `${res.model} (резервная модель)` : res.model,
+    scriptCritique: critique,
     inputTokens,
     outputTokens,
   };
