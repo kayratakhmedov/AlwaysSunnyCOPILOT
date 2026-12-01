@@ -1228,7 +1228,7 @@ async function generateWaveSpeedVisuals(
       const frames = await extractClipFrames({
         clipPath,
         outDir: path.join(path.dirname(clipPath), `qa_clip_${index}`),
-        count: 8,
+        count: 12,
       });
       if (frames.length < 3) return "unavailable";
       const qa = await inspectClip({ frames, scene });

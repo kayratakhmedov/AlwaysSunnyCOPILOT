@@ -135,6 +135,7 @@ test("clip check sends timed frames and returns a priced report", async () => {
   const content = lastBody().messages[0].content as Array<Record<string, any>>;
   assert.equal(content.filter((b) => b.type === "image").length, 3);
   assert.ok(content.some((b) => b.type === "text" && /t = 2\.50 с/.test(b.text)));
+  assert.ok(content.some((b) => b.type === "text" && /Кадры взяты примерно через 2\.50 с/.test(b.text)));
   const schema = lastBody().output_config.format.schema;
   assert.deepEqual(schema.required, ["passed", "expressionSmooth", "noTeleport", "causalityOk", "extraPeople", "notes"]);
 });
