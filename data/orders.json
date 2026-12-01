@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "waiting_visual_review",
-    "stageMessage": "План 1 переставлен: Муборак в кадре целиком по эталону. «Продолжить» — нарисовать заново.",
+    "status": "visual_generating",
+    "stageMessage": "План 1: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
     "progressPercent": 73,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:45:39.326Z",
+    "updatedAt": "2026-12-01T17:49:46.351Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -137,7 +137,67 @@
           "startAttempts": 2,
           "clipAttempts": 0,
           "clipGeneration": 2,
-          "endAttempts": 1
+          "endAttempts": 1,
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_0_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_0_start.png",
+            "sha256": "6852794e9370fab583e2613f283143750f490f4339d831958f9bac93c9e94423",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка.. Image 2 defines the exact face, hair, proportions, and outfit of Анвар (Пенсионер, в прошлом водитель городского автобуса): Серебристые усы, тёмная четырёхгранная тюбетейка, длинный полосатый чапан с зелёным поясом, сложенная газета.. Image 3 defines the exact face, hair, proportions, and outfit of Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.. Image 4 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.), and furniture consistent. Compose a single cohesive vertical 9:16 wide 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: wide shot, full body with the surrounding room visible. Exactly 3 people are in the frame: Рустам (Столяр, ремонтирует двери и мебель в мастерской) and Анвар (Пенсионер, в прошлом водитель городского автобуса) and Муборак (Хозяйка небольшого магазина в махалле). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). This is the FIRST frame of the shot, before the action (Muborak sets a steaming plov dish on the low table and walks back to the kitchen without sitting down; Rustam, seen from behind, asks his off-frame daughter to pour tea for the guest.). Prop state now: Muborak holds the large round plov dish just above the table; empty upright pialas before Rustam and Anvar; the teapot and two upturned pialas on the tray.. Pose: 0-1.5s: Muborak lowers the plov dish onto the table beside the flatbreads and lets go; steam rises. The prop is clearly visible, untouched and not yet changed. Facial expression in this frame: Anvar: relaxed brows, faint polite smile, eyes on the center of the table. Hands and props, exactly: Muborak (exactly as in her reference portrait: raspberry adras dress with a yellow ikat pattern, burgundy trousers, dark hair gathered at the back, no headscarf) stands at the left end of the low table, bending slightly, both hands holding a large round ceramic plov dish (about 35 cm across, steaming) just above the table beside the stack of flatbreads. Rustam, seen from behind, sits on a floor cushion in the left foreground, hands resting on his thighs. Anvar sits opposite facing the camera, hands on his knees. An empty upright plain white palm-sized piala stands in front of Rustam and another in front of Anvar; the tray in the table center holds a white teapot and two upturned pialas. Second character placement: Anvar's eyes follow the dish, then flick to the empty pialas and back; he says nothing and waits politely.. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.043200",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T17:48:55.285Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "notes": "В кадре ровно три героя: Муборак, Рустам со спины и Анвар. Лишних людей нет. Муборак узнаётся: малиновое ikat-платье, тёмные волосы собраны сзади, без платка. Burgundy-шаровары скрыты столом и позой, это некритично. Анвар узнаётся по тюбетейке, усам и полосатому халату. Рустам со спины в тюбетейке и тёмной полосатой куртке, для вида сзади допустимо. Блюдо с пловом держится над столом рядом с лепёшками, пар идёт, действие читается. Выражение Анвара спокойное, с лёгкой улыбкой, соответствует заданному. Следов инструмента нет, пар не считается. Второстепенные расхождения: Рустам сидит на подушке в левом переднем плане, но руки на бёдрах почти не видны. Пиал на столе меньше, чем в описании: одна пиала стоит перед Рустамом, а рядом с чайником стоят две пиалы, одна из них не перевёрнута. Муборак стоит скорее у левого дальнего края стола и слегка наклонена, что допустимо. Анвар смотрит скорее в сторону Муборак, а не в центр стола, это мелочь.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T17:49:00.674Z",
+            "costUsd": 0.011358
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_0_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_0_end.png",
+            "sha256": "0092cd057aa179b9610af8e2fdc235b98f11f71e944670c6e1f65ae70c80c84a",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: hold: Muborak stands in the bright doorway with her back to the room, the men sit still, the dish steams in the table center. Final prop state: The plov dish steams in the center of the table beside the flatbreads; Muborak stands in the bright kitchen doorway with her back to the room; the pialas are still empty.. Facial expression at this last moment: Anvar: polite half-smile, eyes lowered to the empty piala before him, waiting. Staging of hands and props (keep consistent): Muborak (exactly as in her reference portrait: raspberry adras dress with a yellow ikat pattern, burgundy trousers, dark hair gathered at the back, no headscarf) stands at the left end of the low table, bending slightly, both hands holding a large round ceramic plov dish (about 35 cm across, steaming) just above the table beside the stack of flatbreads. Rustam, seen from behind, sits on a floor cushion in the left foreground, hands resting on his thighs. Anvar sits opposite facing the camera, hands on his knees. An empty upright plain white palm-sized piala stands in front of Rustam and another in front of Anvar; the tray in the table center holds a white teapot and two upturned pialas. Second character at the end: Anvar's eyes follow the dish, then flick to the empty pialas and back; he says nothing and waits politely.. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T17:49:40.513Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "notes": "В кадре ровно трое: Рустам со спины (слева на переднем плане, тюбетейка, серая стёганая куртка), Анвар напротив (полосатый халат, тюбетейка, седые усы), Муборак в светлом дверном проёме спиной к комнате (малиновое икатное платье, тёмный пучок). Лишних людей нет. Плов дымится в центре стола рядом с лепёшками, чайник на подносе, пиалы пустые, так что состояние предмета соответствует плану. Анвар слегка улыбается, глаза опущены к пиале, ожидание читается. Мелкие отклонения, не влияющие на вердикт: Муборак уже у двери, а не склонена над столом (это финальная поза, всё верно); на подносе две перевёрнутые пиалы, а у Рустама и Анвара пиал стоит меньше, чем указано, у Анвара пиалы не видно прямо перед ним, одна стоит ближе к центру; руки Анвара скрыты за столом. Следов инструмента нет, пар не считается.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T17:49:45.394Z",
+            "costUsd": 0.010698
+          }
         },
         "visualMode": "wan_first_last"
       },
@@ -876,11 +936,60 @@
         "source": "wavespeed",
         "message": "План 1: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,02 с → 0,74 с: тарелка с пловом сначала у левого края в руке, затем Мубарак целиком входит в кадр (платок, поза) — вместо одного предплечья в рукаве появляется полная фигура, не по плану. 0,74 с → 1,47 с: плов в руках уже стоит на столе, при этом она остаётся склонённой; блюдо меняет форму и положение скачком. 2,92 с: она кладёт руку на плечо Рустама — действие не по плану, лишнее. Рустам не поворачивает голову вправо и не говорит; в 2,92–3,64 с его лицо анфас, хотя должен быть виден со спины. 2,19 с → 2,92 с: появляются дополнительные пиалы у Рустама и Анвара (не пустые/не те) — предметы возникают. 5,09 с: Мубарак снова протягивает руку слева — лишний повтор. Мимика Анвара плавная, держит полуулыбку. Пар — не след.",
         "timestamp": "2026-12-01T17:45:39.322Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T17:48:14.975Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.043200.",
+        "timestamp": "2026-12-01T17:48:55.285Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно три героя: Муборак, Рустам со спины и Анвар. Лишних людей нет. Муборак узнаётся: малиновое ikat-платье, тёмные волосы собраны сзади, без платка. Burgundy-шаровары скрыты столом и позой, это некритично. Анвар узнаётся по тюбетейке, усам и полосатому халату. Рустам со спины в тюбетейке и тёмной полосатой куртке, для вида сзади допустимо. Блюдо с пловом держится над столом рядом с лепёшками, пар идёт, действие читается. Выражение Анвара спокойное, с лёгкой улыбкой, соответствует заданному. Следов инструмента нет, пар не считается. Второстепенные расхождения: Рустам сидит на подушке в левом переднем плане, но руки на бёдрах почти не видны. Пиал на столе меньше, чем в описании: одна пиала стоит перед Рустамом, а рядом с чайником стоят две пиалы, одна из них не перевёрнута. Муборак стоит скорее у левого дальнего края стола и слегка наклонена, что допустимо. Анвар смотрит скорее в сторону Муборак, а не в центр стола, это мелочь.",
+        "timestamp": "2026-12-01T17:49:00.675Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T17:49:01.504Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T17:49:40.513Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно трое: Рустам со спины (слева на переднем плане, тюбетейка, серая стёганая куртка), Анвар напротив (полосатый халат, тюбетейка, седые усы), Муборак в светлом дверном проёме спиной к комнате (малиновое икатное платье, тёмный пучок). Лишних людей нет. Плов дымится в центре стола рядом с лепёшками, чайник на подносе, пиалы пустые, так что состояние предмета соответствует плану. Анвар слегка улыбается, глаза опущены к пиале, ожидание читается. Мелкие отклонения, не влияющие на вердикт: Муборак уже у двери, а не склонена над столом (это финальная поза, всё верно); на подносе две перевёрнутые пиалы, а у Рустама и Анвара пиал стоит меньше, чем указано, у Анвара пиалы не видно прямо перед ним, одна стоит ближе к центру; руки Анвара скрыты за столом. Следов инструмента нет, пар не считается.",
+        "timestamp": "2026-12-01T17:49:45.394Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T17:49:46.350Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.04169,
+      "totalUsd": 2.063746,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -893,7 +1002,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.68149,
+      "thinkingUsd": 1.703546,
       "visualGenerationUsd": 0.3602
     },
     "outputs": {},
@@ -991,7 +1100,7 @@
         "createdAt": "2026-12-01T17:35:45.629Z"
       }
     },
-    "visualReviewPending": true,
+    "visualReviewPending": false,
     "visualReviewSceneIndex": 0
   },
   {
