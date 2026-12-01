@@ -12,7 +12,17 @@ import type {
   VideoOrder,
 } from "./types.js";
 
-export const TEXT_MODEL = "gemini-4-hydrogen";
+/**
+ * One model for every thinking role: fact desk, writers' room, critic, owner
+ * revisions, art-director keyframe check and auditor. Chosen by the owner on
+ * 2026-12-01. Override with GEMINI_THINKING_MODEL.
+ */
+export const TEXT_MODEL = process.env.GEMINI_THINKING_MODEL?.trim() || "gemini-4-hydrogen";
+/** Prices for the cost estimate (USD per 1M tokens; thinking billed as output). */
+export const THINKING_PRICE_PER_M = {
+  input: Number(process.env.GEMINI_PRICE_INPUT_PER_M) || 1.5,
+  output: Number(process.env.GEMINI_PRICE_OUTPUT_PER_M) || 7.5,
+};
 export const TEXT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 /** Tried before the lite model when the primary one is overloaded (503) or slow. */
 export const TEXT_SECONDARY_MODEL = "gemini-3.8-flash";
@@ -163,6 +173,10 @@ export interface GenerateTextOptions {
   thinkingLevel?: ThinkingLevel;
   timeoutMs?: number;
   fallbackTimeoutMs?: number;
+  /** Allow dropping to weaker models (default: GEMINI_ALLOW_FALLBACK=1). */
+  allowFallback?: boolean;
+  /** Waits between retries of the same model on overload (ms). */
+  retryBackoffMs?: number[];
 }
 
 export interface GenerateTextResult {
@@ -171,6 +185,27 @@ export interface GenerateTextResult {
   usedFallback: boolean;
 }
 
+export class GeminiUnavailableError extends Error {
+  constructor(message: string, readonly kind: "quota" | "overload") {
+    super(message);
+    this.name = "GeminiUnavailableError";
+  }
+}
+
+function isQuotaExhausted(msg: string): boolean {
+  return /exceeded your current quota|limit: 0|billing details/i.test(msg);
+}
+
+function isTransientGemini(msg: string): boolean {
+  return /429|503|500|TIMEOUT|high demand|UNAVAILABLE|RESOURCE_EXHAUSTED|ECONNRESET|ETIMEDOUT/i.test(msg);
+}
+
+/**
+ * Strict by default: thinking roles never silently drop to a weaker model.
+ * On overload it waits and retries the same model; on an exhausted quota it
+ * stops with a clear message. GEMINI_ALLOW_FALLBACK=1 restores the old chain
+ * (primary -> gemini-3.8-flash -> lite) for free-tier experiments.
+ */
 export async function generateText(
   params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
   contextLabel: string,
@@ -179,47 +214,56 @@ export async function generateText(
   const ai = getClient();
   const thinkingLevel = options.thinkingLevel ?? ThinkingLevel.LOW;
   const timeoutMs = options.timeoutMs ?? 18000;
-  // Primary -> stronger fallback -> lite. The first live run wrote the whole
-  // script on the lite model because the primary returned 503 "high demand".
-  const chain: Array<{ model: string; thinking: boolean; timeout: number }> = [
-    { model: TEXT_MODEL, thinking: true, timeout: timeoutMs },
-    { model: TEXT_SECONDARY_MODEL, thinking: true, timeout: timeoutMs },
-    { model: TEXT_FALLBACK_MODEL, thinking: false, timeout: options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs) },
-  ];
+  const allowFallback = options.allowFallback ?? process.env.GEMINI_ALLOW_FALLBACK === "1";
+  const chain: Array<{ model: string; thinking: boolean; timeout: number }> = allowFallback
+    ? [
+        { model: TEXT_MODEL, thinking: true, timeout: timeoutMs },
+        { model: TEXT_SECONDARY_MODEL, thinking: true, timeout: timeoutMs },
+        { model: TEXT_FALLBACK_MODEL, thinking: false, timeout: options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs) },
+      ]
+    : [{ model: TEXT_MODEL, thinking: true, timeout: timeoutMs }];
+  const backoffMs = options.retryBackoffMs ?? [15000, 45000, 90000];
+
   let lastErr: unknown;
   for (let i = 0; i < chain.length; i++) {
     const step = chain[i];
-    try {
-      const response = await withRetry(
-        () =>
-          withTimeout(
-            ai.models.generateContent({
-              ...params,
-              model: step.model,
-              config: step.thinking
-                ? { ...params.config, thinkingConfig: { thinkingLevel } }
-                : params.config,
-            }),
-            step.timeout,
-            `${contextLabel}:${step.model}`
-          ),
-        `${contextLabel}:${step.model}`,
-        1
-      );
-      return { response, model: step.model, usedFallback: i > 0 };
-    } catch (err) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const shouldFallback =
-        msg.includes("429") ||
-        msg.includes("503") ||
-        msg.includes("TIMEOUT") ||
-        msg.includes("high demand") ||
-        msg.includes("RESOURCE_EXHAUSTED");
-      if (!shouldFallback) throw err;
+    const attempts = allowFallback ? 1 : backoffMs.length + 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const response = await withTimeout(
+          ai.models.generateContent({
+            ...params,
+            model: step.model,
+            config: step.thinking
+              ? { ...params.config, thinkingConfig: { thinkingLevel } }
+              : params.config,
+          }),
+          step.timeout,
+          `${contextLabel}:${step.model}`
+        );
+        return { response, model: step.model, usedFallback: i > 0 };
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!isTransientGemini(msg)) throw normalizeApiError(err, `${contextLabel}:${step.model}`);
+        if (isQuotaExhausted(msg)) break; // retrying an exhausted quota is pointless
+        if (attempt < attempts - 1) {
+          await new Promise((r) => setTimeout(r, backoffMs[attempt] ?? 60000));
+        }
+      }
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
+  if (isQuotaExhausted(msg)) {
+    throw new GeminiUnavailableError(
+      `Квота ${TEXT_MODEL} исчерпана (бесплатный дневной лимит или нет средств на счёте AI Studio). Слабой моделью студия не пишет: пополните счёт в AI Studio → Billing и нажмите «Продолжить».`,
+      "quota"
+    );
+  }
+  throw new GeminiUnavailableError(
+    `${TEXT_MODEL} сейчас перегружен или не отвечает (${contextLabel}). Слабой моделью студия не пишет: нажмите «Продолжить» через несколько минут.`,
+    "overload"
+  );
 }
 
 async function generateTextWithFallback(
@@ -379,9 +423,9 @@ export async function factCheckTopic(
         config: { systemInstruction },
       },
       "factcheck",
-      { timeoutMs: 40000 }
+      { timeoutMs: 60000 }
     );
-    usedFallbackModel = TEXT_FALLBACK_MODEL;
+    usedFallbackModel = undefined;
   }
 
   const rawText = (response.text ?? "").trim();
@@ -404,7 +448,7 @@ export async function factCheckTopic(
         : [`НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`],
     sources,
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
     usedFallbackModel,
   };
 }
@@ -656,7 +700,7 @@ ${currentScenesJson}
     titleUz: parsed.titleUz || order.titleUz,
     scenes,
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
   };
 }
 
@@ -791,7 +835,7 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
 3. messageLanded: поймёт ли зритель мысль выпуска из увиденного и услышанного без финальной морали.
 4. factAlignmentNote: соответствуют ли утверждения фактам; строки «НЕ ПРОВЕРЕНО» не должны звучать как факт.
 5. uzbekNaturalnessNote: естественность узбекских реплик; если не уверен — так и напиши, это проверит носитель.
-6. warnings: конкретные дефекты с номером кадра и языком.
+6. warnings: конкретные дефекты с номером кадра и языком; отдельно отметь, если выпуск звучит как нотация, сюсюкает или держится на плоской шутке — для зрителя 17–25 лет это провал.
 7. passed: true только если действие видно в кадрах, лишних персонажей нет и мысль понятна.
 `;
 
@@ -880,7 +924,7 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
       shotNotes: parsed.shotNotes ?? [],
     },
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
   };
 }
 

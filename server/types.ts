@@ -112,6 +112,7 @@ export interface ScriptCritique {
     dialogue: number;
     filmability: number;
     facts: number;
+    tone?: number;
   };
   mustFix: string[];
   revised: boolean;

@@ -1,17 +1,47 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, PauseCircle, PlayCircle } from "lucide-react";
 import type { HealthStatus } from "../types";
 
 interface StudioStatusViewProps {
   health: HealthStatus | null;
   onTogglePause: (paused: boolean) => Promise<void>;
+  onLoadTone?: () => Promise<{ text: string; isDefault: boolean }>;
+  onSaveTone?: (text: string) => Promise<{ text: string; isDefault: boolean }>;
 }
 
 export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
   health,
   onTogglePause,
+  onLoadTone,
+  onSaveTone,
 }) => {
   const [toggling, setToggling] = useState(false);
+  const [tone, setTone] = useState("");
+  const [toneIsDefault, setToneIsDefault] = useState(true);
+  const [toneState, setToneState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  useEffect(() => {
+    if (!onLoadTone) return;
+    onLoadTone()
+      .then((t) => {
+        setTone(t.text);
+        setToneIsDefault(t.isDefault);
+      })
+      .catch(() => setToneState("error"));
+  }, [onLoadTone]);
+
+  const saveTone = async (text: string) => {
+    if (!onSaveTone) return;
+    setToneState("saving");
+    try {
+      const t = await onSaveTone(text);
+      setTone(t.text);
+      setToneIsDefault(t.isDefault);
+      setToneState("saved");
+    } catch {
+      setToneState("error");
+    }
+  };
 
   const handleToggle = async () => {
     if (!health || toggling) return;
@@ -31,12 +61,12 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
             className="font-display text-2xl font-bold tracking-tight text-[#29231E] sm:text-3xl"
             style={{ textWrap: "balance" }}
           >
-            Регламент студии и готовность контура ($0)
+            Регламент студии
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#655240]">
-            Студия работает исключительно на бесплатных моделях Gemini API и локальной
-            сборке FFmpeg на сервере. Публикация в соцсетях и внешняя аналитика каналов
-            исключены из первой версии по ТЗ.
+            Все «думающие» роли (фактчек, сценаристы, критик, редактор правок, проверка
+            кадров, аудитор) работают на Gemini 4 Hydrogen и при перегрузке не подменяются
+            слабой моделью. Кадры, анимация и шумы — WaveSpeed; монтаж — FFmpeg на сервере.
           </p>
         </div>
 
@@ -129,13 +159,19 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
             <div className="flex items-center justify-between py-3">
               <dt className="text-[#4A3E35]">Приём новых заказов</dt>
               <dd className="font-medium text-[#29231E]">
-                {health?.studioPaused ? "Приостановлен владельцем" : "Открыт ($0.00 Free Tier)"}
+                {health?.studioPaused ? "Приостановлен владельцем" : "Открыт"}
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[#4A3E35]">Модели текста и фактчекинга</dt>
+              <dt className="text-[#4A3E35]">Сценарий, критик, проверки, аудит</dt>
               <dd className="font-mono text-xs text-[#655240]">
-                gemini-4-hydrogen / 3.1-flash-lite
+                gemini-4-hydrogen (без подмены)
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-3">
+              <dt className="text-[#4A3E35]">Кадры · анимация · шумы</dt>
+              <dd className="text-right font-mono text-xs text-[#655240]">
+                Nano Banana 2.1 · Seedance 1.5 Pro · MMAudio
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
@@ -218,6 +254,63 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
           </div>
         </div>
       </div>
+
+      {onLoadTone && onSaveTone && (
+        <div className="space-y-3 border-t border-[#E6DDD0] pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-[#29231E]">
+              Тон и аудитория студии
+            </h2>
+            <span className="text-xs text-[#655240]">
+              {toneIsDefault ? "стандартный текст студии" : "ваша редакция"}
+            </span>
+          </div>
+          <p className="max-w-3xl text-sm leading-relaxed text-[#655240]">
+            Этот текст получают сценаристы, критик, редактор правок и аудитор в каждом выпуске.
+            Критик ставит отдельную оценку «тон», а реплики-нотации («вот видишь», «запомни»,
+            «важно помнить»…) автоматически возвращаются на доработку.
+          </p>
+          <textarea
+            id="tone-guide"
+            rows={16}
+            value={tone}
+            onChange={(e) => {
+              setTone(e.target.value);
+              setToneState("idle");
+            }}
+            className="w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-2 text-sm leading-relaxed text-[#29231E] focus:border-[#0D7377] focus:outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={toneState === "saving" || tone.trim().length < 40}
+              onClick={() => void saveTone(tone)}
+              className="min-h-[40px] rounded-lg bg-[#0D7377] px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Сохранить тон
+            </button>
+            {!toneIsDefault && (
+              <button
+                type="button"
+                disabled={toneState === "saving"}
+                onClick={() => void saveTone("")}
+                className="min-h-[40px] rounded-lg border border-[#D8CCBA] px-4 text-sm text-[#29231E] disabled:opacity-50"
+              >
+                Вернуть стандартный
+              </button>
+            )}
+            <span className="text-xs text-[#655240]">
+              {toneState === "saving"
+                ? "Сохраняем…"
+                : toneState === "saved"
+                  ? "Сохранено: действует для новых сценариев и правок."
+                  : toneState === "error"
+                    ? "Не удалось сохранить."
+                    : ""}
+            </span>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

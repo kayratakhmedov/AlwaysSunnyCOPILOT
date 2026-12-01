@@ -1807,7 +1807,7 @@ export async function runOrderFromCheckpoint(
           inputTokens: 0,
           outputTokens: 0,
         }
-      : await auditEpisode(
+      : await runAuditSafely(
           latestForAudit,
           ruRender.probe.durationSec,
           uzRender.probe.durationSec,
@@ -1902,6 +1902,36 @@ export async function runOrderFromCheckpoint(
 }
 
 /**
+ * The auditor runs after paid generation. If Gemini is unavailable at that
+ * moment the finished videos must not be lost: the order completes with an
+ * explicit "audit not performed" report instead of failing.
+ */
+async function runAuditSafely(
+  ...args: Parameters<typeof auditEpisode>
+): ReturnType<typeof auditEpisode> {
+  try {
+    return await auditEpisode(...args);
+  } catch (err) {
+    const [, ruDur, uzDur, ruSize, uzSize, dims = "1080×1920"] = args;
+    const msg = err instanceof Error ? err.message.slice(0, 240) : "ошибка";
+    return {
+      report: {
+        passed: false,
+        checkedAt: new Date().toISOString(),
+        factAlignmentNote: "Аудит не выполнен.",
+        uzbekNaturalnessNote: "Аудит не выполнен.",
+        technicalCheckRu: `${dims} MP4 · ${ruDur.toFixed(1)} с · ${Math.round(ruSize / 1024)} КБ`,
+        technicalCheckUz: `${dims} MP4 · ${uzDur.toFixed(1)} с · ${Math.round(uzSize / 1024)} КБ`,
+        warnings: [`Аудит не выполнен: ${msg} Видео собрано; посмотрите его сами или повторите правкой позже.`],
+        framesChecked: 0,
+      },
+      inputTokens: 0,
+      outputTokens: 0,
+    };
+  }
+}
+
+/**
  * Approximate spend for an order before it runs. WaveSpeed only; the free
  * Gradio path costs $0. Continuity is predicted from the shot plans the same
  * way the visual step decides it, so inherited start frames are not counted.
@@ -1927,7 +1957,11 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   });
   const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
   const ambience = normalizeAmbience(order.ambience) !== "none" ? 0.04 : 0;
-  const base = images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience;
+  // Gemini on the paid tier: two keyframe checks per shot (~$0.014 each at
+  // Hydrogen prices with thinking) and one audit with frames (~$0.04).
+  const gemini = shots * 0.028 + 0.04;
+  const base =
+    images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience + gemini;
   const round = (v: number) => Math.round(v * 100) / 100;
   return {
     baseUsd: round(base),
@@ -1936,7 +1970,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки и аудит Gemini ≈ $${gemini.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 
@@ -2460,7 +2494,7 @@ async function runPartialEditPipeline(
     });
 
     const latest = ordersMap.get(id)!;
-    const auditRes = await auditEpisode(
+    const auditRes = await runAuditSafely(
       latest,
       ruProbe.durationSec,
       uzProbe.durationSec,

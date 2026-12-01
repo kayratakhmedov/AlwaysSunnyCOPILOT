@@ -348,9 +348,11 @@ test("cost estimate counts inherited start frames as free and matches the live p
     ambience: "workshop",
     scenes,
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
-  // backdrop + first start + 3 end frames = 5 images; 3 clips; 12 s foley; ambience.
-  assert.equal(est.baseUsd, 0.55);
-  assert.equal(est.withReserveUsd, 0.72);
+  // WaveSpeed part as measured in the live pilot: backdrop + first start +
+  // 3 end frames = 5 images; 3 clips; 12 s foley; ambience = $0.55.
+  // Plus Gemini on the paid tier: 3 x 2 keyframe checks + audit = $0.124.
+  assert.equal(est.baseUsd, 0.67);
+  assert.equal(est.withReserveUsd, 0.88);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   assert.equal(free.baseUsd, 0);
 });
@@ -363,4 +365,28 @@ test("format check flags a 4-shot script for a 40–60 s episode", async () => {
   assert.match(issues[0], /4 кадр/);
   const pilot = [0, 1, 2].map((i) => scene({ index: i, targetSeconds: 4 }));
   assert.deepEqual(checkScriptFormat("pilot", pilot), []);
+});
+
+
+test("tone guide reaches writer, critic and the preachy-line detector", async () => {
+  const { DEFAULT_TONE_GUIDE, detectToneViolations } = await import("./tone");
+  const brief = { topic: "t", theses: "", facts: [], durationMode: "pilot" as const, audience: "youth" as const, editorialMode: "auto" as const };
+  const concept = buildConceptPrompt(brief, "std", "cat");
+  assert.ok(concept.includes(DEFAULT_TONE_GUIDE));
+  assert.match(concept, /не плоская шутка/);
+  const critique = buildCritiquePrompt(
+    brief,
+    { logline: "l", heroId: "P03", want: "", obstacle: "", choice: "", visibleTurn: "", howViewerGetsMessage: "", whyNotPreachy: "", locationIdea: "" },
+    "digest",
+    "",
+    "МОЙ ТОН"
+  );
+  assert.match(critique, /МОЙ ТОН/);
+  assert.match(critique, /- tone:/);
+  const issues = detectToneViolations([
+    scene({ ruNarration: "Вот видишь, важно помнить о правилах!" }),
+    scene({ index: 1, ruNarration: "Ну как?" }),
+  ]);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /кадр 1/);
 });

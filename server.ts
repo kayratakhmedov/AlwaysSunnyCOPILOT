@@ -13,6 +13,7 @@ import {
   getAssetsVerificationStatus,
 } from "./server/cast.js";
 import { probeGeminiModels } from "./server/geminiPipeline.js";
+import { loadToneGuide, saveToneGuide } from "./server/tone.js";
 import {
   getConfiguredHfToken,
   inspectAllStudioSpaces,
@@ -389,6 +390,15 @@ async function startServer(): Promise<void> {
       const message = err instanceof Error ? err.message : "Не удалось продолжить заказ";
       res.status(404).json({ error: message });
     }
+  });
+
+  app.get("/api/studio/tone", requireStudioAuth, async (_req, res) => {
+    res.json(await loadToneGuide());
+  });
+
+  app.post("/api/studio/tone", requireStudioAuth, async (req, res) => {
+    const text = typeof req.body?.text === "string" ? req.body.text : "";
+    res.json(await saveToneGuide(text));
   });
 
   app.post("/api/orders/:id/approve-script", requireStudioAuth, async (req, res) => {

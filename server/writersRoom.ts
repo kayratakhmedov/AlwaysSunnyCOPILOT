@@ -22,6 +22,7 @@ import {
   normalizeAmbience,
   normalizeSfxTags,
 } from "./soundDesign.js";
+import { DEFAULT_TONE_GUIDE, detectToneViolations, loadToneGuide } from "./tone.js";
 import type {
   AudienceType,
   DurationMode,
@@ -168,12 +169,15 @@ function briefBlock(brief: WritersRoomBrief): string {
 export function buildConceptPrompt(
   brief: WritersRoomBrief,
   standard: string,
-  catalog: string
+  catalog: string,
+  tone: string = DEFAULT_TONE_GUIDE
 ): string {
   return `Ты ведёшь комнату сценаристов студии «В Узбекистане всё солнечно». Задача этого шага — не сценарий, а замысел.
 
 ЗАДАНИЕ
 ${briefBlock(brief)}
+
+${tone}
 
 ${CRAFT_RULES}
 
@@ -182,9 +186,9 @@ ${CRAFT_RULES}
 - heroId (точный ID из карточек), partnerId (если нужен);
 - want, obstacle, choice (что герою стоит этот выбор), visibleTurn (поворот, видимый без звука);
 - howViewerGetsMessage: по какому действию зритель сам поймёт мысль;
-- whyNotPreachy: почему это не школьный урок;
+- whyNotPreachy: почему это не школьный урок и не плоская шутка, а история, которую 20-летний досмотрит и перешлёт;
 - locationIdea: одна живая локация современного Узбекистана с 2–3 деталями фона.
-Затем выбери лучший (chosenIndex 0–2) по критериям: мысль понятна без морали, история цепляет в первые 2 секунды, герой ведёт себя по своей карточке, кадры реально снять видеомоделью. Объясни выбор в choiceReason.
+Затем выбери лучший (chosenIndex 0–2) по критериям: мысль понятна без морали, тон современный и уважительный к зрителю, история цепляет в первые 2 секунды, герой ведёт себя по своей карточке, кадры реально снять видеомоделью. Объясни выбор в choiceReason.
 
 КАРТОЧКИ ГЕРОЕВ
 ${catalog}
@@ -198,7 +202,8 @@ export function buildScriptPrompt(
   concept: StoryConcept,
   standard: string,
   dossiers: string,
-  critiqueNotes: string[] = []
+  critiqueNotes: string[] = [],
+  tone: string = DEFAULT_TONE_GUIDE
 ): string {
   return `Напиши покадровый сценарий по утверждённому замыслу.
 
@@ -209,6 +214,8 @@ ${briefBlock(brief)}
 ${JSON.stringify(concept, null, 2)}
 
 ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправь все:\n${critiqueNotes.map((n) => `- ${n}`).join("\n")}\n` : ""}
+${tone}
+
 ${CRAFT_RULES}
 
 ${FILMABILITY_RULES}
@@ -252,7 +259,8 @@ export function buildCritiquePrompt(
   brief: WritersRoomBrief,
   concept: StoryConcept,
   digest: string,
-  dossiers: string
+  dossiers: string,
+  tone: string = DEFAULT_TONE_GUIDE
 ): string {
   return `Ты независимый критик-редактор. Сценарий писал другой автор; твоя задача — найти, где замысел потеряется по дороге на экран.
 
@@ -269,6 +277,8 @@ ${digest}
 КАРТОЧКИ ГЕРОЕВ
 ${dossiers}
 
+${tone}
+
 ${CRAFT_RULES}
 
 ${FILMABILITY_RULES}
@@ -279,7 +289,8 @@ ${FILMABILITY_RULES}
 - characterTruth: ведут ли себя герои по карточкам, не перепутаны ли профессии;
 - dialogue: живые ли реплики, у каждого ли свой голос, естествен ли узбекский (если не уверен — скажи, что нужен носитель);
 - filmability: можно ли каждый кадр сделать клипом ≤5 с, видно ли действие и предмет, нет ли синхрона губ на крупном плане;
-- facts: нет ли утверждений сверх строк «ФАКТ».
+- facts: нет ли утверждений сверх строк «ФАКТ»;
+- tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас.
 mustFix — конкретные правки с номером кадра (не больше 6). verdict = "revise", если любая оценка ≤ 3, иначе "approve".`;
 }
 
@@ -372,8 +383,9 @@ const CRITIQUE_SCHEMA = {
         dialogue: { type: Type.INTEGER },
         filmability: { type: Type.INTEGER },
         facts: { type: Type.INTEGER },
+        tone: { type: Type.INTEGER },
       },
-      required: ["story", "messageWithoutMoral", "characterTruth", "dialogue", "filmability", "facts"],
+      required: ["story", "messageWithoutMoral", "characterTruth", "dialogue", "filmability", "facts", "tone"],
     },
     mustFix: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
@@ -388,6 +400,7 @@ function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritiqu
     dialogue: c.scores?.dialogue ?? 3,
     filmability: c.scores?.filmability ?? 3,
     facts: c.scores?.facts ?? 3,
+    tone: c.scores?.tone ?? 3,
   };
   const anyLow = Object.values(scores).some((v) => v <= 3);
   return {
@@ -522,19 +535,25 @@ export async function generateScriptAndCast(
   brief: WritersRoomBrief
 ): Promise<ScriptGenerationResult> {
   const standard = await loadEditorialStandardFull();
+  const tone = (await loadToneGuide()).text;
   const catalog = buildWriterCastCatalog(STUDIO_CAST);
   let inputTokens = 0;
   let outputTokens = 0;
-  const track = (usage?: { promptTokenCount?: number; candidatesTokenCount?: number }) => {
+  const track = (usage?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    thoughtsTokenCount?: number;
+  }) => {
     inputTokens += usage?.promptTokenCount ?? 0;
-    outputTokens += usage?.candidatesTokenCount ?? 0;
+    // Thinking tokens are billed at the output rate.
+    outputTokens += (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
   };
   const deep = { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 150000, fallbackTimeoutMs: 60000 };
 
   // 1. Concepts
   const conceptRes = await generateText(
     {
-      contents: buildConceptPrompt(brief, standard, catalog),
+      contents: buildConceptPrompt(brief, standard, catalog, tone),
       config: {
         systemInstruction:
           "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства.",
@@ -609,7 +628,7 @@ export async function generateScriptAndCast(
   const writeScript = async (notes: string[]) => {
     const res = await generateText(
       {
-        contents: buildScriptPrompt(brief, concept, standard, dossiers, notes),
+        contents: buildScriptPrompt(brief, concept, standard, dossiers, notes, tone),
         config: {
           systemInstruction:
             "Ты сценарист и режиссёр-постановщик рисованной анимации. Рассказываешь через действие, мимику, паузы и реакцию второго персонажа. Строго используешь только героев из карточек.",
@@ -644,7 +663,7 @@ export async function generateScriptAndCast(
   try {
     const critRes = await generateText(
       {
-        contents: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers),
+        contents: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers, tone),
         config: {
           systemInstruction:
             "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
@@ -657,7 +676,10 @@ export async function generateScriptAndCast(
     );
     track(critRes.response.usageMetadata);
     critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
-    const formatIssues = checkScriptFormat(resolveFormat(brief).kind, scenes);
+    const formatIssues = [
+      ...checkScriptFormat(resolveFormat(brief).kind, scenes),
+      ...detectToneViolations(scenes),
+    ];
     if (formatIssues.length > 0) {
       critique.verdict = "revise";
       critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
@@ -679,12 +701,12 @@ export async function generateScriptAndCast(
     // Critic is advisory: a quota error here must not lose the written script.
     critique = undefined;
   }
-  // Whatever happened above, a remaining format problem is shown to the owner.
-  const remaining = checkScriptFormat(resolveFormat(brief).kind, scenes);
+  // Whatever happened above, a remaining format or tone problem is shown to the owner.
+  const remaining = [...checkScriptFormat(resolveFormat(brief).kind, scenes), ...detectToneViolations(scenes)];
   if (remaining.length > 0) {
     critique = critique ?? {
       verdict: "revise",
-      scores: { story: 3, messageWithoutMoral: 3, characterTruth: 3, dialogue: 3, filmability: 3, facts: 3 },
+      scores: { story: 3, messageWithoutMoral: 3, characterTruth: 3, dialogue: 3, filmability: 3, facts: 3, tone: 3 },
       mustFix: [],
       revised: false,
       checkedAt: new Date().toISOString(),
@@ -748,6 +770,7 @@ export async function reviseScriptForOwner(params: {
   instruction: string;
 }): Promise<OwnerRevisionResult> {
   const standard = await loadEditorialStandardFull();
+  const tone = (await loadToneGuide()).text;
   const castIds = Array.from(
     new Set([
       params.concept.heroId,
@@ -806,6 +829,8 @@ ${JSON.stringify(params.concept, null, 2)}
 ТЕКУЩИЙ СЦЕНАРИЙ (JSON)
 ${JSON.stringify(current, null, 2)}
 
+${tone}
+
 ${CRAFT_RULES}
 
 ${FILMABILITY_RULES}
@@ -844,22 +869,26 @@ ${standard}`;
   };
   let res = await callWriter([]);
   inputTokens += res.response.usageMetadata?.promptTokenCount ?? 0;
-  outputTokens += res.response.usageMetadata?.candidatesTokenCount ?? 0;
+  outputTokens += (res.response.usageMetadata?.candidatesTokenCount ?? 0) + (res.response.usageMetadata?.thoughtsTokenCount ?? 0);
   let parsed = parseJson<Parsed>(res.response.text);
   let scenes = normalizeScenes(parsed.scenes ?? [], params.brief.topic);
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул сценарий после правки.");
   }
   // One automatic pass if the format is broken (too few shots or seconds).
-  const firstIssues = checkScriptFormat(resolveFormat(params.brief).kind, scenes);
+  const firstIssues = [
+    ...checkScriptFormat(resolveFormat(params.brief).kind, scenes),
+    ...detectToneViolations(scenes),
+  ];
   if (firstIssues.length > 0) {
     try {
       const second = await callWriter(firstIssues);
       inputTokens += second.response.usageMetadata?.promptTokenCount ?? 0;
-      outputTokens += second.response.usageMetadata?.candidatesTokenCount ?? 0;
+      outputTokens += (second.response.usageMetadata?.candidatesTokenCount ?? 0) + (second.response.usageMetadata?.thoughtsTokenCount ?? 0);
       const p2 = parseJson<Parsed>(second.response.text);
       const s2 = normalizeScenes(p2.scenes ?? [], params.brief.topic);
-      if (s2.length > 0 && checkScriptFormat(resolveFormat(params.brief).kind, s2).length < firstIssues.length) {
+      const secondIssues = [...checkScriptFormat(resolveFormat(params.brief).kind, s2), ...detectToneViolations(s2)];
+      if (s2.length > 0 && secondIssues.length < firstIssues.length) {
         res = second;
         parsed = p2;
         scenes = s2;
@@ -873,7 +902,7 @@ ${standard}`;
   try {
     const critRes = await generateText(
       {
-        contents: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers),
+        contents: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers, tone),
         config: {
           systemInstruction: "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
           responseMimeType: "application/json",
@@ -884,12 +913,12 @@ ${standard}`;
       { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000, fallbackTimeoutMs: 60000 }
     );
     inputTokens += critRes.response.usageMetadata?.promptTokenCount ?? 0;
-    outputTokens += critRes.response.usageMetadata?.candidatesTokenCount ?? 0;
+    outputTokens += (critRes.response.usageMetadata?.candidatesTokenCount ?? 0) + (critRes.response.usageMetadata?.thoughtsTokenCount ?? 0);
     critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
   } catch {
     critique = undefined;
   }
-  const formatIssues = checkScriptFormat(resolveFormat(params.brief).kind, scenes);
+  const formatIssues = [...checkScriptFormat(resolveFormat(params.brief).kind, scenes), ...detectToneViolations(scenes)];
   if (formatIssues.length > 0 && critique) {
     critique.verdict = "revise";
     critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);

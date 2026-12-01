@@ -34,6 +34,7 @@ const SCORE_RU: Record<string, string> = {
   dialogue: "реплики",
   filmability: "можно снять",
   facts: "факты",
+  tone: "тон",
 };
 
 /**

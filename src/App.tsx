@@ -312,6 +312,25 @@ export const App: React.FC = () => {
     setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
   };
 
+  const handleLoadTone = useCallback(async () => {
+    const res = await apiFetch("/api/studio/tone");
+    if (!res.ok) throw new Error("Не удалось загрузить тон");
+    return (await res.json()) as { text: string; isDefault: boolean };
+  }, [apiFetch]);
+
+  const handleSaveTone = useCallback(
+    async (text: string) => {
+      const res = await apiFetch("/api/studio/tone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) throw new Error("Не удалось сохранить тон");
+      return (await res.json()) as { text: string; isDefault: boolean };
+    },
+    [apiFetch]
+  );
+
   const handleApproveScript = (orderId: string) => postOrderAction(orderId, "approve-script");
   const handleReviseScript = (orderId: string, instruction: string) =>
     postOrderAction(orderId, "revise-script", { instruction });
@@ -469,7 +488,12 @@ export const App: React.FC = () => {
             assetsVerified={health?.assetsVerified}
           />
         ) : activeTab === "status" ? (
-          <StudioStatusView health={health} onTogglePause={handleTogglePause} />
+          <StudioStatusView
+            health={health}
+            onTogglePause={handleTogglePause}
+            onLoadTone={handleLoadTone}
+            onSaveTone={handleSaveTone}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
             {/* Left column: Single-screen composer + Saved orders */}
