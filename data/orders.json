@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 1: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "status": "waiting_visual_review",
+    "stageMessage": "План 1: клип не прошёл проверку и после повтора: 0,02 с → 0,74 с: тарелка с пловом сначала у левого края в руке, затем Мубарак целиком входит в кадр (платок, поза) — вместо одного предплечья в рукаве появляется полная фигура, не по плану. 0,74 с → 1,47 с: плов в руках уже стоит на столе, при этом она остаётся склонённой; блюдо меняет форму и положение скачком. 2,92 с: она кладёт руку на плечо Рустама — действие не по плану, лишнее. Рустам не поворачивает голову вправо и не говорит; в 2,92–3,64 с его лицо анфас, хотя должен быть виден со спины. 2,19 с → 2,92 с: появляются дополнительные пиалы у Рустама и Анвара (не пустые/не те) — предметы возникают. 5,09 с: Мубарак снова протягивает руку слева — лишний повтор. Мимика Анвара плавная, держит полуулыбку. Пар — не след. «Продолжить» — взять клип всё равно; или перерисуйте кадры плана.",
     "progressPercent": 73,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:44:09.327Z",
+    "updatedAt": "2026-12-01T17:45:39.326Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -195,6 +195,38 @@
             "model": "claude-sonnet-5-5",
             "checkedAt": "2026-12-01T17:41:06.334Z",
             "costUsd": 0.009492
+          },
+          "clipQa": {
+            "passed": false,
+            "expressionSmooth": true,
+            "noTeleport": false,
+            "causalityOk": true,
+            "extraPeople": true,
+            "notes": "0,02 с → 0,74 с: тарелка с пловом сначала у левого края в руке, затем Мубарак целиком входит в кадр (платок, поза) — вместо одного предплечья в рукаве появляется полная фигура, не по плану. 0,74 с → 1,47 с: плов в руках уже стоит на столе, при этом она остаётся склонённой; блюдо меняет форму и положение скачком. 2,92 с: она кладёт руку на плечо Рустама — действие не по плану, лишнее. Рустам не поворачивает голову вправо и не говорит; в 2,92–3,64 с его лицо анфас, хотя должен быть виден со спины. 2,19 с → 2,92 с: появляются дополнительные пиалы у Рустама и Анвара (не пустые/не те) — предметы возникают. 5,09 с: Мубарак снова протягивает руку слева — лишний повтор. Мимика Анвара плавная, держит полуулыбку. Пар — не след.",
+            "framesChecked": 8,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T17:45:39.322Z",
+            "costUsd": 0.01029
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_0_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_0_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "50c8b27e8cb75d2c397e9979f5c20d1418ca49d4e367dc16f01cd59b2ee1954c",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Рустам (Столяр, ремонтирует двери и мебель в мастерской) performs on camera, in this order: 0-0.8s: Muborak's right hand and forearm enter from the left edge carrying a large round plov dish, left hand steadying its side; 0.8-1.8s: the dish touches the table beside the flatbreads and her hands withdraw out of frame; Anvar's eyes follow the dish; 1.8-3.8s: Rustam, still seen from behind, turns his head slightly to the right toward the off-frame Zilola and speaks; 3.8-5s: Rustam turns back toward Anvar; Anvar rests both hands on his knees and waits, eyes on the empty piala before him. Staging: Muborak's right hand under the rim of a large round ceramic plov dish (about 35 cm across, steaming), left hand on its side, both leave the frame after setting it down. Rustam's hands rest on his thighs. Anvar's hands rest on his knees. An empty upright plain white palm-sized piala stands in front of Rustam and another in front of Anvar; the tray in the table center holds a white teapot and two upturned pialas. Reaction: Anvar's eyes follow the dish, then flick to the empty pialas and back; he says nothing and waits politely.. Facial acting: the shot opens with Anvar: relaxed brows, faint polite smile, eyes on the center of the table; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Anvar: polite half-smile, eyes lowered to the empty piala before him, waiting (no sudden snap), then holds. The motion ends exactly on the last frame: Steaming plov dish stands in the table center beside the flatbreads; both pialas before the men still empty; tray unchanged.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. A previous version of this shot was rejected, avoid it: 0,02 с → 0,74 с: Муборак появляется целиком (платок, платье, полное тело), хотя по плану в кадр входит только предплечье в рукаве адраса; это лишний персонаж в кадре. 0,74 с → 1,47 с: блюдо с пловом в руках у стола, затем на 2,19 с оно уже стоит в центре стола, а Муборак отходит к двери и кладёт руку на плечо/голову Рустама — действие не по плану. 2,19 с → 2,92 с: Муборак исчезает в левом краю, остаётся только рука; резкая смена позы и положения. 0,02 с: блюдо плова на левой руке у двери, на 0,74 с оно в другой точке и другого вида — скачок. Рустам за всё время не поворачивает голову вправо (реплика не показана). Анвар улыбается плавно, лицо без рывков, к концу держит полуулыбку, но глаза на пиалу не опускает. Пар, свет — норма. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static, very slow push-in toward the table.. Background motion: Steam rises from the plov; faint flicker of TV glow in the corner.. Keep Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T17:45:32.571Z"
           },
           "clipAttempts": 1,
           "clipGeneration": 1,
@@ -923,11 +955,25 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
         "timestamp": "2026-12-01T17:44:09.327Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T17:45:32.571Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,02 с → 0,74 с: тарелка с пловом сначала у левого края в руке, затем Мубарак целиком входит в кадр (платок, поза) — вместо одного предплечья в рукаве появляется полная фигура, не по плану. 0,74 с → 1,47 с: плов в руках уже стоит на столе, при этом она остаётся склонённой; блюдо меняет форму и положение скачком. 2,92 с: она кладёт руку на плечо Рустама — действие не по плану, лишнее. Рустам не поворачивает голову вправо и не говорит; в 2,92–3,64 с его лицо анфас, хотя должен быть виден со спины. 2,19 с → 2,92 с: появляются дополнительные пиалы у Рустама и Анвара (не пустые/не те) — предметы возникают. 5,09 с: Мубарак снова протягивает руку слева — лишний повтор. Мимика Анвара плавная, держит полуулыбку. Пар — не след.",
+        "timestamp": "2026-12-01T17:45:39.322Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 1.7918,
+      "totalUsd": 2.04169,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -940,8 +986,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.6712,
-      "visualGenerationUsd": 0.1206
+      "thinkingUsd": 1.68149,
+      "visualGenerationUsd": 0.3602
     },
     "outputs": {},
     "editHistory": [],
@@ -1038,7 +1084,7 @@
         "createdAt": "2026-12-01T17:35:45.629Z"
       }
     },
-    "visualReviewPending": false,
+    "visualReviewPending": true,
     "visualReviewSceneIndex": 0
   },
   {
