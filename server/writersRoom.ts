@@ -194,7 +194,7 @@ ${FILMABILITY_RULES}
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter.
 - soundEvent — звук по-русски; sfxTags — из словаря.
 - targetSeconds — 3–5.
-- shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом, англ.), reactionNote (англ., или пусто), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
+- shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом, англ.), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА
@@ -268,13 +268,14 @@ const SHOT_PLAN_SCHEMA = {
     observableAction: { type: Type.STRING },
     motionBeats: { type: Type.ARRAY, items: { type: Type.STRING } },
     reactionNote: { type: Type.STRING },
+    handsAndProps: { type: Type.STRING },
     propStartState: { type: Type.STRING },
     propEndState: { type: Type.STRING },
     cameraMotion: { type: Type.STRING },
     envMotion: { type: Type.STRING },
     recommendedWanMode: { type: Type.STRING },
   },
-  required: ["observableAction", "motionBeats", "propStartState", "propEndState", "shotSize"],
+  required: ["observableAction", "motionBeats", "handsAndProps", "propStartState", "propEndState", "shotSize"],
 };
 
 const SCRIPT_SCHEMA = {
@@ -422,6 +423,7 @@ export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem
       observableAction: rawPlan?.observableAction?.trim() || fallbackPlan.observableAction,
       motionBeats: motionBeats.length > 0 ? motionBeats : undefined,
       reactionNote: rawPlan?.reactionNote?.trim() || undefined,
+      handsAndProps: rawPlan?.handsAndProps?.trim() || undefined,
       propStartState: rawPlan?.propStartState?.trim() || fallbackPlan.propStartState,
       propEndState: rawPlan?.propEndState?.trim() || fallbackPlan.propEndState,
       cameraMotion: rawPlan?.cameraMotion?.trim() || fallbackPlan.cameraMotion,

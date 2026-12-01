@@ -1225,6 +1225,7 @@ async function generateWaveSpeedVisuals(
             previous: prev!,
             bible,
             referenceRoles: roles,
+            rejectNote: assets.startRejectNote,
           }));
         } else {
           for (const cid of charIds) {
@@ -1238,6 +1239,7 @@ async function generateWaveSpeedVisuals(
             hasBackdropImage: true,
             hasStyleSheetImage: false,
             referenceRoles: roles,
+            rejectNote: assets.startRejectNote,
           }));
         }
         updateOrder(id, { stageMessage: `${label}: начальный кадр (${continuity === "reframe" ? "новый ракурс того же момента" : "новый план"})`, progressPercent: pct(0.1) });
@@ -1263,6 +1265,7 @@ async function generateWaveSpeedVisuals(
       if (assets.keyframeQa && !assets.keyframeQa.passed && (assets.startAttempts ?? 0) < 1) {
         // One automatic redraw with a new seed ($0.02), then pause for the owner.
         assets.startAttempts = (assets.startAttempts ?? 0) + 1;
+        assets.startRejectNote = assets.keyframeQa.notes;
         log(`${label}: начальный кадр перерисовывается (попытка ${assets.startAttempts + 1}).`, "warn", "qa");
         const prevFrame = assets.startFrame;
         assets.startFrame = undefined;
@@ -1288,7 +1291,12 @@ async function generateWaveSpeedVisuals(
     if (model.supportsLastImage) {
       const endPath = path.join(visualsDir, `scene_${i}_end.png`);
       if (!assets.endFrame?.localPath || !(await fileExists(assets.endFrame.localPath))) {
-        const { prompt, negativePrompt } = buildEndKeyframePrompt({ scene, bible, hasIdentityReference: true });
+        const { prompt, negativePrompt } = buildEndKeyframePrompt({
+          scene,
+          bible,
+          hasIdentityReference: true,
+          rejectNote: assets.endRejectNote,
+        });
         updateOrder(id, { stageMessage: `${label}: конечный кадр действия`, progressPercent: pct(0.4) });
         assets.endFrame = await service.generateKeyframe({
           kind: "end_frame",
@@ -1313,6 +1321,7 @@ async function generateWaveSpeedVisuals(
         save();
         if (assets.endFrameQa && !assets.endFrameQa.passed && (assets.endAttempts ?? 0) < 1) {
           assets.endAttempts = (assets.endAttempts ?? 0) + 1;
+          assets.endRejectNote = assets.endFrameQa.notes;
           log(`${label}: конечный кадр перерисовывается (попытка ${assets.endAttempts + 1}).`, "warn", "qa");
           const prevFrame = assets.endFrame;
           assets.endFrame = undefined;
@@ -1903,6 +1912,7 @@ export async function redrawKeyframe(
     await fs.rename(frame.localPath, `${frame.localPath}.rejected_${Date.now()}.png`);
   }
   if (which === "start") {
+    assets.startRejectNote = assets.keyframeQa?.notes ?? assets.startRejectNote;
     assets.startFrame = undefined;
     assets.keyframeQa = undefined;
     assets.startAttempts = (assets.startAttempts ?? 0) + 1;
@@ -1910,6 +1920,7 @@ export async function redrawKeyframe(
     assets.endFrame = undefined;
     assets.endFrameQa = undefined;
   } else {
+    assets.endRejectNote = assets.endFrameQa?.notes ?? assets.endRejectNote;
     assets.endFrame = undefined;
     assets.endFrameQa = undefined;
     assets.endAttempts = (assets.endAttempts ?? 0) + 1;

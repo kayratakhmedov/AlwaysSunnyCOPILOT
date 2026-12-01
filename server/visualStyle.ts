@@ -164,6 +164,7 @@ export function buildStartKeyframePrompt(params: {
   hasBackdropImage: boolean;
   hasStyleSheetImage: boolean;
   referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible, hasBackdropImage, hasStyleSheetImage, referenceRoles } = params;
   const plan = buildDefaultShotPlan(scene);
@@ -204,7 +205,9 @@ export function buildStartKeyframePrompt(params: {
       hasResultChange
         ? `This is the FIRST frame of the shot, before the action (${plan.observableAction}). Prop state now: ${plan.propStartState}. Pose: ${firstBeat ?? "the moment just before the hand makes contact"}. The prop is clearly visible, untouched and not yet changed.`
         : `First frame of the shot. Pose: ${firstBeat ?? plan.observableAction}. Prop state: ${plan.propStartState}.`,
+      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
       "Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles).",
       CANONICAL_STYLE_PROFILE,
@@ -222,6 +225,7 @@ export function buildEndKeyframePrompt(params: {
   scene: SceneItem;
   bible: EpisodeVisualBible;
   hasIdentityReference?: boolean;
+  rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible } = params;
   const plan = buildDefaultShotPlan(scene);
@@ -237,7 +241,9 @@ export function buildEndKeyframePrompt(params: {
       `Keep ${heroDesc} recognizable and anchored in the same place in ${bible.locationDescription}.`,
       `Show the LAST moment of the shot, after the action: ${lastBeat ?? plan.observableAction}.`,
       `Final prop state: ${plan.propEndState}.`,
+      plan.handsAndProps ? `Staging of hands and props (keep consistent): ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Second character at the end: ${plan.reactionNote}.` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       "The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow.",
       "Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
     ]
@@ -277,6 +283,7 @@ export function buildContinuityKeyframePrompt(params: {
   previous: SceneItem;
   bible: EpisodeVisualBible;
   referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, previous, bible, referenceRoles } = params;
   const plan = buildDefaultShotPlan(scene);
@@ -294,6 +301,8 @@ export function buildContinuityKeyframePrompt(params: {
       describeFraming(plan.shotSize),
       `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else.`,
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
       CANONICAL_STYLE_PROFILE,
@@ -324,6 +333,7 @@ export function buildWanMotionPrompt(params: {
     [
       "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen.",
       `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
+      plan.handsAndProps ? `Staging: ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Reaction: ${plan.reactionNote}.` : "",
       mode === "wan_first_last"
         ? `The motion ends exactly on the last frame: ${plan.propEndState}.`

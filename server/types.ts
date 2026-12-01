@@ -160,6 +160,12 @@ export interface ShotPlan {
   motionBeats?: string[];
   /** What the second character (or the hero) visibly does as a reaction. */
   reactionNote?: string;
+  /**
+   * Staging of hands and props in English: what each hand holds, where the prop
+   * stands, what is inside it. Image models otherwise guess (a brush next to a
+   * bowl became "dipping into a paint pot").
+   */
+  handsAndProps?: string;
   propStartState: string;
   propEndState: string;
   cameraMotion: string;
@@ -204,6 +210,9 @@ export interface SceneVisualAssets {
   endFrameQa?: KeyframeQaReport;
   startAttempts?: number;
   endAttempts?: number;
+  /** Why the previous start/end frame was rejected; fed into the redraw prompt. */
+  startRejectNote?: string;
+  endRejectNote?: string;
   /** How this shot's start frame was obtained relative to the previous shot. */
   continuity?: "new" | "continuous" | "reframe";
   defectNote?: string;
