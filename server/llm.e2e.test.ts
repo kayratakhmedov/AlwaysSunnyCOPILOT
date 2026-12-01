@@ -72,6 +72,9 @@ test("keyframe QA sends scaled JPEG images with captions and returns a priced re
   assert.equal(content[content.length - 1].type, "text", "instructions come after the images");
   assert.equal(lastBody().output_config.format.type, "json_schema");
   assert.equal(lastBody().output_config.effort, "medium");
+  const text = content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
+  assert.match(text, /Шкала строгости/);
+  assert.match(text, /Пар, дым, жидкость, отражения и свет — не след инструмента/);
 });
 
 test("fact desk: only cited pages count as sources", async () => {
