@@ -108,6 +108,9 @@ export interface ShotPlan {
   reactionNote?: string;
   propStartState: string;
   propEndState: string;
+  expressionStart?: string;
+  expressionEnd?: string;
+  toolContact?: string;
   cameraMotion: string;
   envMotion: string;
   recommendedWanMode: "wan_fast" | "wan_first_last";
@@ -147,6 +150,7 @@ export interface SceneVisualAssets {
   comparedFastClip?: VisualAssetRecord;
   comparedFirstLastClip?: VisualAssetRecord;
   defectNote?: string;
+  clipQa?: { passed: boolean; notes: string; framesChecked: number };
 }
 
 export interface EpisodeVisualBible {

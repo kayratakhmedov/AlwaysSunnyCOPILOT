@@ -9,6 +9,7 @@ import {
   applyPartialEdit,
   auditEpisode,
   factCheckTopic,
+  inspectClip,
   inspectKeyframe,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
@@ -31,6 +32,7 @@ import {
 } from "./gradioSpaces.js";
 import type {
   AudienceType,
+  ClipQaReport,
   CostBreakdown,
   DurationMode,
   EditorialMode,
@@ -46,6 +48,7 @@ import type {
 import {
   createSilenceWav,
   extractAuditFrames,
+  extractClipFrames,
   extractComparisonFrames,
   getAudioDuration,
   muxLanguageVideoWithSubtitles,
@@ -249,13 +252,19 @@ export function computeSharedShotDuration(params: {
   targetSeconds: number;
   ruHasSpeech: boolean;
   uzHasSpeech: boolean;
+  /**
+   * Length of the generated clip. A 4-second slot used to cut the last
+   * second of every 5-second clip — exactly where the motion settles on the
+   * end frame that the next shot starts from — so every cut jumped.
+   */
+  minSeconds?: number;
 }): number {
   const voice = Math.max(
     params.ruHasSpeech ? params.ruSeconds : 0,
     params.uzHasSpeech ? params.uzSeconds : 0
   );
   const spoken = voice > 0 ? voice + 0.35 : 0;
-  return Number(Math.max(2.4, spoken, params.targetSeconds).toFixed(3));
+  return Number(Math.max(2.4, spoken, params.targetSeconds, params.minSeconds ?? 0).toFixed(3));
 }
 
 async function writeVoiceOrSilence(params: {
@@ -1208,6 +1217,31 @@ async function generateWaveSpeedVisuals(
       return "unavailable";
     }
   };
+  // undefined = no Claude key configured; "unavailable" = the check could not run.
+  const runClipQa = async (
+    scene: SceneItem,
+    clipPath: string,
+    label: string,
+    index: number
+  ): Promise<ClipQaReport | "unavailable" | undefined> => {
+    try {
+      const frames = await extractClipFrames({
+        clipPath,
+        outDir: path.join(path.dirname(clipPath), `qa_clip_${index}`),
+        count: 8,
+      });
+      if (frames.length < 3) return "unavailable";
+      const qa = await inspectClip({ frames, scene });
+      if (qa) {
+        addOrderThinkingCost(id, qa.costUsd, qa.model);
+        log(`${label}: проверка клипа ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+      }
+      return qa;
+    } catch (err) {
+      log(`${label}: проверка клипа не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
+      return "unavailable";
+    }
+  };
   const pauseQaUnavailable = (i: number, label: string) => {
     updateOrder(id, {
       status: "waiting_visual_review",
@@ -1396,12 +1430,13 @@ async function generateWaveSpeedVisuals(
     const clipPath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}.mp4`);
     if (!assets.clip?.localPath || assets.clip.model !== model.id || !(await fileExists(assets.clip.localPath))) {
       const mode = model.supportsLastImage && assets.endFrame ? "wan_first_last" : "wan_fast";
-      const { prompt, negativePrompt } = buildWanMotionPrompt({ scene, mode });
+      const { prompt, negativePrompt } = buildWanMotionPrompt({ scene, mode, rejectNote: assets.clipRejectNote });
       updateOrder(id, { stageMessage: `${label}: анимация (${model.label})`, progressPercent: pct(0.7) });
+      assets.clipQa = undefined;
       assets.clip = await service.generateMotionClip({
         mode,
         orderId: id,
-        reservationKey: `${id}:scene_${i}_clip:${model.id}`,
+        reservationKey: `${id}:scene_${i}_clip:${model.id}${assets.clipGeneration ? `_g${assets.clipGeneration}` : ""}`,
         destPath: clipPath,
         previewUrl: `/api/orders/${id}/visuals/${path.basename(clipPath)}`,
         startFramePath: assets.startFrame!.localPath,
@@ -1416,6 +1451,48 @@ async function generateWaveSpeedVisuals(
       });
       scene.visualMode = mode;
       save();
+    }
+
+    // 5. Clip check: Claude looks at frames sampled across the paid clip.
+    if (assets.clip && !assets.clipQa) {
+      updateOrder(id, { stageMessage: `${label}: проверка клипа`, progressPercent: pct(0.85) });
+      const qa = await runClipQa(scene, assets.clip.localPath, label, i);
+      if (qa === "unavailable") {
+        updateOrder(id, {
+          status: "waiting_visual_review",
+          visualReviewPending: true,
+          visualReviewSceneIndex: i,
+          stageMessage: `${label}: проверка клипа не выполнилась (Claude недоступен). Клип сохранён. «Продолжить» — повторить проверку.`,
+        });
+        return "paused_review";
+      }
+      if (qa) {
+        assets.clipQa = qa;
+        save();
+        if (!qa.passed && (assets.clipAttempts ?? 0) < 1) {
+          assets.clipAttempts = (assets.clipAttempts ?? 0) + 1;
+          assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
+          assets.clipRejectNote = qa.notes;
+          log(`${label}: клип переделывается (попытка ${assets.clipAttempts + 1}): ${qa.notes}`, "warn", "qa");
+          const rejected = assets.clip;
+          assets.clip = undefined;
+          assets.clipQa = undefined;
+          save();
+          await fs.rename(rejected.localPath, `${rejected.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
+          i -= 1;
+          continue;
+        }
+        if (!qa.passed) {
+          updateOrder(id, {
+            status: "waiting_visual_review",
+            visualReviewPending: true,
+            visualReviewSceneIndex: i,
+            stageMessage: `${label}: клип не прошёл проверку и после повтора: ${qa.notes} «Продолжить» — взять клип всё равно; или перерисуйте кадры плана.`,
+            progressPercent: pct(0.9),
+          });
+          return "paused_review";
+        }
+      }
     }
   }
 
@@ -1632,6 +1709,10 @@ export async function runOrderFromCheckpoint(
         targetSeconds: scene.targetSeconds,
         ruHasSpeech: Boolean(scene.ruNarration.trim()),
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
+        minSeconds:
+          (current.visualProvider ?? "gradio") === "wavespeed"
+            ? resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
+            : 0,
       });
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
@@ -1961,7 +2042,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const provider = order.visualProvider ?? "gradio";
   const shots = order.scenes.length;
   if (provider !== "wavespeed") {
-    const qa = Math.round((shots * 0.05 + 0.07) * 100) / 100;
+    const qa = Math.round((shots * 0.05 + 0.07) * 100) / 100; // no clip check on the free path
     return {
       baseUsd: qa,
       withReserveUsd: Math.round(qa * 1.3 * 100) / 100,
@@ -1981,8 +2062,9 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const ambience = normalizeAmbience(order.ambience) !== "none" ? 0.04 : 0;
   // Claude Sonnet 5.5 ($2 / $10 per 1M tokens): two keyframe checks per shot
   // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
-  // each) and one audit with up to 24 small frames (~$0.07).
-  const claude = shots * 0.05 + 0.07;
+  // each), one clip check per shot (8 small frames, ~$0.02) and one audit
+  // with three small frames per shot (~$0.07).
+  const claude = shots * 0.07 + 0.07;
   const base =
     images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
@@ -1993,7 +2075,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки кадров и аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 
@@ -2177,7 +2259,13 @@ export async function redrawKeyframe(
     assets.endFrameQa = undefined;
     assets.endAttempts = (assets.endAttempts ?? 0) + 1;
   }
+  // The clip is generated anew from the new frames: a new reservation key,
+  // otherwise WaveSpeed's ledger would hand back the previous task's clip.
   assets.clip = undefined;
+  assets.clipQa = undefined;
+  assets.clipAttempts = 0;
+  assets.clipRejectNote = undefined;
+  assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
   scenes[sceneIndex] = { ...scene, visualAssets: assets };
   updateOrder(id, { scenes });
   return resumeOrder(id);
@@ -2332,6 +2420,10 @@ async function runPartialEditPipeline(
         targetSeconds: scene.targetSeconds,
         ruHasSpeech: Boolean(scene.ruNarration.trim()),
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
+        minSeconds:
+          (current.visualProvider ?? "gradio") === "wavespeed"
+            ? resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
+            : 0,
       });
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));

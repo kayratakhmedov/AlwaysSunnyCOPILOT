@@ -205,6 +205,7 @@ export function buildStartKeyframePrompt(params: {
       hasResultChange
         ? `This is the FIRST frame of the shot, before the action (${plan.observableAction}). Prop state now: ${plan.propStartState}. Pose: ${firstBeat ?? "the moment just before the hand makes contact"}. The prop is clearly visible, untouched and not yet changed.`
         : `First frame of the shot. Pose: ${firstBeat ?? plan.observableAction}. Prop state: ${plan.propStartState}.`,
+      plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
@@ -241,6 +242,10 @@ export function buildEndKeyframePrompt(params: {
       `Keep ${heroDesc} recognizable and anchored in the same place in ${bible.locationDescription}.`,
       `Show the LAST moment of the shot, after the action: ${lastBeat ?? plan.observableAction}.`,
       `Final prop state: ${plan.propEndState}.`,
+      plan.expressionEnd ? `Facial expression at this last moment: ${plan.expressionEnd}.` : "",
+      plan.toolContact
+        ? `The tool is still touching the prop: ${plan.toolContact}. The new mark ends exactly under the tool tip; nothing new appears anywhere the tool has not touched, and the change since Image 1 is no bigger than one short stroke.`
+        : "",
       plan.handsAndProps ? `Staging of hands and props (keep consistent): ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Second character at the end: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
@@ -255,6 +260,20 @@ export function buildEndKeyframePrompt(params: {
     prompt,
     negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
   };
+}
+
+/**
+ * Expression arc of one shot. The change is placed in the middle and then held:
+ * snapping to the end expression in the last frames read as a jump in the edit.
+ */
+export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expressionEnd">): string {
+  const start = plan.expressionStart?.trim();
+  const end = plan.expressionEnd?.trim();
+  if (start && end && start.toLowerCase() !== end.toLowerCase()) {
+    return `Facial acting: the shot opens with ${start}; between about 1.5 s and 3.5 s the expression changes gradually and visibly to ${end} (no sudden snap), then holds.`;
+  }
+  if (start || end) return `Facial expression stays steady throughout: ${start || end}.`;
+  return "";
 }
 
 export type ShotContinuity = "new" | "continuous" | "reframe";
@@ -301,6 +320,7 @@ export function buildContinuityKeyframePrompt(params: {
       describeFraming(plan.shotSize),
       `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else.`,
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      plan.expressionStart ? `Facial expression, unchanged from Image 1: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
@@ -315,6 +335,8 @@ export function buildContinuityKeyframePrompt(params: {
 export function buildWanMotionPrompt(params: {
   scene: SceneItem;
   mode: "wan_fast" | "wan_first_last";
+  /** Why the previous clip of this shot was rejected by the clip check. */
+  rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, mode } = params;
   const plan = buildDefaultShotPlan(scene);
@@ -335,9 +357,15 @@ export function buildWanMotionPrompt(params: {
       `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
       plan.handsAndProps ? `Staging: ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Reaction: ${plan.reactionNote}.` : "",
+      describeFacialArc(plan),
+      plan.toolContact
+        ? `Cause and effect: new paint or marks appear only at the point where the tool tip touches the prop, growing stroke by stroke with the tool's movement, never ahead of it or away from it; at the end ${plan.toolContact}.`
+        : "",
       mode === "wan_first_last"
-        ? `The motion ends exactly on the last frame: ${plan.propEndState}.`
-        : `By the end of the shot: ${plan.propEndState}.`,
+        ? `The motion ends exactly on the last frame: ${plan.propEndState}. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible.`
+        : `By the end of the shot: ${plan.propEndState}. The last second holds the final pose and expression almost still.`,
+      "No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another.",
+      params.rejectNote ? `A previous version of this shot was rejected, avoid it: ${params.rejectNote}` : "",
       "Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears.",
       `Camera: ${plan.cameraMotion}. Background motion: ${plan.envMotion}.`,
       `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,

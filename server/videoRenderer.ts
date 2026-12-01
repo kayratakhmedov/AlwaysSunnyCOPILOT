@@ -140,7 +140,7 @@ export async function createSilenceWav(outPath: string, seconds: number): Promis
   ]);
 }
 
-/** One JPEG from the middle of each shot of a rendered export, for the auditor. */
+/** Frames of each shot of a rendered export for the auditor: start, middle, last moment. */
 export async function extractAuditFrames(params: {
   mp4Path: string;
   outDir: string;
@@ -151,22 +151,24 @@ export async function extractAuditFrames(params: {
   let cursor = 0;
   for (let i = 0; i < params.sceneDurations.length; i++) {
     const dur = params.sceneDurations[i];
-    // Middle and last moment of every shot: the first live audit looked only
-    // at the middle and missed a hand that enters in the final second.
-    const moments = [cursor + dur * 0.5, cursor + Math.max(dur * 0.5, dur - 0.25)];
+    // Start, middle and last moment of every shot: the end of shot N next to
+    // the start of shot N+1 shows the auditor a jump at the cut; the last
+    // moment catches a hand that enters in the final second.
+    const moments: Array<[string, number]> = [
+      ["start", cursor + Math.min(0.15, dur * 0.1)],
+      ["mid", cursor + dur * 0.5],
+      ["end", cursor + Math.max(dur * 0.5, dur - 0.25)],
+    ];
     cursor += dur;
-    for (let k = 0; k < moments.length; k++) {
-      const framePath = path.join(
-        params.outDir,
-        `audit_${String(i).padStart(2, "0")}_${k === 0 ? "mid" : "end"}.jpg`
-      );
+    for (const [tag, at] of moments) {
+      const framePath = path.join(params.outDir, `audit_${String(i).padStart(2, "0")}_${tag}.jpg`);
       try {
         await execFileAsync("ffmpeg", [
           "-y",
           "-v",
           "error",
           "-ss",
-          moments[k].toFixed(3),
+          at.toFixed(3),
           "-i",
           params.mp4Path,
           "-frames:v",
@@ -385,6 +387,36 @@ export async function renderSharedVisualTrack(params: {
     isAnimatic: anyAnimatic,
     resolvedModes,
   };
+}
+
+/**
+ * Evenly spaced small frames across one generated clip, for Claude's clip
+ * check (expression snaps, popping props, marks appearing away from the tool).
+ */
+export async function extractClipFrames(params: {
+  clipPath: string;
+  outDir: string;
+  count?: number;
+}): Promise<Array<{ path: string; atSec: number }>> {
+  await fs.mkdir(params.outDir, { recursive: true });
+  const probe = await probeMedia(params.clipPath);
+  const dur = Math.max(0.5, probe.durationSec);
+  const count = Math.max(3, params.count ?? 8);
+  const out: Array<{ path: string; atSec: number }> = [];
+  for (let k = 0; k < count; k++) {
+    const atSec = Math.min(dur - 0.05, 0.02 + ((dur - 0.1) * k) / (count - 1));
+    const framePath = path.join(params.outDir, `clip_${String(k).padStart(2, "0")}.jpg`);
+    try {
+      await execFileAsync("ffmpeg", [
+        "-y", "-v", "error", "-ss", atSec.toFixed(3), "-i", params.clipPath,
+        "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", framePath,
+      ]);
+      out.push({ path: framePath, atSec: Number(atSec.toFixed(2)) });
+    } catch {
+      // skip a frame that cannot be extracted
+    }
+  }
+  return out;
 }
 
 export async function extractComparisonFrames(params: {

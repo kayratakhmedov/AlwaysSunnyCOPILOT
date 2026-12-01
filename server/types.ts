@@ -113,6 +113,8 @@ export interface ScriptCritique {
     filmability: number;
     facts: number;
     tone?: number;
+    /** Junctions: pose, expression and prop carry over; marks appear only under the tool. */
+    continuity?: number;
   };
   mustFix: string[];
   revised: boolean;
@@ -129,6 +131,27 @@ export interface KeyframeQaReport {
   model: string;
   checkedAt: string;
   /** What this check cost on the Claude API. */
+  costUsd?: number;
+  /** The face shows the planned expression of this moment. */
+  expressionOk?: boolean;
+  /** A change on the prop sits exactly under the tool that makes it. */
+  causalityOk?: boolean;
+}
+
+/** Claude's check of a generated clip from frames sampled across it. */
+export interface ClipQaReport {
+  passed: boolean;
+  /** The expression changes gradually, no snap between neighbouring frames. */
+  expressionSmooth: boolean;
+  /** Hands, body and props do not jump between neighbouring frames. */
+  noTeleport: boolean;
+  /** New marks appear only where the tool touches, growing with the stroke. */
+  causalityOk: boolean;
+  extraPeople: boolean;
+  notes: string;
+  framesChecked: number;
+  model: string;
+  checkedAt: string;
   costUsd?: number;
 }
 
@@ -172,6 +195,15 @@ export interface ShotPlan {
   handsAndProps?: string;
   propStartState: string;
   propEndState: string;
+  /**
+   * Facial expression at the first and the last moment of the shot, in
+   * English and drawable ("brows slightly knitted, lips pressed"). The start
+   * of a shot repeats the end of the previous one, so emotions do not jump.
+   */
+  expressionStart?: string;
+  expressionEnd?: string;
+  /** Where the tool touches the prop at the last moment (English), so a new mark ends under it. */
+  toolContact?: string;
   cameraMotion: string;
   envMotion: string;
   recommendedWanMode: "wan_fast" | "wan_first_last";
@@ -212,8 +244,18 @@ export interface SceneVisualAssets {
   comparedFirstLastClip?: VisualAssetRecord;
   keyframeQa?: KeyframeQaReport;
   endFrameQa?: KeyframeQaReport;
+  clipQa?: ClipQaReport;
   startAttempts?: number;
   endAttempts?: number;
+  /** Automatic re-generations of the clip after a failed clip check (for the current frames). */
+  clipAttempts?: number;
+  /**
+   * Bumped whenever the clip must be generated anew (frame redrawn, clip
+   * rejected). Part of the WaveSpeed reservation key: an old key would
+   * download the previous task's result instead of a new clip.
+   */
+  clipGeneration?: number;
+  clipRejectNote?: string;
   /** Why the previous start/end frame was rejected; fed into the redraw prompt. */
   startRejectNote?: string;
   endRejectNote?: string;

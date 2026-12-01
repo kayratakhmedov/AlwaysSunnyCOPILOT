@@ -352,9 +352,10 @@ test("cost estimate counts inherited start frames as free and matches the live p
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // WaveSpeed part as measured in the live pilot: backdrop + first start +
   // 3 end frames = 5 images; 3 clips; 12 s foley; ambience = $0.55.
-  // Plus Claude Sonnet 5.5: 3 x 2 keyframe checks ($0.05 per shot) + audit ($0.07) = $0.22.
-  assert.equal(est.baseUsd, 0.77);
-  assert.equal(est.withReserveUsd, 1);
+  // Plus Claude Sonnet 5.5: per shot two keyframe checks and one clip check
+  // ($0.07) + audit ($0.07) = $0.28.
+  assert.equal(est.baseUsd, 0.83);
+  assert.equal(est.withReserveUsd, 1.08);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money.
   assert.equal(free.baseUsd, 0.22);
@@ -392,4 +393,87 @@ test("tone guide reaches writer, critic and the preachy-line detector", async ()
   ]);
   assert.equal(issues.length, 1);
   assert.match(issues[0], /кадр 1/);
+});
+
+
+test("a shot is never shorter than its generated clip, so the settle on the end frame is not cut", () => {
+  // The pilot cut 1.17 s off every 5.17 s clip in a 4 s slot; the next shot
+  // starts from the end frame, so every cut jumped.
+  assert.equal(
+    computeSharedShotDuration({ ruSeconds: 2, uzSeconds: 2.4, targetSeconds: 4, ruHasSpeech: true, uzHasSpeech: true, minSeconds: 5 }),
+    5
+  );
+  assert.equal(
+    computeSharedShotDuration({ ruSeconds: 5.4, uzSeconds: 2, targetSeconds: 5, ruHasSpeech: true, uzHasSpeech: true, minSeconds: 5 }),
+    5.75
+  );
+});
+
+test("emotion and face carry over from shot to shot of the same hero", () => {
+  const plan = (start: string, end: string) => ({
+    observableAction: "paints",
+    motionBeats: ["0-2s: a", "2-4s: b", "4-5s: holds"],
+    propStartState: "x",
+    propEndState: "y",
+    shotSize: "medium_closeup" as const,
+    expressionStart: start,
+    expressionEnd: end,
+  });
+  const scenes = normalizeScenes(
+    [
+      { characterId: "P03", emotionBefore: "сосредоточенность", emotionAfter: "досада", targetSeconds: 5, shotPlan: plan("brows knitted", "lips pressed, eyes narrowed") },
+      { characterId: "P03", emotionBefore: "радость", emotionAfter: "гордость", targetSeconds: 5, shotPlan: plan("big smile", "small proud smile") },
+    ],
+    "пиала"
+  );
+  assert.equal(scenes[1].emotionBefore, "досада");
+  assert.equal(scenes[1].shotPlan?.expressionStart, "lips pressed, eyes narrowed");
+  assert.equal(scenes[1].shotPlan?.expressionEnd, "small proud smile");
+  assert.equal(scenes[0].targetSeconds, 5);
+});
+
+test("motion and end-frame prompts carry the facial arc, the final hold and the tool contact", async () => {
+  const { buildEndKeyframePrompt, describeFacialArc } = await import("./visualStyle");
+  const s = scene({
+    characterId: "P03",
+    visibleIds: ["P03"],
+    shotPlan: {
+      participants: ["P03"],
+      locationId: "studio",
+      locationDescription: "workshop",
+      timeOfDay: "day",
+      lightingDirection: "left",
+      patternScaleNote: "",
+      isNewLocation: false,
+      shotSize: "medium_closeup",
+      observableAction: "adds one stroke",
+      motionBeats: ["0-1s: studies the smudge", "1-4s: one stroke turns it into a leaf", "4-5s: holds"],
+      propStartState: "smudge on the rim",
+      propEndState: "small leaf on the rim",
+      expressionStart: "brows knitted",
+      expressionEnd: "corners of the mouth lift slightly",
+      toolContact: "the brush tip touches the outer wall at the tip of the new leaf",
+      cameraMotion: "locked",
+      envMotion: "",
+      recommendedWanMode: "wan_first_last",
+    },
+  });
+  const motion = buildWanMotionPrompt({ scene: s, mode: "wan_first_last", rejectNote: "leaf grew away from the brush" });
+  assert.match(motion.prompt, /opens with brows knitted; between about 1\.5 s and 3\.5 s/);
+  assert.match(motion.prompt, /last second holds the final pose and expression/);
+  assert.match(motion.prompt, /only at the point where the tool tip touches/);
+  assert.match(motion.prompt, /leaf grew away from the brush/);
+  assert.match(describeFacialArc({ expressionStart: "calm", expressionEnd: "calm" }), /stays steady/);
+  const end = buildEndKeyframePrompt({
+    scene: s,
+    bible: { locationId: "studio", locationDescription: "workshop", timeOfDay: "day", lightingDirection: "left", patternScaleNote: "" },
+  });
+  assert.match(end.prompt, /corners of the mouth lift slightly/);
+  assert.match(end.prompt, /ends exactly under the tool tip/);
+});
+
+test("audit frames are labelled start, middle and last moment of each shot", async () => {
+  const { auditFrameCaption } = await import("./geminiPipeline");
+  assert.equal(auditFrameCaption("/x/audit_00_start.jpg", 0), "План 1 · начало:");
+  assert.equal(auditFrameCaption("/x/audit_02_end.jpg", 5), "План 3 · последний момент:");
 });

@@ -112,6 +112,30 @@ test("writers' room: concept, script and critic share one cached studio bible", 
   assert.ok(res.usage.cacheReadTokens > 0 && res.usage.cacheWriteTokens > 0);
 });
 
+test("clip check sends timed frames and returns a priced report", async () => {
+  const { inspectClip } = await import("./geminiPipeline");
+  const frames = ["style/courtyard.png", "style/bazaar.png", "style/courtyard.png"].map((p, k) => ({ path: p, atSec: k * 2.5 }));
+  const report = await inspectClip({
+    frames,
+    scene: {
+      index: 0,
+      characterId: "P03",
+      visibleIds: ["P03"],
+      action: "рисует лепесток",
+      shotPlan: { observableAction: "paints a leaf", motionBeats: ["0-2s: a"], propStartState: "smudge", propEndState: "leaf", expressionStart: "brows knitted", expressionEnd: "slight smile", toolContact: "brush tip at the leaf tip" },
+    } as never,
+  });
+  assert.ok(report);
+  assert.equal(report!.passed, true);
+  assert.equal(report!.framesChecked, 3);
+  assert.ok((report!.costUsd ?? 0) > 0);
+  const content = lastBody().messages[0].content as Array<Record<string, any>>;
+  assert.equal(content.filter((b) => b.type === "image").length, 3);
+  assert.ok(content.some((b) => b.type === "text" && /t = 2\.50 с/.test(b.text)));
+  const schema = lastBody().output_config.format.schema;
+  assert.deepEqual(schema.required, ["passed", "expressionSmooth", "noTeleport", "causalityOk", "extraPeople", "notes"]);
+});
+
 test("audit sees the frames and passes only with frames", async () => {
   const { auditEpisode } = await import("./geminiPipeline");
   const order = {

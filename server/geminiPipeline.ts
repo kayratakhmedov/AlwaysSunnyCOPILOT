@@ -15,6 +15,7 @@ import {
 } from "./llm.js";
 import type {
   AuditReport,
+  ClipQaReport,
   GroundingSource,
   KeyframeQaReport,
   SceneItem,
@@ -622,11 +623,13 @@ const AUDIT_SCHEMA = js.obj({
   warnings: js.arr(js.str),
 });
 
+const AUDIT_FRAME_TAGS: Record<string, string> = { start: "начало", mid: "середина", end: "последний момент" };
+
 /** "audit_02_end.jpg" -> "План 3 · последний момент". */
 export function auditFrameCaption(framePath: string, i: number): string {
-  const m = path.basename(framePath).match(/audit_(\d+)_(mid|end)/);
+  const m = path.basename(framePath).match(/audit_(\d+)_(start|mid|end)/);
   if (!m) return `Кадр экспорта ${i + 1}:`;
-  return `План ${Number(m[1]) + 1} · ${m[2] === "mid" ? "середина" : "последний момент"}:`;
+  return `План ${Number(m[1]) + 1} · ${AUDIT_FRAME_TAGS[m[2]]}:`;
 }
 
 /**
@@ -651,7 +654,7 @@ export async function auditEpisode(
   usage?: ThinkingUsage;
 }> {
   const readable: string[] = [];
-  for (const fp of framePaths.slice(0, 24)) {
+  for (const fp of framePaths.slice(0, 36)) {
     try {
       await fs.access(fp);
       readable.push(fp);
@@ -681,15 +684,15 @@ ${scriptDigest}
 - RU MP4: ${videoDims}, ${ruDurationSec.toFixed(1)} сек, ${Math.round(ruSizeBytes / 1024)} КБ
 - UZ MP4: ${videoDims}, ${uzDurationSec.toFixed(1)} сек, ${Math.round(uzSizeBytes / 1024)} КБ
 
-${readable.length > 0 ? `Выше ${readable.length} кадров из реального RU-экспорта: по два на каждый план (середина и последний момент), каждый с подписью.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
+${readable.length > 0 ? `Выше ${readable.length} кадров из реального RU-экспорта: по три на каждый план (начало, середина, последний момент), каждый с подписью.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
 
 Оцени:
 1. retelling: перескажи 2–3 предложениями, что зритель видит на кадрах, не опираясь на план.
-2. shotNotes: для каждого кадра — видно ли запланированное действие, есть ли лишние или пропавшие персонажи, ключевой предмет. Формат «Кадр N: …».
+2. shotNotes: для каждого кадра — видно ли запланированное действие, есть ли лишние или пропавшие персонажи, ключевой предмет. Формат «Кадр N: …». Сравни последний момент плана N с началом плана N+1: если крупность та же, а эмоция, поза или предмет резко другие — это скачок на стыке, отметь его.
 3. messageLanded: поймёт ли зритель мысль выпуска из увиденного и услышанного без финальной морали.
 4. factAlignmentNote: соответствуют ли утверждения фактам; строки «НЕ ПРОВЕРЕНО» не должны звучать как факт.
 5. uzbekNaturalnessNote: естественность узбекских реплик; если не уверен — так и напиши, это проверит носитель.
-6. warnings: конкретные дефекты с номером кадра и языком; отдельно отметь, если выпуск звучит как нотация, сюсюкает или держится на плоской шутке — для зрителя 17–25 лет это провал.
+6. warnings: конкретные дефекты с номером кадра и языком (включая скачки на стыках и след на предмете, появившийся не под инструментом); отдельно отметь, если выпуск звучит как нотация, сюсюкает или держится на плоской шутке — для зрителя 17–25 лет это провал.
 7. passed: true только если действие видно в кадрах, лишних персонажей нет и мысль понятна.
 `;
 
@@ -750,6 +753,8 @@ const KEYFRAME_QA_SCHEMA = js.obj({
   extraPeople: js.bool,
   identityOk: js.bool,
   actionReadable: js.bool,
+  expressionOk: js.bool,
+  causalityOk: js.bool,
   notes: js.str,
 });
 
@@ -787,7 +792,13 @@ export async function inspectKeyframe(params: {
           plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
         ].join("\n"),
     plan?.handsAndProps ? `Постановка рук и реквизита: ${plan.handsAndProps}` : "",
-    "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и стартовая поза, чтобы аниматор мог показать действие.",
+    (params.which === "end" ? plan?.expressionEnd : plan?.expressionStart)
+      ? `Выражение лица в этот момент (expressionOk): ${params.which === "end" ? plan?.expressionEnd : plan?.expressionStart}. Это стык с соседним планом: другое выражение даст скачок эмоции в монтаже.`
+      : "Выражение лица не задано: expressionOk = true, если лицо естественно для действия.",
+    params.which === "end" && plan?.toolContact
+      ? `Причинность (causalityOk): ${plan.toolContact}. Новый след на предмете должен заканчиваться ровно под кончиком инструмента и быть не больше одного короткого мазка; след там, где инструмента не было, или инструмент в стороне от следа — кадр не проходит.`
+      : "causalityOk = true, если в кадре нет следа от инструмента, который мог бы появиться сам по себе.",
+    "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и поза, чтобы аниматор мог показать действие; выражение лица; причинность следа.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -817,15 +828,96 @@ export async function inspectKeyframe(params: {
       parsed.passed === true &&
       parsed.extraPeople !== true &&
       parsed.identityOk !== false &&
-      parsed.actionReadable !== false,
+      parsed.actionReadable !== false &&
+      parsed.expressionOk !== false &&
+      parsed.causalityOk !== false,
     extraPeople: parsed.extraPeople === true,
     identityOk: parsed.identityOk !== false,
     actionReadable: parsed.actionReadable !== false,
+    expressionOk: parsed.expressionOk !== false,
+    causalityOk: parsed.causalityOk !== false,
     notes: parsed.notes ?? "",
     model,
     checkedAt: new Date().toISOString(),
     costUsd: res.usage.usd,
   };
+}
+
+const CLIP_QA_SCHEMA = js.obj({
+  passed: js.bool,
+  expressionSmooth: js.bool,
+  noTeleport: js.bool,
+  causalityOk: js.bool,
+  extraPeople: js.bool,
+  notes: js.str,
+});
+
+/**
+ * Checks a paid clip before it goes into the edit, from frames sampled across
+ * it. The pilot's clips passed the keyframe checks and still showed a face
+ * snapping from worried to smiling, a bowl popping from the hands onto the
+ * table, and a pattern growing away from the brush. Returns undefined when no
+ * Claude key is configured.
+ */
+export async function inspectClip(params: {
+  frames: Array<{ path: string; atSec: number }>;
+  scene: SceneItem;
+}): Promise<ClipQaReport | undefined> {
+  if (!hasThinkingKey()) return undefined;
+  const { scene, frames } = params;
+  const plan = scene.shotPlan;
+  const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
+  const names = expected.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
+  const prompt = [
+    `Выше ${frames.length} кадров одного сгенерированного клипа (${frames[frames.length - 1]?.atSec ?? 5} с), по порядку, с отметкой времени.`,
+    `В кадре должны быть только: ${names}.`,
+    `Задуманное действие: ${plan?.observableAction ?? scene.action}.`,
+    plan?.motionBeats?.length ? `Фазы: ${plan.motionBeats.join(" | ")}.` : "",
+    plan ? `Предмет: ${plan.propStartState} → ${plan.propEndState}.` : "",
+    plan?.expressionStart || plan?.expressionEnd
+      ? `Лицо: ${plan?.expressionStart || "—"} → ${plan?.expressionEnd || "—"}; смена должна идти постепенно в середине клипа, в конце — удержание.`
+      : "",
+    plan?.toolContact ? `Касание инструмента в конце: ${plan.toolContact}.` : "",
+    "Сравни соседние кадры и оцени:",
+    "- expressionSmooth: выражение меняется постепенно; нет рывка (например, испуг → улыбка между двумя соседними кадрами), нет моргания-гримасы посреди реплики;",
+    "- noTeleport: руки, тело и предметы перемещаются непрерывно; ничего не перескакивает с места на место (пиала из рук сразу на стол), не меняет форму и не исчезает;",
+    "- causalityOk: новый узор или след появляется только там, где его касается кончик инструмента, и растёт вместе с движением; узор, проступающий сам по себе или в стороне от кисти, — провал;",
+    "- extraPeople: появился ли лишний человек или чужая рука, не предусмотренная планом.",
+    "notes: по-русски, коротко и конкретно, с временем кадра (например «2,1 с → 2,8 с: пиала перескакивает на стол»). passed = true, только если все проверки пройдены.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const res = await runThinkingJson<Partial<ClipQaReport>>({
+    role: "clip_qa",
+    system:
+      "Ты монтажёр и аниматор-супервайзер. Смотришь клип покадрово и строго отмечаешь рывки, телепортацию предметов и следы без причины.",
+    prompt,
+    images: frames.map((f) => ({ path: f.path, caption: `t = ${f.atSec.toFixed(2)} с:`, maxSide: 512 })),
+    schema: CLIP_QA_SCHEMA,
+    effort: "medium",
+    maxTokens: 8000,
+    timeoutMs: 180_000,
+  });
+  const p = res.data;
+  const report: ClipQaReport = {
+    passed:
+      p.passed === true &&
+      p.expressionSmooth !== false &&
+      p.noTeleport !== false &&
+      p.causalityOk !== false &&
+      p.extraPeople !== true,
+    expressionSmooth: p.expressionSmooth !== false,
+    noTeleport: p.noTeleport !== false,
+    causalityOk: p.causalityOk !== false,
+    extraPeople: p.extraPeople === true,
+    notes: p.notes ?? "",
+    framesChecked: frames.length,
+    model: res.model,
+    checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
+  };
+  return report;
 }
 
 export async function probeGeminiModels(): Promise<

@@ -94,20 +94,20 @@ export function resolveFormat(brief: Pick<WritersRoomBrief, "durationMode" | "to
   if (single) {
     return {
       kind: "single",
-      description: "ровно 1 кадр длиной 3–5 секунд с одним заметным действием.",
+      description: "ровно 1 кадр длиной 5 секунд с одним заметным действием.",
     };
   }
   if (isPilot) {
     return {
       kind: "pilot",
       description:
-        "ровно 3 кадра по 4–5 секунд (итого 12–15 с): один узнаваемый герой (второй персонаж допустим только как реакция), одна живая локация, три связанных физических действия: завязка → действие → результат или реакция. Не больше двух реплик на весь пилот; кадр без слов — норма.",
+        "ровно 3 кадра по 5 секунд (итого 15 с; 5 с — длина одного клипа видеомодели): один узнаваемый герой (второй персонаж допустим только как реакция), одна живая локация, три связанных физических действия: завязка → действие → результат или реакция. Не больше двух реплик на весь пилот; кадр без слов — норма.",
     };
   }
   return {
     kind: "standard",
     description:
-      "8–11 кадров по 3–5 секунд (итого 40–55 с). Не больше одной реплики на кадр (до 12 слов по-русски). Минимум два кадра без слов: реакция, пауза, деталь.",
+      "8–11 кадров по 5 секунд (итого 40–55 с; 5 с — длина одного клипа видеомодели). Не больше одной реплики на кадр (до 12 слов по-русски). Минимум два кадра без слов: реакция, пауза, деталь.",
   };
 }
 
@@ -132,7 +132,7 @@ export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]):
     );
   }
   if (seconds < lim.minSec || seconds > lim.maxSec) {
-    issues.push(`Формат: суммарная длительность ${seconds} с, нужно ${lim.minSec}–${lim.maxSec} с (каждый кадр 3–5 с).`);
+    issues.push(`Формат: суммарная длительность ${seconds} с, нужно ${lim.minSec}–${lim.maxSec} с (каждый кадр 5 с — длина клипа видеомодели).`);
   }
   return issues;
 }
@@ -153,6 +153,9 @@ export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под в
 - Реквизит называй по-английски точно и с размером, как его нарисует художник: не "bowl", а "a small palm-sized white Uzbek tea bowl (piala)"; не "brush", а "a thin pointed paint brush". Руки героя заняты только тем, что нужно действию.
 - Предмет и его изменение должны быть крупно видны: propStartState → propEndState. Если результат действия должен сохраниться (тот же рисунок, та же надпись), опиши его одинаково в соседних кадрах.
 - Реакция второго персонажа — отдельный кадр или reactionNote (взгляд, пауза, жест до реплики).
+- Стыки. Каждый кадр начинается ровно с той позы, выражения лица и состояния предмета, которыми закончился предыдущий: expressionStart = expressionEnd предыдущего, propStartState = propEndState предыдущего, руки там же. Если нужно сменить позу или место предмета (поставить пиалу на стол), это отдельная фаза внутри кадра, а не скачок между кадрами; либо смена крупности (перебивка на руки крупно).
+- Эмоция меняется не больше чем на один шаг за кадр и не мгновенно: перемена выражения занимает 1–2 секунды в середине кадра, последнюю секунду герой держит итоговое выражение и позу — это конечный кадр и начало следующего. expressionStart / expressionEnd — по-английски, конкретно и рисуемо: брови, взгляд, рот, наклон головы (например "brows slightly knitted, lips pressed, eyes fixed on the bowl rim"), без слов вроде "happy".
+- Причинность. Предмет меняется только там, где его касается инструмент, и только настолько, насколько рука успевает за кадр: не больше одного короткого мазка или штриха за кадр; готовый узор целиком за один кадр не появляется. toolContact — по-английски, где кончик инструмента касается предмета в последний момент кадра (например "the brush tip touches the outer wall of the piala at the end of the new blue stroke"); пустая строка, если инструмента нет. Долгий процесс показывай монтажом: касание крупно → результат в следующем кадре.
 - Одна локация на пилот, повторяемый мир: только герои из карточек, профессии неизменны.
 - Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}]; sfxTags — до 3 синхронных шумов на кадр из списка [${SFX_VOCABULARY.join(", ")}], только если звук рождается видимым действием.`;
 
@@ -236,8 +239,8 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
 - stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
 - soundEvent — звук по-русски; sfxTags — из словаря.
-- targetSeconds — 3–5.
-- shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом, англ.), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
+- targetSeconds — 5 (длина одного клипа видеомодели).
+- shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом на 5 секунд, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
@@ -254,6 +257,8 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
 Фазы: ${(s.shotPlan?.motionBeats ?? []).join(" | ") || "—"}
 Реакция: ${s.shotPlan?.reactionNote || "—"}
 Предмет: ${s.shotPlan?.propStartState ?? "—"} → ${s.shotPlan?.propEndState ?? "—"}
+Лицо: ${s.shotPlan?.expressionStart || "—"} → ${s.shotPlan?.expressionEnd || "—"}
+Касание инструмента в конце: ${s.shotPlan?.toolContact || "—"}
 RU: ${s.ruNarration || "— без слов —"}
 UZ: ${s.uzNarration || "— so‘zsiz —"}
 Звук: ${s.soundEvent} ${s.sfxTags?.length ? `[${s.sfxTags.join(", ")}]` : ""}`
@@ -289,6 +294,7 @@ ${dossiers}
 - dialogue: живые ли реплики, у каждого ли свой голос, естествен ли узбекский (если не уверен — скажи, что нужен носитель);
 - filmability: можно ли каждый кадр сделать клипом ≤5 с, видно ли действие и предмет, нет ли синхрона губ на крупном плане;
 - facts: нет ли утверждений сверх строк «ФАКТ»;
+- continuity: стыки — начинается ли каждый кадр с той позы, выражения и состояния предмета, которыми закончился предыдущий; меняется ли эмоция плавно (не больше шага за кадр, с удержанием в конце); появляется ли изменение на предмете только там, где его касается инструмент, и не больше одного мазка за кадр;
 - tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас.
 mustFix — конкретные правки с номером кадра (не больше 6). verdict = "revise", если любая оценка ≤ 3, иначе "approve".`;
 }
@@ -307,6 +313,9 @@ const SHOT_PLAN_SCHEMA = js.obj({
   handsAndProps: js.str,
   propStartState: js.str,
   propEndState: js.str,
+  expressionStart: js.str,
+  expressionEnd: js.str,
+  toolContact: js.str,
   cameraMotion: js.str,
   envMotion: js.str,
   recommendedWanMode: js.str,
@@ -354,6 +363,7 @@ const CRITIQUE_SCHEMA = js.obj({
     filmability: js.int,
     facts: js.int,
     tone: js.int,
+    continuity: js.int,
   }),
   mustFix: js.arr(js.str),
 });
@@ -393,6 +403,7 @@ function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritiqu
     filmability: c.scores?.filmability ?? 3,
     facts: c.scores?.facts ?? 3,
     tone: c.scores?.tone ?? 3,
+    continuity: c.scores?.continuity ?? 3,
   };
   const anyLow = Object.values(scores).some((v) => v <= 3);
   return {
@@ -426,8 +437,31 @@ interface RawScene {
   shotPlan?: Partial<ShotPlan>;
 }
 
+/**
+ * The emotional state and the face carry over from shot to shot of the same
+ * hero: a shot starts exactly as the previous one ended. Without this the
+ * image model invented a new expression for every keyframe and the edit
+ * jumped from worried to smiling between shots.
+ */
+export function linkShotContinuity(scenes: SceneItem[]): SceneItem[] {
+  for (let i = 1; i < scenes.length; i++) {
+    const prev = scenes[i - 1];
+    const cur = scenes[i];
+    if (prev.characterId !== cur.characterId) continue;
+    cur.emotionBefore = prev.emotionAfter;
+    if (cur.shotPlan && prev.shotPlan?.expressionEnd) {
+      cur.shotPlan = { ...cur.shotPlan, expressionStart: prev.shotPlan.expressionEnd };
+    }
+  }
+  return scenes;
+}
+
 /** Converts raw model scenes into SceneItem. Silent shots keep empty lines. */
 export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem[] {
+  return linkShotContinuity(normalizeScenesRaw(rawScenes, topic));
+}
+
+function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
   return rawScenes.map((s, idx) => {
     const hero = getCharacterById(s.characterId);
     const speechType = normalizeSpeechType(s.speechType);
@@ -469,8 +503,8 @@ export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem
       uzNarration,
       ruSubtitle: (s.ruSubtitle ?? ruNarration).trim(),
       uzSubtitle: (s.uzSubtitle ?? uzNarration).trim(),
-      // One shot is one generated clip of at most ~5 s.
-      targetSeconds: Math.max(2, Math.min(6, Math.round(s.targetSeconds || 4))),
+      // One shot is one generated clip of ~5 s.
+      targetSeconds: Math.max(2, Math.min(6, Math.round(s.targetSeconds || 5))),
     };
 
     const fallbackPlan = buildDefaultShotPlan(baseScene, topic);
@@ -503,6 +537,9 @@ export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem
       handsAndProps: rawPlan?.handsAndProps?.trim() || undefined,
       propStartState: rawPlan?.propStartState?.trim() || fallbackPlan.propStartState,
       propEndState: rawPlan?.propEndState?.trim() || fallbackPlan.propEndState,
+      expressionStart: rawPlan?.expressionStart?.trim() || undefined,
+      expressionEnd: rawPlan?.expressionEnd?.trim() || undefined,
+      toolContact: rawPlan?.toolContact?.trim() || undefined,
       cameraMotion: rawPlan?.cameraMotion?.trim() || fallbackPlan.cameraMotion,
       envMotion: rawPlan?.envMotion?.trim() || fallbackPlan.envMotion,
       recommendedWanMode:
