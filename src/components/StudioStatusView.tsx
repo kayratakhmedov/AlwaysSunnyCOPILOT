@@ -124,7 +124,7 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[#4A3E35]">Ключ ANTHROPIC_API_KEY (Claude)</dt>
+              <dt className="text-[#4A3E35]">Ключ Claude (ANTHROPIC_API_KEY)</dt>
               <dd className="flex items-center gap-1.5 font-medium">
                 {health?.claudeConfigured ? (
                   <>

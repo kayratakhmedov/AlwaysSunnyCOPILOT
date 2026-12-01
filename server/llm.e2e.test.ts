@@ -1,0 +1,147 @@
+/**
+ * End-to-end check of the Claude integration through the official SDK
+ * (streaming, headers, betas, images, web search, errors) against a local
+ * mock of the Messages API. No key and no money involved.
+ */
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { startMockClaude, type MockClaude } from "./mockClaudeApi";
+
+const FAKE_KEY = "sk-ant-mock-0000000000000000";
+let mock: MockClaude;
+
+before(async () => {
+  mock = await startMockClaude();
+  // Nothing may leave the machine: the client is pinned to the mock.
+  process.env.CLAUDE_API_BASE_URL = mock.url;
+  delete process.env.ANTHROPIC_API_KEY;
+  process.env.STUDIO_ANTHROPIC_API_KEY = FAKE_KEY;
+});
+
+after(async () => {
+  await mock.close();
+});
+
+const lastBody = () => mock.requests[mock.requests.length - 1].body;
+
+test("probe goes through the SDK stream with the studio key, fallback beta and no thinking switch", async () => {
+  const { runThinking, thinkingKeySource } = await import("./llm");
+  assert.equal(thinkingKeySource(), "STUDIO_ANTHROPIC_API_KEY");
+  const res = await runThinking({ role: "probe", system: "Отвечай одним словом.", prompt: "Столица?", effort: "low", maxTokens: 400 });
+  assert.equal(res.text, "Ташкент");
+  assert.equal(res.model, "claude-sonnet-5-5");
+  const req = mock.requests[mock.requests.length - 1];
+  assert.match(req.path, /^\/v1\/messages/);
+  const auth = String(req.headers["x-api-key"] ?? req.headers.authorization ?? "");
+  assert.ok(auth.includes(FAKE_KEY), "studio key is sent");
+  assert.match(String(req.headers["anthropic-beta"]), /server-side-fallback-2026-07-01/);
+  assert.equal(req.body.stream, true);
+  assert.equal(req.body.fallbacks, "default");
+  assert.equal(req.body.thinking, undefined);
+  assert.equal(req.body.temperature, undefined);
+  assert.deepEqual(req.body.output_config, { effort: "low" });
+  assert.ok(res.usage.usd > 0);
+});
+
+test("keyframe QA sends scaled JPEG images with captions and returns a priced report", async () => {
+  const { inspectKeyframe } = await import("./geminiPipeline");
+  const keyframe = "style/courtyard.png";
+  const report = await inspectKeyframe({
+    keyframePath: keyframe,
+    referencePaths: [{ path: "cast/references/P03.png", characterId: "P03" }],
+    scene: {
+      index: 0,
+      characterId: "P03",
+      visibleIds: ["P03"],
+      action: "держит пиалу",
+      shotPlan: { observableAction: "holds a piala", motionBeats: ["0-2s: lifts"], propStartState: "empty", propEndState: "full", handsAndProps: "piala in both hands" },
+    } as never,
+    which: "start",
+  });
+  assert.ok(report);
+  assert.equal(report!.passed, true);
+  assert.ok((report!.costUsd ?? 0) > 0);
+  const content = lastBody().messages[0].content as Array<Record<string, any>>;
+  const images = content.filter((b) => b.type === "image");
+  assert.equal(images.length, 2);
+  assert.equal(images[0].source.media_type, "image/jpeg");
+  const sentBytes = Buffer.from(images[0].source.data, "base64").length;
+  assert.ok(sentBytes < fs.statSync(keyframe).size, "keyframe is scaled down before sending");
+  assert.equal(content[0].type, "text");
+  assert.equal(content[content.length - 1].type, "text", "instructions come after the images");
+  assert.equal(lastBody().output_config.format.type, "json_schema");
+  assert.equal(lastBody().output_config.effort, "medium");
+});
+
+test("fact desk: only cited pages count as sources", async () => {
+  const { factCheckTopic } = await import("./geminiPipeline");
+  const res = await factCheckTopic("Роспись пиалы", "", "Ошибку не прячут");
+  assert.ok(res.facts.some((f) => /^ФАКТ: мок-факт/.test(f)), res.facts.join(" | "));
+  assert.ok(res.facts.some((f) => /^НАБЛЮДЕНИЕ/.test(f)));
+  assert.ok(res.sources.some((s) => s.uri === "https://lex.uz/mock"));
+  assert.ok(!res.sources.some((s) => s.uri === "https://kun.uz/mock"), "uncited search hits are not sources");
+  assert.equal(res.usage.webSearches, 1);
+  const tools = lastBody().tools as Array<Record<string, unknown>>;
+  assert.equal(tools[0].type, "web_search_20260209");
+  assert.equal(lastBody().output_config.format, undefined);
+});
+
+test("writers' room: concept, script and critic share one cached studio bible", async () => {
+  const { generateScriptAndCast } = await import("./writersRoom");
+  const from = mock.requests.length;
+  const res = await generateScriptAndCast({
+    topic: "Роспись пиалы",
+    theses: "",
+    coreMessage: "Ошибку не прячут",
+    facts: ["НАБЛЮДЕНИЕ: x"],
+    durationMode: "pilot",
+    audience: "youth",
+    editorialMode: "auto",
+  });
+  assert.equal(res.scenes.length, 3);
+  assert.equal(res.scenes[0].characterId, "P03");
+  assert.equal(res.scriptCritique?.verdict, "approve");
+  assert.equal(res.scriptModel, "claude-sonnet-5-5");
+  const calls = mock.requests.slice(from);
+  assert.equal(calls.length, 3);
+  const bibles = calls.map((c) => JSON.stringify(c.body.system[0]));
+  assert.ok(bibles.every((b) => b === bibles[0]), "the bible block is byte-identical");
+  assert.deepEqual(calls[0].body.system[0].cache_control, { type: "ephemeral" });
+  assert.ok(calls.every((c) => c.body.output_config.effort === "high"));
+  assert.ok(res.usage.cacheReadTokens > 0 && res.usage.cacheWriteTokens > 0);
+});
+
+test("audit sees the frames and passes only with frames", async () => {
+  const { auditEpisode } = await import("./geminiPipeline");
+  const order = {
+    coreMessage: "Ошибку не прячут",
+    topic: "t",
+    verifiedFacts: [],
+    scenes: [{ index: 0, characterId: "P03", characterNameRu: "x", speechType: "on_screen", action: "a", speakerRuId: "P03", speakerUzId: "P03", ruNarration: "", uzNarration: "" }],
+  } as never;
+  const res = await auditEpisode(order, 12, 12, 500_000, 500_000, "1080×1920", ["style/bazaar.png", "missing.jpg"]);
+  assert.equal(res.report.framesChecked, 1);
+  assert.equal(res.report.passed, true);
+  assert.ok((res.usage?.usd ?? 0) > 0);
+  const content = lastBody().messages[0].content as Array<Record<string, any>>;
+  assert.equal(content.filter((b) => b.type === "image").length, 1);
+});
+
+test("billing, auth and refusal stop with clear messages that never contain the key", async () => {
+  const { runThinking, ThinkingUnavailableError } = await import("./llm");
+  const cases: Array<[MockClaude["queue"][number], string]> = [
+    [{ status: 402, body: { type: "error", error: { type: "billing_error", message: "Your credit balance is too low." } } }, "billing"],
+    [{ status: 401, body: { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } } }, "auth"],
+    [{ stopReason: "refusal" }, "refusal"],
+  ];
+  for (const [forced, kind] of cases) {
+    mock.queue.push(forced);
+    await assert.rejects(runThinking({ role: "script", system: "S", prompt: "P" }), (err: unknown) => {
+      assert.ok(err instanceof ThinkingUnavailableError, String(err));
+      assert.equal((err as InstanceType<typeof ThinkingUnavailableError>).kind, kind);
+      assert.ok(!(err as Error).message.includes(FAKE_KEY));
+      return true;
+    });
+  }
+});

@@ -81,8 +81,20 @@ export function priceUsage(u: Omit<ThinkingUsage, "usd">): number {
   return Math.round(usd * 1e6) / 1e6;
 }
 
+/**
+ * Variable names the studio reads its Claude key from, in order. The second
+ * name exists for hosts that reserve ANTHROPIC_API_KEY for their own use
+ * (Claude Code cloud environments do not pass it to commands).
+ */
+export const THINKING_KEY_VARS = ["ANTHROPIC_API_KEY", "STUDIO_ANTHROPIC_API_KEY"] as const;
+
+/** Name of the variable that holds the key (never the value), or undefined. */
+export function thinkingKeySource(): (typeof THINKING_KEY_VARS)[number] | undefined {
+  return THINKING_KEY_VARS.find((name) => Boolean(process.env[name]?.trim()));
+}
+
 export function hasThinkingKey(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_AUTH_TOKEN?.trim());
+  return Boolean(thinkingKeySource());
 }
 
 /* ---------- JSON schema helpers (structured outputs) ----------
@@ -207,7 +219,7 @@ function getClient(): { beta: { messages: MessagesLike } } {
   if (clientOverride) return clientOverride;
   if (!hasThinkingKey()) {
     throw new ThinkingUnavailableError(
-      "Не задан серверный ключ ANTHROPIC_API_KEY (Claude). Добавьте его в Settings → Secrets и нажмите «Продолжить».",
+      "Не задан серверный ключ Claude: ANTHROPIC_API_KEY (или STUDIO_ANTHROPIC_API_KEY). Добавьте его в Settings → Secrets и нажмите «Продолжить».",
       "no_key"
     );
   }
@@ -215,6 +227,8 @@ function getClient(): { beta: { messages: MessagesLike } } {
   // The address is pinned: development containers may set ANTHROPIC_BASE_URL
   // for their own tools, and the studio's key must only go to the public API.
   cachedClient ??= new Anthropic({
+    // An explicit key: the SDK then ignores every other credential source of the host.
+    apiKey: process.env[thinkingKeySource()!]!.trim(),
     maxRetries: 4,
     baseURL: process.env.CLAUDE_API_BASE_URL?.trim() || "https://api.anthropic.com",
   });
@@ -250,7 +264,7 @@ function mapError(err: unknown, role: string): Error {
   const ctx = `[${role}]`;
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
     return new ThinkingUnavailableError(
-      `Ключ ANTHROPIC_API_KEY отклонён ${ctx}. Проверьте ключ в Settings → Secrets.`,
+      `Ключ Claude (${thinkingKeySource() ?? "ANTHROPIC_API_KEY"}) отклонён ${ctx}. Проверьте ключ в Settings → Secrets.`,
       "auth"
     );
   }
