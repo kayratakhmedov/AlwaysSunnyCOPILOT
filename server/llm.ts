@@ -212,7 +212,12 @@ function getClient(): { beta: { messages: MessagesLike } } {
     );
   }
   // The SDK retries 429, 5xx and overloaded responses with backoff on the same model.
-  cachedClient ??= new Anthropic({ maxRetries: 4 });
+  // The address is pinned: development containers may set ANTHROPIC_BASE_URL
+  // for their own tools, and the studio's key must only go to the public API.
+  cachedClient ??= new Anthropic({
+    maxRetries: 4,
+    baseURL: process.env.CLAUDE_API_BASE_URL?.trim() || "https://api.anthropic.com",
+  });
   return cachedClient as unknown as { beta: { messages: MessagesLike } };
 }
 
