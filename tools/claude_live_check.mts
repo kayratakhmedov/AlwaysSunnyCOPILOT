@@ -16,6 +16,12 @@ import {
   thinkingKeySource,
 } from "../server/llm.ts";
 
+// Short, key-free message instead of a stack trace.
+process.on("uncaughtException", (err) => {
+  console.error(`ОШИБКА: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
+
 if (!hasThinkingKey()) {
   console.error(
     "Ключ Claude не найден: ни ANTHROPIC_API_KEY, ни STUDIO_ANTHROPIC_API_KEY не заданы в этом процессе."

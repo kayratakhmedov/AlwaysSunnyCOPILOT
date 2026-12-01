@@ -263,8 +263,15 @@ function mapError(err: unknown, role: string): Error {
   if (err instanceof ThinkingUnavailableError) return err;
   const ctx = `[${role}]`;
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+    const source = thinkingKeySource();
+    const value = source ? process.env[source]?.trim() ?? "" : "";
+    // A hint about the shape only; the value itself is never shown.
+    const formatHint =
+      value && !value.startsWith("sk-ant-")
+        ? " Значение не похоже на ключ Claude API: такие ключи начинаются с «sk-ant-» и создаются в console.anthropic.com → API Keys (полностью показываются один раз при создании)."
+        : "";
     return new ThinkingUnavailableError(
-      `Ключ Claude (${thinkingKeySource() ?? "ANTHROPIC_API_KEY"}) отклонён ${ctx}. Проверьте ключ в Settings → Secrets.`,
+      `Ключ Claude (${source ?? "ANTHROPIC_API_KEY"}) отклонён ${ctx}. Проверьте ключ в Settings → Secrets.${formatHint}`,
       "auth"
     );
   }
