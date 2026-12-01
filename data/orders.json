@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 10: начальный кадр (новый план)",
-    "progressPercent": 81,
+    "status": "rendering",
+    "stageMessage": "Собираем общий видеоряд 1080×1920 и две языковые версии MP4 (RU + UZ)",
+    "progressPercent": 84,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:47:11.123Z",
+    "updatedAt": "2026-12-01T18:53:51.764Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -1577,94 +1577,111 @@
           "recommendedWanMode": "wan_first_last"
         },
         "actualRuSeconds": 5,
-        "actualUzSeconds": 5
+        "actualUzSeconds": 5,
+        "visualAssets": {
+          "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_9_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_9_start.png",
+            "sha256": "f5722f18372a70f7ddae0600238be3d7e8b9d967020ce4302e8820dce2c71beb",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.. Image 2 defines the exact face, hair, proportions, and outfit of Анвар (Пенсионер, в прошлом водитель городского автобуса): Серебристые усы, тёмная четырёхгранная тюбетейка, длинный полосатый чапан с зелёным поясом, сложенная газета.. Image 3 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.), and furniture consistent. Compose a single cohesive vertical 9:16 closeup 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: close-up. The hands and the prop fill most of the frame; the face may be partly visible at the top edge. Exactly 2 people are in the frame: Муборак (Хозяйка небольшого магазина в махалле) and Анвар (Пенсионер, в прошлом водитель городского автобуса). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). This is the FIRST frame of the shot, before the action (Muborak's palms close around the filled piala and draw it a hand-span toward her after a pause; in the soft-focus background Anvar tips the teapot and fills his own piala.). Prop state now: Piala full of tea on the corner spot, her hands in her lap; Anvar's piala before him empty.. Pose: 0-1.5s: eyes on the piala, lips pressed, hands still in her lap. The prop is clearly visible, untouched and not yet changed. Facial expression in this frame: Lips pressed, brows slightly raised, eyes on the piala, chin level. Hands and props, exactly: Both of Muborak's hands cupped around a filled palm-sized plain white piala; in soft focus at the right edge Anvar's hand holds the teapot handle and a second plain white piala stands before him; tray with teapot at the right edge. Second character placement: Her chest rises in one slow breath through the nose; she does not look at Anvar or Zilola.. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.041400",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:48:31.748Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Ровно два героя: Муборак (ikat-платье, тёмные волосы в пучке, серьга) и Анвар (полосатый стёганый халат, тюбетейка, усы, зелёный пояс) узнаются по эталонам. Муборак сидит на коленях, руки в подоле, взгляд опущен, губы сжаты — соответствует стартовой позе. Заметные отклонения от плана: пиала с чаем стоит на столе перед ней, а не у неё в руках, что для начального кадра допустимо. Анвар в глубине кадра у чайника с пиалой перед ним, чайник стоит на подносе, читается как будущее действие. Лепёшки на столе и ковры — второстепенные детали. Следов инструмента нет.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:48:36.147Z",
+            "costUsd": 0.00864
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_9_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_9_end.png",
+            "sha256": "ffa092a424b12b5c5b44b4ffef0688bacea74233a99c24a5138d90f40fd2b5c7",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: her palms stay cupped around the piala, eyes on the tea, hold. Final prop state: Piala full of tea, her palms cupped around it a hand-span closer to her; Anvar's own piala now filled with tea; teapot set back on the tray.. Facial expression at this last moment: Lips pressed tight, brows slightly raised, eyes lowered to the tea, slow breath. The tool is still touching the prop: In the background the teapot spout tip stays above the rim of Anvar's piala while the tea stream falls from it into the piala.. The new mark ends exactly under the tool tip; nothing new appears anywhere the tool has not touched, and the change since Image 1 is no bigger than one short stroke. Staging of hands and props (keep consistent): Both of Muborak's hands cupped around a filled palm-sized plain white piala; in soft focus at the right edge Anvar's hand holds the teapot handle and a second plain white piala stands before him; tray with teapot at the right edge. Second character at the end: Her chest rises in one slow breath through the nose; she does not look at Anvar or Zilola.. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:50:18.844Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "В кадре ровно двое: Муборак и Анвар. Оба узнаваемы по эталонам: у неё узел волос, серьги и икатное платье, у него тюбетейка, полосатый халат с зелёным кушаком и усы. Муборак обхватывает обеими ладонями полную пиалу, взгляд опущен на чай, брови чуть приподняты, губы сжаты, выражение грустно-сосредоточенное и близко к заданному. Анвар на заднем плане наклоняет чайник, носик над пиалой, струя падает вниз, причинность соблюдена. Замечания: пиалы расставлены немного иначе, чем в начальном кадре. Пиала Анвара под чайником мелкая и стоит ближе к центру стола, а не у правого края. Поднос пустой, хотя по плану чайник должен вернуться на него, но это промежуточный момент действия. Лепёшки на месте, мебель и интерьер сохранены. Анвар не размыт в soft-focus, но это второстепенно. Кадр проходит.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:50:23.677Z",
+            "costUsd": 0.010982
+          },
+          "clipQa": {
+            "passed": false,
+            "expressionSmooth": true,
+            "noTeleport": false,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "1,40 с → 1,86 с: чайник и пиала Анвара скачут. Чайник стоит на подносе справа, а в 1,86 с стоит левее у центра, при этом Анвар держит у стола другую позу. 1,86 с → 2,32 с: поднос с пиалой Анвара резко смещается: на подносе остаётся пустое место, пиала переезжает влево к краю стола, а чайник оказывается в руке Анвара в воздухе без видимого движения взять его. Также лепёшки на столе в 1,86 с лежат отдельно, а в 2,32 с стопка выше и без прежней формы. Пиала Муборак в 0,94 с уже у неё в руках, хотя по плану руки лежат на коленях до 1,5 с: действие пошло раньше срока, а к 2,32 с пиала у неё в ладонях на коленях, а не в пяди от стола. Мимика плавная: опущенный взгляд, губы сжаты, лёгкая печаль нарастает без рывков. Лишних людей и рук нет. Пар от пиал и чайника не считается следом.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:52:48.560Z",
+            "costUsd": 0.012694
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_9_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_9_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "6d0d6ef806068a6ce47a9ed0c8f8d1f3e847220eea9f556f502a177602b4a42c",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Муборак (Хозяйка небольшого магазина в махалле) performs on camera, in this order: 0-1.5s: eyes on the piala, lips pressed, hands still in her lap; 1.5-3s: her hands rise and slowly close around the piala, drawing it a hand-span toward her; 3-4s: in the soft-focus background Anvar's hand takes the teapot and pours a thin stream from the spout into his own piala; 4-5s: her palms stay cupped around the piala, eyes on the tea, hold. Staging: Both of Muborak's hands cupped around a filled palm-sized plain white piala; in soft focus at the right edge Anvar's hand holds the teapot handle and a second plain white piala stands before him; tray with teapot at the right edge. Reaction: Her chest rises in one slow breath through the nose; she does not look at Anvar or Zilola.. Facial acting: the shot opens with Lips pressed, brows slightly raised, eyes on the piala, chin level; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Lips pressed tight, brows slightly raised, eyes lowered to the tea, slow breath (no sudden snap), then holds. Cause and effect: new paint or marks appear only at the point where the tool tip touches the prop, growing stroke by stroke with the tool's movement, never ahead of it or away from it; at the end In the background the teapot spout tip stays above the rim of Anvar's piala while the tea stream falls from it into the piala.. The motion ends exactly on the last frame: Piala full of tea, her palms cupped around it a hand-span closer to her; Anvar's own piala now filled with tea; teapot set back on the tray.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. A previous version of this shot was rejected, avoid it: 1,40 с → 1,86 с: пиала Анвара пропадает со стола (в 1,86 с рядом с чайником пусто/почти не видна), затем в 2,32 с опять стоит на другом месте у края подноса — предмет перескакивает без руки. 0,94 с → 2,32 с: лепёшка у Муборак скачет: в 0,02–0,94 с она стоит на столе одиночной, в 2,32 с превращается в стопку из нескольких лепёшек (изменение формы предмета); сама пиала Муборак при этом на 0,94 с уже в её руках, раньше задуманных 1,5 с — рано по фазам. Поднос тоже меняется: чайные пиалы и вторая пиала исчезают, остаётся пустой поднос. Чайник у Анвара в 2,32 с уже поднят, а 1,86 с — переход резкий, но допустимый. Лицо Муборак меняется плавно: от спокойного к опущенному, без рывков. Лишних людей нет. Струи чая из носика не видно, только пар; наливание Анвара не читается (его пиала на 3,24–5,09 с остаётся на столе, чайник поднят над ней). Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static with a very slow push-in on her face and hands.. Background motion: Steam rises from both pialas; faint TV flicker.. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:52:40.216Z"
+          },
+          "clipAttempts": 1,
+          "clipGeneration": 1,
+          "clipRejectNote": "1,40 с → 1,86 с: пиала Анвара пропадает со стола (в 1,86 с рядом с чайником пусто/почти не видна), затем в 2,32 с опять стоит на другом месте у края подноса — предмет перескакивает без руки. 0,94 с → 2,32 с: лепёшка у Муборак скачет: в 0,02–0,94 с она стоит на столе одиночной, в 2,32 с превращается в стопку из нескольких лепёшек (изменение формы предмета); сама пиала Муборак при этом на 0,94 с уже в её руках, раньше задуманных 1,5 с — рано по фазам. Поднос тоже меняется: чайные пиалы и вторая пиала исчезают, остаётся пустой поднос. Чайник у Анвара в 2,32 с уже поднят, а 1,86 с — переход резкий, но допустимый. Лицо Муборак меняется плавно: от спокойного к опущенному, без рывков. Лишних людей нет. Струи чая из носика не видно, только пар; наливание Анвара не читается (его пиала на 3,24–5,09 с остаётся на столе, чайник поднят над ней)."
+        },
+        "visualMode": "wan_first_last"
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
-        "timestamp": "2026-12-01T18:10:33.105Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 3: проверка клипа пройдена (claude-sonnet-5-5). Выражение меняется плавно: 0,02–0,94 с взгляд на дверь, 1,40 с губы приоткрыты, 1,86 с взгляд чуть в сторону, с 2,32 с глаза опущены к чайнику и держатся до конца. Рывков лица нет, причёска и одежда стабильны. Рюкзак, ремень в левом кулаке, чайник, две пиалы и пальцы правой руки на краю стола неподвижны. Из носика чайника с 0,48 с идёт пар и постепенно усиливается к 2,32 с, потом рассеивается. Это пар, а не след инструмента, поэтому не провал. В 1,86 с пар выглядит чуть крупнее и расплывчатее, чем нужно, но зритель на телефоне этого не заметит. Лишних людей и рук нет. Взгляд на отца виден слабо (около 1,86 с), это несыгранная мелкая деталь, не провал.",
-        "timestamp": "2026-12-01T18:10:40.586Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T18:10:41.403Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T18:12:27.747Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 4, начальный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Лишних людей нет. Зилола узнаётся: две длинные тёмные косы, серьга, бордовое платье с цветочным узором, рюкзак. Выражение верное: взгляд опущен, брови слегка сдвинуты, губы сжаты. Следов инструмента нет. Главный дефект в постановке: по плану она левой рукой переворачивает ближайшую пиалу, а в кадре обеими руками уже работает с посудой. Левая рука держит пиалу на столе, и в ней нет ремня. Ремень рюкзака не в кулаке, как требует стартовая поза. Рюкзак стоит на полу или подушке, а не прислонён к её бедру. Чайник уже поднят и наклонён к пиале. Это не момент до действия, а середина или конец действия. Две перевёрнутые пиалы подряд на подносе не читаются: на подносе стоит только одна перевёрнутая, вторая пиала в руке уже поставлена ободом вверх, чайника на подносе нет. Аниматор не сможет показать переход «ремень выскальзывает, пиала переворачивается, чайник поднимается», потому что начальное состояние нарушено.",
-        "timestamp": "2026-12-01T18:12:33.435Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 4: начальный кадр перерисовывается (попытка 2).",
-        "timestamp": "2026-12-01T18:12:33.435Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T18:12:34.423Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T18:14:39.510Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 4, начальный кадр: проверка пройдена (claude-sonnet-5-5). Один герой в кадре, лишних людей нет. Лицо обрезано по глаза, но коса-пара, серьги и бордовое платье с цветочным узором совпадают с эталоном P01. Рюкзак стоит слева на подушке, а не у бедра, лямка лежит расслабленно. Чайник белый керамический, в правой руке за ручку, носик над пиалой. Левая рука касается ближней перевёрнутой пиалы, вторая пиала лежит перевёрнутой справа на подносе. Это читается как начальная поза. Взгляд опущен, брови слегка сведены, губы сжаты. Следов инструмента нет. Мелкие отклонения: лямка не в кулаке, чайник уже над подносом, рюкзак не у бедра. Они не критичны для аниматора.",
-        "timestamp": "2026-12-01T18:14:43.745Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T18:14:44.642Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T18:15:35.627Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 4, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание.",
-        "timestamp": "2026-12-01T18:15:41.189Z"
-      },
       {
         "level": "warn",
         "category": "qa",
@@ -2140,11 +2157,95 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:47:11.123Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
+        "timestamp": "2026-12-01T18:48:31.748Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 10, начальный кадр: проверка пройдена (claude-sonnet-5-5). Ровно два героя: Муборак (ikat-платье, тёмные волосы в пучке, серьга) и Анвар (полосатый стёганый халат, тюбетейка, усы, зелёный пояс) узнаются по эталонам. Муборак сидит на коленях, руки в подоле, взгляд опущен, губы сжаты — соответствует стартовой позе. Заметные отклонения от плана: пиала с чаем стоит на столе перед ней, а не у неё в руках, что для начального кадра допустимо. Анвар в глубине кадра у чайника с пиалой перед ним, чайник стоит на подносе, читается как будущее действие. Лепёшки на столе и ковры — второстепенные детали. Следов инструмента нет.",
+        "timestamp": "2026-12-01T18:48:36.148Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:48:36.881Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:50:18.844Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 10, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно двое: Муборак и Анвар. Оба узнаваемы по эталонам: у неё узел волос, серьги и икатное платье, у него тюбетейка, полосатый халат с зелёным кушаком и усы. Муборак обхватывает обеими ладонями полную пиалу, взгляд опущен на чай, брови чуть приподняты, губы сжаты, выражение грустно-сосредоточенное и близко к заданному. Анвар на заднем плане наклоняет чайник, носик над пиалой, струя падает вниз, причинность соблюдена. Замечания: пиалы расставлены немного иначе, чем в начальном кадре. Пиала Анвара под чайником мелкая и стоит ближе к центру стола, а не у правого края. Поднос пустой, хотя по плану чайник должен вернуться на него, но это промежуточный момент действия. Лепёшки на месте, мебель и интерьер сохранены. Анвар не размыт в soft-focus, но это второстепенно. Кадр проходит.",
+        "timestamp": "2026-12-01T18:50:23.677Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:50:25.112Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:51:24.797Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 10: проверка клипа НЕ пройдена (claude-sonnet-5-5). 1,40 с → 1,86 с: пиала Анвара пропадает со стола (в 1,86 с рядом с чайником пусто/почти не видна), затем в 2,32 с опять стоит на другом месте у края подноса — предмет перескакивает без руки. 0,94 с → 2,32 с: лепёшка у Муборак скачет: в 0,02–0,94 с она стоит на столе одиночной, в 2,32 с превращается в стопку из нескольких лепёшек (изменение формы предмета); сама пиала Муборак при этом на 0,94 с уже в её руках, раньше задуманных 1,5 с — рано по фазам. Поднос тоже меняется: чайные пиалы и вторая пиала исчезают, остаётся пустой поднос. Чайник у Анвара в 2,32 с уже поднят, а 1,86 с — переход резкий, но допустимый. Лицо Муборак меняется плавно: от спокойного к опущенному, без рывков. Лишних людей нет. Струи чая из носика не видно, только пар; наливание Анвара не читается (его пиала на 3,24–5,09 с остаётся на столе, чайник поднят над ней).",
+        "timestamp": "2026-12-01T18:51:33.629Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 10: клип переделывается (попытка 2): 1,40 с → 1,86 с: пиала Анвара пропадает со стола (в 1,86 с рядом с чайником пусто/почти не видна), затем в 2,32 с опять стоит на другом месте у края подноса — предмет перескакивает без руки. 0,94 с → 2,32 с: лепёшка у Муборак скачет: в 0,02–0,94 с она стоит на столе одиночной, в 2,32 с превращается в стопку из нескольких лепёшек (изменение формы предмета); сама пиала Муборак при этом на 0,94 с уже в её руках, раньше задуманных 1,5 с — рано по фазам. Поднос тоже меняется: чайные пиалы и вторая пиала исчезают, остаётся пустой поднос. Чайник у Анвара в 2,32 с уже поднят, а 1,86 с — переход резкий, но допустимый. Лицо Муборак меняется плавно: от спокойного к опущенному, без рывков. Лишних людей нет. Струи чая из носика не видно, только пар; наливание Анвара не читается (его пиала на 3,24–5,09 с остаётся на столе, чайник поднят над ней).",
+        "timestamp": "2026-12-01T18:51:33.629Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:51:35.782Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:52:40.216Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 10: проверка клипа НЕ пройдена (claude-sonnet-5-5). 1,40 с → 1,86 с: чайник и пиала Анвара скачут. Чайник стоит на подносе справа, а в 1,86 с стоит левее у центра, при этом Анвар держит у стола другую позу. 1,86 с → 2,32 с: поднос с пиалой Анвара резко смещается: на подносе остаётся пустое место, пиала переезжает влево к краю стола, а чайник оказывается в руке Анвара в воздухе без видимого движения взять его. Также лепёшки на столе в 1,86 с лежат отдельно, а в 2,32 с стопка выше и без прежней формы. Пиала Муборак в 0,94 с уже у неё в руках, хотя по плану руки лежат на коленях до 1,5 с: действие пошло раньше срока, а к 2,32 с пиала у неё в ладонях на коленях, а не в пяди от стола. Мимика плавная: опущенный взгляд, губы сжаты, лёгкая печаль нарастает без рывков. Лишних людей и рук нет. Пар от пиал и чайника не считается следом.",
+        "timestamp": "2026-12-01T18:52:48.561Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 4.020992,
+      "totalUsd": 5.273112,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -2157,8 +2258,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 2.119992,
-      "visualGenerationUsd": 1.901
+      "thinkingUsd": 2.165312,
+      "visualGenerationUsd": 3.1078
     },
     "outputs": {},
     "editHistory": [],
@@ -2256,7 +2357,7 @@
       }
     },
     "visualReviewPending": false,
-    "visualReviewSceneIndex": 4
+    "visualReviewSceneIndex": 9
   },
   {
     "id": "sun_mx4wyibq_afe915",
