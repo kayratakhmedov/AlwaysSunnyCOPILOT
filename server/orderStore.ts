@@ -19,7 +19,7 @@ import {
   renderSoundBed,
   resolveSoundFile,
 } from "./soundDesign.js";
-import { getPeopleFreeStyleReference } from "./styleReference.js";
+import { STYLE_REFERENCE_VERSION, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -1125,13 +1125,13 @@ async function generateWaveSpeedVisuals(
   // 1. Empty location plate (people-free style reference).
   if (!bible.backdropAsset?.localPath || !(await fileExists(bible.backdropAsset.localPath))) {
     const styleRef = await getPeopleFreeStyleReference(order.scenes[0]?.settingSheet ?? "courtyard");
-    const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}.png`);
+    const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}_${STYLE_REFERENCE_VERSION}.png`);
     const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
     updateOrder(id, { stageMessage: `Рисуем пустую локацию (${bible.locationId})`, progressPercent: 70 });
     bible.backdropAsset = await service.generateKeyframe({
       kind: "backdrop",
       orderId: id,
-      reservationKey: `${id}:backdrop`,
+      reservationKey: `${id}:backdrop_${STYLE_REFERENCE_VERSION}`,
       destPath: backdropPath,
       previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
       inputImages: [{ path: styleRef.path, caption: "style_only" }],
@@ -1142,11 +1142,12 @@ async function generateWaveSpeedVisuals(
     updateOrder(id, { episodeVisualBible: { ...bible } });
   }
 
+  // undefined = no Gemini key configured; "unavailable" = the check could not run.
   const runQa = async (
     scene: SceneItem,
     framePath: string,
     label: string
-  ): Promise<KeyframeQaReport | undefined> => {
+  ): Promise<KeyframeQaReport | "unavailable" | undefined> => {
     try {
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
         .slice(0, 2)
@@ -1158,8 +1159,17 @@ async function generateWaveSpeedVisuals(
       return qa;
     } catch (err) {
       log(`${label}: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
-      return undefined;
+      return "unavailable";
     }
+  };
+  const pauseQaUnavailable = (i: number, label: string) => {
+    updateOrder(id, {
+      status: "waiting_visual_review",
+      visualReviewPending: true,
+      visualReviewSceneIndex: i,
+      stageMessage: `${label}: проверка кадра не выполнилась (Gemini недоступен). Анимация не оплачивалась. «Продолжить» — повторить проверку.`,
+    });
+    return "paused_review" as const;
   };
 
   const updatedScenes: SceneItem[] = [...order.scenes];
@@ -1246,7 +1256,9 @@ async function generateWaveSpeedVisuals(
       save();
     }
     if (!assets.keyframeQa && assets.startFrame && !assets.startFrame.operation?.startsWith("inherit:")) {
-      assets.keyframeQa = await runQa(scene, assets.startFrame.localPath, `${label}, начальный кадр`);
+      const qa = await runQa(scene, assets.startFrame.localPath, `${label}, начальный кадр`);
+      if (qa === "unavailable") return pauseQaUnavailable(i, label);
+      assets.keyframeQa = qa;
       save();
       if (assets.keyframeQa && !assets.keyframeQa.passed && (assets.startAttempts ?? 0) < 1) {
         // One automatic redraw with a new seed ($0.02), then pause for the owner.
@@ -1295,7 +1307,9 @@ async function generateWaveSpeedVisuals(
         save();
       }
       if (!assets.endFrameQa && assets.endFrame) {
-        assets.endFrameQa = await runQa(scene, assets.endFrame.localPath, `${label}, конечный кадр`);
+        const qa = await runQa(scene, assets.endFrame.localPath, `${label}, конечный кадр`);
+        if (qa === "unavailable") return pauseQaUnavailable(i, label);
+        assets.endFrameQa = qa;
         save();
         if (assets.endFrameQa && !assets.endFrameQa.passed && (assets.endAttempts ?? 0) < 1) {
           assets.endAttempts = (assets.endAttempts ?? 0) + 1;

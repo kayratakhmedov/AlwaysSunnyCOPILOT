@@ -14,6 +14,8 @@ import type {
 
 export const TEXT_MODEL = "gemini-4-hydrogen";
 export const TEXT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+/** Tried before the lite model when the primary one is overloaded (503) or slow. */
+export const TEXT_SECONDARY_MODEL = "gemini-3.8-flash";
 const TTS_MODEL = "gemini-3.8-flash-lite-tts";
 const TTS_FALLBACK_MODEL = "gemini-3.8-flash-tts";
 
@@ -177,51 +179,47 @@ export async function generateText(
   const ai = getClient();
   const thinkingLevel = options.thinkingLevel ?? ThinkingLevel.LOW;
   const timeoutMs = options.timeoutMs ?? 18000;
-  try {
-    const response = await withRetry(
-      () =>
-        withTimeout(
-          ai.models.generateContent({
-            ...params,
-            model: TEXT_MODEL,
-            config: {
-              ...params.config,
-              thinkingConfig: { thinkingLevel },
-            },
-          }),
-          timeoutMs,
-          `${contextLabel}:${TEXT_MODEL}`
-        ),
-      `${contextLabel}:${TEXT_MODEL}`,
-      1
-    );
-    return { response, model: TEXT_MODEL, usedFallback: false };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const shouldFallback =
-      msg.includes("429") ||
-      msg.includes("503") ||
-      msg.includes("TIMEOUT") ||
-      msg.includes("high demand") ||
-      msg.includes("RESOURCE_EXHAUSTED");
-    if (!shouldFallback) {
-      throw err;
+  // Primary -> stronger fallback -> lite. The first live run wrote the whole
+  // script on the lite model because the primary returned 503 "high demand".
+  const chain: Array<{ model: string; thinking: boolean; timeout: number }> = [
+    { model: TEXT_MODEL, thinking: true, timeout: timeoutMs },
+    { model: TEXT_SECONDARY_MODEL, thinking: true, timeout: timeoutMs },
+    { model: TEXT_FALLBACK_MODEL, thinking: false, timeout: options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs) },
+  ];
+  let lastErr: unknown;
+  for (let i = 0; i < chain.length; i++) {
+    const step = chain[i];
+    try {
+      const response = await withRetry(
+        () =>
+          withTimeout(
+            ai.models.generateContent({
+              ...params,
+              model: step.model,
+              config: step.thinking
+                ? { ...params.config, thinkingConfig: { thinkingLevel } }
+                : params.config,
+            }),
+            step.timeout,
+            `${contextLabel}:${step.model}`
+          ),
+        `${contextLabel}:${step.model}`,
+        1
+      );
+      return { response, model: step.model, usedFallback: i > 0 };
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const shouldFallback =
+        msg.includes("429") ||
+        msg.includes("503") ||
+        msg.includes("TIMEOUT") ||
+        msg.includes("high demand") ||
+        msg.includes("RESOURCE_EXHAUSTED");
+      if (!shouldFallback) throw err;
     }
-    const response = await withRetry(
-      () =>
-        withTimeout(
-          ai.models.generateContent({
-            ...params,
-            model: TEXT_FALLBACK_MODEL,
-          }),
-          options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs),
-          `${contextLabel}:${TEXT_FALLBACK_MODEL}`
-        ),
-      `${contextLabel}:${TEXT_FALLBACK_MODEL}`,
-      1
-    );
-    return { response, model: TEXT_FALLBACK_MODEL, usedFallback: true };
   }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
 async function generateTextWithFallback(
@@ -946,7 +944,7 @@ export async function inspectKeyframe(params: {
       },
     },
     "keyframe_qa",
-    { thinkingLevel: ThinkingLevel.MEDIUM, timeoutMs: 60000 }
+    { thinkingLevel: ThinkingLevel.MEDIUM, timeoutMs: 90000, fallbackTimeoutMs: 90000 }
   );
   const parsed = JSON.parse((response.text ?? "{}").trim()) as Partial<KeyframeQaReport>;
   return {

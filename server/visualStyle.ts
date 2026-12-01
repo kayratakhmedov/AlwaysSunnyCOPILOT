@@ -126,6 +126,7 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
     [
       "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D sepia-brown ink line art, light paper grain, two-tone cel shading and warm color palette, not its layout.",
       "Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind.",
+      "Do not copy trees, vines, sky or other outdoor elements from Image 1 into an indoor location.",
       `Paint a 100% empty vertical 9:16 interior environment of: ${bible.locationDescription}.`,
       `Time of day and lighting: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
@@ -178,7 +179,9 @@ export function buildStartKeyframePrompt(params: {
     [
       ...roleInstructions,
       `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card).`,
-      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else, no background figures.`,
+      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else: no children, no background figures, no partial faces at the edges.`,
+      "The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them.",
+      "Props are exactly the objects named in this shot, at their real size relative to the hands.",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       hasResultChange
         ? `This is the FIRST frame of the shot, before the action (${plan.observableAction}). Prop state now: ${plan.propStartState}. Pose: ${firstBeat ?? "the moment just before the hand makes contact"}. The prop is clearly visible, untouched and not yet changed.`

@@ -24,8 +24,10 @@ export const PEOPLE_FREE_CROPS: Record<
   "courtyard" | "bazaar",
   { x: number; y: number; w: number; h: number }
 > = {
-  // Fractions of the source image.
-  courtyard: { x: 0, y: 0, w: 1, h: 0.3 },
+  // Fractions of the source image. Courtyard: house wall, window, carved
+  // pillar and lamp; the vine band above is excluded because the first live
+  // test copied the grapevine into an indoor workshop.
+  courtyard: { x: 0, y: 0.15, w: 0.5, h: 0.15 },
   bazaar: { x: 0, y: 0, w: 1, h: 0.27 },
 };
 
@@ -41,6 +43,9 @@ export function buildCropFilter(crop: { x: number; y: number; w: number; h: numb
 
 const CACHE_DIR = path.resolve(process.cwd(), "data/style-cache");
 
+/** Bump when PEOPLE_FREE_CROPS change, so new backdrops are generated, not reused. */
+export const STYLE_REFERENCE_VERSION = "v2";
+
 /**
  * Returns a path to a cached people-free style reference PNG for the sheet.
  * Falls back to the original sheet if ffmpeg is unavailable (logged by caller).
@@ -51,7 +56,7 @@ export async function getPeopleFreeStyleReference(
   const env = environmentSheetFor(settingSheet);
   const source = getStyleSheetAsset(env).diskPath;
   const crop = PEOPLE_FREE_CROPS[env];
-  const out = path.join(CACHE_DIR, `${env}_people_free_v1.png`);
+  const out = path.join(CACHE_DIR, `${env}_people_free_${STYLE_REFERENCE_VERSION}.png`);
   try {
     const st = await fs.stat(out);
     if (st.size > 1024) return { path: out, cropped: true, sourceSheet: env };

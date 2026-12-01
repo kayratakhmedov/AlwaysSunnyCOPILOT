@@ -1,5 +1,343 @@
 [
   {
+    "id": "sun_mx4d45zw_5acb92",
+    "idempotencyKey": "pilot_1796109321308",
+    "topic": "Первая роспись пиалы: рука дрогнула",
+    "theses": "Пилот 10–15 секунд. Одна героиня в одной живой мастерской, три связанных действия с кистью и пиалой: перехватывает кисть, ведёт линию по краю, поворачивает пиалу с тем самым рисунком к собеседнику — его реакция видна до реплики. Профессии героев из карточек не меняются.",
+    "durationMode": "pilot",
+    "audience": "youth",
+    "editorialMode": "emotional",
+    "coreMessage": "Ошибку не прячут: из неё можно сделать часть рисунка.",
+    "wanMode": "auto",
+    "visualProvider": "wavespeed",
+    "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    "approveScriptBeforeVisuals": true,
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "failed",
+    "stageMessage": "Ожидает пополнения WaveSpeed",
+    "progressPercent": 73,
+    "createdAt": "2026-12-01T07:15:21.308Z",
+    "updatedAt": "2026-12-01T07:23:18.178Z",
+    "verifiedFacts": [
+      "НЕ ПРОВЕРЕНО: Обучение традиционной росписи керамики в рамках программы поддержки ремесленничества требует базовой подготовки, а мастера Риштана и Гиждувана обучают технике «ислими» с использованием натуральных пигментов.",
+      "НАБЛЮДЕНИЕ: Когда рука дрожит от волнения, случайная клякса на краю пиалы часто превращается в лепесток цветка или завиток орнамента.",
+      "НАБЛЮДЕНИЕ: В мастерской всегда есть момент тишины перед тем, как мастер впервые повернет пиалу к ученику, чтобы показать результат.",
+      "НАБЛЮДЕНИЕ: Улыбка наставника в ответ на ошибку в росписи важнее, чем идеально проведенная линия."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "P03"
+    ],
+    "titleRu": "Дизайнерский подход",
+    "titleUz": "Dizaynercha yondashuv",
+    "hookRu": "Рука дрогнула на самом краю пиалы.",
+    "hookUz": "Qo‘lim qaltirab ketdi, piyoala chetiga bo‘yoq oqib tushdi.",
+    "openingOptions": [
+      "Нилуфар наносит краску на пиалу",
+      "Крупный план дрогнувшей руки",
+      "Мастерская в свете утра"
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P03",
+        "characterNameRu": "Нилуфар",
+        "characterNameUz": "Nilufar",
+        "visibleIds": [
+          "P03"
+        ],
+        "speakerRuId": "P03",
+        "speakerUzId": "P03",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Ошибка",
+        "sceneTitleUz": "Xato",
+        "visualDirection": "Крупный план рук и пиалы",
+        "action": "Нилуфар сжимает кисть до побеления костяшек, заносит её над краем пиалы, но рука нервно вздрагивает, оставляя лишнее синее пятно.",
+        "emotionBefore": "Focused",
+        "emotionAfter": "ясность",
+        "soundEvent": "Тихий вздох, скрип кисти по керамике",
+        "sfxTags": [
+          "brush_stroke"
+        ],
+        "ruNarration": "Только не это. Неровно.",
+        "uzNarration": "E, yo‘q. Tekis chiqmadi.",
+        "ruSubtitle": "Только не это. Неровно.",
+        "uzSubtitle": "E, yo‘q. Tekis chiqmadi.",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P03"
+          ],
+          "locationId": "RISHTAN_STUDIO_01",
+          "locationDescription": "Bright ceramic studio with paint jars on table",
+          "timeOfDay": "Day",
+          "lightingDirection": "Soft side light",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": true,
+          "shotSize": "medium_closeup",
+          "observableAction": "Nilufar grips the brush tightly and makes a slight mistake on the bowl rim.",
+          "motionBeats": [
+            "0-2s: Hand tightening grip on the brush handle",
+            "2-4s: Hand trembles and leaves a smudge on the rim"
+          ],
+          "reactionNote": "Nilufar eyes widen in frustration",
+          "propStartState": "Clean porcelain bowl rim",
+          "propEndState": "Bowl rim with a blue smudge",
+          "cameraMotion": "Static",
+          "envMotion": "None",
+          "recommendedWanMode": "wan_first_last"
+        },
+        "actualRuSeconds": 2.96,
+        "actualUzSeconds": 2.45,
+        "visualAssets": {
+          "startAttempts": 1,
+          "defectNote": "Первый кадр отклонён вручную: лишний ребёнок в углу, большая миска вместо пиалы; фон с виноградом внутри мастерской."
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P03",
+        "characterNameRu": "Нилуфар",
+        "characterNameUz": "Nilufar",
+        "visibleIds": [
+          "P03"
+        ],
+        "speakerRuId": "P03",
+        "speakerUzId": "P03",
+        "speechType": "off_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Решение",
+        "sceneTitleUz": "Yechim",
+        "visualDirection": "Крупный план пиалы",
+        "action": "Нилуфар критически осматривает пятно, прищуривается. Резким, уверенным движением превращает пятно в стилизованный лепесток.",
+        "emotionBefore": "Tense",
+        "emotionAfter": "ясность",
+        "soundEvent": "Тихое шуршание кисти",
+        "sfxTags": [
+          "brush_stroke"
+        ],
+        "ruNarration": "В дизайн-системе это называется 'акцент'.",
+        "uzNarration": "Dizayn-tizimida buni 'aksent' deb atashadi.",
+        "ruSubtitle": "В дизайн-системе это называется «акцент».",
+        "uzSubtitle": "Dizayn-tizimida buni «aksent» deb atashadi.",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P03"
+          ],
+          "locationId": "RISHTAN_STUDIO_01",
+          "locationDescription": "Bright ceramic studio",
+          "timeOfDay": "Day",
+          "lightingDirection": "Soft side light",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Nilufar transforms the smudge into a stylized petal shape.",
+          "motionBeats": [
+            "0-1s: Nilufar pauses and scrutinizes the smudge",
+            "1-4s: Quick, deliberate strokes to add edges and turn the smudge into a leaf"
+          ],
+          "reactionNote": "Satisfied smirk",
+          "propStartState": "Bowl rim with blue smudge",
+          "propEndState": "Bowl rim with a stylized leaf pattern incorporating the smudge",
+          "cameraMotion": "Slow zoom in",
+          "envMotion": "None",
+          "recommendedWanMode": "wan_first_last"
+        },
+        "actualRuSeconds": 3.14,
+        "actualUzSeconds": 2.84
+      },
+      {
+        "index": 2,
+        "characterId": "P03",
+        "characterNameRu": "Нилуфар",
+        "characterNameUz": "Nilufar",
+        "visibleIds": [
+          "P03"
+        ],
+        "speakerRuId": "P03",
+        "speakerUzId": "P03",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Результат",
+        "sceneTitleUz": "Natija",
+        "visualDirection": "Средний план, акцент на пиале и реакции",
+        "action": "Нилуфар пододвигает пиалу с новым лепестком к собеседнику за кадром; его рука осторожно берёт пиалу.",
+        "emotionBefore": "Confident",
+        "emotionAfter": "ясность",
+        "soundEvent": "Звук керамики о стол",
+        "sfxTags": [
+          "cup_set_down"
+        ],
+        "ruNarration": "Ну как?",
+        "uzNarration": "Qanday chiqdi?",
+        "ruSubtitle": "Ну как?",
+        "uzSubtitle": "Qanday chiqdi?",
+        "targetSeconds": 4,
+        "shotPlan": {
+          "participants": [
+            "P03"
+          ],
+          "locationId": "RISHTAN_STUDIO_01",
+          "locationDescription": "Bright ceramic studio",
+          "timeOfDay": "Day",
+          "lightingDirection": "Soft side light",
+          "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Nilufar turns the bowl; the second person reacts with a nod.",
+          "motionBeats": [
+            "0-2s: Nilufar slides the bowl across the table toward someone off-screen, the new blue leaf on the rim facing them",
+            "2-5s: a second person's hand enters the frame and carefully lifts the bowl; Nilufar watches and holds her breath"
+          ],
+          "reactionNote": "Nilufar's shoulders relax and she gives a small proud smile",
+          "propStartState": "Bowl with the stylized blue leaf on the rim, in front of Nilufar",
+          "propEndState": "The bowl lifted by a second person's hand, the blue leaf clearly visible",
+          "cameraMotion": "Static",
+          "envMotion": "None",
+          "recommendedWanMode": "wan_first_last"
+        },
+        "actualRuSeconds": 1.1,
+        "actualUzSeconds": 1.05
+      }
+    ],
+    "visualLogs": [
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T07:21:38.387Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T07:21:54.409Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T07:21:55.412Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame 768×1344, резерв $0.020000.",
+        "timestamp": "2026-12-01T07:22:10.254Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка не выполнена ([keyframe_qa:gemini-3.1-flash-lite] TIMEOUT (60000ms) [keyframe_qa:gemini-3.1-flash-lite]).",
+        "timestamp": "2026-12-01T07:23:15.732Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену wavespeed-ai/qwen-image/edit-2511 перед отправкой задания.",
+        "timestamp": "2026-12-01T07:23:16.557Z"
+      }
+    ],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0.04,
+      "tierLabel": "WaveSpeed · фактические цены по заданиям",
+      "inputTokens": 31670,
+      "outputTokens": 4289,
+      "ttsCharactersRu": 71,
+      "ttsCharactersUz": 81,
+      "renderSeconds": 0,
+      "modelsUsed": [
+        "gemini-4-hydrogen",
+        "gemini-3.1-flash-lite (резервная модель)",
+        "gemini-3.8-flash-lite-tts"
+      ],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+      "visualGenerationUsd": 0.04
+    },
+    "outputs": {},
+    "editHistory": [],
+    "storyConcepts": [
+      {
+        "logline": "Нилуфар хочет идеально расписать край пиалы традиционным узором «ислими», но её рука дрогает из-за волнения, и тогда она вписывает случайную кляксу в изгиб лепестка.",
+        "heroId": "P03",
+        "want": "Создать безупречный традиционный орнамент для портфолио.",
+        "obstacle": "Сильное волнение перед мастером, из-за которого кисть дрогнула и оставила кляксу.",
+        "choice": "Стереть всё и переделать заново (потеряв время и признав несовершенство) или вписать ошибку в рисунок (рискнув качеством работы ради уникальности).",
+        "visibleTurn": "Нилуфар замирает, смотрит на кляксу, затем быстро проводит кистью пару штрихов, превращая её в лепесток; поворачивает пиалу к мастеру, чьё лицо расплывается в одобряющей улыбке.",
+        "howViewerGetsMessage": "Через трансформацию случайного пятна в часть композиции под взглядом наставника.",
+        "whyNotPreachy": "Нет слов про «ошибки — это опыт», только визуальный процесс творчества.",
+        "locationIdea": "Светлая керамическая мастерская в Риштане с полками, уставленными готовыми пиалами, на столе — баночки с натуральными пигментами."
+      },
+      {
+        "logline": "Бехруз хочет первым закончить роспись пиалы, но случайный мазок портит край, и тогда он дорисовывает симметричный элемент с другой стороны, делая ошибку частью дизайна.",
+        "heroId": "P02",
+        "want": "Закончить работу быстрее всех и показать свою ловкость.",
+        "obstacle": "Слишком резкое движение руки приводит к потеку краски на краю пиалы.",
+        "choice": "Попытаться соскрести краску (испортив поверхность) или творчески обыграть потек, добавив «случайный» элемент в узор.",
+        "visibleTurn": "Бехруз видит ошибку, на секунду хмурится, затем с дерзким азартом дорисовывает второй «неправильный» лепесток; поворачивает пиалу к товарищу, тот поднимает большой палец вверх.",
+        "howViewerGetsMessage": "Зритель видит, как из спешки рождается сознательное решение превратить промах в фишку.",
+        "whyNotPreachy": "Герой не «учит» зрителя, а просто ищет выход из ситуации, чтобы не переделывать работу.",
+        "locationIdea": "Школьная мастерская, где на заднем плане виден чертежный стол с макетами зданий."
+      },
+      {
+        "logline": "Дилрабо хочет научить стажера идеальной линии, но у того дрожит рука, и тогда она сама дорисовывает пиалу так, что их «ошибки» становятся единым орнаментом.",
+        "heroId": "P05",
+        "want": "Передать технику «ислими» стажеру без единого изъяна.",
+        "obstacle": "Рука ученика не слушается, и он портит край пиалы.",
+        "choice": "Забрать кисть и переделать всё самой (проявив контроль) или подхватить ритм рисунка стажера и завершить его вместе.",
+        "visibleTurn": "Дилрабо видит помарку, выдыхает, берет кисть и мягко «продлевает» дрогнувшую линию в завиток; стажер смотрит на результат, и они оба улыбаются.",
+        "howViewerGetsMessage": "Через совместное творчество, где даже неровная линия ученика находит логическое продолжение.",
+        "whyNotPreachy": "Акцент на принятии несовершенства другого человека как части общего процесса.",
+        "locationIdea": "Ателье-мастерская с аутентичными коврами на стенах и рабочим столом, залитым мягким утренним светом."
+      }
+    ],
+    "chosenConceptIndex": 0,
+    "conceptChoiceReason": "Идея с Нилуфар лучше всего раскрывает тему через визуальное преображение: зритель сразу понимает переход от «испорченного» к «авторскому». Это максимально близко к теме традиционной керамики, где живая рука мастера ценится выше станка.",
+    "scriptCritique": {
+      "verdict": "revise",
+      "scores": {
+        "story": 3,
+        "messageWithoutMoral": 2,
+        "characterTruth": 2,
+        "dialogue": 2,
+        "filmability": 3,
+        "facts": 5
+      },
+      "mustFix": [
+        "Fix Frame 3: Remove the dialogue completely to adhere to the visual-only storytelling requirement and avoid the 'moral' trap.",
+        "Fix Character: Nilufar is a designer (P03) who is proud and struggles with feedback; she should not be painting traditionally with a master, she should be applying her design logic to the craft. Change the Master to a peer or an observer to avoid the teacher-student dynamic which is forbidden.",
+        "Fix Action: In Frame 2, the 'quick strokes' are too vague for a visual transformation. Specify that she incorporates the smudge into a geometric pattern or a stylized leaf, showing her designer eye.",
+        "Fix Frame 1: The 'blue smudge' must look like an artistic error, not a manufacturing defect. Show her grip tightening before the slip to establish the 'pride vs. error' internal conflict.",
+        "Fix Tone: The current script feels like a generic 'student-teacher' trope. Ensure Nilufar's reaction to the error is one of internal scrutiny (checking her work, like in the card) before she pivots to fixing it.",
+        "Fix Dialogue: If dialogue is used, it must be in the style of P03 ('Is it visible? What do you think?'), not a generic approval or 'perfect' comment."
+      ],
+      "revised": true,
+      "checkedAt": "2026-12-01T07:19:37.323Z"
+    },
+    "scriptModel": "gemini-3.1-flash-lite (резервная модель)",
+    "ambience": "workshop",
+    "errorMessage": "WaveSpeed требует пополнить счёт: пробные кредиты не работают через API. После пополнения нажмите «Продолжить».",
+    "visualReviewPending": false,
+    "scriptApproved": true,
+    "episodeVisualBible": {
+      "locationId": "RISHTAN_STUDIO_01",
+      "locationDescription": "Bright ceramic studio with paint jars on table",
+      "timeOfDay": "Day",
+      "lightingDirection": "Soft side light",
+      "patternScaleNote": "bold medium-large Uzbek ikat and chapan stripes matching reference scale"
+    }
+  },
+  {
     "id": "sun_mx38bzsp_c62ff7",
     "topic": "Мадина пробует нанести один синий мазок на чистую пиалу в гончарной мастерской",
     "theses": "Один короткий план 2–4 секунды для сравнения режимов: одна Мадина (MADINA) как посетительница гончарной мастерской держит чистую неокрашенную глиняную пиалу и наносит один аккуратный синий кобальтовый мазок кистью на край пиалы. Рустам (P08) остаётся столяром.",

@@ -220,7 +220,7 @@ test("sfx tags are restricted to the vocabulary", () => {
 });
 
 test("people-free style crop removes the band where Masha and Madina are drawn", async () => {
-  assert.equal(buildCropFilter(PEOPLE_FREE_CROPS.courtyard), "crop=iw*1:ih*0.3:iw*0:ih*0");
+  assert.equal(buildCropFilter(PEOPLE_FREE_CROPS.courtyard), "crop=iw*0.5:ih*0.15:iw*0:ih*0.15");
   const ref = await getPeopleFreeStyleReference("work");
   assert.equal(ref.cropped, true);
   assert.equal(ref.sourceSheet, "courtyard");
@@ -234,8 +234,8 @@ test("people-free style crop removes the band where Masha and Madina are drawn",
     ref.path,
   ]);
   const [w, h] = stdout.trim().split(",").map(Number);
-  assert.equal(w, 941);
-  assert.ok(h <= Math.ceil(1672 * 0.3) && h > 400, `height ${h}`);
+  assert.equal(w, Math.floor(941 * 0.5));
+  assert.ok(h <= Math.ceil(1672 * 0.15) && h > 200, `height ${h}`);
 });
 
 test("sound bed places library sfx on the timeline and reports missing tags", async () => {

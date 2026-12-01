@@ -688,11 +688,16 @@ async function obtainResult(
   let reservation = ledger.reservations.find((item) => item.key === reservationKey);
   if (reservation) {
     if (reservation.status === "rejected") {
-      throw new WaveSpeedError(
-        `WaveSpeed ранее отклонил задание ${stage}; автоматический повтор запрещён.`,
-        "balance"
-      );
+      // WaveSpeed refused the job before running it (no task id, nothing
+      // charged), e.g. "top-up required". Resubmitting cannot duplicate work,
+      // so a resumed order quotes and submits it again.
+      const fresh = await readLedger(ledgerPath);
+      fresh.reservations = fresh.reservations.filter((item) => item.key !== reservationKey);
+      await writeLedger(fresh, ledgerPath);
+      reservation = undefined;
     }
+  }
+  if (reservation) {
     if (reservation.status === "submitting" || reservation.status === "unknown") {
       try {
         const taskId = await findUnknownTask(reservation);
@@ -748,10 +753,13 @@ async function obtainResult(
           amountMicros: 0,
           lastError: `HTTP ${response.status} ${payload.message ?? ""}`.trim(),
         }, ledgerPath);
+        const topUp = /top-?up/i.test(payload.message ?? "");
         throw new WaveSpeedError(
-          response.status === 402
-            ? "WaveSpeed отклонил задание: недостаточно доступного баланса/бонуса; резерв освобождён, повтор не выполнялся."
-            : `WaveSpeed отклонил задание (HTTP ${response.status}); повтор не выполнялся.`,
+          topUp
+            ? "WaveSpeed требует пополнить счёт: пробные кредиты не работают через API. Пополните счёт на wavespeed.ai/top-up и нажмите «Продолжить» — заказ продолжится с этого шага."
+            : response.status === 402
+              ? "WaveSpeed отклонил задание: недостаточно доступного баланса/бонуса; резерв освобождён, повтор не выполнялся."
+              : `WaveSpeed отклонил задание (HTTP ${response.status}); повтор не выполнялся.`,
           "balance"
         );
       }
