@@ -128,6 +128,8 @@ export interface KeyframeQaReport {
   notes: string;
   model: string;
   checkedAt: string;
+  /** What this check cost on the Claude API. */
+  costUsd?: number;
 }
 
 export interface StyleSheetAsset {
@@ -296,6 +298,8 @@ export interface CostBreakdown {
   reusedAssetsCount?: number;
   gpuCostNote?: string;
   visualGenerationUsd?: number;
+  /** Claude (fact desk, writers' room, checks, audit) spend in USD, included in totalUsd. */
+  thinkingUsd?: number;
 }
 
 export interface AuditReport {

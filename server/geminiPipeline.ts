@@ -1,7 +1,18 @@
-import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById } from "./cast.js";
 import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import fs from "node:fs/promises";
+import path from "node:path";
+import {
+  THINKING_MODEL,
+  THINKING_MODEL_LABEL,
+  ThinkingUnavailableError,
+  hasThinkingKey,
+  js,
+  runThinking,
+  runThinkingJson,
+  type ThinkingUsage,
+} from "./llm.js";
 import type {
   AuditReport,
   GroundingSource,
@@ -13,38 +24,12 @@ import type {
 } from "./types.js";
 
 /**
- * One model for every thinking role: fact desk, writers' room, critic, owner
- * revisions, art-director keyframe check and auditor. Chosen by the owner on
- * 2026-12-01. Override with GEMINI_THINKING_MODEL.
+ * Gemini now only voices the episodes (TTS). Every thinking role — fact desk,
+ * writers' room, critic, editors, keyframe check, auditor — runs on Claude
+ * (see llm.ts).
  */
-export const TEXT_MODEL = process.env.GEMINI_THINKING_MODEL?.trim() || "gemini-4-hydrogen";
-/** Prices for the cost estimate (USD per 1M tokens; thinking billed as output). */
-export const THINKING_PRICE_PER_M = {
-  input: Number(process.env.GEMINI_PRICE_INPUT_PER_M) || 1.5,
-  output: Number(process.env.GEMINI_PRICE_OUTPUT_PER_M) || 7.5,
-};
-export const TEXT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
-/** Tried before the lite model when the primary one is overloaded (503) or slow. */
-export const TEXT_SECONDARY_MODEL = "gemini-3.8-flash";
 const TTS_MODEL = "gemini-3.8-flash-lite-tts";
 const TTS_FALLBACK_MODEL = "gemini-3.8-flash-tts";
-
-function getClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error(
-      "Не задан серверный ключ GEMINI_API_KEY. Откройте Settings > Secrets и выберите или добавьте API-ключ."
-    );
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
-  });
-}
 
 function getTtsClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -164,116 +149,6 @@ async function withTimeout<T>(
   }
 }
 
-export interface GenerateTextOptions {
-  /**
-   * Thinking depth for the primary model. Script, critique and audit calls use
-   * HIGH: the old pipeline wrote the whole episode with LOW thinking and an
-   * 18-second timeout, so it often fell back to the weakest model silently.
-   */
-  thinkingLevel?: ThinkingLevel;
-  timeoutMs?: number;
-  fallbackTimeoutMs?: number;
-  /** Allow dropping to weaker models (default: GEMINI_ALLOW_FALLBACK=1). */
-  allowFallback?: boolean;
-  /** Waits between retries of the same model on overload (ms). */
-  retryBackoffMs?: number[];
-}
-
-export interface GenerateTextResult {
-  response: Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>;
-  model: string;
-  usedFallback: boolean;
-}
-
-export class GeminiUnavailableError extends Error {
-  constructor(message: string, readonly kind: "quota" | "overload") {
-    super(message);
-    this.name = "GeminiUnavailableError";
-  }
-}
-
-function isQuotaExhausted(msg: string): boolean {
-  return /exceeded your current quota|limit: 0|billing details/i.test(msg);
-}
-
-function isTransientGemini(msg: string): boolean {
-  return /429|503|500|TIMEOUT|high demand|UNAVAILABLE|RESOURCE_EXHAUSTED|ECONNRESET|ETIMEDOUT/i.test(msg);
-}
-
-/**
- * Strict by default: thinking roles never silently drop to a weaker model.
- * On overload it waits and retries the same model; on an exhausted quota it
- * stops with a clear message. GEMINI_ALLOW_FALLBACK=1 restores the old chain
- * (primary -> gemini-3.8-flash -> lite) for free-tier experiments.
- */
-export async function generateText(
-  params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
-  contextLabel: string,
-  options: GenerateTextOptions = {}
-): Promise<GenerateTextResult> {
-  const ai = getClient();
-  const thinkingLevel = options.thinkingLevel ?? ThinkingLevel.LOW;
-  const timeoutMs = options.timeoutMs ?? 18000;
-  const allowFallback = options.allowFallback ?? process.env.GEMINI_ALLOW_FALLBACK === "1";
-  const chain: Array<{ model: string; thinking: boolean; timeout: number }> = allowFallback
-    ? [
-        { model: TEXT_MODEL, thinking: true, timeout: timeoutMs },
-        { model: TEXT_SECONDARY_MODEL, thinking: true, timeout: timeoutMs },
-        { model: TEXT_FALLBACK_MODEL, thinking: false, timeout: options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs) },
-      ]
-    : [{ model: TEXT_MODEL, thinking: true, timeout: timeoutMs }];
-  const backoffMs = options.retryBackoffMs ?? [15000, 45000, 90000];
-
-  let lastErr: unknown;
-  for (let i = 0; i < chain.length; i++) {
-    const step = chain[i];
-    const attempts = allowFallback ? 1 : backoffMs.length + 1;
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      try {
-        const response = await withTimeout(
-          ai.models.generateContent({
-            ...params,
-            model: step.model,
-            config: step.thinking
-              ? { ...params.config, thinkingConfig: { thinkingLevel } }
-              : params.config,
-          }),
-          step.timeout,
-          `${contextLabel}:${step.model}`
-        );
-        return { response, model: step.model, usedFallback: i > 0 };
-      } catch (err) {
-        lastErr = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (!isTransientGemini(msg)) throw normalizeApiError(err, `${contextLabel}:${step.model}`);
-        if (isQuotaExhausted(msg)) break; // retrying an exhausted quota is pointless
-        if (attempt < attempts - 1) {
-          await new Promise((r) => setTimeout(r, backoffMs[attempt] ?? 60000));
-        }
-      }
-    }
-  }
-  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
-  if (isQuotaExhausted(msg)) {
-    throw new GeminiUnavailableError(
-      `Квота ${TEXT_MODEL} исчерпана (бесплатный дневной лимит или нет средств на счёте AI Studio). Слабой моделью студия не пишет: пополните счёт в AI Studio → Billing и нажмите «Продолжить».`,
-      "quota"
-    );
-  }
-  throw new GeminiUnavailableError(
-    `${TEXT_MODEL} сейчас перегружен или не отвечает (${contextLabel}). Слабой моделью студия не пишет: нажмите «Продолжить» через несколько минут.`,
-    "overload"
-  );
-}
-
-async function generateTextWithFallback(
-  params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
-  contextLabel: string,
-  options: GenerateTextOptions = {}
-) {
-  return (await generateText(params, contextLabel, options)).response;
-}
-
 export function hasGeminiKey(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
@@ -327,7 +202,10 @@ export interface FactCheckResult {
   sources: GroundingSource[];
   inputTokens: number;
   outputTokens: number;
-  usedFallbackModel?: string;
+  usage: ThinkingUsage;
+  model: string;
+  /** True when web search was unavailable and every fact line is marked НЕ ПРОВЕРЕНО. */
+  searchUnavailable?: boolean;
 }
 
 /**
@@ -354,7 +232,6 @@ export async function factCheckTopic(
   theses: string,
   coreMessage?: string
 ): Promise<FactCheckResult> {
-  const ai = getClient();
   const wiki = await fetchWikipediaContext(topic);
   const checkedAt = new Date().toISOString().slice(0, 10);
 
@@ -366,75 +243,52 @@ export async function factCheckTopic(
       ? `Дополнительная справка из Википедии (проверено ${checkedAt}, вторичный источник):\n${wiki.excerpts.map((e) => `- ${e}`).join("\n")}`
       : "",
     [
-      "Составь до 6 строк, по одной на строку, без маркдауна.",
+      "Найди первоисточники поиском в интернете: сайты госорганов Узбекистана (gov.uz, lex.uz, профильные министерства), крупные СМИ (kun.uz, gazeta.uz, daryo.uz, uza.uz), международные организации.",
+      "Затем составь до 6 строк, по одной на строку, без маркдауна и без вступления.",
       "Строка «ФАКТ: …» — только то, что подтверждают найденные источники (точные условия, сроки, для кого, с какой даты). Если владелец назвал госинициативу или льготу, обязательно уточни: что изменилось, для кого, на каких условиях, с какой даты.",
       "Строка «НАБЛЮДЕНИЕ: …» — житейская ситуация, которой не нужен источник.",
-      "Не придумывай цифры и даты. Если источник не найден, не пиши строку как факт.",
+      "Не придумывай цифры и даты. Если источник не найден, напиши «НЕ ПРОВЕРЕНО: …» вместо «ФАКТ».",
     ].join(" "),
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  const systemInstruction =
+  const system =
     "Ты фактчекер редакции «В Узбекистане всё солнечно». Достоверность важнее красоты: зритель должен доверять каналу годами. Разделяй проверенный факт и житейское наблюдение.";
 
-  let response;
-  let usedFallbackModel: string | undefined;
-  let grounded = false;
-  const searchSources: GroundingSource[] = [];
-
-  // Search grounding goes first. The previous version skipped Google Search
-  // whenever Wikipedia returned any hit, so "facts" came from model memory.
+  let res;
+  let searchUnavailable = false;
   try {
-    response = await withRetry(
-      () =>
-        withTimeout(
-          ai.models.generateContent({
-            model: TEXT_MODEL,
-            contents: prompt,
-            config: {
-              systemInstruction: `${systemInstruction} Используй Google Search для проверки каждого факта.`,
-              tools: [{ googleSearch: {} }],
-              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-            },
-          }),
-          60000,
-          `${TEXT_MODEL}+googleSearch`
-        ),
-      `${TEXT_MODEL}+googleSearch`,
-      1
-    );
-    const chunks =
-      response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-    for (const chunk of chunks) {
-      if (chunk.web?.uri) {
-        searchSources.push({
-          title: chunk.web.title?.trim() || chunk.web.uri,
-          uri: chunk.web.uri,
-          checkedAt,
-        });
-      }
-    }
-    grounded = searchSources.length > 0;
-  } catch {
-    response = await generateTextWithFallback(
-      {
-        contents: prompt,
-        config: { systemInstruction },
-      },
-      "factcheck",
-      { timeoutMs: 60000 }
-    );
-    usedFallbackModel = undefined;
+    res = await runThinking({
+      role: "factcheck",
+      system,
+      prompt,
+      webSearch: { maxUses: 5 },
+      effort: "medium",
+      maxTokens: 12000,
+      timeoutMs: 300_000,
+    });
+  } catch (err) {
+    // Web search can be switched off for an organisation in the Claude Console.
+    // Without it every line is marked НЕ ПРОВЕРЕНО instead of failing the order.
+    if (!(err instanceof ThinkingUnavailableError) || err.kind !== "bad_request") throw err;
+    searchUnavailable = true;
+    res = await runThinking({
+      role: "factcheck",
+      system,
+      prompt: `${prompt}\n\nПоиск в интернете сейчас недоступен: опирайся только на тезисы владельца и справку выше.`,
+      effort: "medium",
+      maxTokens: 8000,
+    });
   }
 
-  const rawText = (response.text ?? "").trim();
-  const facts = parseFactLines(rawText, grounded);
+  // Grounded only when the answer actually cites pages it found.
+  const grounded = res.citedSources.length > 0;
+  const facts = parseFactLines(res.text, grounded);
 
-  const combinedSources = [...searchSources, ...wiki.sources];
   const seenUris = new Set<string>();
   const sources: GroundingSource[] = [];
-  for (const s of combinedSources) {
+  for (const s of [...res.citedSources, ...wiki.sources]) {
     if (!seenUris.has(s.uri)) {
       seenUris.add(s.uri);
       sources.push(s);
@@ -447,9 +301,11 @@ export async function factCheckTopic(
         ? facts
         : [`НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`],
     sources,
-    inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
-    usedFallbackModel,
+    inputTokens: res.usage.inputTokens + res.usage.cacheReadTokens + res.usage.cacheWriteTokens,
+    outputTokens: res.usage.outputTokens,
+    usage: res.usage,
+    model: res.model,
+    searchUnavailable,
   };
 }
 
@@ -489,7 +345,37 @@ export interface PartialEditResult {
   scenes: SceneItem[];
   inputTokens: number;
   outputTokens: number;
+  usage: ThinkingUsage;
+  model: string;
 }
+
+const EDIT_SCENE_SCHEMA = js.obj({
+  index: js.int,
+  characterId: js.str,
+  visibleIds: js.arr(js.str),
+  speechType: js.str,
+  settingSheet: js.str,
+  sceneTitleRu: js.str,
+  sceneTitleUz: js.str,
+  visualDirection: js.str,
+  action: js.str,
+  emotionBefore: js.str,
+  emotionAfter: js.str,
+  soundEvent: js.str,
+  ruNarration: js.str,
+  uzNarration: js.str,
+  ruSubtitle: js.str,
+  uzSubtitle: js.str,
+  targetSeconds: js.num,
+});
+
+const EDIT_SCHEMA = js.obj({
+  summary: js.str,
+  changedScenes: js.arr(js.int),
+  titleRu: js.str,
+  titleUz: js.str,
+  scenes: js.arr(EDIT_SCENE_SCHEMA),
+});
 
 export async function applyPartialEdit(
   order: VideoOrder,
@@ -545,72 +431,7 @@ ${currentScenesJson}
 Верни обновлённый массив сцен, краткое резюме правки (summary) и список 0-based индексов изменённых сцен (changedScenes).
 `;
 
-  const response = await generateTextWithFallback(
-    {
-      contents: prompt,
-      config: {
-        systemInstruction:
-          "Ты редактор студии «В Узбекистане всё солнечно». Выполняй точечные правки предельно бережно: никогда не переписывай незатронутый язык, незатронутую озвучку или незатронутые сцены.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            summary: { type: Type.STRING },
-            changedScenes: {
-              type: Type.ARRAY,
-              items: { type: Type.INTEGER },
-            },
-            titleRu: { type: Type.STRING },
-            titleUz: { type: Type.STRING },
-            scenes: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  index: { type: Type.INTEGER },
-                  characterId: { type: Type.STRING },
-                  visibleIds: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  speechType: { type: Type.STRING },
-                  settingSheet: { type: Type.STRING },
-                  sceneTitleRu: { type: Type.STRING },
-                  sceneTitleUz: { type: Type.STRING },
-                  visualDirection: { type: Type.STRING },
-                  action: { type: Type.STRING },
-                  emotionBefore: { type: Type.STRING },
-                  emotionAfter: { type: Type.STRING },
-                  soundEvent: { type: Type.STRING },
-                  ruNarration: { type: Type.STRING },
-                  uzNarration: { type: Type.STRING },
-                  ruSubtitle: { type: Type.STRING },
-                  uzSubtitle: { type: Type.STRING },
-                  targetSeconds: { type: Type.NUMBER },
-                },
-                required: [
-                  "index",
-                  "characterId",
-                  "sceneTitleRu",
-                  "sceneTitleUz",
-                  "visualDirection",
-                  "ruNarration",
-                  "uzNarration",
-                  "ruSubtitle",
-                  "uzSubtitle",
-                  "targetSeconds",
-                ],
-              },
-            },
-          },
-          required: ["summary", "changedScenes", "titleRu", "titleUz", "scenes"],
-        },
-      },
-    },
-    "edit"
-  );
-
-  const parsed = JSON.parse((response.text ?? "{}").trim()) as {
+  const res = await runThinkingJson<{
     summary?: string;
     changedScenes?: number[];
     titleRu?: string;
@@ -634,7 +455,16 @@ ${currentScenesJson}
       uzSubtitle: string;
       targetSeconds: number;
     }>;
-  };
+  }>({
+    role: "edit",
+    system:
+      "Ты редактор студии «В Узбекистане всё солнечно». Выполняй точечные правки предельно бережно: никогда не переписывай незатронутый язык, незатронутую озвучку или незатронутые сцены. Незатронутые поля возвращай символ-в-символ.",
+    prompt,
+    schema: EDIT_SCHEMA,
+    effort: "medium",
+    maxTokens: 24000,
+  });
+  const parsed = res.data;
 
   const scenes: SceneItem[] = (parsed.scenes ?? order.scenes).map((s, idx) => {
     const prev = order.scenes[idx];
@@ -699,8 +529,10 @@ ${currentScenesJson}
     titleRu: parsed.titleRu || order.titleRu,
     titleUz: parsed.titleUz || order.titleUz,
     scenes,
-    inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
+    inputTokens: res.usage.inputTokens + res.usage.cacheReadTokens + res.usage.cacheWriteTokens,
+    outputTokens: res.usage.outputTokens,
+    usage: res.usage,
+    model: res.model,
   };
 }
 
@@ -780,10 +612,21 @@ export async function synthesizeSceneSpeech(
   return Buffer.from(base64Audio, "base64");
 }
 
-async function imagePart(filePath: string) {
-  const bytes = await fs.readFile(filePath);
-  const mimeType = filePath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
-  return { inlineData: { data: bytes.toString("base64"), mimeType } };
+const AUDIT_SCHEMA = js.obj({
+  retelling: js.str,
+  shotNotes: js.arr(js.str),
+  messageLanded: js.bool,
+  passed: js.bool,
+  factAlignmentNote: js.str,
+  uzbekNaturalnessNote: js.str,
+  warnings: js.arr(js.str),
+});
+
+/** "audit_02_end.jpg" -> "План 3 · последний момент". */
+export function auditFrameCaption(framePath: string, i: number): string {
+  const m = path.basename(framePath).match(/audit_(\d+)_(mid|end)/);
+  if (!m) return `Кадр экспорта ${i + 1}:`;
+  return `План ${Number(m[1]) + 1} · ${m[2] === "mid" ? "середина" : "последний момент"}:`;
 }
 
 /**
@@ -805,7 +648,18 @@ export async function auditEpisode(
   report: AuditReport;
   inputTokens: number;
   outputTokens: number;
+  usage?: ThinkingUsage;
 }> {
+  const readable: string[] = [];
+  for (const fp of framePaths.slice(0, 24)) {
+    try {
+      await fs.access(fp);
+      readable.push(fp);
+    } catch {
+      // skip a missing frame
+    }
+  }
+
   const scriptDigest = order.scenes
     .map(
       (s, i) =>
@@ -827,7 +681,7 @@ ${scriptDigest}
 - RU MP4: ${videoDims}, ${ruDurationSec.toFixed(1)} сек, ${Math.round(ruSizeBytes / 1024)} КБ
 - UZ MP4: ${videoDims}, ${uzDurationSec.toFixed(1)} сек, ${Math.round(uzSizeBytes / 1024)} КБ
 
-${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из реального RU-экспорта: по два на каждый план (середина и последний момент), по порядку.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
+${readable.length > 0 ? `Выше ${readable.length} кадров из реального RU-экспорта: по два на каждый план (середина и последний момент), каждый с подписью.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
 
 Оцени:
 1. retelling: перескажи 2–3 предложениями, что зритель видит на кадрах, не опираясь на план.
@@ -839,56 +693,8 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
 7. passed: true только если действие видно в кадрах, лишних персонажей нет и мысль понятна.
 `;
 
-  const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
-    { text: prompt },
-  ];
-  for (const fp of framePaths.slice(0, 24)) {
-    try {
-      parts.push(await imagePart(fp));
-    } catch {
-      // skip unreadable frame
-    }
-  }
-  const framesChecked = parts.length - 1;
-
-  const response = await generateTextWithFallback(
-    {
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction:
-          "Ты выпускающий редактор ОТК и одновременно первый зритель. Ты строг: лучше вернуть выпуск на доработку, чем выдать слайд-шоу. Различай факт и художественную сцену.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            retelling: { type: Type.STRING },
-            shotNotes: { type: Type.ARRAY, items: { type: Type.STRING } },
-            messageLanded: { type: Type.BOOLEAN },
-            passed: { type: Type.BOOLEAN },
-            factAlignmentNote: { type: Type.STRING },
-            uzbekNaturalnessNote: { type: Type.STRING },
-            warnings: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-          },
-          required: [
-            "retelling",
-            "shotNotes",
-            "messageLanded",
-            "passed",
-            "factAlignmentNote",
-            "uzbekNaturalnessNote",
-            "warnings",
-          ],
-        },
-      },
-    },
-    "audit",
-    { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000 }
-  );
-
-  const parsed = JSON.parse((response.text ?? "{}").trim()) as {
+  const framesChecked = readable.length;
+  const res = await runThinkingJson<{
     retelling?: string;
     shotNotes?: string[];
     messageLanded?: boolean;
@@ -896,7 +702,17 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
     factAlignmentNote?: string;
     uzbekNaturalnessNote?: string;
     warnings?: string[];
-  };
+  }>({
+    role: "audit",
+    system:
+      "Ты выпускающий редактор ОТК и одновременно первый зритель. Ты строг: лучше вернуть выпуск на доработку, чем выдать слайд-шоу. Различай факт и художественную сцену.",
+    prompt,
+    images: readable.map((fp, i) => ({ path: fp, caption: auditFrameCaption(fp, i), maxSide: 768 })),
+    schema: AUDIT_SCHEMA,
+    effort: "high",
+    maxTokens: 16000,
+  });
+  const parsed = res.data;
 
   const warnings = [...(parsed.warnings ?? [])];
   if (framesChecked === 0) {
@@ -923,15 +739,24 @@ ${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из ре�
       framesChecked,
       shotNotes: parsed.shotNotes ?? [],
     },
-    inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: (response.usageMetadata?.candidatesTokenCount ?? 0) + (response.usageMetadata?.thoughtsTokenCount ?? 0),
+    inputTokens: res.usage.inputTokens + res.usage.cacheReadTokens + res.usage.cacheWriteTokens,
+    outputTokens: res.usage.outputTokens,
+    usage: res.usage,
   };
 }
+
+const KEYFRAME_QA_SCHEMA = js.obj({
+  passed: js.bool,
+  extraPeople: js.bool,
+  identityOk: js.bool,
+  actionReadable: js.bool,
+  notes: js.str,
+});
 
 /**
  * Checks a generated start frame against the shot plan before any money is
  * spent on motion: right people only, recognisable faces/outfits, the prop and
- * start pose readable. Returns undefined when no Gemini key is configured.
+ * start pose readable. Returns undefined when no Claude key is configured.
  */
 export async function inspectKeyframe(params: {
   keyframePath: string;
@@ -940,69 +765,53 @@ export async function inspectKeyframe(params: {
   /** Which frame of the shot this is. The end frame is judged against the end state. */
   which?: "start" | "end";
 }): Promise<KeyframeQaReport | undefined> {
-  if (!hasGeminiKey()) return undefined;
+  if (!hasThinkingKey()) return undefined;
   const { scene } = params;
   const plan = scene.shotPlan;
   const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
   const names = expected.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
 
-  const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
-    {
-      text: [
-        params.which === "end"
-          ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
-          : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
-        `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
-        `Действие плана: ${plan?.observableAction ?? scene.action}.`,
-        params.which === "end"
-          ? [
-              plan?.motionBeats?.length ? `Финальная поза: ${plan.motionBeats[plan.motionBeats.length - 1]}.` : "",
-              plan ? `Состояние предмета в конце (именно его и нужно проверить): ${plan.propEndState}.` : "",
-            ].join("\n")
-          : [
-              plan?.motionBeats?.length ? `Стартовая поза: ${plan.motionBeats[0]}.` : "",
-              plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
-            ].join("\n"),
-        plan?.handsAndProps ? `Постановка рук и реквизита: ${plan.handsAndProps}` : "",
-        "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и стартовая поза, чтобы аниматор мог показать действие.",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    },
-    await imagePart(params.keyframePath),
-  ];
-  for (const ref of params.referencePaths.slice(0, 2)) {
-    try {
-      parts.push(await imagePart(ref.path));
-    } catch {
-      // ignore missing reference
-    }
-  }
+  const prompt = [
+    params.which === "end"
+      ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
+      : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
+    `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
+    `Действие плана: ${plan?.observableAction ?? scene.action}.`,
+    params.which === "end"
+      ? [
+          plan?.motionBeats?.length ? `Финальная поза: ${plan.motionBeats[plan.motionBeats.length - 1]}.` : "",
+          plan ? `Состояние предмета в конце (именно его и нужно проверить): ${plan.propEndState}.` : "",
+        ].join("\n")
+      : [
+          plan?.motionBeats?.length ? `Стартовая поза: ${plan.motionBeats[0]}.` : "",
+          plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
+        ].join("\n"),
+    plan?.handsAndProps ? `Постановка рук и реквизита: ${plan.handsAndProps}` : "",
+    "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и стартовая поза, чтобы аниматор мог показать действие.",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  const { response, model } = await generateText(
-    {
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction:
-          "Ты арт-директор анимационной студии. Отвечай строго: если в кадре лишний человек или не тот предмет, кадр не проходит.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            passed: { type: Type.BOOLEAN },
-            extraPeople: { type: Type.BOOLEAN },
-            identityOk: { type: Type.BOOLEAN },
-            actionReadable: { type: Type.BOOLEAN },
-            notes: { type: Type.STRING },
-          },
-          required: ["passed", "extraPeople", "identityOk", "actionReadable", "notes"],
-        },
-      },
-    },
-    "keyframe_qa",
-    { thinkingLevel: ThinkingLevel.MEDIUM, timeoutMs: 90000, fallbackTimeoutMs: 90000 }
-  );
-  const parsed = JSON.parse((response.text ?? "{}").trim()) as Partial<KeyframeQaReport>;
+  const res = await runThinkingJson<Partial<KeyframeQaReport>>({
+    role: "keyframe_qa",
+    system:
+      "Ты арт-директор анимационной студии. Отвечай строго: если в кадре лишний человек или не тот предмет, кадр не проходит.",
+    prompt,
+    images: [
+      { path: params.keyframePath, caption: "Сгенерированный кадр:", maxSide: 1024 },
+      ...params.referencePaths.slice(0, 2).map((ref) => ({
+        path: ref.path,
+        caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
+        maxSide: 768,
+      })),
+    ],
+    schema: KEYFRAME_QA_SCHEMA,
+    effort: "medium",
+    maxTokens: 8000,
+    timeoutMs: 180_000,
+  });
+  const parsed = res.data;
+  const model = res.model;
   return {
     passed:
       parsed.passed === true &&
@@ -1015,13 +824,13 @@ export async function inspectKeyframe(params: {
     notes: parsed.notes ?? "",
     model,
     checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
   };
 }
 
 export async function probeGeminiModels(): Promise<
   Array<{ name: string; ok: boolean; detail: string }>
 > {
-  const ai = getClient();
   const aiBeta = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY?.trim(),
     apiVersion: "v1beta",
@@ -1033,23 +842,16 @@ export async function probeGeminiModels(): Promise<
     run: () => Promise<string>;
   }> = [
     {
-      name: "gemini-4-hydrogen (plain)",
+      name: `${THINKING_MODEL} (${THINKING_MODEL_LABEL}, все думающие роли)`,
       run: async () => {
-        const r = await ai.models.generateContent({
-          model: TEXT_MODEL,
-          contents: "Ответь одним словом: Ташкент",
+        const r = await runThinking({
+          role: "probe",
+          system: "Отвечай одним словом.",
+          prompt: "Столица Узбекистана?",
+          effort: "low",
+          maxTokens: 400,
         });
-        return r.text?.trim() || "ok";
-      },
-    },
-    {
-      name: "gemini-3.1-flash-lite (plain)",
-      run: async () => {
-        const r = await ai.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: "Ответь одним словом: Самарканд",
-        });
-        return r.text?.trim() || "ok";
+        return `${r.text.trim() || "ok"} · $${r.usage.usd.toFixed(4)}`;
       },
     },
     {

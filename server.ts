@@ -13,6 +13,7 @@ import {
   getAssetsVerificationStatus,
 } from "./server/cast.js";
 import { probeGeminiModels } from "./server/geminiPipeline.js";
+import { hasThinkingKey } from "./server/llm.js";
 import { loadToneGuide, saveToneGuide } from "./server/tone.js";
 import {
   getConfiguredHfToken,
@@ -177,6 +178,7 @@ async function startServer(): Promise<void> {
     res.json({
       ok: true,
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      claudeConfigured: hasThinkingKey(),
       hfTokenConfigured: Boolean(getConfiguredHfToken()),
       hfAccount,
       ffmpegAvailable: ffmpegOk,

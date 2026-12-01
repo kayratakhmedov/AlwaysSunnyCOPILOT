@@ -93,7 +93,7 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
         <p className="text-xs leading-relaxed text-[#655240]">
           {revising
             ? order.stageMessage
-            : "Прочитайте сценарий. Поправьте его словами или отредактируйте реплики. Видео начнёт создаваться и тратить деньги только после кнопки «Создать видео»."}
+            : "Прочитайте сценарий. Поправьте его словами или отредактируйте реплики (ручная правка реплик бесплатна). Кадры, анимация и звук создаются и оплачиваются только после кнопки «Создать видео»."}
         </p>
         {order.errorMessage && !revising && (
           <p className="text-xs text-red-700">{order.errorMessage}</p>
@@ -270,7 +270,7 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
           className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#0D7377] px-4 text-sm font-medium text-[#0D7377] disabled:opacity-50"
         >
           <Wand2 className="h-4 w-4" />
-          {revising ? "Переписываем…" : "Переписать сценарий (бесплатно)"}
+          {revising ? "Переписываем…" : "Переписать сценарий (Claude ≈ $0.15–0.30)"}
         </button>
       </div>
 
@@ -279,11 +279,14 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
           {estimate ? (
             <>
               <div className="text-sm font-semibold text-[#29231E]">
-                {estimate.provider === "wavespeed"
-                  ? `Оценка: ≈ $${estimate.baseUsd.toFixed(2)}, с запасом до $${estimate.withReserveUsd.toFixed(2)}`
-                  : "Оценка: $0 (бесплатная квота)"}
+                {`Видео: ≈ $${estimate.baseUsd.toFixed(2)}, с запасом до $${estimate.withReserveUsd.toFixed(2)}`}
               </div>
               <div>{estimate.note}</div>
+              {(order.cost.thinkingUsd ?? 0) > 0 && (
+                <div className="mt-1">
+                  Уже потрачено на фактчек и сценарий (Claude): ${(order.cost.thinkingUsd ?? 0).toFixed(2)}
+                </div>
+              )}
             </>
           ) : (
             "Оценка стоимости появится после сценария."

@@ -13,6 +13,7 @@ import {
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
+import type { ThinkingUsage } from "./llm.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -30,6 +31,7 @@ import {
 } from "./gradioSpaces.js";
 import type {
   AudienceType,
+  CostBreakdown,
   DurationMode,
   EditorialMode,
   EpisodeVisualBible,
@@ -301,6 +303,40 @@ function appendVisualLog(
   updateOrder(id, { visualLogs: logs });
 }
 
+/**
+ * Adds one Claude call (or a group of calls) to the order's running cost.
+ * Thinking is paid now (Claude API), so it is part of totalUsd; the WaveSpeed
+ * sync below keeps it because it only replaces the visual part.
+ */
+export function withThinkingCost(
+  cost: CostBreakdown,
+  usage: ThinkingUsage | undefined,
+  model?: string
+): CostBreakdown {
+  const round = (v: number) => Number(v.toFixed(6));
+  return {
+    ...cost,
+    inputTokens: cost.inputTokens + (usage ? usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0),
+    outputTokens: cost.outputTokens + (usage?.outputTokens ?? 0),
+    thinkingUsd: round((cost.thinkingUsd ?? 0) + (usage?.usd ?? 0)),
+    totalUsd: round(cost.totalUsd + (usage?.usd ?? 0)),
+    modelsUsed: model ? Array.from(new Set([...cost.modelsUsed, model])) : cost.modelsUsed,
+  };
+}
+
+function addOrderThinkingCost(id: string, usd: number | undefined, model?: string): void {
+  if (!usd) return;
+  const current = ordersMap.get(id);
+  if (!current) return;
+  updateOrder(id, {
+    cost: withThinkingCost(
+      current.cost,
+      { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 0, usd },
+      model
+    ),
+  });
+}
+
 async function syncWaveSpeedCost(id: string): Promise<void> {
   const current = ordersMap.get(id);
   if (!current || (current.visualProvider ?? "gradio") !== "wavespeed") return;
@@ -393,7 +429,7 @@ export async function createOrder(params: {
     cost: {
       currency: "USD",
       totalUsd: 0,
-      tierLabel: "Free Tier ($0.00)",
+      tierLabel: "Claude · сценарий и проверки",
       inputTokens: 0,
       outputTokens: 0,
       ttsCharactersRu: 0,
@@ -1150,7 +1186,7 @@ async function generateWaveSpeedVisuals(
     updateOrder(id, { episodeVisualBible: { ...bible } });
   }
 
-  // undefined = no Gemini key configured; "unavailable" = the check could not run.
+  // undefined = no Claude key configured; "unavailable" = the check could not run.
   const runQa = async (
     scene: SceneItem,
     framePath: string,
@@ -1162,6 +1198,7 @@ async function generateWaveSpeedVisuals(
         .slice(0, 2)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
       const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene, which });
+      if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
       }
@@ -1176,7 +1213,7 @@ async function generateWaveSpeedVisuals(
       status: "waiting_visual_review",
       visualReviewPending: true,
       visualReviewSceneIndex: i,
-      stageMessage: `${label}: проверка кадра не выполнилась (Gemini недоступен). Анимация не оплачивалась. «Продолжить» — повторить проверку.`,
+      stageMessage: `${label}: проверка кадра не выполнилась (Claude недоступен). Анимация не оплачивалась. «Продолжить» — повторить проверку.`,
     });
     return "paused_review" as const;
   };
@@ -1474,14 +1511,7 @@ export async function runOrderFromCheckpoint(
       updateOrder(id, {
         verifiedFacts: factRes.facts,
         sources: factRes.sources,
-        cost: {
-          ...afterFacts.cost,
-          inputTokens: afterFacts.cost.inputTokens + factRes.inputTokens,
-          outputTokens: afterFacts.cost.outputTokens + factRes.outputTokens,
-          modelsUsed: Array.from(
-            new Set([...afterFacts.cost.modelsUsed, "gemini-4-hydrogen"])
-          ),
-        },
+        cost: withThinkingCost(afterFacts.cost, factRes.usage, factRes.model),
       });
     }
 
@@ -1521,14 +1551,7 @@ export async function runOrderFromCheckpoint(
         scriptCritique: scriptRes.scriptCritique,
         scriptModel: scriptRes.scriptModel,
         ambience: scriptRes.ambience,
-        cost: {
-          ...afterScript.cost,
-          inputTokens: afterScript.cost.inputTokens + scriptRes.inputTokens,
-          outputTokens: afterScript.cost.outputTokens + scriptRes.outputTokens,
-          modelsUsed: Array.from(
-            new Set([...afterScript.cost.modelsUsed, scriptRes.scriptModel])
-          ),
-        },
+        cost: withThinkingCost(afterScript.cost, scriptRes.usage, scriptRes.scriptModel),
       });
     }
 
@@ -1838,9 +1861,7 @@ export async function runOrderFromCheckpoint(
       progressPercent: 100,
       audit: auditRes.report,
       cost: {
-        ...latestForAudit.cost,
-        inputTokens: latestForAudit.cost.inputTokens + auditRes.inputTokens,
-        outputTokens: latestForAudit.cost.outputTokens + auditRes.outputTokens,
+        ...withThinkingCost(latestForAudit.cost, auditRes.usage),
         renderSeconds: latestForAudit.cost.renderSeconds + elapsedSec,
         modelsUsed: Array.from(
           new Set([...latestForAudit.cost.modelsUsed, ...usedVisualModels])
@@ -1940,12 +1961,13 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const provider = order.visualProvider ?? "gradio";
   const shots = order.scenes.length;
   if (provider !== "wavespeed") {
+    const qa = Math.round((shots * 0.05 + 0.07) * 100) / 100;
     return {
-      baseUsd: 0,
-      withReserveUsd: 0,
+      baseUsd: qa,
+      withReserveUsd: Math.round(qa * 1.3 * 100) / 100,
       provider,
       shots,
-      note: "Бесплатная квота Hugging Face ZeroGPU: $0, но возможны паузы до восстановления квоты.",
+      note: `Кадры и анимация — бесплатная квота Hugging Face ZeroGPU (возможны паузы). Проверки кадров и аудит Claude ≈ $${(shots * 0.05 + 0.07).toFixed(2)}.`,
     };
   }
   const video = resolveWaveSpeedVideoModel(order.videoModel);
@@ -1957,11 +1979,12 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   });
   const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
   const ambience = normalizeAmbience(order.ambience) !== "none" ? 0.04 : 0;
-  // Gemini on the paid tier: two keyframe checks per shot (~$0.014 each at
-  // Hydrogen prices with thinking) and one audit with frames (~$0.04).
-  const gemini = shots * 0.028 + 0.04;
+  // Claude Sonnet 5.5 ($2 / $10 per 1M tokens): two keyframe checks per shot
+  // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
+  // each) and one audit with up to 24 small frames (~$0.07).
+  const claude = shots * 0.05 + 0.07;
   const base =
-    images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience + gemini;
+    images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
   return {
     baseUsd: round(base),
@@ -1970,7 +1993,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки и аудит Gemini ≈ $${gemini.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки кадров и аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 
@@ -1993,7 +2016,7 @@ export async function approveScript(id: string): Promise<VideoOrder> {
   return updated;
 }
 
-/** Owner asks for script changes in plain words (free: Gemini). */
+/** Owner asks for script changes in plain words (Claude; no video money is spent). */
 export async function reviseScript(id: string, instruction: string): Promise<VideoOrder> {
   await initOrderStore();
   const current = ordersMap.get(id);
@@ -2070,11 +2093,7 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
           { instruction: text, appliedAt: new Date().toISOString(), summary: `${res.scenes.length} план(ов) после правки` },
         ],
         costEstimate: estimateOrderCost(next),
-        cost: {
-          ...latest.cost,
-          inputTokens: latest.cost.inputTokens + res.inputTokens,
-          outputTokens: latest.cost.outputTokens + res.outputTokens,
-        },
+        cost: withThinkingCost(latest.cost, res.usage, res.scriptModel),
         status: "script_ready",
         stageMessage: "Сценарий переписан по вашей правке. Прочитайте и нажмите «Создать видео» или внесите ещё правку.",
         progressPercent: 45,
@@ -2525,13 +2544,7 @@ async function runPartialEditPipeline(
       progressPercent: 100,
       audit: auditRes.report,
       cost: {
-        ...latest.cost,
-        inputTokens:
-          latest.cost.inputTokens + editRes.inputTokens + auditRes.inputTokens,
-        outputTokens:
-          latest.cost.outputTokens +
-          editRes.outputTokens +
-          auditRes.outputTokens,
+        ...withThinkingCost(withThinkingCost(latest.cost, editRes.usage, editRes.model), auditRes.usage),
         ttsCharactersRu: latest.cost.ttsCharactersRu + addedTtsRu,
         ttsCharactersUz: latest.cost.ttsCharactersUz + addedTtsUz,
         renderSeconds: latest.cost.renderSeconds + elapsedSec,

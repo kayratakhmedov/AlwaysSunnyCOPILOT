@@ -21,6 +21,7 @@ import { buildWanMotionPrompt } from "./visualStyle";
 import {
   buildConceptPrompt,
   buildCritiquePrompt,
+  buildStudioBible,
   buildScriptDigest,
   normalizeScenes,
   resolveFormat,
@@ -122,28 +123,29 @@ test("writer dossier carries motivation, gestures, voice and foley from the card
   assert.match(d, /Давай ты сам/);
 });
 
-test("concept prompt includes the whole standard, all 14 heroes and the core message", async () => {
+test("studio bible carries the whole standard and all 14 heroes; concept prompt the core message", async () => {
   const standard = await loadEditorialStandardFull();
   assert.ok(standard.length > 14000, `standard length ${standard.length}`);
-  const prompt = buildConceptPrompt(
-    {
-      topic: "Слух в студенческом чате",
-      theses: "",
-      coreMessage: "За пересланное отвечает тот, кто переслал",
-      facts: ["НАБЛЮДЕНИЕ: студенты пересылают объявления в группы"],
-      durationMode: "pilot",
-      audience: "youth",
-      editorialMode: "auto",
-    },
-    standard,
-    STUDIO_CAST.map(buildWriterDossier).join("\n\n")
-  );
+  const bible = buildStudioBible(standard, STUDIO_CAST.map(buildWriterDossier).join("\n\n"));
   for (const section of ["До сценария", "Форма выпуска", "Сценарий и монтаж", "Проверка перед выпуском"]) {
-    assert.ok(prompt.includes(section), `missing section ${section}`);
+    assert.ok(bible.includes(section), `missing section ${section}`);
   }
-  for (const c of STUDIO_CAST) assert.ok(prompt.includes(`### ${c.id} `), `missing ${c.id}`);
+  for (const c of STUDIO_CAST) assert.ok(bible.includes(`### ${c.id} `), `missing ${c.id}`);
+  assert.match(bible, /финальная мораль/);
+  // Byte-identical for the same inputs, so the cached prefix is reused.
+  assert.equal(bible, buildStudioBible(standard, STUDIO_CAST.map(buildWriterDossier).join("\n\n")));
+  const prompt = buildConceptPrompt({
+    topic: "Слух в студенческом чате",
+    theses: "",
+    coreMessage: "За пересланное отвечает тот, кто переслал",
+    facts: ["НАБЛЮДЕНИЕ: студенты пересылают объявления в группы"],
+    durationMode: "pilot",
+    audience: "youth",
+    editorialMode: "auto",
+  });
+  assert.ok(!prompt.includes(standard.slice(0, 200)), "standard must live in the cached bible, not the prompt");
   assert.match(prompt, /За пересланное отвечает тот, кто переслал/);
-  assert.match(prompt, /финальная мораль/);
+  assert.match(prompt, /не плоская шутка/);
 });
 
 test("pilot format is three connected actions of one hero", () => {
@@ -350,11 +352,12 @@ test("cost estimate counts inherited start frames as free and matches the live p
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // WaveSpeed part as measured in the live pilot: backdrop + first start +
   // 3 end frames = 5 images; 3 clips; 12 s foley; ambience = $0.55.
-  // Plus Gemini on the paid tier: 3 x 2 keyframe checks + audit = $0.124.
-  assert.equal(est.baseUsd, 0.67);
-  assert.equal(est.withReserveUsd, 0.88);
+  // Plus Claude Sonnet 5.5: 3 x 2 keyframe checks ($0.05 per shot) + audit ($0.07) = $0.22.
+  assert.equal(est.baseUsd, 0.77);
+  assert.equal(est.withReserveUsd, 1);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
-  assert.equal(free.baseUsd, 0);
+  // Gradio frames are free; only the Claude checks and audit cost money.
+  assert.equal(free.baseUsd, 0.22);
 });
 
 test("format check flags a 4-shot script for a 40–60 s episode", async () => {
@@ -371,17 +374,17 @@ test("format check flags a 4-shot script for a 40–60 s episode", async () => {
 test("tone guide reaches writer, critic and the preachy-line detector", async () => {
   const { DEFAULT_TONE_GUIDE, detectToneViolations } = await import("./tone");
   const brief = { topic: "t", theses: "", facts: [], durationMode: "pilot" as const, audience: "youth" as const, editorialMode: "auto" as const };
-  const concept = buildConceptPrompt(brief, "std", "cat");
-  assert.ok(concept.includes(DEFAULT_TONE_GUIDE));
+  assert.ok(buildStudioBible("std", "cat").includes(DEFAULT_TONE_GUIDE));
+  assert.match(buildStudioBible("std", "cat", "МОЙ ТОН"), /МОЙ ТОН/);
+  const concept = buildConceptPrompt(brief);
   assert.match(concept, /не плоская шутка/);
   const critique = buildCritiquePrompt(
     brief,
     { logline: "l", heroId: "P03", want: "", obstacle: "", choice: "", visibleTurn: "", howViewerGetsMessage: "", whyNotPreachy: "", locationIdea: "" },
     "digest",
-    "",
-    "МОЙ ТОН"
+    ""
   );
-  assert.match(critique, /МОЙ ТОН/);
+  assert.match(critique, /студийная библия/);
   assert.match(critique, /- tone:/);
   const issues = detectToneViolations([
     scene({ ruNarration: "Вот видишь, важно помнить о правилах!" }),

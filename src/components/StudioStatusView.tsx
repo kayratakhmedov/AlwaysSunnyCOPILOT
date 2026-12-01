@@ -64,9 +64,10 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
             Регламент студии
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#655240]">
-            Все «думающие» роли (фактчек, сценаристы, критик, редактор правок, проверка
-            кадров, аудитор) работают на Gemini 4 Hydrogen и при перегрузке не подменяются
-            слабой моделью. Кадры, анимация и шумы — WaveSpeed; монтаж — FFmpeg на сервере.
+            Все «думающие» роли (фактчек с поиском в интернете, сценаристы, критик, редактор
+            правок, проверка кадров, аудитор) работают на Claude Sonnet 5.5 и при перегрузке не
+            подменяются слабой моделью. Голоса — Gemini TTS. Кадры, анимация и шумы — WaveSpeed;
+            монтаж — FFmpeg на сервере.
           </p>
         </div>
 
@@ -123,7 +124,25 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[#4A3E35]">Серверный ключ GEMINI_API_KEY</dt>
+              <dt className="text-[#4A3E35]">Ключ ANTHROPIC_API_KEY (Claude)</dt>
+              <dd className="flex items-center gap-1.5 font-medium">
+                {health?.claudeConfigured ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                    <span className="text-emerald-800">Подключён</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <span className="text-amber-800">
+                      Не задан в Settings &gt; Secrets
+                    </span>
+                  </>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-3">
+              <dt className="text-[#4A3E35]">Ключ GEMINI_API_KEY (голоса)</dt>
               <dd className="flex items-center gap-1.5 font-medium">
                 {health?.geminiConfigured ? (
                   <>
@@ -163,9 +182,9 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[#4A3E35]">Сценарий, критик, проверки, аудит</dt>
+              <dt className="text-[#4A3E35]">Фактчек, сценарий, критик, проверки, аудит</dt>
               <dd className="font-mono text-xs text-[#655240]">
-                gemini-4-hydrogen (без подмены)
+                claude-sonnet-5-5 (без подмены)
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
@@ -245,7 +264,7 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
               Этапы автоматического конвейера
             </h3>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#655240]">
-              <li>1. Фактчекинг темы по открытым источникам с сохранением URL и даты.</li>
+              <li>1. Фактчекинг темы поиском Claude в интернете с сохранением URL и даты.</li>
               <li>2. Подбор из 14 героев (Маша — RU, Мадина — UZ, P01–P12 в сценах).</li>
               <li>3. Генерация раздельных голосовых дорожек RU и UZ по каждой сцене.</li>
               <li>4. Общий видеоряд 1080×1920 на листах стиля + вшитые ASS/SRT субтитры.</li>
@@ -266,7 +285,7 @@ export const StudioStatusView: React.FC<StudioStatusViewProps> = ({
             </span>
           </div>
           <p className="max-w-3xl text-sm leading-relaxed text-[#655240]">
-            Этот текст получают сценаристы, критик, редактор правок и аудитор в каждом выпуске.
+            Этот текст входит в «студийную библию», которую получают сценаристы, критик и редактор правок в каждом выпуске.
             Критик ставит отдельную оценку «тон», а реплики-нотации («вот видишь», «запомни»,
             «важно помнить»…) автоматически возвращаются на доработку.
           </p>

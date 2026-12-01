@@ -218,6 +218,8 @@ export interface CostBreakdown {
   reusedAssetsCount?: number;
   gpuCostNote?: string;
   visualGenerationUsd?: number;
+  /** Claude (fact desk, writers' room, checks, audit) spend in USD, included in totalUsd. */
+  thinkingUsd?: number;
 }
 
 export interface AuditReport {
@@ -353,6 +355,8 @@ export interface HfAccountHealth {
 export interface HealthStatus {
   ok: boolean;
   geminiConfigured: boolean;
+  /** ANTHROPIC_API_KEY is set: Claude runs every thinking role. */
+  claudeConfigured?: boolean;
   hfTokenConfigured?: boolean;
   hfAccount?: HfAccountHealth;
   ffmpegAvailable: boolean;

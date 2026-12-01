@@ -1017,8 +1017,9 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[#655240]">Токены сценария и фактчекинга</dt>
-                    <dd className="font-mono tabular-nums text-[#29231E]">
+                    <dt className="text-[#655240]">Claude: фактчек, сценарий, проверки, аудит</dt>
+                    <dd className="text-right font-mono tabular-nums text-[#29231E]">
+                      ${(order.cost.thinkingUsd ?? 0).toFixed(2)} ·{" "}
                       {order.cost.inputTokens.toLocaleString("ru-RU")} вх /{" "}
                       {order.cost.outputTokens.toLocaleString("ru-RU")} вых
                     </dd>

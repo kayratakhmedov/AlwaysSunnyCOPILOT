@@ -1,4 +1,3 @@
-import { ThinkingLevel, Type } from "@google/genai";
 import {
   STUDIO_CAST,
   buildWriterCastCatalog,
@@ -11,11 +10,15 @@ import {
   EDITORIAL_MODE_LABELS,
   resolveSpeakersForScene,
 } from "./editorialRules.js";
+import { normalizeSettingSheet, normalizeSpeechType } from "./geminiPipeline.js";
 import {
-  generateText,
-  normalizeSettingSheet,
-  normalizeSpeechType,
-} from "./geminiPipeline.js";
+  ZERO_USAGE,
+  addUsage,
+  js,
+  modelLabel,
+  runThinkingJson,
+  type ThinkingUsage,
+} from "./llm.js";
 import {
   AMBIENCE_VOCABULARY,
   SFX_VOCABULARY,
@@ -43,6 +46,9 @@ import { buildDefaultShotPlan } from "./visualStyle.js";
  *      dossiers and the whole editorial standard;
  *   3. an independent critic call with explicit scores;
  *   4. at most one revision with the critic's must-fix list.
+ * All four calls share one cached "studio bible" (full editorial standard,
+ * all 14 cast cards, tone guide, craft and filmability rules), so the large
+ * context is paid for once per episode.
  */
 
 export interface WritersRoomBrief {
@@ -72,6 +78,7 @@ export interface ScriptGenerationResult {
   ambience: string;
   inputTokens: number;
   outputTokens: number;
+  usage: ThinkingUsage;
 }
 
 export type EpisodeFormatKind = "single" | "pilot" | "standard";
@@ -166,46 +173,54 @@ function briefBlock(brief: WritersRoomBrief): string {
     .join("\n");
 }
 
-export function buildConceptPrompt(
-  brief: WritersRoomBrief,
+/**
+ * Stable context shared by every writers' room call of an episode. Sent as a
+ * cached system block: byte-identical across calls, so only the first call
+ * pays full price for it.
+ */
+export function buildStudioBible(
   standard: string,
   catalog: string,
   tone: string = DEFAULT_TONE_GUIDE
 ): string {
-  return `Ты ведёшь комнату сценаристов студии «В Узбекистане всё солнечно». Задача этого шага — не сценарий, а замысел.
-
-ЗАДАНИЕ
-${briefBlock(brief)}
+  return `СТУДИЙНАЯ БИБЛИЯ «В Узбекистане всё солнечно» — общая для всех шагов комнаты сценаристов: замысел, сценарий, критика, правки.
 
 ${tone}
 
 ${CRAFT_RULES}
 
-Придумай 3 РАЗНЫХ замысла (разные герои или разные ходы: сценка, мини-расследование, наблюдение). Для каждого:
-- logline: одна фраза «герой хочет …, но …, и тогда …»;
-- heroId (точный ID из карточек), partnerId (если нужен);
-- want, obstacle, choice (что герою стоит этот выбор), visibleTurn (поворот, видимый без звука);
-- howViewerGetsMessage: по какому действию зритель сам поймёт мысль;
-- whyNotPreachy: почему это не школьный урок и не плоская шутка, а история, которую 20-летний досмотрит и перешлёт;
-- locationIdea: одна живая локация современного Узбекистана с 2–3 деталями фона.
-Затем выбери лучший (chosenIndex 0–2) по критериям: мысль понятна без морали, тон современный и уважительный к зрителю, история цепляет в первые 2 секунды, герой ведёт себя по своей карточке, кадры реально снять видеомоделью. Объясни выбор в choiceReason.
+${FILMABILITY_RULES}
 
-КАРТОЧКИ ГЕРОЕВ
+КАРТОЧКИ ВСЕХ 14 ГЕРОЕВ СТУДИИ (используй только их и только точные ID)
 ${catalog}
 
 РЕДАКЦИОННЫЙ СТАНДАРТ (полностью)
 ${standard}`;
 }
 
+export function buildConceptPrompt(brief: WritersRoomBrief): string {
+  return `Ты ведёшь комнату сценаристов студии «В Узбекистане всё солнечно». Задача этого шага — не сценарий, а замысел. Студийная библия (тон, правила ремесла, карточки героев, редакционный стандарт) — в системных инструкциях.
+
+ЗАДАНИЕ
+${briefBlock(brief)}
+
+Придумай 3 РАЗНЫХ замысла (разные герои или разные ходы: сценка, мини-расследование, наблюдение). Для каждого:
+- logline: одна фраза «герой хочет …, но …, и тогда …»;
+- heroId (точный ID из карточек), partnerId (точный ID или пустая строка, если второй герой не нужен);
+- want, obstacle, choice (что герою стоит этот выбор), visibleTurn (поворот, видимый без звука);
+- howViewerGetsMessage: по какому действию зритель сам поймёт мысль;
+- whyNotPreachy: почему это не школьный урок и не плоская шутка, а история, которую 20-летний досмотрит и перешлёт;
+- locationIdea: одна живая локация современного Узбекистана с 2–3 деталями фона.
+Затем выбери лучший (chosenIndex 0–2) по критериям: мысль понятна без морали, тон современный и уважительный к зрителю, история цепляет в первые 2 секунды, герой ведёт себя по своей карточке, кадры реально снять видеомоделью. Объясни выбор в choiceReason.`;
+}
+
 export function buildScriptPrompt(
   brief: WritersRoomBrief,
   concept: StoryConcept,
-  standard: string,
   dossiers: string,
-  critiqueNotes: string[] = [],
-  tone: string = DEFAULT_TONE_GUIDE
+  critiqueNotes: string[] = []
 ): string {
-  return `Напиши покадровый сценарий по утверждённому замыслу.
+  return `Напиши покадровый сценарий по утверждённому замыслу. Тон, правила ремесла и постановки, редакционный стандарт — в студийной библии (системные инструкции).
 
 ЗАДАНИЕ
 ${briefBlock(brief)}
@@ -214,13 +229,7 @@ ${briefBlock(brief)}
 ${JSON.stringify(concept, null, 2)}
 
 ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправь все:\n${critiqueNotes.map((n) => `- ${n}`).join("\n")}\n` : ""}
-${tone}
-
-${CRAFT_RULES}
-
-${FILMABILITY_RULES}
-
-ПОЛЯ КАЖДОГО КАДРА (scenes[])
+ПОЛЯ КАЖДОГО КАДРА (scenes[]) — все поля обязательны; если поле не нужно, верни пустую строку или пустой список
 - characterId — герой кадра; visibleIds — все, кто в кадре (минимум людей).
 - speechType: "on_screen" (говорит в кадре), "off_screen" (говорит за кадром), "narration" (голос ведущей: RU — MASHA, UZ — MADINA; используй редко).
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
@@ -231,11 +240,8 @@ ${FILMABILITY_RULES}
 - shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом, англ.), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
 
-КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА
-${dossiers}
-
-РЕДАКЦИОННЫЙ СТАНДАРТ (полностью)
-${standard}`;
+КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
+${dossiers}`;
 }
 
 export function buildScriptDigest(scenes: SceneItem[]): string {
@@ -259,10 +265,9 @@ export function buildCritiquePrompt(
   brief: WritersRoomBrief,
   concept: StoryConcept,
   digest: string,
-  dossiers: string,
-  tone: string = DEFAULT_TONE_GUIDE
+  dossiers: string
 ): string {
-  return `Ты независимый критик-редактор. Сценарий писал другой автор; твоя задача — найти, где замысел потеряется по дороге на экран.
+  return `Ты независимый критик-редактор. Сценарий писал другой автор; твоя задача — найти, где замысел потеряется по дороге на экран. Мерило — студийная библия в системных инструкциях: тон, правила ремесла и постановки, карточки героев, редакционный стандарт.
 
 ЗАДАНИЕ
 ${briefBlock(brief)}
@@ -274,14 +279,8 @@ ${concept.logline}
 СЦЕНАРИЙ
 ${digest}
 
-КАРТОЧКИ ГЕРОЕВ
+КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА
 ${dossiers}
-
-${tone}
-
-${CRAFT_RULES}
-
-${FILMABILITY_RULES}
 
 Оцени по шкале 1–5:
 - story: есть ли желание, препятствие, выбор с ценой и развязка; цепляет ли первые 2 секунды;
@@ -294,103 +293,96 @@ ${FILMABILITY_RULES}
 mustFix — конкретные правки с номером кадра (не больше 6). verdict = "revise", если любая оценка ≤ 3, иначе "approve".`;
 }
 
-const SHOT_PLAN_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    locationId: { type: Type.STRING },
-    locationDescription: { type: Type.STRING },
-    timeOfDay: { type: Type.STRING },
-    lightingDirection: { type: Type.STRING },
-    patternScaleNote: { type: Type.STRING },
-    isNewLocation: { type: Type.BOOLEAN },
-    shotSize: { type: Type.STRING },
-    observableAction: { type: Type.STRING },
-    motionBeats: { type: Type.ARRAY, items: { type: Type.STRING } },
-    reactionNote: { type: Type.STRING },
-    handsAndProps: { type: Type.STRING },
-    propStartState: { type: Type.STRING },
-    propEndState: { type: Type.STRING },
-    cameraMotion: { type: Type.STRING },
-    envMotion: { type: Type.STRING },
-    recommendedWanMode: { type: Type.STRING },
-  },
-  required: ["observableAction", "motionBeats", "handsAndProps", "propStartState", "propEndState", "shotSize"],
-};
+const SHOT_PLAN_SCHEMA = js.obj({
+  locationId: js.str,
+  locationDescription: js.str,
+  timeOfDay: js.str,
+  lightingDirection: js.str,
+  patternScaleNote: js.str,
+  isNewLocation: js.bool,
+  shotSize: js.str,
+  observableAction: js.str,
+  motionBeats: js.arr(js.str),
+  reactionNote: js.str,
+  handsAndProps: js.str,
+  propStartState: js.str,
+  propEndState: js.str,
+  cameraMotion: js.str,
+  envMotion: js.str,
+  recommendedWanMode: js.str,
+});
 
-const SCRIPT_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    titleRu: { type: Type.STRING },
-    titleUz: { type: Type.STRING },
-    hookRu: { type: Type.STRING },
-    hookUz: { type: Type.STRING },
-    openingOptions: { type: Type.ARRAY, items: { type: Type.STRING } },
-    ambience: { type: Type.STRING },
-    scenes: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          characterId: { type: Type.STRING },
-          visibleIds: { type: Type.ARRAY, items: { type: Type.STRING } },
-          speechType: { type: Type.STRING },
-          settingSheet: { type: Type.STRING },
-          sceneTitleRu: { type: Type.STRING },
-          sceneTitleUz: { type: Type.STRING },
-          visualDirection: { type: Type.STRING },
-          action: { type: Type.STRING },
-          emotionBefore: { type: Type.STRING },
-          emotionAfter: { type: Type.STRING },
-          soundEvent: { type: Type.STRING },
-          stagingRu: { type: Type.STRING },
-          sfxTags: { type: Type.ARRAY, items: { type: Type.STRING } },
-          ruNarration: { type: Type.STRING },
-          uzNarration: { type: Type.STRING },
-          ruSubtitle: { type: Type.STRING },
-          uzSubtitle: { type: Type.STRING },
-          targetSeconds: { type: Type.NUMBER },
-          shotPlan: SHOT_PLAN_SCHEMA,
-        },
-        required: [
-          "characterId",
-          "visibleIds",
-          "speechType",
-          "action",
-          "visualDirection",
-          "stagingRu",
-          "soundEvent",
-          "ruNarration",
-          "uzNarration",
-          "targetSeconds",
-          "shotPlan",
-        ],
-      },
-    },
-  },
-  required: ["titleRu", "titleUz", "hookRu", "hookUz", "scenes", "ambience"],
-};
+const SCRIPT_SCHEMA = js.obj({
+  titleRu: js.str,
+  titleUz: js.str,
+  hookRu: js.str,
+  hookUz: js.str,
+  openingOptions: js.arr(js.str),
+  ambience: js.str,
+  scenes: js.arr(
+    js.obj({
+      characterId: js.str,
+      visibleIds: js.arr(js.str),
+      speechType: js.str,
+      settingSheet: js.str,
+      sceneTitleRu: js.str,
+      sceneTitleUz: js.str,
+      visualDirection: js.str,
+      action: js.str,
+      emotionBefore: js.str,
+      emotionAfter: js.str,
+      soundEvent: js.str,
+      stagingRu: js.str,
+      sfxTags: js.arr(js.str),
+      ruNarration: js.str,
+      uzNarration: js.str,
+      ruSubtitle: js.str,
+      uzSubtitle: js.str,
+      targetSeconds: js.num,
+      shotPlan: SHOT_PLAN_SCHEMA,
+    })
+  ),
+});
 
-const CRITIQUE_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    verdict: { type: Type.STRING },
-    scores: {
-      type: Type.OBJECT,
-      properties: {
-        story: { type: Type.INTEGER },
-        messageWithoutMoral: { type: Type.INTEGER },
-        characterTruth: { type: Type.INTEGER },
-        dialogue: { type: Type.INTEGER },
-        filmability: { type: Type.INTEGER },
-        facts: { type: Type.INTEGER },
-        tone: { type: Type.INTEGER },
-      },
-      required: ["story", "messageWithoutMoral", "characterTruth", "dialogue", "filmability", "facts", "tone"],
-    },
-    mustFix: { type: Type.ARRAY, items: { type: Type.STRING } },
-  },
-  required: ["verdict", "scores", "mustFix"],
-};
+const CRITIQUE_SCHEMA = js.obj({
+  verdict: js.str,
+  scores: js.obj({
+    story: js.int,
+    messageWithoutMoral: js.int,
+    characterTruth: js.int,
+    dialogue: js.int,
+    filmability: js.int,
+    facts: js.int,
+    tone: js.int,
+  }),
+  mustFix: js.arr(js.str),
+});
+
+const CONCEPTS_SCHEMA = js.obj({
+  concepts: js.arr(
+    js.obj({
+      logline: js.str,
+      heroId: js.str,
+      partnerId: js.str,
+      want: js.str,
+      obstacle: js.str,
+      choice: js.str,
+      visibleTurn: js.str,
+      howViewerGetsMessage: js.str,
+      whyNotPreachy: js.str,
+      locationIdea: js.str,
+    })
+  ),
+  chosenIndex: js.int,
+  choiceReason: js.str,
+});
+
+/** Every writers' room call runs at the same effort: a change would invalidate the cached bible. */
+const WRITERS_EFFORT = "high" as const;
+const SCRIPT_SYSTEM =
+  "Ты сценарист и режиссёр-постановщик рисованной анимации. Рассказываешь через действие, мимику, паузы и реакцию второго персонажа. Строго используешь только героев из карточек.";
+const CRITIC_SYSTEM =
+  "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.";
 
 function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritique {
   const scores = {
@@ -527,85 +519,31 @@ function dossiersFor(ids: string[]): string {
   return unique.map((id) => buildWriterDossier(getCharacterById(id))).join("\n\n");
 }
 
-function parseJson<T>(text: string | undefined): T {
-  return JSON.parse((text ?? "{}").trim()) as T;
-}
-
 export async function generateScriptAndCast(
   brief: WritersRoomBrief
 ): Promise<ScriptGenerationResult> {
   const standard = await loadEditorialStandardFull();
   const tone = (await loadToneGuide()).text;
-  const catalog = buildWriterCastCatalog(STUDIO_CAST);
-  let inputTokens = 0;
-  let outputTokens = 0;
-  const track = (usage?: {
-    promptTokenCount?: number;
-    candidatesTokenCount?: number;
-    thoughtsTokenCount?: number;
-  }) => {
-    inputTokens += usage?.promptTokenCount ?? 0;
-    // Thinking tokens are billed at the output rate.
-    outputTokens += (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
-  };
-  const deep = { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 150000, fallbackTimeoutMs: 60000 };
+  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone);
+  let usage: ThinkingUsage = ZERO_USAGE;
 
   // 1. Concepts
-  const conceptRes = await generateText(
-    {
-      contents: buildConceptPrompt(brief, standard, catalog, tone),
-      config: {
-        systemInstruction:
-          "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            concepts: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  logline: { type: Type.STRING },
-                  heroId: { type: Type.STRING },
-                  partnerId: { type: Type.STRING },
-                  want: { type: Type.STRING },
-                  obstacle: { type: Type.STRING },
-                  choice: { type: Type.STRING },
-                  visibleTurn: { type: Type.STRING },
-                  howViewerGetsMessage: { type: Type.STRING },
-                  whyNotPreachy: { type: Type.STRING },
-                  locationIdea: { type: Type.STRING },
-                },
-                required: [
-                  "logline",
-                  "heroId",
-                  "want",
-                  "obstacle",
-                  "choice",
-                  "visibleTurn",
-                  "howViewerGetsMessage",
-                  "whyNotPreachy",
-                  "locationIdea",
-                ],
-              },
-            },
-            chosenIndex: { type: Type.INTEGER },
-            choiceReason: { type: Type.STRING },
-          },
-          required: ["concepts", "chosenIndex", "choiceReason"],
-        },
-      },
-    },
-    "concepts",
-    deep
-  );
-  track(conceptRes.response.usageMetadata);
-  const conceptParsed = parseJson<{
+  const conceptRes = await runThinkingJson<{
     concepts?: StoryConcept[];
     chosenIndex?: number;
     choiceReason?: string;
-  }>(conceptRes.response.text);
+  }>({
+    role: "concepts",
+    sharedContext: bible,
+    system:
+      "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства.",
+    prompt: buildConceptPrompt(brief),
+    schema: CONCEPTS_SCHEMA,
+    effort: WRITERS_EFFORT,
+    maxTokens: 16000,
+  });
+  usage = addUsage(usage, conceptRes.usage);
+  const conceptParsed = conceptRes.data;
   const concepts = (conceptParsed.concepts ?? []).slice(0, 3).map((c) => ({
     ...c,
     heroId: getCharacterById(c.heroId).id,
@@ -624,27 +562,7 @@ export async function generateScriptAndCast(
   );
   const dossiers = dossiersFor(castIds);
 
-  // 2. Script
-  const writeScript = async (notes: string[]) => {
-    const res = await generateText(
-      {
-        contents: buildScriptPrompt(brief, concept, standard, dossiers, notes, tone),
-        config: {
-          systemInstruction:
-            "Ты сценарист и режиссёр-постановщик рисованной анимации. Рассказываешь через действие, мимику, паузы и реакцию второго персонажа. Строго используешь только героев из карточек.",
-          responseMimeType: "application/json",
-          responseSchema: SCRIPT_SCHEMA,
-        },
-      },
-      notes.length > 0 ? "script_revision" : "script",
-      deep
-    );
-    track(res.response.usageMetadata);
-    return res;
-  };
-
-  let scriptRes = await writeScript([]);
-  let parsed = parseJson<{
+  type ParsedScript = {
     titleRu?: string;
     titleUz?: string;
     hookRu?: string;
@@ -652,7 +570,25 @@ export async function generateScriptAndCast(
     openingOptions?: string[];
     ambience?: string;
     scenes?: RawScene[];
-  }>(scriptRes.response.text);
+  };
+
+  // 2. Script
+  const writeScript = async (notes: string[]) => {
+    const res = await runThinkingJson<ParsedScript>({
+      role: notes.length > 0 ? "script_revision" : "script",
+      sharedContext: bible,
+      system: SCRIPT_SYSTEM,
+      prompt: buildScriptPrompt(brief, concept, dossiers, notes),
+      schema: SCRIPT_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 32000,
+    });
+    usage = addUsage(usage, res.usage);
+    return res;
+  };
+
+  let scriptRes = await writeScript([]);
+  let parsed = scriptRes.data;
   let scenes = normalizeScenes(parsed.scenes ?? [], brief.topic);
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул ни одного кадра.");
@@ -661,21 +597,17 @@ export async function generateScriptAndCast(
   // 3. Critic (+ at most one revision)
   let critique: ScriptCritique | undefined;
   try {
-    const critRes = await generateText(
-      {
-        contents: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers, tone),
-        config: {
-          systemInstruction:
-            "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
-          responseMimeType: "application/json",
-          responseSchema: CRITIQUE_SCHEMA,
-        },
-      },
-      "critique",
-      { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000, fallbackTimeoutMs: 60000 }
-    );
-    track(critRes.response.usageMetadata);
-    critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
+    const critRes = await runThinkingJson<Partial<ScriptCritique>>({
+      role: "critique",
+      sharedContext: bible,
+      system: CRITIC_SYSTEM,
+      prompt: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers),
+      schema: CRITIQUE_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 16000,
+    });
+    usage = addUsage(usage, critRes.usage);
+    critique = toCritique(critRes.data, false);
     const formatIssues = [
       ...checkScriptFormat(resolveFormat(brief).kind, scenes),
       ...detectToneViolations(scenes),
@@ -686,7 +618,7 @@ export async function generateScriptAndCast(
     }
     if (critique.verdict === "revise" && critique.mustFix.length > 0) {
       const revisedRes = await writeScript(critique.mustFix);
-      const revisedParsed = parseJson<typeof parsed>(revisedRes.response.text);
+      const revisedParsed = revisedRes.data;
       const revisedScenes = normalizeScenes(revisedParsed.scenes ?? [], brief.topic);
       if (revisedScenes.length > 0) {
         scriptRes = revisedRes;
@@ -731,10 +663,11 @@ export async function generateScriptAndCast(
     chosenConceptIndex: chosenIndex,
     conceptChoiceReason: conceptParsed.choiceReason ?? "",
     scriptCritique: critique,
-    scriptModel: scriptRes.usedFallback ? `${scriptRes.model} (резервная модель)` : scriptRes.model,
+    scriptModel: modelLabel(scriptRes),
     ambience: normalizeAmbience(parsed.ambience),
-    inputTokens,
-    outputTokens,
+    inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
+    outputTokens: usage.outputTokens,
+    usage,
   };
 }
 
@@ -750,6 +683,7 @@ export interface OwnerRevisionResult {
   scriptCritique?: ScriptCritique;
   inputTokens: number;
   outputTokens: number;
+  usage: ThinkingUsage;
 }
 
 /**
@@ -781,6 +715,7 @@ export async function reviseScriptForOwner(params: {
     ].filter((x): x is string => Boolean(x)))
   );
   const dossiers = dossiersFor(castIds);
+  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone);
   const current = {
     titleRu: params.titleRu,
     titleUz: params.titleUz,
@@ -818,7 +753,8 @@ export async function reviseScriptForOwner(params: {
 - Измени только то, что затрагивает правка; всё остальное верни без изменений.
 - Если меняется действие, синхронно обнови stagingRu (по-русски) и технические поля shotPlan (по-английски): motionBeats, handsAndProps, observableAction, propStartState/propEndState.
 - Если меняется реплика, обнови и субтитры на том же языке; узбекская реплика — естественная разговорная, не дословный перевод.
-- Сохрани формат выпуска и правила ремесла ниже. Если правка им противоречит (например, просит вставить мораль), выполни её максимально бережно и тонко.
+- Все поля обязательны; если поле не нужно, верни пустую строку или пустой список.
+- Сохрани формат выпуска и правила ремесла из студийной библии. Если правка им противоречит (например, просит вставить мораль), выполни её максимально бережно и тонко.
 
 ЗАДАНИЕ
 ${briefBlock(params.brief)}
@@ -829,36 +765,10 @@ ${JSON.stringify(params.concept, null, 2)}
 ТЕКУЩИЙ СЦЕНАРИЙ (JSON)
 ${JSON.stringify(current, null, 2)}
 
-${tone}
+КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
+${dossiers}`;
 
-${CRAFT_RULES}
-
-${FILMABILITY_RULES}
-
-КАРТОЧКИ ГЕРОЕВ
-${dossiers}
-
-РЕДАКЦИОННЫЙ СТАНДАРТ (полностью)
-${standard}`;
-
-  let inputTokens = 0;
-  let outputTokens = 0;
-  const callWriter = (extraNotes: string[]) => generateText(
-    {
-      contents:
-        extraNotes.length > 0
-          ? `${prompt}\n\nПРЕДЫДУЩИЙ ВАРИАНТ НЕ ПРОШЁЛ ПРОВЕРКУ ФОРМАТА — исправь:\n${extraNotes.map((n) => `- ${n}`).join("\n")}`
-          : prompt,
-      config: {
-        systemInstruction:
-          "Ты сценарист и режиссёр-постановщик рисованной анимации. Вносишь правки владельца точно и бережно, не ломая остальное.",
-        responseMimeType: "application/json",
-        responseSchema: SCRIPT_SCHEMA,
-      },
-    },
-    "owner_revision",
-    { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 150000, fallbackTimeoutMs: 60000 }
-  );
+  let usage: ThinkingUsage = ZERO_USAGE;
   type Parsed = {
     titleRu?: string;
     titleUz?: string;
@@ -867,10 +777,25 @@ ${standard}`;
     ambience?: string;
     scenes?: RawScene[];
   };
+  const callWriter = async (extraNotes: string[]) => {
+    const r = await runThinkingJson<Parsed>({
+      role: "owner_revision",
+      sharedContext: bible,
+      system:
+        "Ты сценарист и режиссёр-постановщик рисованной анимации. Вносишь правки владельца точно и бережно, не ломая остальное.",
+      prompt:
+        extraNotes.length > 0
+          ? `${prompt}\n\nПРЕДЫДУЩИЙ ВАРИАНТ НЕ ПРОШЁЛ ПРОВЕРКУ ФОРМАТА — исправь:\n${extraNotes.map((n) => `- ${n}`).join("\n")}`
+          : prompt,
+      schema: SCRIPT_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 32000,
+    });
+    usage = addUsage(usage, r.usage);
+    return r;
+  };
   let res = await callWriter([]);
-  inputTokens += res.response.usageMetadata?.promptTokenCount ?? 0;
-  outputTokens += (res.response.usageMetadata?.candidatesTokenCount ?? 0) + (res.response.usageMetadata?.thoughtsTokenCount ?? 0);
-  let parsed = parseJson<Parsed>(res.response.text);
+  let parsed = res.data;
   let scenes = normalizeScenes(parsed.scenes ?? [], params.brief.topic);
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул сценарий после правки.");
@@ -883,9 +808,7 @@ ${standard}`;
   if (firstIssues.length > 0) {
     try {
       const second = await callWriter(firstIssues);
-      inputTokens += second.response.usageMetadata?.promptTokenCount ?? 0;
-      outputTokens += (second.response.usageMetadata?.candidatesTokenCount ?? 0) + (second.response.usageMetadata?.thoughtsTokenCount ?? 0);
-      const p2 = parseJson<Parsed>(second.response.text);
+      const p2 = second.data;
       const s2 = normalizeScenes(p2.scenes ?? [], params.brief.topic);
       const secondIssues = [...checkScriptFormat(resolveFormat(params.brief).kind, s2), ...detectToneViolations(s2)];
       if (s2.length > 0 && secondIssues.length < firstIssues.length) {
@@ -900,21 +823,17 @@ ${standard}`;
 
   let critique: ScriptCritique | undefined;
   try {
-    const critRes = await generateText(
-      {
-        contents: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers, tone),
-        config: {
-          systemInstruction: "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.",
-          responseMimeType: "application/json",
-          responseSchema: CRITIQUE_SCHEMA,
-        },
-      },
-      "critique",
-      { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000, fallbackTimeoutMs: 60000 }
-    );
-    inputTokens += critRes.response.usageMetadata?.promptTokenCount ?? 0;
-    outputTokens += (critRes.response.usageMetadata?.candidatesTokenCount ?? 0) + (critRes.response.usageMetadata?.thoughtsTokenCount ?? 0);
-    critique = toCritique(parseJson<Partial<ScriptCritique>>(critRes.response.text), false);
+    const critRes = await runThinkingJson<Partial<ScriptCritique>>({
+      role: "critique",
+      sharedContext: bible,
+      system: CRITIC_SYSTEM,
+      prompt: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers),
+      schema: CRITIQUE_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 16000,
+    });
+    usage = addUsage(usage, critRes.usage);
+    critique = toCritique(critRes.data, false);
   } catch {
     critique = undefined;
   }
@@ -931,9 +850,10 @@ ${standard}`;
     hookRu: parsed.hookRu || params.hookRu,
     hookUz: parsed.hookUz || params.hookUz,
     ambience: normalizeAmbience(parsed.ambience ?? params.ambience),
-    scriptModel: res.usedFallback ? `${res.model} (резервная модель)` : res.model,
+    scriptModel: modelLabel(res),
     scriptCritique: critique,
-    inputTokens,
-    outputTokens,
+    inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
+    outputTokens: usage.outputTokens,
+    usage,
   };
 }
