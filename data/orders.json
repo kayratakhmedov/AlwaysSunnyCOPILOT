@@ -1,5 +1,312 @@
 [
   {
+    "id": "sun_mx4vyaps_d8542a",
+    "idempotencyKey": "pilot_gender_1796140960192",
+    "topic": "Гендер тенглиги ва масъулиятли оталикни тарғиб қилишда эркакларнинг ўрни",
+    "theses": "",
+    "durationMode": "pilot",
+    "audience": "youth",
+    "editorialMode": "auto",
+    "wanMode": "auto",
+    "visualProvider": "wavespeed",
+    "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    "imageModel": "google/nano-banana-2.1/edit",
+    "approveScriptBeforeVisuals": true,
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "script_ready",
+    "stageMessage": "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
+    "progressPercent": 45,
+    "createdAt": "2026-12-01T16:02:40.192Z",
+    "updatedAt": "2026-12-01T16:10:13.442Z",
+    "verifiedFacts": [
+      "НЕ ПРОВЕРЕНО: поиск по теме выпуска не удался. Лимит запросов исчерпан раньше, чем я получил читаемые результаты. Ни одной страницы я не открыл, поэтому не могу подтвердить факты и дать URL.",
+      "НЕ ПРОВЕРЕНО: что в Узбекистане есть отпуск по уходу за ребёнком для отцов, на каких условиях, для кого и с какой даты. Это нужно проверить на lex.uz по Трудовому кодексу.",
+      "НЕ ПРОВЕРЕНО: нормы закона «О гарантиях равных прав и возможностей женщин и мужчин» (2019) о роли мужчин в семье. Нужны точная редакция и номер статьи на lex.uz.",
+      "НЕ ПРОВЕРЕНО: любые цифры о доле отцов, которые берут отпуск по уходу, и об участии мужчин в домашнем труде. Нужны данные Госкомстата или UNFPA/UNICEF/ООН-женщины.",
+      "НЕ ПРОВЕРЕНО: существование государственных кампаний или программ по «масштабному вовлечению мужчин». Это нужно найти на сайтах Комитета по делам женщин и семьи, Минмахалли и UNFPA Узбекистана.",
+      "НАБЛЮДЕНИЕ: во многих семьях отец всё ещё считает уход за малышом и домашние дела «женскими». Когда папа сам кормит ребёнка и ведёт его в садик, это становится примером для сыновей и соседей."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "P08",
+      "P11"
+    ],
+    "titleRu": "Одна метка",
+    "titleUz": "Bitta belgi",
+    "hookRu": "Сухой скрип карандаша по косяку: на дереве остаётся одна метка. Тут же на верстаке вибрирует телефон, и экран загорается.",
+    "hookUz": "Qalamning bitta quruq chizig‘i va ish stolida titrab yonib ketgan telefon.",
+    "openingOptions": [
+      "Крупно: грань светлого соснового косяка, кончик плоского карандаша ставит одну короткую метку на уровне груди, рядом натянута жёлтая лента рулетки.",
+      "Крупно: чёрный смартфон на краю верстака в стружке вибрирует, на экране крупно «17:00» и подпись «Malikani olish»; за верстаком расфокусированная спина мастера у проёма.",
+      "Контражур: в открытой двери во двор полоса низкого солнца, на полу красный кед, подошва которого придерживает маленький потёртый футбольный мяч."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Одна метка",
+        "sceneTitleUz": "Bitta belgi",
+        "visualDirection": "Средний план Рустама по пояс, камера статична, стоит напротив проёма. Слева в кадре проём без двери со светлым сосновым косяком, лицевая сторона правого косяка обращена к камере, метка на ней на высоте груди видна крупно и не закрыта пальцами. Справа на краю верстака телефон экраном вверх. В глубине справа приоткрытая дверь во двор с полосой света.",
+        "action": "Рустам ставит одну карандашную метку на косяке, на верстаке загорается и вибрирует телефон, он один раз смотрит на экран.",
+        "emotionBefore": "сосредоточенность",
+        "emotionAfter": "напряжение",
+        "soundEvent": "Короткий сухой скрип карандаша по дереву, затем вибрация телефона по доскам верстака.",
+        "stagingRu": "Средний план по пояс. Слева проём без двери, справа верстак с телефоном, в глубине дверь во двор. Рустам стоит у правого края проёма, повернувшись к нему три четверти. Левая рука прижимает к лицевой стороне правого косяка корпус жёлтой рулетки, лента натянута влево через весь проём и зацеплена крюком за дальний косяк. В правой руке плоский столярный карандаш. На 0–1,5 с он ставит на лицевой стороне косяка на высоте груди одну короткую вертикальную метку. На 1,5–2,5 с отводит карандаш, метка остаётся чётко видна, на верстаке загорается и вибрирует телефон. На 2,5–4 с он один раз смотрит на экран, где крупно «17:00» и подпись «Malikani olish» (латиницей для узбекской версии). Последнюю секунду он держит взгляд на экране, брови сведены. В итоге на косяке ровно одна метка, выше неё дерево чистое.",
+        "sfxTags": [
+          "pencil_write",
+          "phone_notification"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08"
+          ],
+          "locationId": "rustam_workshop",
+          "locationDescription": "A small carpenter's workshop: on the left an unfinished door opening with a pale pine jamb and no door leaf, a workbench in the right foreground covered with fine wood shavings, a yard door at the far right standing ajar with a strip of low sunlight on the floor, bare plaster walls with wooden pegs, stacked planks at the back, no clock on the wall.",
+          "timeOfDay": "late afternoon, about 16:50",
+          "lightingDirection": "Low warm sunlight from the open yard door on the right, raking leftward across the floor and lighting the right side of the character; soft shadow on the left jamb.",
+          "patternScaleNote": "Rustam's quilted work jacket has no pattern; the tape measure is plain yellow with black numerals; keep the pale pine grain of the jamb at the same scale in all three shots.",
+          "isNewLocation": true,
+          "shotSize": "medium_closeup",
+          "observableAction": "A carpenter draws one short pencil tick on the face of a door jamb at chest height, a phone on the bench lights up and buzzes, and he looks at the screen once.",
+          "motionBeats": [
+            "0-1.5s: right hand draws one short vertical pencil tick on the pale front face of the right jamb at chest height beside the taut tape; left hand holds the tape case against the jamb, the yellow tape runs left across the opening to a hook on the far jamb",
+            "1.5-2.5s: the pencil lifts a hand's width away from the jamb so the tick stays fully visible; the black phone on the bench edge lights up and vibrates",
+            "2.5-4s: his eyes drop to the phone screen showing large '17:00' and the small text 'Malikani olish', brows draw together, hands stay still",
+            "4-5s: hold: eyes stay on the screen, pencil tip hovering near the tick, tape still taut"
+          ],
+          "handsAndProps": "Left hand holds a palm-sized yellow steel tape measure case (3 m) pressed against the front face of the right jamb, thumb on the black lock slider, the tape stretched taut leftward to a hook on the far jamb. Right hand holds a flat carpenter's pencil about 18 cm long. A black smartphone lies face-up on the right edge of the workbench.",
+          "propStartState": "Jamb face is clean pale pine with no marks; tape stretched taut across the opening; phone screen dark.",
+          "propEndState": "Exactly one short vertical pencil tick on the right jamb face at chest height, clean wood above it; tape still taut; pencil lifted near the tick; phone screen lit showing large '17:00' and 'Malikani olish'.",
+          "expressionStart": "brows slightly lowered, eyes narrowed along the jamb edge, lips closed",
+          "expressionEnd": "brows drawn together, eyes fixed on the phone screen, jaw set, lips pressed",
+          "toolContact": "the pencil tip touches the front face of the right jamb at chest height at the end of the single short tick, then lifts away",
+          "cameraMotion": "static",
+          "envMotion": "dust motes drift slowly in the strip of sunlight from the yard door",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P11"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Лента возвращается",
+        "sceneTitleUz": "Metr qaytadi",
+        "visualDirection": "Средний двойной план. Слева проём с одной видимой меткой на косяке, Рустам правее центра у верстака в профиль-три четверти, справа в глубине в проёме двери во двор в контражуре стоит маленькая Малика, его дочь. Камера медленно подъезжает. Метка на косяке остаётся в кадре.",
+        "action": "Рустам отпускает фиксатор, лента уходит в корпус, он кладёт рулетку и карандаш на верстак и поворачивается к дочери, оставляя замер с одной меткой.",
+        "emotionBefore": "напряжение",
+        "emotionAfter": "решимость",
+        "soundEvent": "Щелчок фиксатора, быстрый ход ленты в корпус, короткий стук корпуса о доски верстака.",
+        "stagingRu": "Средний двойной план. Слева проём, на правом косяке видна одна карандашная метка. Рустам стоит у косяка, в левой руке рулетка с натянутой лентой, в правой карандаш; на верстаке рядом светится телефон. В глубине справа в светлом проёме двери во двор стоит Малика, его дочь: красные кеды, коралловая туника, под правой подошвой маленький мяч. На 0–1 с Рустам переводит взгляд с экрана на метку. На 1–2,5 с он большим пальцем нажимает фиксатор, лента с шорохом уходит в корпус, крюк сходит с дальнего косяка. На 2,5–4 с он поворачивается к верстаку и кладёт рулетку и карандаш рядом с телефоном. На 4–5 с стоит с пустыми руками и смотрит на Малику, а она, не двигаясь, переносит вес на носки и смотрит на отца. В итоге проём остаётся с одной меткой, лента свёрнута.",
+        "sfxTags": [
+          "tape_measure"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P11"
+          ],
+          "locationId": "rustam_workshop",
+          "locationDescription": "A small carpenter's workshop: on the left an unfinished door opening with a pale pine jamb and no door leaf, a workbench in the right foreground covered with fine wood shavings, a yard door at the far right standing open with low sunlight pouring in, bare plaster walls with wooden pegs, stacked planks at the back, no clock on the wall.",
+          "timeOfDay": "late afternoon, about 16:50",
+          "lightingDirection": "Low warm sunlight from the open yard door on the right behind the girl, raking leftward across the floor; the man is lit from the right, the jamb on the left is in soft shade.",
+          "patternScaleNote": "Malika's coral adras tunic has small wavy stripes, same scale in shots 2 and 3; the man's jacket is plain; pine grain of the jamb the same as in shot 1.",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "A carpenter lets a taut yellow tape measure snap back into its case, lays it and the pencil on the bench, and turns toward his daughter waiting in the yard doorway.",
+          "motionBeats": [
+            "0-1s: his eyes move from the lit phone screen to the single pencil tick on the jamb, brows still knit",
+            "1-2.5s: left thumb presses the black lock slider, the yellow tape zips back into the case, the hook slides off the far jamb and clacks against the case",
+            "2.5-4s: he turns toward the bench and lays the tape case and the pencil down beside the phone, leaving the jamb with one tick",
+            "4-5s: hold: he stands with empty open hands at his sides, lips pressed flat, looking at the small girl in the sunlit doorway, who shifts her weight to her toes with her right sole on the ball"
+          ],
+          "reactionNote": "Malika, in the yard doorway, keeps her right red sneaker sole resting on a small white football so it does not roll, shifts her weight onto her toes and watches her father without smiling or moving toward him.",
+          "handsAndProps": "At start: left hand holds the palm-sized yellow tape measure case against the jamb, tape taut across the opening; right hand holds a flat carpenter's pencil 18 cm long. At end: both objects lie on the workbench edge next to the black phone, both of his hands empty and open at his sides. Malika has a small worn white football about 18 cm across under her right red sneaker sole.",
+          "propStartState": "Tape stretched taut across the opening from the case in his left hand to the hook on the far jamb; exactly one pencil tick on the right jamb face at chest height with clean wood above; pencil in right hand near the tick; phone lit face-up on the bench showing '17:00' and 'Malikani olish'.",
+          "propEndState": "Tape fully retracted inside the yellow case lying on the bench next to the pencil and the phone; still exactly one pencil tick on the jamb face at chest height and clean wood above it, no second mark; his hands empty.",
+          "expressionStart": "brows drawn together, eyes fixed on the phone screen, jaw set, lips pressed",
+          "expressionEnd": "brows relaxed to level, eyes on the girl in the doorway, lips pressed in a flat line",
+          "cameraMotion": "slow gentle push-in of about 5 percent toward the man",
+          "envMotion": "dust motes drift in the sunlight from the open yard door",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 2,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P11"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Красный кед",
+        "sceneTitleUz": "Qizil krossovka",
+        "visualDirection": "Крупный средний план на уровне груди ребёнка, перебивка с изменением масштаба: Рустам на одном колене слева в профиль, справа Малика по грудь, её левый красный кед на переднем плане. В размытом фоне слева проём с одной меткой на косяке.",
+        "action": "Рустам опускается на колено перед Малики и туго перевязывает ей обмякший бант на левом красном кеде. Замер остаётся незаконченным.",
+        "emotionBefore": "решимость",
+        "emotionAfter": "спокойствие",
+        "soundEvent": "Тихий шорох шнурка, затем тишина мастерской; мяч под подошвой молчит.",
+        "stagingRu": "Перебивка: крупный план на уровне детской груди, поза и выражение лица Рустама те же, что в конце предыдущего кадра, но он уже в шаге от Малики. Рустам слева, Малика справа; под правой подошвой у неё лежит маленький белый мяч, левый красный кед с обмякшим бантом шнурка стоит на полу. На 0–1,5 с он опускается на одно колено, глядя на шнурок. На 1,5–3,5 с обеими руками берёт обе петли обмякшего банта и одним движением стягивает их, потом выравнивает петли. На 3,5–4 с он делает короткий рывок за концы, узел садится. На 4–5 с он держит позу, рука ложится на колено, Малика, не убирая подошву с мяча, смотрит на него сверху. В итоге на левом кеде тугой симметричный бант, на косяке в глубине всё та же одна метка, замер не закончен.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P11"
+          ],
+          "locationId": "rustam_workshop",
+          "locationDescription": "A small carpenter's workshop: on the left in soft focus an unfinished door opening with a pale pine jamb and no door leaf, a workbench with wood shavings behind, a yard door at the right standing open with low sunlight pouring in, bare plaster walls, stacked planks at the back, no clock on the wall.",
+          "timeOfDay": "late afternoon, about 16:50",
+          "lightingDirection": "Low warm sunlight from the open yard door on the right, raking leftward across the floor and the red sneaker; the man's profile is lit from the right.",
+          "patternScaleNote": "Malika's coral adras tunic has small wavy stripes at the same scale as in shot 2; the red sneaker lace is plain white; the jamb with its single tick stays soft-focused in the left background.",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "A carpenter lowers onto one knee in front of his young daughter and tightens a floppy bow on her left red sneaker in one quick motion.",
+          "motionBeats": [
+            "0-1.5s: he lowers onto one knee on the shaving-dusted floor in front of the girl, eyes dropping to the sagging bow on her left red sneaker",
+            "1.5-3.5s: both hands pinch the two loops of the floppy bow and pull them tight in one motion, then square the loops to equal length",
+            "3.5-4s: one short tug on both loop ends seats the knot",
+            "4-5s: hold: his right hand rests flat on his raised knee, eyes on the finished bow, while the girl's right sole stays on the ball and her eyes look down at him"
+          ],
+          "reactionNote": "Malika keeps her right sole on the ball so it does not roll, her gaze stays on the top of his tubeteika, her shoulders drop slightly once the bow is tight, no smile.",
+          "handsAndProps": "Both of Rustam's hands work the white laces of Malika's left red sneaker: fingers pinch the two loops. Empty of tools; the tape case, pencil and phone are left behind on the bench out of frame. Malika has a small worn white football about 18 cm across under her right red sneaker sole; her hands hang at her sides.",
+          "propStartState": "Malika's left red sneaker has a sagging, uneven bow with one loop longer than the other; her right sole rests on the white football; the jamb in the background has exactly one pencil tick and clean wood above it; Rustam's hands are empty and open.",
+          "propEndState": "Malika's left red sneaker has a tight symmetrical bow with equal loops; the football still under her right sole; the jamb in the background still has exactly one pencil tick and clean wood above it.",
+          "expressionStart": "brows relaxed to level, eyes on the girl in the doorway, lips pressed in a flat line",
+          "expressionEnd": "brows slightly raised and softened, eyes lowered to the finished bow, lips parted a little",
+          "toolContact": "his fingertips pinch the ends of the two loops and pull them tight against the knot at the end of the shot",
+          "cameraMotion": "static, low angle at the girl's chest height",
+          "envMotion": "dust motes drift in the sunlight from the open yard door",
+          "recommendedWanMode": "wan_first_last"
+        }
+      }
+    ],
+    "visualLogs": [],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0.862079,
+      "tierLabel": "WaveSpeed · цена проверяется перед заданием",
+      "inputTokens": 149975,
+      "outputTokens": 54176,
+      "ttsCharactersRu": 0,
+      "ttsCharactersUz": 0,
+      "renderSeconds": 0,
+      "modelsUsed": [
+        "claude-sonnet-5-5"
+      ],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+      "thinkingUsd": 0.862079,
+      "visualGenerationUsd": 0
+    },
+    "outputs": {},
+    "editHistory": [],
+    "storyConcepts": [
+      {
+        "logline": "Рустам хочет успеть закончить дверь до конца смены, но на телефоне загорается «Малика — 17:00», и тогда он откладывает рулетку и протягивает конец ленты дочери.",
+        "heroId": "P08",
+        "partnerId": "P11",
+        "want": "Дозамерить проём и сдать дверь заказчику сегодня, как обещал.",
+        "obstacle": "Напоминание о дочери совпало с самым важным замером, а гордость мастера не любит незаконченную работу. Рустам привык считать, что дети — дело жены, а не его.",
+        "choice": "Он снимает с гвоздя фартук и оставляет замер незавершённым. Заказчик подождёт, а Рустам теряет время и репутацию точного мастера. Он ещё и подпускает девятилетнюю дочь к инструменту, который считал рабочим.",
+        "visibleTurn": "Жёлтая рулетка растянута через проём. Телефон на верстаке вибрирует. Рустам смотрит на часы, потом на ленту. Малика с мячом под локтем замирает в дверях. Он молча протягивает ей конец ленты, она берёт его и держит на метке.",
+        "howViewerGetsMessage": "Мысль: заботу об ребёнке не «помогают» выполнять, это такая же работа, как замер, и в ней можно быть мастером. Зритель понимает это, когда отец останавливает дело и отдаёт дочери конец ленты, а не просто ставит её в угол ждать.",
+        "whyNotPreachy": "Нет лекции и нет реплик про «настоящих отцов». Есть сухой мастер, которому неловко и жалко потерянного часа. Дочь не умиляется, а деловито держит ленту. Шутка в том, что мастер ставит дочь «на второй конец», как стажёра. Студент узнает отца, который не умеет говорить, но умеет быть рядом.",
+        "locationIdea": "Столярная мастерская Рустама: верстак с жёлтой рулеткой и карандашом, недоделанная дверь в проёме, настенные часы над полкой с брусками."
+      },
+      {
+        "logline": "Бехруз хочет втайне научиться пеленать куклу до приезда двоюродной сестры с младенцем, но ткань не держится, и тогда он перестаёт прятать куклу и просит заглянувшего Азиза подержать угол.",
+        "heroId": "P02",
+        "partnerId": "P12",
+        "want": "Научиться пеленать так, чтобы никто не увидел, как он тренируется.",
+        "obstacle": "Он сам считает, что это «не его дело». Он самоуверенно берётся за ткань первым, а начинать заново терпеть не может.",
+        "choice": "Он признаёт, что не умеет, и просит помощи у десятилетнего мальчика, который может его высмеять. Это стоит ему гордости и репутации «знающего».",
+        "visibleTurn": "Первая пелёнка из белого хлопкового квадрата 70×70 см съезжает с куклы, и руки Бехруза на миг застывают в воздухе. Он разворачивает ткань и начинает заново, теперь держа сгиб аккуратно, а Азиз придерживает угол.",
+        "howViewerGetsMessage": "Мысль: уход за малышом — навык, а не врождённое женское свойство, и учиться ему не стыдно. Зритель видит это по жесту: парень, который всегда делает всё сам, впервые просит подержать.",
+        "whyNotPreachy": "Это юмор узнавания: уверенный подросток проигрывает куску ткани и не может объяснить, зачем ему кукла. Ни слова о гендере. Азиз смотрит со спокойной иронией ребёнка, а не как свидетель морали. Такую сцену пересылают с подписью «это мы».",
+        "locationIdea": "Двор с тапчаном и виноградной лозой: сундук с вещами, пластиковый таз для стирки, на верёвке сушатся детские носки."
+      },
+      {
+        "logline": "Зилола хочет, чтобы в семейном календаре магнитов «Ужин» и «Забрать брата из сада» перестали стоять только под маминым именем, но боится показаться занудой, и тогда она молча переставляет один магнит.",
+        "heroId": "P01",
+        "want": "Сдвинуть домашний график так, чтобы у папы в нём тоже была среда, не устраивая скандала.",
+        "obstacle": "Её слепое пятно: она замечает несправедливость, но молчит, чтобы не быть занудой. Календарь висит на кухне на виду у всех.",
+        "choice": "Она один раз вмешивается в привычный порядок, без объяснений. Её вмешательство видно всем в доме, а ответ ей неизвестен. Цена — риск ссоры и ярлык «умничает».",
+        "visibleTurn": "Магнит «Папа» на холодильнике 3 месяца стоит в пустой графе «Выходной». Зилола отпускает лямку рюкзака и переставляет его в клетку «Среда: ужин». Позже в этой клетке рядом появляется чужая рукописная строка.",
+        "howViewerGetsMessage": "Мысль: ответственность в семье видна по распределению дел, а не по словам, и сдвинуть его можно одним небольшим поступком. Зритель понимает это, когда читает клетку календаря.",
+        "whyNotPreachy": "Нет героя-учителя и нет разговора. Зилола не произносит ни слова, а чужая строка в клетке остаётся неоднозначной: то ли согласие, то ли шутка отца. Зритель сам решает, кто там написал и что дальше будет за столом.",
+        "locationIdea": "Домашняя кухня: холодильник с цветными магнитами и бумажным календарём, чайник на плите, детские рисунки на дверце."
+      }
+    ],
+    "chosenConceptIndex": 0,
+    "conceptChoiceReason": "Замысел с Рустамом лучше всего проходит по критериям. Мысль «заботу об ребёнке не помогают выполнять, её делают как работу» проявляется в одном видимом поступке, без слов и морали: мастер бросает замер и отдаёт дочери конец ленты. Хук в первые 2 секунды ясный: растянутая жёлтая рулетка и вибрирующий телефон с «Малика — 17:00». Рустам ведёт себя по карточке: немногословен, горд работой, молча переносит инструмент, и поступок стоит ему времени и репутации точного мастера. Три кадра с рулеткой, телефоном и рукой, держащей ленту, физически просты для видеомодели в одной локации, без сложной работы с тканью, как у Бехруза. История Зилолы тоньше, но её итог читается хуже на телефоне в 5-секундном кадре. Факты о законе и льготах для отцов не используются, потому что они не проверены.",
+    "scriptCritique": {
+      "verdict": "revise",
+      "scores": {
+        "story": 2,
+        "messageWithoutMoral": 2,
+        "characterTruth": 3,
+        "dialogue": 3,
+        "filmability": 3,
+        "facts": 5,
+        "tone": 3,
+        "continuity": 3
+      },
+      "mustFix": [],
+      "revised": true,
+      "checkedAt": "2026-12-01T16:07:45.653Z"
+    },
+    "scriptModel": "claude-sonnet-5-5",
+    "ambience": "workshop",
+    "costEstimate": {
+      "baseUsd": 0.87,
+      "withReserveUsd": 1.13,
+      "provider": "wavespeed",
+      "imageModel": "google/nano-banana-2.1/edit",
+      "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+      "shots": 3,
+      "note": "3 план(ов): кадры Nano Banana 2.1 ($0.04), анимация Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20), шумы MMAudio, фон локации (один раз), проверки кадров и клипов, аудит Claude ≈ $0.28. Запас 30% — на перерисовку забракованных кадров."
+    }
+  },
+  {
     "id": "sun_mx4l0twz_668c08",
     "idempotencyKey": "script_first_test_1",
     "topic": "Слух в студенческом чате",
