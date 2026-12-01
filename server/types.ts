@@ -345,6 +345,8 @@ export interface VideoOrder {
   visualProvider?: VisualProvider;
   /** WaveSpeed video model id for this order (see WAVESPEED_VIDEO_MODELS). */
   videoModel?: string;
+  /** WaveSpeed keyframe (image edit) model id (see WAVESPEED_IMAGE_MODELS). */
+  imageModel?: string;
   /** Stop after script and voice so the owner reads the script before paid visuals. */
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;

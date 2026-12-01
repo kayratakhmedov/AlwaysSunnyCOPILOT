@@ -68,6 +68,7 @@ import {
   defaultWaveSpeedVisualService,
   getWaveSpeedOrderCostMicros,
   isWaveSpeedVideoModel,
+  resolveWaveSpeedImageModel,
   resolveWaveSpeedVideoModel,
   toWaveSpeedCostUsd,
 } from "./waveSpeed.js";
@@ -330,6 +331,7 @@ export async function createOrder(params: {
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
   videoModel?: string;
+  imageModel?: string;
   approveScriptBeforeVisuals?: boolean;
   idempotencyKey?: string;
 }): Promise<VideoOrder> {
@@ -362,6 +364,10 @@ export async function createOrder(params: {
     videoModel:
       (params.visualProvider ?? "gradio") === "wavespeed"
         ? resolveWaveSpeedVideoModel(params.videoModel).id
+        : undefined,
+    imageModel:
+      (params.visualProvider ?? "gradio") === "wavespeed"
+        ? resolveWaveSpeedImageModel(params.imageModel).id
         : undefined,
     approveScriptBeforeVisuals: Boolean(params.approveScriptBeforeVisuals),
     styleProfileVersion: STYLE_PROFILE_VERSION,
@@ -1138,6 +1144,7 @@ async function generateWaveSpeedVisuals(
       prompt,
       negativePrompt,
       onLog: (m, l = "info") => log(m, l),
+      imageModelId: order.imageModel,
     });
     updateOrder(id, { episodeVisualBible: { ...bible } });
   }
@@ -1146,13 +1153,14 @@ async function generateWaveSpeedVisuals(
   const runQa = async (
     scene: SceneItem,
     framePath: string,
-    label: string
+    label: string,
+    which: "start" | "end" = "start"
   ): Promise<KeyframeQaReport | "unavailable" | undefined> => {
     try {
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
         .slice(0, 2)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
-      const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene });
+      const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene, which });
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
       }
@@ -1253,6 +1261,7 @@ async function generateWaveSpeedVisuals(
           prompt,
           negativePrompt,
           onLog: (m, l = "info") => log(m, l),
+          imageModelId: order.imageModel,
         });
       }
       save();
@@ -1311,11 +1320,12 @@ async function generateWaveSpeedVisuals(
           prompt,
           negativePrompt,
           onLog: (m, l = "info") => log(m, l),
+          imageModelId: order.imageModel,
         });
         save();
       }
       if (!assets.endFrameQa && assets.endFrame) {
-        const qa = await runQa(scene, assets.endFrame.localPath, `${label}, конечный кадр`);
+        const qa = await runQa(scene, assets.endFrame.localPath, `${label}, конечный кадр`, "end");
         if (qa === "unavailable") return pauseQaUnavailable(i, label);
         assets.endFrameQa = qa;
         save();

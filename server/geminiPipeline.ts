@@ -893,6 +893,8 @@ export async function inspectKeyframe(params: {
   keyframePath: string;
   referencePaths: Array<{ path: string; characterId: string }>;
   scene: SceneItem;
+  /** Which frame of the shot this is. The end frame is judged against the end state. */
+  which?: "start" | "end";
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasGeminiKey()) return undefined;
   const { scene } = params;
@@ -903,11 +905,21 @@ export async function inspectKeyframe(params: {
   const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
     {
       text: [
-        "Первое изображение — сгенерированный стартовый кадр плана. Следующие — эталонные портреты героев.",
+        params.which === "end"
+          ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
+          : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
         `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
         `Действие плана: ${plan?.observableAction ?? scene.action}.`,
-        plan?.motionBeats?.length ? `Стартовая поза: ${plan.motionBeats[0]}.` : "",
-        plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
+        params.which === "end"
+          ? [
+              plan?.motionBeats?.length ? `Финальная поза: ${plan.motionBeats[plan.motionBeats.length - 1]}.` : "",
+              plan ? `Состояние предмета в конце (именно его и нужно проверить): ${plan.propEndState}.` : "",
+            ].join("\n")
+          : [
+              plan?.motionBeats?.length ? `Стартовая поза: ${plan.motionBeats[0]}.` : "",
+              plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
+            ].join("\n"),
+        plan?.handsAndProps ? `Постановка рук и реквизита: ${plan.handsAndProps}` : "",
         "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и стартовая поза, чтобы аниматор мог показать действие.",
       ]
         .filter(Boolean)

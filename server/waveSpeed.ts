@@ -144,6 +144,65 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
 
 export const DEFAULT_WAVESPEED_VIDEO_MODEL = "bytedance/seedance-v1.5-pro/image-to-video-fast";
 
+export interface WaveSpeedImageModel {
+  id: string;
+  label: string;
+  maxImages: number;
+  buildInput(p: { prompt: string; images: string[]; seed: number; width: number; height: number }): Record<string, unknown>;
+}
+
+/**
+ * Keyframe (image edit) models, schemas from the live catalog 2026-12-01.
+ * In the first live pilot Qwen Image Edit 2511 drew "a brush dipped into a
+ * bowl of paint" three times despite explicit staging; models with stronger
+ * instruction following are selectable per order.
+ */
+export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
+  [WAVESPEED_QWEN_MODEL]: {
+    id: WAVESPEED_QWEN_MODEL,
+    label: "Qwen Image Edit 2511 ($0.02)",
+    maxImages: 3,
+    buildInput: (p) => ({
+      prompt: p.prompt,
+      images: p.images,
+      size: `${p.width}*${p.height}`,
+      output_format: "png",
+      seed: p.seed,
+    }),
+  },
+  "google/nano-banana-2.1/edit": {
+    id: "google/nano-banana-2.1/edit",
+    label: "Nano Banana 2.1 ($0.04)",
+    maxImages: 6,
+    buildInput: (p) => ({
+      prompt: p.prompt,
+      images: p.images,
+      aspect_ratio: "9:16",
+      output_format: "png",
+      resolution: "1k",
+    }),
+  },
+  "bytedance/seedream-v5.5/edit": {
+    id: "bytedance/seedream-v5.5/edit",
+    label: "Seedream 5.5 ($0.034)",
+    maxImages: 6,
+    buildInput: (p) => ({
+      prompt: p.prompt,
+      images: p.images,
+      aspect_ratio: "9:16",
+      output_format: "png",
+      resolution: "1k",
+    }),
+  },
+};
+
+export function resolveWaveSpeedImageModel(requested?: string): WaveSpeedImageModel {
+  for (const c of [requested, process.env.WAVESPEED_IMAGE_MODEL]) {
+    if (c && WAVESPEED_IMAGE_MODELS[c]) return WAVESPEED_IMAGE_MODELS[c];
+  }
+  return WAVESPEED_IMAGE_MODELS[WAVESPEED_QWEN_MODEL];
+}
+
 export function isWaveSpeedVideoModel(modelId: string | undefined): boolean {
   return Boolean(modelId && WAVESPEED_VIDEO_MODELS[modelId]);
 }
@@ -182,7 +241,7 @@ export function getConfiguredBudgetMicros(): number | undefined {
 type CallClass = "image" | "video" | "audio";
 
 function callClassOf(modelId: string): CallClass {
-  if (modelId === WAVESPEED_QWEN_MODEL) return "image";
+  if (modelId === WAVESPEED_QWEN_MODEL || WAVESPEED_IMAGE_MODELS[modelId]) return "image";
   if (modelId === WAVESPEED_FOLEY_MODEL || modelId === WAVESPEED_AMBIENCE_MODEL) return "audio";
   return "video";
 }
@@ -876,68 +935,65 @@ export class WaveSpeedVisualService {
     params: Parameters<SpaceVisualService["generateKeyframe"]>[0] & {
       orderId?: string;
       reservationKey?: string;
+      imageModelId?: string;
     }
   ): Promise<VisualAssetRecord> {
+    const model = resolveWaveSpeedImageModel(params.imageModelId);
     return withWaveSpeedLock(async () => {
       const reservationKey =
         params.reservationKey ?? `${path.basename(params.destPath)}:keyframe`;
       const ledger = await readLedger(this.options.ledgerPath);
       const existing = ledger.reservations.find((item) => item.key === reservationKey);
+      const width = params.width ?? DEFAULT_KEYFRAME_WIDTH;
+      const height = params.height ?? DEFAULT_KEYFRAME_HEIGHT;
       if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
         let input: Record<string, unknown> = {};
-        if (!existing) {
-          const images = await Promise.all(
-            params.inputImages.map((item) => uploadMedia(item.path))
-          );
-          if (images.length < 1 || images.length > 3) {
+        if (!existing || existing.status === "rejected") {
+          if (params.inputImages.length < 1 || params.inputImages.length > model.maxImages) {
             throw new WaveSpeedError(
-              "Qwen Image Edit принимает от 1 до 3 изображений.",
+              `${model.label} принимает от 1 до ${model.maxImages} изображений.`,
               "task"
             );
           }
-          const width = params.width ?? DEFAULT_KEYFRAME_WIDTH;
-          const height = params.height ?? DEFAULT_KEYFRAME_HEIGHT;
-          input = {
+          const images = await Promise.all(
+            params.inputImages.map((item) => uploadMedia(item.path))
+          );
+          input = model.buildInput({
             prompt: params.prompt,
             images,
-            size: `${width}*${height}`,
-            output_format: "png",
             seed: seedFor(reservationKey),
-          };
-          params.onLog?.(
-            `WaveSpeed: запрашиваем цену ${WAVESPEED_QWEN_MODEL} перед отправкой задания.`
-          );
+            width,
+            height,
+          });
+          params.onLog?.(`WaveSpeed: запрашиваем цену ${model.id} перед отправкой задания.`);
         }
         await obtainResult(
           reservationKey,
           params.orderId ?? "",
           params.kind,
-          WAVESPEED_QWEN_MODEL,
+          (existing && existing.status !== "rejected" ? existing.modelId : undefined) ?? model.id,
           input,
           params.destPath,
           this.options.pollIntervalMs,
           this.options.ledgerPath
         );
       }
-      const amountMicros =
-        existing?.amountMicros ??
-        (await readLedger(this.options.ledgerPath)).reservations.find(
-          (item) => item.key === reservationKey
-        )
-          ?.amountMicros ??
-        0;
+      const after = (await readLedger(this.options.ledgerPath)).reservations.find(
+        (item) => item.key === reservationKey
+      );
+      const amountMicros = after?.amountMicros ?? existing?.amountMicros ?? 0;
       const record = await assetRecord({
         kind: params.kind,
-        modelId: WAVESPEED_QWEN_MODEL,
+        modelId: after?.modelId ?? model.id,
         destPath: params.destPath,
         previewUrl: params.previewUrl,
         prompt: params.prompt,
         negativePrompt: params.negativePrompt,
-        dimensions: `${params.width ?? DEFAULT_KEYFRAME_WIDTH}×${params.height ?? DEFAULT_KEYFRAME_HEIGHT}`,
+        dimensions: `${width}×${height}`,
         priceMicros: amountMicros,
       });
       params.onLog?.(
-        `WaveSpeed: сохранён ${params.kind} ${record.width}×${record.height}, резерв $${formatUsd(amountMicros)}.`
+        `WaveSpeed: сохранён ${params.kind} (${record.model}) ${record.width}×${record.height}, резерв $${formatUsd(amountMicros)}.`
       );
       return record;
     });
