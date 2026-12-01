@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 2: конечный кадр действия",
-    "progressPercent": 73,
+    "stageMessage": "План 2: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "progressPercent": 74,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:00:52.002Z",
+    "updatedAt": "2026-12-01T18:02:11.790Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -324,7 +324,38 @@
           "endAttempts": 2,
           "endRejectNote": "The stack of round flatbreads on a plate on the low table in the foreground disappeared. Keep it exactly as in Image 1, together with the teapot, the tray and the upturned pialas.",
           "clipAttempts": 0,
-          "clipGeneration": 2
+          "clipGeneration": 2,
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
+            "sha256": "79201b4d1cb0fa20b1e2b6b03db53de882b1891390d2c83e92e56d441a7fba0a",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4.2-5s: she chews standing, hands back on the counter edge, shoulders squared, hold. Final prop state: Flatbread with one torn-off corner on the plate; pot lid set aside on the pot rim; a bite of bread in her mouth; both hands on the counter edge.. Facial expression at this last moment: Seen in partial profile: cheek moving as she chews, eyes on the stove, shoulders squared. Staging of hands and props (keep consistent): Right hand holds the pot lid by its knob then sets it aside on the pot rim; left hand holds a round flatbread (non) about 20 cm across on a small plate and tears a corner off it; no apron, a plain white towel hangs on the wall hook. A previous attempt was rejected for this reason, avoid it: The stack of round flatbreads on a plate on the low table in the foreground disappeared. Keep it exactly as in Image 1, together with the teapot, the tray and the upturned pialas. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:01:40.743Z"
+          },
+          "endFrameQa": {
+            "passed": false,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": false,
+            "expressionOk": false,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Кадр не соответствует финальной позе. Муборак стоит лицом к зрителю в три четверти, а не спиной, как в плане. Она не жуёт: рот закрыт, она смотрит в сторону с отсутствующим выражением, поэтому щека с откусанным куском и глаза на плите не читаются. Обе руки лежат на краю стойки, это совпадает с планом, но лепёшка на тарелке на стойке целая, оторванного уголка не видно. Крышка на кастрюле приподнята и стоит криво, а не лежит сбоку на ободке, и пар идёт. Аниматор не поймёт, что она откусила хлеб. Личность узнаётся: икатное платье, шаровары, причёска пучком, фигура. Лишних людей нет. Предметы в комнате на месте: стол, стопка лепёшек, чайник, пиалы на подносе, подушки, ТВ, шкаф, полотенце на крючке. Следов инструмента нет. Из-за поворота героини, пропавшего жевания и целой лепёшки в руках кадр не проходит.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:01:46.875Z",
+            "costUsd": 0.010334
+          }
         },
         "visualMode": "wan_first_last"
       },
@@ -1231,11 +1262,32 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:00:52.002Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:01:40.743Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Кадр не соответствует финальной позе. Муборак стоит лицом к зрителю в три четверти, а не спиной, как в плане. Она не жуёт: рот закрыт, она смотрит в сторону с отсутствующим выражением, поэтому щека с откусанным куском и глаза на плите не читаются. Обе руки лежат на краю стойки, это совпадает с планом, но лепёшка на тарелке на стойке целая, оторванного уголка не видно. Крышка на кастрюле приподнята и стоит криво, а не лежит сбоку на ободке, и пар идёт. Аниматор не поймёт, что она откусила хлеб. Личность узнаётся: икатное платье, шаровары, причёска пучком, фигура. Лишних людей нет. Предметы в комнате на месте: стол, стопка лепёшек, чайник, пиалы на подносе, подушки, ТВ, шкаф, полотенце на крючке. Следов инструмента нет. Из-за поворота героини, пропавшего жевания и целой лепёшки в руках кадр не проходит.",
+        "timestamp": "2026-12-01T18:01:46.875Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:02:11.790Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.748592,
+      "totalUsd": 2.798526,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1248,8 +1300,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.786792,
-      "visualGenerationUsd": 0.9618
+      "thinkingUsd": 1.797126,
+      "visualGenerationUsd": 1.0014
     },
     "outputs": {},
     "editHistory": [],
