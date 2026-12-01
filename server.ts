@@ -29,8 +29,11 @@ import {
   initOrderStore,
   isStudioPaused,
   listOrders,
+  approveScript,
+  editScriptLine,
   redrawKeyframe,
   resumeOrder,
+  reviseScript,
   setUzReview,
   setStudioPaused,
 } from "./server/orderStore.js";
@@ -323,13 +326,21 @@ async function startServer(): Promise<void> {
 
     const videoModel =
       typeof req.body?.videoModel === "string" ? req.body.videoModel.trim() : undefined;
-    const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals === true;
+    // Script-first unless an API caller explicitly opts out.
+    const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals !== false;
     const imageModel =
       typeof req.body?.imageModel === "string" ? req.body.imageModel.trim() : undefined;
 
     const rawVisualProvider = req.body?.visualProvider;
+    // The owner does not choose providers: WaveSpeed when its key is configured
+    // on the server, otherwise the free Gradio/ZeroGPU path. API callers may
+    // still pass visualProvider explicitly.
     const visualProvider: VisualProvider =
-      rawVisualProvider === "wavespeed" ? "wavespeed" : "gradio";
+      rawVisualProvider === "wavespeed" || rawVisualProvider === "gradio"
+        ? rawVisualProvider
+        : process.env.WAVESPEED_API_KEY?.trim()
+          ? "wavespeed"
+          : "gradio";
 
     if (topic.length < 4) {
       res.status(400).json({
@@ -377,6 +388,42 @@ async function startServer(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось продолжить заказ";
       res.status(404).json({ error: message });
+    }
+  });
+
+  app.post("/api/orders/:id/approve-script", requireStudioAuth, async (req, res) => {
+    try {
+      const order = await approveScript(String(req.params.id));
+      res.status(202).json({ order });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось утвердить сценарий" });
+    }
+  });
+
+  app.post("/api/orders/:id/revise-script", requireStudioAuth, async (req, res) => {
+    const instruction = typeof req.body?.instruction === "string" ? req.body.instruction : "";
+    try {
+      const order = await reviseScript(String(req.params.id), instruction.slice(0, 2000));
+      res.status(202).json({ order });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось переписать сценарий" });
+    }
+  });
+
+  app.post("/api/orders/:id/script-line", requireStudioAuth, async (req, res) => {
+    const index = Number(req.body?.index);
+    if (!Number.isInteger(index) || index < 0) {
+      res.status(400).json({ error: "Укажите номер плана" });
+      return;
+    }
+    try {
+      const order = await editScriptLine(String(req.params.id), index, {
+        ruNarration: typeof req.body?.ruNarration === "string" ? req.body.ruNarration : undefined,
+        uzNarration: typeof req.body?.uzNarration === "string" ? req.body.uzNarration : undefined,
+      });
+      res.status(200).json({ order });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось сохранить реплику" });
     }
   });
 
