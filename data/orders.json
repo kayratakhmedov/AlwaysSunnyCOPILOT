@@ -14,36 +14,782 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "fact_checking",
-    "stageMessage": "Проверяем факты по Узбекистану и подбираем источники",
-    "progressPercent": 18,
+    "status": "script_ready",
+    "stageMessage": "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
+    "progressPercent": 45,
     "createdAt": "2026-12-01T16:30:49.671Z",
-    "updatedAt": "2026-12-01T16:30:49.675Z",
-    "verifiedFacts": [],
-    "sources": [],
-    "selectedCharacterIds": [],
-    "titleRu": "Гендер тенглиги ва масъулиятли оталикни тарғиб қилишда эркакларнинг ўрни",
-    "titleUz": "Гендер тенглиги ва масъулиятли оталикни тарғиб қилишда эркакларнинг ўрни",
-    "hookRu": "",
-    "hookUz": "",
-    "openingOptions": [],
-    "scenes": [],
+    "updatedAt": "2026-12-01T16:45:23.865Z",
+    "verifiedFacts": [
+      "ФАКТ: Отпуск по уходу за ребёнком до 2 лет с выплатой пособия может использовать и отец ребёнка, а также бабушка, дедушка или другой родственник, фактически ухаживающий за ребёнком.",
+      "ФАКТ: По Трудовому кодексу в период отпусков по уходу за ребёнком за работником сохраняется место работы (должность). Статья 405 называется «Отпуска по уходу за ребенком в возрасте до двух и до трех лет».",
+      "ФАКТ: Когда ребёнку исполняется два года, пособие прекращается. По желанию работника работодатель обязан дать ещё один год без сохранения зарплаты, до трёх лет ребёнка. Пособие до 2 лет выплачивается только одному человеку и только по основному месту работы. Для реплики лучше говорить «до 2 лет с пособием», как в вашем тезисе.",
+      "НЕ ПРОВЕРЕНО: Президент Мирзиёев 2 сентября 2019 года подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Его принятие Законодательной палатой датировано 17 августа. Закон имеет номер ЗРУ-562. Дата вступления в силу, указанная на lex.uz, — 03.09.2019. — ИСТОЧНИК: https://www.gazeta.uz/ru/2019/09/05/equality/ (дата вступления в силу: https://lex.uz/docs/4494873?ONDATE2=21.04.2021&action=compare)",
+      "НЕ ПРОВЕРЕНО: В СМИ описан законопроект о пятидневном оплачиваемом отпуске для отцов в течение 30 дней после рождения ребёнка. Об этом говорил депутат Тилаволдиев. Я не нашёл подтверждения, что норма принята и действует, поэтому в ролик её не включайте. Заодно официальной статистики о том, сколько мужчин берут такой отпуск, нет. Фразы вроде «многие отцы уже берут отпуск» тоже использовать нельзя.",
+      "НАБЛЮДЕНИЕ: Мужчина часто воспринимает заботу о ребёнке как «помощь жене». Он стесняется делать это при других мужчинах: во дворе, в мастерской, в компании ровесников. Один спокойный поступок отца, например, коляска, бутылочка или «мне пора забирать дочку», сильнее любых слов меняет взгляд Камола и скепсис Рустама. Это житейская ситуация для сценки, а не проверенная статистика."
+    ],
+    "sources": [
+      {
+        "title": "Социальные отпуска",
+        "uri": "https://gov.uz/ru/advice/NaN/document/1751",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "title": "28.10.2022. Трудовой кодекс Республики Узбекистан",
+        "uri": "https://lex.uz/ru/docs/6257291?ONDATE=01.01.2026",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "title": "В продлении декретного отпуска отказать не вправе",
+        "uri": "https://www.bss.uz/article/3675-prodlenie-dekretnogo-otpuska-v-uzbekistane-chto-polojeno-po-zakonu-i-kak-oformit",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "title": "Подписан закон о гарантиях равных прав для женщин и мужчин",
+        "uri": "https://www.gazeta.uz/ru/2019/09/05/equality/",
+        "snippet": "Президент Узбекистана Шавкат Мирзиёев 2 сентября подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин», принятый Законодательной...",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "title": "ЗРУ-562-сон 02.09.2019. О гарантиях равных прав и возможностей для женщин и мужчин",
+        "uri": "https://lex.uz/docs/4494873?ONDATE2=21.04.2021&action=compare",
+        "snippet": "№ ЗРУ-562\n\nКучга кириш санаси\n\n03.09.2019\n\nTelegram Facebook Twitter Instagram\n\n###### Кўриниш\n\nОбеспечение равных прав и возможностей для женщин и му...",
+        "checkedAt": "2026-12-01"
+      },
+      {
+        "title": "В Узбекистане мужчинам могут предоставить еще один вид декретного отпуска. Депутат объяснил, зачем это нужно, Новости Узбекистана",
+        "uri": "https://podrobno.uz/cat/obchestvo/v-uzbekistane-muzhchinam-mogut-predostavit-eshche-odin-vid-dekretnogo-otpuska-deputat-obyasnil-zache/",
+        "snippet": "Депутат объяснил, зачем это нужно\n\"В течение 30 дней после рождения ребенка отцы смогут взять пятидневный оплачиваемый отпуск, чтобы встретить из родд...",
+        "checkedAt": "2026-12-01"
+      }
+    ],
+    "selectedCharacterIds": [
+      "P06",
+      "P08",
+      "P04"
+    ],
+    "titleRu": "Кроватка к семи",
+    "titleUz": "Karavot soat yettiga",
+    "hookRu": "В дверях мастерской мужчина с младенцем на левой руке и бутылочкой в правой: «Кроватка готова? Мне к семи.» Столяр не поднимает головы от доски.",
+    "hookUz": "Ustaxona eshigida bir qo‘lida chaqaloq, ikkinchisida shisha ko‘tarib turgan erkak: «Karavot tayyormi? Soat yettigacha kerak.» Duradgor boshini ko‘tarmaydi.",
+    "openingOptions": [
+      "Общий план: в светлом дверном проёме мужчина с младенцем на руке, у верстака столяр с жёлтой рулеткой над светлой доской. Зритель понимает, что человек торопится, и хочет узнать, что он пришёл забрать.",
+      "Крупно: свежая светлая планка среди тёмных реек детской кроватки, рядом в мужской руке прозрачная бутылочка с розовой соской. Зритель спрашивает себя, почему эту вещь чинил столяр.",
+      "Рубанок стихает, столяр не поднимает глаз, а парень в полосатом чапане на верстаке ухмыляется в телефон. Зритель ждёт колкости в адрес вошедшего."
+    ],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P06",
+        "characterNameRu": "Сардор",
+        "characterNameUz": "Sardor",
+        "visibleIds": [
+          "P06",
+          "P08",
+          "P04"
+        ],
+        "speakerRuId": "P06",
+        "speakerUzId": "P06",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "У порога",
+        "sceneTitleUz": "Ostonada",
+        "visualDirection": "Общий план от задней стены мастерской: в светлом дверном проёме Сардор в оливковой нимче, справа вдоль стены верстак с Рустамом и Камолом, слева у стены детская кроватка.",
+        "action": "Сардор переступает порог с младенцем на левой руке и бутылочкой в правой, останавливается и называет срок.",
+        "emotionBefore": "спешка",
+        "emotionAfter": "ожидание",
+        "soundEvent": "Шаг по стружке у порога, затихающий скрежет рубанка, потом тишина.",
+        "stagingRu": "Общий план от задней стены: в дверном проёме с тёплым низким светом стоит Сардор, левой рукой прижимая к груди младенца в кремовой пелёнке, в правой держа маленькую прозрачную бутылочку с розовой соской. Справа у верстака Рустам не поднимает головы от светлой доски: правая рука держит жёлтую рулетку с лентой, выдвинутой примерно на 30 см и зацепленной за торец доски, левая лежит на доске. На краю верстака сидит Камол, телефон в правой руке, экран тёмный, синяя сумка висит на ремне у левого бедра. 0–1 с Сардор переступает порог, 1–2 с останавливается и поправляет младенца, 2–4 с говорит реплику про срок, 4–5 с замирает с чуть приоткрытыми губами. Слева у стены стоит детская кроватка со свежей светлой планкой.",
+        "sfxTags": [
+          "footsteps"
+        ],
+        "ruNarration": "Кроватка готова? Мне к семи.",
+        "uzNarration": "Karavot tayyormi? Soat yettigacha kerak.",
+        "ruSubtitle": "Кроватка готова? Мне к семи.",
+        "uzSubtitle": "Karavot tayyormi? Soat yettigacha kerak.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P06",
+            "P08",
+            "P04"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight through the open doorway and the back window, long soft shadows on the floor",
+          "patternScaleNote": "Sardor's olive nimcha has a narrow dark-green embroidered border about 2 cm wide along the front edge; Kamol's chapan stripes about 3 cm wide; Rustam's quilted jacket diamond stitching about 4 cm; keep these scales identical in every shot",
+          "isNewLocation": true,
+          "shotSize": "medium",
+          "observableAction": "Sardor, with a swaddled infant on his left arm and a small baby bottle in his right hand, takes one step over the threshold, stops, and speaks one short line.",
+          "motionBeats": [
+            "0-1s: Sardor steps over the threshold, left arm cradling the infant",
+            "1-2s: he stops one step inside and re-settles the infant against his chest",
+            "2-4s: he speaks the short line, looking toward the workbench",
+            "4-5s: he holds still, lips just parted"
+          ],
+          "reactionNote": "Rustam keeps his eyes on the plank; Kamol does not look up from his phone.",
+          "handsAndProps": "Sardor: left arm cradles an infant swaddled in a pale cream cotton blanket against his chest; right hand holds a small clear 150 ml baby bottle full of milk with a pale pink silicone nipple down at his hip. Rustam at the workbench: right hand holds a yellow tape measure case with the blade extended about 30 cm hooked on the end of a pale plank, left hand flat on the plank. Kamol sits on the bench edge: phone in right hand with a dark blank screen, left hand on the bench edge, blue shoulder bag on its strap at his left hip.",
+          "propStartState": "Bottle full in Sardor's right hand at hip; infant swaddled in his left arm; tape blade extended about 30 cm hooked on the plank end; crib standing against the wall",
+          "propEndState": "Unchanged: bottle full in Sardor's right hand at hip; infant in his left arm; tape blade extended about 30 cm hooked on the plank end; crib against the wall",
+          "expressionStart": "brows slightly raised, eyes on the workshop interior, lips closed, breath quick",
+          "expressionEnd": "brows slightly raised, eyes on the workbench, lips just parted after the line",
+          "cameraMotion": "static",
+          "envMotion": "dust motes drift in the sunbeam from the doorway; a few shavings on the floor stir at the threshold",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P04"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Колкость",
+        "sceneTitleUz": "Zarb",
+        "visualDirection": "Средний двойной план у верстака: Рустам на переднем плане лицом к доске, Камол сидит на краю верстака позади него.",
+        "action": "Рустам, не поднимая головы, бросает два слова; за его спиной Камол усмехается в телефон.",
+        "emotionBefore": "сухость",
+        "emotionAfter": "скепсис",
+        "soundEvent": "Низкий сухой голос столяра, тишина после реплики.",
+        "stagingRu": "Средний двойной план: Рустам на переднем плане смотрит только на торец доски, большой палец правой руки прижимает выдвинутую на 30 см ленту рулетки к доске, левая рука лежит на доске. Позади на краю верстака сидит Камол: телефон в правой руке, левая на краю верстака, синяя сумка на ремне у бедра. 0–1 с Рустам прижимает ленту, 1–3 с не глядя вверх говорит два слова, 3–4 с у Камола за спиной рот сползает в полуусмешку, глаза остаются в телефоне, 4–5 с Рустам держит паузу с опущенной головой. Лента рулетки остаётся выдвинутой и зацепленной за торец доски.",
+        "sfxTags": [],
+        "ruNarration": "Жена где?",
+        "uzNarration": "Xotining qani?",
+        "ruSubtitle": "Жена где?",
+        "uzSubtitle": "Xotining qani?",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P04"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway and back window, side-lighting the workbench",
+          "patternScaleNote": "Rustam's quilted jacket diamond stitching about 4 cm; Kamol's chapan stripes about 3 cm wide; same scale as in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Rustam, without lifting his head from the plank, says two words while his thumb presses the extended tape blade against the plank; behind him Kamol's mouth slowly drifts into a half-smirk.",
+          "motionBeats": [
+            "0-1s: Rustam presses his thumb along the extended tape blade, eyes on the plank edge",
+            "1-3s: without looking up he says the two-word line",
+            "3-4s: behind him Kamol's mouth drifts into a half-smirk, eyes still on his phone",
+            "4-5s: Rustam holds the pause, head down, pose unchanged"
+          ],
+          "reactionNote": "Kamol's half-smirk grows slowly behind Rustam; he does not look up from the phone.",
+          "handsAndProps": "Rustam: right hand holds the yellow tape measure case, thumb on the blade extended about 30 cm and hooked on the end of the pale plank; left hand flat on the plank. Kamol on the bench edge: phone in right hand with a dark blank screen, left hand on the bench edge, blue shoulder bag on its strap at his left hip.",
+          "propStartState": "Tape blade extended about 30 cm, hooked on the plank end, case in Rustam's right hand",
+          "propEndState": "Unchanged: tape blade extended about 30 cm, hooked on the plank end, case in Rustam's right hand; Kamol's phone in his right hand",
+          "expressionStart": "brows level, eyes on the plank edge, mouth flat",
+          "expressionEnd": "brows low and level, eyes still on the plank, one corner of mouth pulled down",
+          "toolContact": "the hook end of the tape blade stays pressed against the end of the plank under Rustam's thumb",
+          "cameraMotion": "static",
+          "envMotion": "a thin curl of shaving trembles on the bench edge",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 2,
+        "characterId": "P06",
+        "characterNameRu": "Сардор",
+        "characterNameUz": "Sardor",
+        "visibleIds": [
+          "P06"
+        ],
+        "speakerRuId": "P06",
+        "speakerUzId": "P06",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Без оправданий",
+        "sceneTitleUz": "Uzr aytmasdan",
+        "visualDirection": "Средний план Сардора в профиль, лицом к верстаку; ближе к камере левая рука с младенцем.",
+        "action": "Младенец ёрзает; Сардор отвечает без оправданий и подносит бутылочку к её губам.",
+        "emotionBefore": "ожидание",
+        "emotionAfter": "напряжение",
+        "soundEvent": "Тихий детский всхлип, короткая реплика, тишина.",
+        "stagingRu": "Средний план в профиль: Сардор стоит лицом к верстаку, левая рука с младенцем ближе к камере, правая с бутылочкой у бедра. 0–1 с младенец ёрзает, пелёнка сдвигается, взгляд Сардора опускается на неё. 1–3 с он говорит реплику, не оправдываясь, и правая рука поднимает бутылочку к её лицу. 3–4 с розовая соска касается её нижней губы, 4–5 с он держит позу, глядя на младенца. Уровень молока в бутылочке пока полный.",
+        "sfxTags": [],
+        "ruNarration": "Дочь голодная. Пять минут.",
+        "uzNarration": "Qizim och qolgan. Besh daqiqa.",
+        "ruSubtitle": "Дочь голодная. Пять минут.",
+        "uzSubtitle": "Qizim och qolgan. Besh daqiqa.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P06"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, rim-lighting his side profile",
+          "patternScaleNote": "Olive nimcha with a narrow dark-green embroidered border about 2 cm wide along the front edge; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Sardor, in profile facing the workbench, says one short line while his right hand raises the baby bottle until the pink nipple touches the infant's lower lip.",
+          "motionBeats": [
+            "0-1s: the infant squirms, the swaddle shifts, Sardor's eyes drop to her",
+            "1-3s: he says the line while his right hand lifts the bottle toward her face",
+            "3-4s: the pink nipple touches her lower lip",
+            "4-5s: he holds, eyes on the infant"
+          ],
+          "handsAndProps": "Sardor in profile facing left: left arm nearest the camera cradles the infant swaddled in a pale cream cotton blanket, her head in the crook of his elbow; right hand holds the small clear 150 ml baby bottle full of milk with a pale pink silicone nipple, raised to chest height.",
+          "propStartState": "Bottle full of milk in Sardor's right hand at hip; infant swaddled in his left arm",
+          "propEndState": "Bottle full of milk raised to chest height, pink nipple touching the infant's lower lip, her mouth still closed",
+          "expressionStart": "brows slightly raised, eyes on the workbench, lips just parted after the line",
+          "expressionEnd": "brows drawn slightly together, eyes lowered to the infant, jaw set",
+          "cameraMotion": "static",
+          "envMotion": "a faint sunbeam moves slightly across the floor behind him",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 3,
+        "characterId": "P06",
+        "characterNameRu": "Сардор",
+        "characterNameUz": "Sardor",
+        "visibleIds": [
+          "P06"
+        ],
+        "speakerRuId": "P06",
+        "speakerUzId": "P06",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Спиной к верстаку",
+        "sceneTitleUz": "Ustaxonaga orqa o‘girib",
+        "visualDirection": "Средне-крупный план в профиль, та же камера ближе: Сардор разворачивается спиной к верстаку и прикрывает плечом младенца.",
+        "action": "Сардор на секунду отворачивается и кормит дочь, прикрыв её плечом от чужих взглядов.",
+        "emotionBefore": "напряжение",
+        "emotionAfter": "стеснение",
+        "soundEvent": "Шорох ткани при развороте, тихое причмокивание.",
+        "stagingRu": "Средне-крупный план в профиль, камера та же, но ближе. 0–1 с Сардор бросает взгляд в сторону верстака, на левый край кадра. 1–3 с он разворачивается на каблуках на 180 градусов, так что теперь смотрит вправо, спина к верстаку, плечо округлено над младенцем, подбородок прижат. 3–4 с соска входит в рот младенца, бутылочка наклоняется, молоко чуть убывает. 4–5 с он держит позу: младенец почти скрыт его корпусом и плечом.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P06"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, rim-lighting his profile",
+          "patternScaleNote": "Olive nimcha with a narrow dark-green embroidered border about 2 cm wide along the front edge; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Sardor pivots on his heels so his back is to the workbench, rounds his shoulder over the infant, and the bottle nipple slips into her mouth.",
+          "motionBeats": [
+            "0-1s: his eyes flick toward the left edge of the frame where the workbench is",
+            "1-3s: he pivots 180 degrees on his heels, shoulder rounding over the infant, chin tucking",
+            "3-4s: the pink nipple slips into her mouth and the bottle tilts about 30 degrees",
+            "4-5s: he holds the hunched pose, infant partly hidden behind his torso"
+          ],
+          "handsAndProps": "Sardor: left arm cradles the infant swaddled in a pale cream cotton blanket, now on the far side of his torso from the camera; right hand holds the small clear baby bottle with pale pink silicone nipple, tilting it to her mouth.",
+          "propStartState": "Bottle full of milk, pink nipple touching the infant's lower lip, her mouth closed",
+          "propEndState": "Nipple inside the infant's mouth, bottle tilted about 30 degrees, milk level slightly below full, infant half hidden behind Sardor's torso and shoulder",
+          "expressionStart": "brows drawn slightly together, eyes lowered to the infant, jaw set",
+          "expressionEnd": "brows pinched together, lips pressed tight, eyes fixed on the infant's face, chin tucked",
+          "cameraMotion": "static",
+          "envMotion": "swaddle edge flutters slightly as he turns",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 4,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Пауза столяра",
+        "sceneTitleUz": "Duradgorning sukuti",
+        "visualDirection": "Крупный план Рустама по грудь: голова, правая рука с рулеткой, часть доски.",
+        "action": "Рустам поднимает глаза от доски, молча смотрит в центр мастерской и убирает ленту рулетки.",
+        "emotionBefore": "скепсис",
+        "emotionAfter": "растерянность",
+        "soundEvent": "Мягкий щелчок: лента уходит в корпус рулетки.",
+        "stagingRu": "Крупный план Рустама по грудь, правая рука с жёлтой рулеткой у доски, левая лежит на доске. 0–1 с взгляд ещё на доске, большой палец на ленте, выдвинутой на 30 см. 1–2 с глаза поднимаются и останавливаются на середине мастерской. 2–4 с палец сдвигает фиксатор, лента уходит в корпус с мягким щелчком. 4–5 с он держит закрытую рулетку в правой руке, взгляд всё там же. Доска теперь лежит на верстаке свободно.",
+        "sfxTags": [
+          "tape_measure"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, side-lighting his face and the plank",
+          "patternScaleNote": "Rustam's dark quilted jacket with diamond stitching about 4 cm; yellow tape case about 7 cm wide",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Rustam lifts his eyes from the plank to the middle of the room, then slides the tape lock so the extended blade retracts into the case.",
+          "motionBeats": [
+            "0-1s: eyes still on the plank, thumb resting on the extended blade",
+            "1-2s: eyes lift and settle on the middle of the room",
+            "2-4s: thumb slides the lock and the blade snaps back into the yellow case",
+            "4-5s: he holds the closed case in his right hand, eyes on the room"
+          ],
+          "handsAndProps": "Right hand holds the yellow tape measure case with thumb on the lock; left hand rests flat on the pale plank. Blade is extended about 30 cm at the start and fully inside the case at the end.",
+          "propStartState": "Tape blade extended about 30 cm, hooked on the plank end",
+          "propEndState": "Tape blade fully retracted, yellow case closed in Rustam's right hand; plank lies loose on the bench under his left hand",
+          "expressionStart": "brows low and level, eyes still on the plank, one corner of mouth pulled down",
+          "expressionEnd": "brows slightly lifted at the center, eyes on the middle of the room, mouth flat, jaw loosened",
+          "toolContact": "the hooked end of the tape blade stops against the mouth of the tape case at the end of the retraction",
+          "cameraMotion": "static",
+          "envMotion": "a shaving on the bench shifts slightly when the blade snaps back",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 5,
+        "characterId": "P06",
+        "characterNameRu": "Сардор",
+        "characterNameUz": "Sardor",
+        "visibleIds": [
+          "P06",
+          "P04"
+        ],
+        "speakerRuId": "P06",
+        "speakerUzId": "P06",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Лицом к ним",
+        "sceneTitleUz": "Ularga yuzma-yuz",
+        "visualDirection": "Средне-крупный план в профиль, та же камера: Сардор разворачивается обратно к верстаку; на заднем плане в мягком фокусе Камол.",
+        "action": "Сардор поворачивается к мужчинам и кормит дочь открыто; её кулачок хватает его палец.",
+        "emotionBefore": "стеснение",
+        "emotionAfter": "спокойствие",
+        "soundEvent": "Шорох ткани, тихое причмокивание младенца.",
+        "stagingRu": "Средне-крупный план в профиль, камера та же, что в кадре 4. 0–2 с Сардор разворачивается обратно к верстаку, плечи раскрываются, младенец теперь обращён к мужчинам, бутылочка видна целиком. 2–4 с крошечный кулачок младенца смыкается вокруг его правого указательного пальца на горлышке бутылочки. 4–5 с он держит позу, глядя вперёд. На заднем плане Камол: полуусмешка сходит, телефон в правой руке опускается на правое колено, взгляд опущен в пол.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P06",
+            "P04"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, rim-lighting his profile",
+          "patternScaleNote": "Olive nimcha with a narrow dark-green embroidered border about 2 cm wide; Kamol's chapan stripes about 3 cm wide; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Sardor pivots back to face the workbench with the infant fully in view, still feeding her, and her tiny fist closes around his right index finger.",
+          "motionBeats": [
+            "0-2s: he pivots 180 degrees back toward the workbench, shoulders opening, infant now facing the room",
+            "2-4s: the infant's tiny fist closes around his right index finger on the bottle neck",
+            "4-5s: he holds, eyes forward, bottle still tilted"
+          ],
+          "reactionNote": "In the soft-focus background Kamol's half-smirk fades, his mouth relaxes, his phone hand sinks to his right knee and his eyes drop toward the floor.",
+          "handsAndProps": "Sardor: left arm cradles the infant in the pale cream blanket, nearest the camera and visible; right hand holds the small clear baby bottle tilted about 30 degrees, nipple in her mouth, right index finger along the bottle neck with her fist around it. Background Kamol: phone in right hand resting on right knee, left hand on the bench edge, blue bag on its strap at left hip.",
+          "propStartState": "Nipple inside the infant's mouth, bottle tilted about 30 degrees, milk slightly below full, infant half hidden behind Sardor's torso",
+          "propEndState": "Infant fully visible, bottle tilted about 30 degrees, milk about three-quarters full, her fist closed around his right index finger; Kamol's phone resting on his right knee",
+          "expressionStart": "brows pinched together, lips pressed tight, eyes fixed on the infant's face, chin tucked",
+          "expressionEnd": "brows relaxed, eyes lifted forward, lips closed, jaw steady",
+          "cameraMotion": "static",
+          "envMotion": "dust motes drift in the sunbeam behind him",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 6,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Табурет",
+        "sceneTitleUz": "Kursicha",
+        "visualDirection": "Средне-крупный план Рустама по пояс сбоку, у торца верстака; внизу кадра табурет со стружкой.",
+        "action": "Рустам молча смахивает стружку с табурета одним движением ладони.",
+        "emotionBefore": "растерянность",
+        "emotionAfter": "сосредоточенность",
+        "soundEvent": "Лёгкий шорох стружки по ладони и на пол.",
+        "stagingRu": "Средне-крупный план Рустама по пояс сбоку у торца верстака. 0–1 с он подходит к низкому деревянному табурету, жёлтая рулетка остаётся закрытой в правой руке. 1–3 с левая ладонь одним движением смахивает светлую стружку с сиденья. 3–5 с стружка падает на пол, левая рука остаётся лежать на краю голого сиденья, взгляд опущен на пол рядом. Рулетка всё время закрыта, лента внутри корпуса.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the doorway, side-lighting his jacket and the stool",
+          "patternScaleNote": "Rustam's dark quilted jacket with diamond stitching about 4 cm; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Rustam steps to the low wooden stool at the end of the bench and sweeps the shavings off its seat with one stroke of his left palm.",
+          "motionBeats": [
+            "0-1s: he crosses to the stool, tape case still closed in his right hand",
+            "1-3s: his left palm sweeps the pale shavings off the seat in one stroke",
+            "3-5s: shavings drift to the floor, his left hand stays resting on the bare seat edge, eyes lowered"
+          ],
+          "handsAndProps": "Right hand holds the closed yellow tape measure case at his hip, blade fully inside; left hand sweeps the seat of a low wooden stool about 40 cm high.",
+          "propStartState": "Stool seat covered with a thin layer of pale shavings; tape case closed in right hand",
+          "propEndState": "Stool seat bare, shavings scattered on the floor beside it; tape case closed in right hand",
+          "expressionStart": "brows slightly lifted at the center, eyes on the middle of the room, mouth flat, jaw loosened",
+          "expressionEnd": "brows level, eyes lowered toward the floor beside the stool, mouth flat, jaw loose",
+          "cameraMotion": "static",
+          "envMotion": "shavings fall slowly to the floor and one curl rolls away",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 7,
+        "characterId": "P06",
+        "characterNameRu": "Сардор",
+        "characterNameUz": "Sardor",
+        "visibleIds": [
+          "P06",
+          "P08"
+        ],
+        "speakerRuId": "P06",
+        "speakerUzId": "P06",
+        "speechType": "on_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Рядом",
+        "sceneTitleUz": "Yonida",
+        "visualDirection": "Средний общий план: Сардор стоит у торца верстака, Рустам ставит рядом с ним табурет.",
+        "action": "Рустам ставит табурет рядом с Сардором и отступает; Сардор опускается на него.",
+        "emotionBefore": "спокойствие",
+        "emotionAfter": "облегчение",
+        "soundEvent": "Мягкий стук ножек табурета по бетону, тихий вздох.",
+        "stagingRu": "Средний общий план: Сардор стоит у торца верстака, младенец на левой руке, бутылочка в правой, кулачок дочери на его указательном пальце. 0–2 с Рустам левой рукой ставит табурет рядом с правой ногой Сардора и, не глядя на него, отступает на полшага. 2–4 с Сардор опускается на табурет. 4–5 с он сидит, младенец ест, взгляд на ней. Рустам стоит рядом с закрытой рулеткой в правой руке, глаза в пол, рот ровный.",
+        "sfxTags": [
+          "chair_scrape"
+        ],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P06",
+            "P08"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, long shadows on the floor",
+          "patternScaleNote": "Olive nimcha with a narrow dark-green embroidered border about 2 cm wide; Rustam's jacket diamond stitching about 4 cm; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Rustam sets a low wooden stool down beside Sardor and steps back without a glance; Sardor lowers himself onto it, still feeding the infant.",
+          "motionBeats": [
+            "0-2s: Rustam sets the stool down beside Sardor's right foot and steps back half a pace",
+            "2-4s: Sardor lowers himself onto the stool, infant still in his left arm",
+            "4-5s: he sits settled, eyes on the infant, bottle still tilted"
+          ],
+          "reactionNote": "Rustam does not look at Sardor: eyes on the floor, mouth flat, brows level, tape case closed in his right hand.",
+          "handsAndProps": "Sardor: left arm cradles the infant in the pale cream blanket; right hand holds the baby bottle tilted about 30 degrees, her fist around his index finger. Rustam: left hand sets the bare stool, right hand holds the closed yellow tape case at his hip.",
+          "propStartState": "Sardor standing; stool seat bare in Rustam's left hand; bottle about three-quarters full, her fist around his index finger",
+          "propEndState": "Sardor seated on the stool; bottle about half full, still tilted about 30 degrees, her fist around his index finger; Rustam standing half a pace back, tape case closed in right hand",
+          "expressionStart": "brows relaxed, eyes lifted forward, lips closed, jaw steady",
+          "expressionEnd": "brows relaxed, eyes lowered to the infant, lips slightly parted, shoulders dropped",
+          "cameraMotion": "static",
+          "envMotion": "a few shavings on the floor stir when the stool lands",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 8,
+        "characterId": "P04",
+        "characterNameRu": "Камол",
+        "characterNameUz": "Kamol",
+        "visibleIds": [
+          "P04",
+          "P06"
+        ],
+        "speakerRuId": "P04",
+        "speakerUzId": "P04",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Вопрос Камола",
+        "sceneTitleUz": "Komolning savoli",
+        "visualDirection": "Средний план Камола на краю верстака; в нижнем углу крупно размытые рука Сардора с бутылочкой и кулачок младенца на пальце.",
+        "action": "Камол замечает кулачок на пальце Сардора, убирает телефон и спрашивает про отпуск.",
+        "emotionBefore": "расслабленность",
+        "emotionAfter": "любопытство",
+        "soundEvent": "Шорох чапана, тихая реплика Камола.",
+        "stagingRu": "Средний план Камола, сидящего на краю верстака; в нижнем левом углу в размытии рука Сардора на бутылочке и крошечный кулачок младенца вокруг указательного пальца. 0–1 с взгляд Камола поднимается с пола на этот кулачок. 1–3 с правая рука убирает телефон в карман чапана. 3–4 с он тихо задаёт вопрос, не отрывая глаз от кулачка. 4–5 с замирает с чуть приоткрытыми губами. Синяя сумка остаётся на ремне у левого бедра, левая рука на краю верстака.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "Слушай, а отцу отпуск дают? Надолго?",
+        "uzNarration": "Qara, otaga ham ta’til berishadimi? Uzoq muddatgami?",
+        "ruSubtitle": "Слушай, а отцу отпуск дают? Надолго?",
+        "uzSubtitle": "Qara, otaga ham ta’til berishadimi? Uzoq muddatgami?",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P04",
+            "P06"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the open doorway, soft side light on his face",
+          "patternScaleNote": "Kamol's light striped chapan with stripes about 3 cm wide over a plain T-shirt; blue shoulder bag; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Kamol sits on the bench edge, his eyes drop to the infant's tiny fist around Sardor's finger, his right hand slides his phone into the chapan pocket, and he asks one quiet question.",
+          "motionBeats": [
+            "0-1s: his eyes drift from the floor up to the infant's tiny fist in the lower foreground",
+            "1-3s: his right hand slides the phone into the chapan's right pocket",
+            "3-4s: he asks the question quietly, eyes on the fist",
+            "4-5s: he holds, lips just parted, right hand resting on his knee"
+          ],
+          "handsAndProps": "Kamol: right hand holds the phone on his right knee at the start, then slides it into the chapan's right pocket; left hand on the bench edge; blue shoulder bag on its strap at his left hip. Foreground, blurred: Sardor's right hand on the baby bottle tilted about 30 degrees, the infant's fist closed around his right index finger.",
+          "propStartState": "Phone in Kamol's right hand on his right knee",
+          "propEndState": "Phone in Kamol's chapan pocket, right hand resting empty on his right knee; bottle about half full in the blurred foreground, infant's fist still around the finger",
+          "expressionStart": "mouth relaxed, brows level, eyes lowered toward the floor",
+          "expressionEnd": "brows slightly raised, eyes on the infant's fist, lips parted after the question",
+          "cameraMotion": "static",
+          "envMotion": "dust motes drift in the sunbeam behind him",
+          "recommendedWanMode": "wan_fast"
+        }
+      },
+      {
+        "index": 9,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "off_screen",
+        "settingSheet": "work",
+        "sceneTitleRu": "Рулетка в карман",
+        "sceneTitleUz": "Metr cho‘ntakda",
+        "visualDirection": "Крупный план Рустама по грудь: лицо и правая рука с жёлтой рулеткой; голос Сардора за кадром.",
+        "action": "Рустам слушает ответ Сардора и убирает рулетку в нагрудный карман куртки.",
+        "emotionBefore": "сдержанность",
+        "emotionAfter": "смягчение",
+        "soundEvent": "Спокойный голос Сардора за кадром, мягкий звук рулетки в кармане.",
+        "stagingRu": "Крупный план Рустама по грудь: лицо, правая рука с закрытой жёлтой рулеткой, лента внутри корпуса. За кадром Сардор отвечает Камолу спокойно, не глядя на него и не поднимая тона. 0–1 с глаза Рустама поднимаются с пола на младенца. 1–3 с правая рука убирает закрытую рулетку в нагрудный карман стёганой куртки, жёлтый верх торчит наружу. 3–5 с он держит позу, один уголок рта слегка втянут. Голос Сардора звучит весь кадр, без лишних шумов.",
+        "sfxTags": [],
+        "ruNarration": "Можно. Хоть до двух лет, и пособие платят. Место за тобой.",
+        "uzNarration": "Mumkin. Ikki yoshigacha ham, nafaqa ham to‘lanadi. Ish joying saqlanadi.",
+        "ruSubtitle": "Можно. Хоть до двух лет, и пособие платят. Место за тобой.",
+        "uzSubtitle": "Mumkin. Ikki yoshigacha ham, nafaqa ham to‘lanadi. Ish joying saqlanadi.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm",
+          "lightingDirection": "warm low sunlight from the doorway, side-lighting his face",
+          "patternScaleNote": "Rustam's dark quilted jacket with diamond stitching about 4 cm and a chest pocket about 10 cm wide; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Rustam listens with eyes on the infant and slides the closed yellow tape measure into his jacket's chest pocket.",
+          "motionBeats": [
+            "0-1s: his eyes lift from the floor toward the infant",
+            "1-3s: his right hand slides the closed tape case into the quilted jacket's chest pocket, yellow top edge left sticking out",
+            "3-5s: he holds still, one corner of his mouth tucked in"
+          ],
+          "handsAndProps": "Right hand holds the closed yellow tape measure case (blade fully inside) at his hip at the start, then slides it into the chest pocket; left hand hangs at his side.",
+          "propStartState": "Closed yellow tape case in Rustam's right hand at hip, blade fully inside",
+          "propEndState": "Closed tape case inside the chest pocket of the quilted jacket, yellow top edge about 1.5 cm visible above the pocket",
+          "expressionStart": "brows level, eyes lowered toward the floor beside the stool, mouth flat, jaw loose",
+          "expressionEnd": "brows lifted a millimeter at the center, eyes on the infant, one corner of mouth tucked in",
+          "toolContact": "the tape case slides into the chest pocket opening at the end of the movement",
+          "cameraMotion": "static",
+          "envMotion": "faint dust drifts in the sunbeam",
+          "recommendedWanMode": "wan_first_last"
+        }
+      },
+      {
+        "index": 10,
+        "characterId": "P08",
+        "characterNameRu": "Рустам",
+        "characterNameUz": "Rustam",
+        "visibleIds": [
+          "P08",
+          "P04",
+          "P06"
+        ],
+        "speakerRuId": "P08",
+        "speakerUzId": "P08",
+        "speechType": "on_screen",
+        "settingSheet": "study",
+        "sceneTitleRu": "Кроватка к семи",
+        "sceneTitleUz": "Karavot yettiga",
+        "visualDirection": "Общий план сбоку, камера движется вдоль: Камол и Рустам несут кроватку к дверному проёму, Сардор с дочерью идёт за ними.",
+        "action": "Камол берёт один конец кроватки, Рустам другой; они несут её к двери, Сардор идёт следом.",
+        "emotionBefore": "смягчение",
+        "emotionAfter": "деловитость",
+        "soundEvent": "Шаги по стружке, сухая реплика столяра на ходу.",
+        "stagingRu": "Общий план сбоку, камера медленно едет вдоль движения. Между кадрами 10 и 11 прошло около пяти минут: Сардор уже стоит, младенец спит на его левой руке, пустая бутылочка в правой. 0–1 с Камол берёт головной конец кроватки, Рустам ножной, оба приседают. 1–3 с они поднимают кроватку на уровень бёдер и несут боком к двери, Сардор идёт следом. 3–4 с Рустам говорит реплику про дверь, кроватка наклоняется боком у порога. 4–5 с они замирают на пороге с наклонённой кроваткой. Жёлтый край рулетки торчит из кармана Рустама.",
+        "sfxTags": [
+          "footsteps"
+        ],
+        "ruNarration": "Боком. Дверь узкая.",
+        "uzNarration": "Yonlama ko‘tar. Eshik tor.",
+        "ruSubtitle": "Боком. Дверь узкая.",
+        "uzSubtitle": "Yonlama ko‘tar. Eshik tor.",
+        "targetSeconds": 5,
+        "shotPlan": {
+          "participants": [
+            "P08",
+            "P04",
+            "P06"
+          ],
+          "locationId": "carpentry_workshop_mahalla",
+          "locationDescription": "A small carpenter's workshop in a mahalla courtyard: a long worn wooden workbench along one wall with hand planes, chisels and pale wood shavings, an empty nail above it, a half-finished plank door leaning on the opposite wall, a small wooden child's crib (about 120 by 65 cm, vertical slats, one fresh pale slat) standing next to it, a low wooden stool at the end of the workbench with shavings on its seat, a back window showing a courtyard wall with a satellite dish, an open doorway with daylight, concrete floor scattered with shavings, no text or signs anywhere",
+          "timeOfDay": "late afternoon, about 5 pm, sunlight slightly lower and warmer",
+          "lightingDirection": "warm low sunlight from the open doorway, long golden shadows across the floor",
+          "patternScaleNote": "Sardor's olive nimcha border about 2 cm; Kamol's chapan stripes about 3 cm; Rustam's jacket diamond stitching about 4 cm; crib about 120 by 65 cm with one fresh pale slat; same scale in all shots",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Kamol and Rustam each take one end of the small wooden crib, lift it to hip height and carry it sideways to the doorway while Sardor follows with the sleeping infant.",
+          "motionBeats": [
+            "0-1s: Kamol grips the head end of the crib and Rustam the foot end, both crouching to lift",
+            "1-3s: they lift it to hip height and carry it sideways toward the doorway, Sardor stepping after them",
+            "3-4s: Rustam says the short line, the crib tilting sideways at the threshold",
+            "4-5s: they pause at the threshold with the crib tilted, Sardor one step behind"
+          ],
+          "handsAndProps": "Kamol: both hands grip the head end of the crib, blue shoulder bag swinging on its strap at his left hip. Rustam: both hands grip the foot end, yellow tape case top edge sticking out of the chest pocket of his jacket. Sardor: left arm cradles the sleeping infant in the pale cream blanket; right hand holds the empty clear baby bottle with pink nipple down at his hip.",
+          "propStartState": "Crib standing on the floor by the wall; bottle empty in Sardor's right hand; infant asleep in his left arm; tape case in Rustam's chest pocket",
+          "propEndState": "Crib lifted to hip height and tilted sideways at the doorway threshold, held by Kamol and Rustam; bottle empty in Sardor's right hand; infant asleep in his left arm; tape case still in Rustam's chest pocket",
+          "expressionStart": "brows lifted a millimeter at the center, eyes on the infant, one corner of mouth tucked in",
+          "expressionEnd": "brows level, eyes ahead on the doorway, one corner of mouth tucked in",
+          "cameraMotion": "slow lateral track following the crib",
+          "envMotion": "shavings stir on the floor under their feet; dust motes glow in the sunbeam at the doorway",
+          "recommendedWanMode": "wan_first_last"
+        }
+      }
+    ],
     "visualLogs": [],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0,
-      "tierLabel": "Claude · сценарий и проверки",
-      "inputTokens": 0,
-      "outputTokens": 0,
+      "totalUsd": 1.523524,
+      "tierLabel": "WaveSpeed · цена проверяется перед заданием",
+      "inputTokens": 134319,
+      "outputTokens": 119318,
       "ttsCharactersRu": 0,
       "ttsCharactersUz": 0,
       "renderSeconds": 0,
-      "modelsUsed": [],
+      "modelsUsed": [
+        "claude-sonnet-5-5"
+      ],
       "reusedAssetsCount": 0,
-      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)"
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+      "thinkingUsd": 1.523524,
+      "visualGenerationUsd": 0
     },
     "outputs": {},
-    "editHistory": []
+    "editHistory": [],
+    "storyConcepts": [
+      {
+        "logline": "Сардор хочет забрать у Рустама починенную детскую кроватку до закрытия садика, но в мастерской при мужчинах приходится кормить дочь из бутылочки, и вместо ответа на колкость он молча продолжает кормить.",
+        "heroId": "P06",
+        "partnerId": "P08",
+        "want": "Забрать починенную кроватку и успеть к вечернему режиму дочери, не превращая это в разговор.",
+        "obstacle": "Рустам спрашивает «жена где?», а Камол, сидящий на верстаке, ухмыляется. Свой слепой пятно Сардор тоже несёт с собой: его тянет ответить красивым вопросом, как на экзамене.",
+        "choice": "Он начинает «допрашивать» Рустама о том, сам ли тот растил детей, видит напряжённые плечи, закрывает блокнот и просто продолжает кормить дочь, не уходя и не оправдываясь. Цена: неловкость при чужих мужчинах и сорванный тон.",
+        "visibleTurn": "Рустам несколько секунд держит рулетку, потом молча отодвигает стружку с табурета и ставит его рядом с Сардором. Камол убирает телефон и подхватывает соскользнувшую бутылочку или сумку.",
+        "howViewerGetsMessage": "По действию: Сардор не объясняет, не оправдывается и не «помогает», он просто занимается ребёнком. Мужчины вокруг меняют позу и жесты. Одна реплика о том, что отец может взять отпуск до 2 лет с пособием, звучит между делом как справка для Камола, а не как лекция.",
+        "whyNotPreachy": "Герой сам ошибается: чуть не превращает сцену в урок, замечает это и отступает. Юмор в сухих репликах столяра и неловкой пантомиме с бутылочкой. Никто ничего не объявляет, меняются только позы и действия. Это можно переслать другу с подписью «узнаю нашего Рустама».",
+        "locationIdea": "Столярная мастерская в махалле: верстак с рубанками и стружкой, жёлтая рулетка на гвозде, у стены недоделанная дверь, в окне виден двор со спутниковой тарелкой."
+      },
+      {
+        "logline": "Камол хочет собрать клуб на вечернюю встречу и пошутить над наставником, который убегает за дочкой, но когда друзья смеются над отцом с коляской на улице, ему приходится выбирать, смеяться ли вместе с ними.",
+        "heroId": "P04",
+        "partnerId": "P06",
+        "want": "Заполнить зал на встрече клуба и сохранить репутацию парня, с которым всем легко.",
+        "obstacle": "Сардор уходит со встречи в 17:30 за дочкой, и друзья Камола шутят про «няню». Слепое пятно Камола: быстрая реакция в чате для него то же самое, что согласие, и он сам первым бросает колкость, чтобы не выбиться из компании.",
+        "choice": "На улице Камол видит, как друзья хихикают над Сардором с коляской, и вместо привычного «о, няня!» молча догоняет его и берёт сумку с детскими вещами. Цена: смех в спину и потеря места «своего парня» в компании.",
+        "visibleTurn": "Камол сначала держит телефон, чтобы снять шутку для чата, потом опускает его и протягивает руку к ручке коляски.",
+        "howViewerGetsMessage": "Зритель замечает цену: друзья замирают, один отворачивается, один догоняет и тоже идёт рядом. Слов нет, поступок Камола объясняет всё. Одна реплика Сардора «Я могу взять отпуск до двух лет, с пособием» звучит как ответ на вопрос Камола, а не как лозунг.",
+        "whyNotPreachy": "Герой начинает как тот, кто шутит, и сам себя ловит на этом. Острая социальная ситуация: репутация в компании против собственных убеждений. Нет наставника, который объясняет, и никто не оказывается героем с первой попытки.",
+        "locationIdea": "Площадка у университета днём: кофейня с очередью, парковка самокатов, стеклянный вход вуза и скамейка, на которой компания ждёт Камола."
+      },
+      {
+        "logline": "Дилрабо хочет закончить срочный заказ до закрытия ателье и отдаёт мужу дочь, но каждый раз перехватывает у него бутылочку и пелёнку, и тогда на глазах клиента-мужчины ей приходится отойти на полшага.",
+        "heroId": "P05",
+        "partnerId": "P06",
+        "want": "Успеть сдать свадебное платье до закрытия и не потерять клиентку.",
+        "obstacle": "Её слепое пятно: она перехватывает чужую работу, даже когда человек справляется. Сардор приходит в ателье с дочкой, и Дилрабо поправляет каждое его движение, а в зале сидит Рустам и ждёт подшитые брюки.",
+        "choice": "Она замечает, как Сардор убирает руки за спину, как её стажёр. Она возвращает ему бутылочку и сама уходит к машинке, даже когда ребёнок немного хнычет и работа задерживается. Цена: платье сдано позже, гордость мастера.",
+        "visibleTurn": "Рука Дилрабо уже тянется поверх руки Сардора к бутылочке, замирает и опускается на ткань на столе.",
+        "howViewerGetsMessage": "По тому, как отдают и берут заботу: жена отходит на полшага, муж остаётся с дочерью один и справляется, а Рустам невольно отодвигает газету и смотрит. Мысль приходит от жеста, а не от текста.",
+        "whyNotPreachy": "Здесь героиня женщина, и ошибается она, а не мужчина. Это неожиданный угол: контроль тоже мешает равной заботе. Нет злодея, только узнаваемая бытовая неловкость. История не про лозунги, а про то, как трудно отпустить.",
+        "locationIdea": "Городское ателье перед закрытием: манекен с недошитым платьем, швейная машинка с катушками терракотовых ниток, примерочная занавеска и стул для ожидающих."
+      }
+    ],
+    "chosenConceptIndex": 0,
+    "conceptChoiceReason": "Первый замысел лучше всего отвечает мысли: один отец своим поступком меняет взгляд сразу двух мужчин, Рустама и Камола, и это видно без звука (табурет, убранный телефон, подхваченная сумка). Он вовлекает всю расстановку героев, а один сюжет легко развернуть в 8–11 кадров с развитием: приход, колкость, ошибка Сардора, пауза, поступок, реакции. Герои ведут себя по карточкам: Рустам скептичен и молча переносит рулетку, Сардор увлекается вопросом и признаёт промах. Факт про отпуск до 2 лет с пособием звучит одной естественной репликой, а не пресс-релизом. Локацию легко снять видеомоделью: мастерская, верстак, детская кроватка, бутылочка, стружка. Второй замысел хорош, но герой там один Камол и слабее ощущается поступок отца. Третий интересен неожиданным углом, но смещает фокус с мужчин на контроль Дилрабо.",
+    "scriptCritique": {
+      "verdict": "revise",
+      "scores": {
+        "story": 3,
+        "messageWithoutMoral": 3,
+        "characterTruth": 4,
+        "dialogue": 3,
+        "filmability": 3,
+        "facts": 5,
+        "tone": 3,
+        "continuity": 3
+      },
+      "mustFix": [],
+      "revised": true,
+      "checkedAt": "2026-12-01T16:38:25.903Z"
+    },
+    "scriptModel": "claude-sonnet-5-5",
+    "ambience": "workshop",
+    "costEstimate": {
+      "baseUsd": 2.91,
+      "withReserveUsd": 3.78,
+      "provider": "wavespeed",
+      "imageModel": "google/nano-banana-2.1/edit",
+      "videoModel": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+      "shots": 11,
+      "note": "11 план(ов): кадры Nano Banana 2.1 ($0.04), анимация Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20), шумы MMAudio, фон локации (один раз), проверки кадров и клипов, аудит Claude ≈ $0.84. Запас 30% — на перерисовку забракованных кадров."
+    }
   },
   {
     "id": "sun_mx4vyaps_d8542a",

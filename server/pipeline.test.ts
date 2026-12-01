@@ -502,3 +502,36 @@ test("a fact stays a fact only with a URL the search really returned", async () 
   assert.equal(res.facts[4], "ФАКТ: обсуждение шло в Сенате");
   assert.deepEqual(res.sources.map((x) => x.uri).sort(), found.map((x) => x.uri).sort());
 });
+
+
+test("an infant in a hero's arms is staging, not an extra person", async () => {
+  const { buildStartKeyframePrompt, carriedInfant } = await import("./visualStyle");
+  const s = scene({
+    characterId: "P06",
+    visibleIds: ["P06"],
+    shotPlan: {
+      participants: ["P06"], locationId: "w", locationDescription: "workshop", timeOfDay: "day", lightingDirection: "left",
+      patternScaleNote: "", isNewLocation: true, shotSize: "medium", observableAction: "feeds the baby",
+      handsAndProps: "His LEFT arm holds an infant in a cream swaddle; RIGHT hand holds a small bottle.",
+      propStartState: "full bottle", propEndState: "bottle tilted", cameraMotion: "locked", envMotion: "", recommendedWanMode: "wan_first_last",
+    },
+  });
+  assert.equal(carriedInfant(s.shotPlan!), true);
+  assert.equal(carriedInfant({ handsAndProps: "right hand holds a small baby bottle" }), false);
+  const p = buildStartKeyframePrompt({
+    scene: s,
+    bible: { locationId: "w", locationDescription: "workshop", timeOfDay: "day", lightingDirection: "left", patternScaleNote: "" },
+    hasBackdropImage: false, hasStyleSheetImage: false, referenceRoles: [{ imageIndex: 1, characterId: "P06" }],
+  }).prompt;
+  assert.match(p, /plus the infant held in their arms/);
+  assert.doesNotMatch(p, /Nobody else: no children/);
+});
+
+test("a fact line with two links counts if one of them was found", async () => {
+  const { groundFactLines } = await import("./geminiPipeline");
+  const res = groundFactLines(
+    "ФАКТ: закон подписан 2 сентября 2019 года — ИСТОЧНИК: https://www.gazeta.uz/ru/2019/09/05/equality/ (дата вступления: https://lex.uz/docs/1)",
+    [{ title: "g", uri: "https://www.gazeta.uz/ru/2019/09/05/equality/", checkedAt: "2026-12-01" }]
+  );
+  assert.equal(res.facts[0], "ФАКТ: закон подписан 2 сентября 2019 года");
+});

@@ -52,6 +52,27 @@ const RESULT_ACTION_RE =
  * Image models read "medium closeup" loosely; the first live keyframe came
  * back full body, so the hands and the prop were too small for a phone.
  */
+// "baby bottle" is a prop, not a baby.
+const INFANT_RE = /\b(infant|newborn|toddler|baby(?!\s*(?:bottle|food|monitor|powder|wipes|formula)))\b/i;
+
+/**
+ * An infant carried by a hero is part of the staging, not a cast member: the
+ * people rule used to say "no children", so the image model would drop the
+ * baby and the frame check would call it an extra person.
+ */
+export function carriedInfant(plan: Pick<ShotPlan, "handsAndProps">): boolean {
+  // Only the hands-and-props staging says who is physically in the frame; a
+  // hero who merely looks at the baby off-frame must not get one in his arms.
+  return INFANT_RE.test(plan.handsAndProps ?? "");
+}
+
+function peopleRule(castNames: string[], plan: ShotPlan): string {
+  const count = `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}`;
+  return carriedInfant(plan)
+    ? `${count}, plus the infant held in their arms exactly as described in the staging below. Nobody else: no other children, no background figures, no partial faces at the edges.`
+    : `${count}. Nobody else: no children, no background figures, no partial faces at the edges.`;
+}
+
 export function describeFraming(shotSize: ShotPlan["shotSize"]): string {
   switch (shotSize) {
     case "wide":
@@ -198,7 +219,7 @@ export function buildStartKeyframePrompt(params: {
       ...roleInstructions,
       `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card).`,
       describeFraming(plan.shotSize),
-      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else: no children, no background figures, no partial faces at the edges.`,
+      peopleRule(castNames, plan),
       "The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them.",
       "Props are exactly the objects named in this shot, at their real size relative to the hands.",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
@@ -318,7 +339,7 @@ export function buildContinuityKeyframePrompt(params: {
       ),
       `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame of the next moment.`,
       describeFraming(plan.shotSize),
-      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else.`,
+      peopleRule(castNames, plan),
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
       plan.expressionStart ? `Facial expression, unchanged from Image 1: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",

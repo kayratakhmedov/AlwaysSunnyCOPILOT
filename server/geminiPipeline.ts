@@ -3,6 +3,7 @@ import { STUDIO_CAST, getCharacterById } from "./cast.js";
 import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { carriedInfant } from "./visualStyle.js";
 import {
   THINKING_MODEL,
   THINKING_MODEL_LABEL,
@@ -259,10 +260,11 @@ export function groundFactLines(
     .filter((line) => line.length > 12)
     .slice(0, 8)
     .map((line) => {
-      const m = line.match(/^(.*?)\s*[—–-]*\s*\(?\s*ИСТОЧНИК:\s*(\S+)\s*\)?\s*$/i);
-      const text = (m ? m[1] : line).replace(/[\s—–-]+$/, "").trim();
+      const at = line.search(/[—–-]*\s*\(?\s*ИСТОЧНИК:/i);
+      const text = (at >= 0 ? line.slice(0, at) : line).replace(/[\s—–(-]+$/, "").trim();
       if (/^(НАБЛЮДЕНИЕ|ЖИТЕЙСКАЯ СИТУАЦИЯ|НЕ ПРОВЕРЕНО)/i.test(text)) return text;
-      const source = m ? byUrl.get(normalizeSourceUrl(m[2])) : undefined;
+      const urls = at >= 0 ? line.slice(at).match(/https?:\/\/[^\s)]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^\s)]*/gi) ?? [] : [];
+      const source = urls.map((u) => byUrl.get(normalizeSourceUrl(u))).find(Boolean);
       if (/^ФАКТ/i.test(text) && source) {
         used.set(source.uri, source);
         return text;
@@ -826,6 +828,9 @@ export async function inspectKeyframe(params: {
       ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
       : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
     `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
+    plan && carriedInfant(plan)
+      ? "Младенец на руках героя, описанный в постановке рук и реквизита, — часть реквизита, а не лишний человек: его отсутствие — ошибка, его присутствие — норма."
+      : "",
     `Действие плана: ${plan?.observableAction ?? scene.action}.`,
     params.which === "end"
       ? [
@@ -916,6 +921,7 @@ export async function inspectClip(params: {
   const prompt = [
     `Выше ${frames.length} кадров одного сгенерированного клипа (${frames[frames.length - 1]?.atSec ?? 5} с), по порядку, с отметкой времени.`,
     `В кадре должны быть только: ${names}.`,
+    plan && carriedInfant(plan) ? "Младенец на руках героя предусмотрен планом и лишним человеком не считается." : "",
     `Задуманное действие: ${plan?.observableAction ?? scene.action}.`,
     plan?.motionBeats?.length ? `Фазы: ${plan.motionBeats.join(" | ")}.` : "",
     plan ? `Предмет: ${plan.propStartState} → ${plan.propEndState}.` : "",
