@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 4: начальный кадр (новый ракурс того же момента)",
+    "stageMessage": "План 4: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
     "progressPercent": 75,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:10:41.404Z",
+    "updatedAt": "2026-12-01T18:17:26.689Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -604,7 +604,76 @@
           "recommendedWanMode": "wan_first_last"
         },
         "actualRuSeconds": 1.18,
-        "actualUzSeconds": 1.02
+        "actualUzSeconds": 1.02,
+        "visualAssets": {
+          "continuity": "reframe",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_3_start.png",
+            "sha256": "66613eebe7546cb53d731a5d1af744f92363d1f51b92c26f0b1db0da8dcd1271",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the previous moment of this same scene. Keep exactly the same room, light, colours, the characters' faces and outfits, and every prop in its current state. The prop carries over unchanged from the previous shot: Unchanged: backpack at her left hip, strap in her left fist; teapot and two upturned pialas on the tray; right fingertips on the table edge.. Keep its shape, colour and any pattern or mark exactly as in Image 1. Image 2 defines the exact face, hair, proportions and outfit of Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.. Now reframe as a vertical 9:16 closeup 2D hand-drawn frame of the next moment. Framing: close-up. The hands and the prop fill most of the frame; the face may be partly visible at the top edge. Exactly 1 person is in the frame: Зилола (Школьница, ведёт календарь школьного кружка). Nobody else: no children, no background figures, no partial faces at the edges. Pose at the start of this shot: 0-1s: her left fist opens and the strap slides out of her fingers onto the cushion; she speaks one quiet word. Prop state now: Backpack strap in her left fist; teapot on the tray; two upturned pialas in a row on the tray.. Facial expression, unchanged from Image 1: Eyes lowered to the teapot, brows slightly drawn, lips pressed, jaw set. Hands and props, exactly: Left hand first on the strap, then turns the nearest piala (palm-sized, plain white); right hand grips the handle of a white ceramic teapot about 20 cm tall; the second piala stays upturned at the tray's right edge; backpack leans against her hip, strap lying slack on the cushion. A previous attempt was rejected for this reason, avoid it: Лишних людей нет. Зилола узнаётся: две длинные тёмные косы, серьга, бордовое платье с цветочным узором, рюкзак. Выражение верное: взгляд опущен, брови слегка сдвинуты, губы сжаты. Следов инструмента нет. Главный дефект в постановке: по плану она левой рукой переворачивает ближайшую пиалу, а в кадре обеими руками уже работает с посудой. Левая рука держит пиалу на столе, и в ней нет ремня. Ремень рюкзака не в кулаке, как требует стартовая поза. Рюкзак стоит на полу или подушке, а не прислонён к её бедру. Чайник уже поднят и наклонён к пиале. Это не момент до действия, а середина или конец действия. Две перевёрнутые пиалы подряд на подносе не читаются: на подносе стоит только одна перевёрнутая, вторая пиала в руке уже поставлена ободом вверх, чайника на подносе нет. Аниматор не сможет показать переход «ремень выскальзывает, пиала переворачивается, чайник поднимается», потому что начальное состояние нарушено. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No borders, no split screens, no extra people, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:14:39.510Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Один герой в кадре, лишних людей нет. Лицо обрезано по глаза, но коса-пара, серьги и бордовое платье с цветочным узором совпадают с эталоном P01. Рюкзак стоит слева на подушке, а не у бедра, лямка лежит расслабленно. Чайник белый керамический, в правой руке за ручку, носик над пиалой. Левая рука касается ближней перевёрнутой пиалы, вторая пиала лежит перевёрнутой справа на подносе. Это читается как начальная поза. Взгляд опущен, брови слегка сведены, губы сжаты. Следов инструмента нет. Мелкие отклонения: лямка не в кулаке, чайник уже над подносом, рюкзак не у бедра. Они не критичны для аниматора.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:14:43.745Z",
+            "costUsd": 0.008114
+          },
+          "startAttempts": 1,
+          "startRejectNote": "Лишних людей нет. Зилола узнаётся: две длинные тёмные косы, серьга, бордовое платье с цветочным узором, рюкзак. Выражение верное: взгляд опущен, брови слегка сдвинуты, губы сжаты. Следов инструмента нет. Главный дефект в постановке: по плану она левой рукой переворачивает ближайшую пиалу, а в кадре обеими руками уже работает с посудой. Левая рука держит пиалу на столе, и в ней нет ремня. Ремень рюкзака не в кулаке, как требует стартовая поза. Рюкзак стоит на полу или подушке, а не прислонён к её бедру. Чайник уже поднят и наклонён к пиале. Это не момент до действия, а середина или конец действия. Две перевёрнутые пиалы подряд на подносе не читаются: на подносе стоит только одна перевёрнутая, вторая пиала в руке уже поставлена ободом вверх, чайника на подносе нет. Аниматор не сможет показать переход «ремень выскальзывает, пиала переворачивается, чайник поднимается», потому что начальное состояние нарушено.",
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_3_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_3_end.png",
+            "sha256": "945b35db90afc70e3b30cbd21fa0d4ef4c10e7e15e0f2381808ca2d92dc0f09c",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: she holds the teapot steady above the piala. Final prop state: Strap released and lying slack on the cushion; nearest piala upright and empty on the tray, second still upturned; teapot in her right hand with the spout about 5 cm above the upright piala.. Facial expression at this last moment: Eyes lowered on the piala, brows slightly drawn, lips pressed, shoulders steady (face above the frame). The tool is still touching the prop: The teapot spout hangs about 5 cm above the rim of the upright piala at the end, not yet touching it.. The new mark ends exactly under the tool tip; nothing new appears anywhere the tool has not touched, and the change since Image 1 is no bigger than one short stroke. Staging of hands and props (keep consistent): Left hand first on the strap, then turns the nearest piala (palm-sized, plain white); right hand grips the handle of a white ceramic teapot about 20 cm tall; the second piala stays upturned at the tray's right edge; backpack leans against her hip, strap lying slack on the cushion. A previous attempt was rejected for this reason, avoid it: Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:16:48.466Z"
+          },
+          "endFrameQa": {
+            "passed": false,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": false,
+            "expressionOk": true,
+            "causalityOk": false,
+            "persistenceOk": true,
+            "notes": "Одна героиня, Зилола узнаётся: две косы, серьга, бордовое платье с цветочным узором. Лицо обрезано выше глаз, рот сжат, взгляд опущен, выражение не противоречит заданному. Фон сохранён: стопка лепёшек, рюкзак на подушке, поднос, вторая пиала перевёрнута справа, чайник на месте. Главный дефект: по плану чайник в правой руке висит носиком примерно в 5 см над поднятой пиалой. В кадре пиала стоит на подносе справа от чайника, ближе к левой руке, носик направлен в сторону и находится рядом с её краем, а не над ним. Левая рука при этом ещё держит или касается пиалы, хотя по плану она должна быть уже свободна. Поза «чайник удерживается над пиалой» не читается, аниматору нечего продолжать. Ещё одно расхождение: лямка рюкзака лежит на подушке свободно, что соответствует плану, но рюкзак не прислонён к бедру, а стоит отдельно. Это второстепенно. Кадр не проходит из-за неверного взаимного положения носика и пиалы.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:16:53.232Z",
+            "costUsd": 0.010676
+          },
+          "endAttempts": 1,
+          "endRejectNote": "Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание."
+        }
       },
       {
         "index": 4,
@@ -1037,34 +1106,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:34:54.427Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.037800.",
-        "timestamp": "2026-12-01T17:35:45.629Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:35:46.530Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
-        "timestamp": "2026-12-01T17:36:38.090Z"
-      },
       {
         "level": "warn",
         "category": "qa",
@@ -1526,11 +1567,109 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:10:41.403Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:12:27.747Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Лишних людей нет. Зилола узнаётся: две длинные тёмные косы, серьга, бордовое платье с цветочным узором, рюкзак. Выражение верное: взгляд опущен, брови слегка сдвинуты, губы сжаты. Следов инструмента нет. Главный дефект в постановке: по плану она левой рукой переворачивает ближайшую пиалу, а в кадре обеими руками уже работает с посудой. Левая рука держит пиалу на столе, и в ней нет ремня. Ремень рюкзака не в кулаке, как требует стартовая поза. Рюкзак стоит на полу или подушке, а не прислонён к её бедру. Чайник уже поднят и наклонён к пиале. Это не момент до действия, а середина или конец действия. Две перевёрнутые пиалы подряд на подносе не читаются: на подносе стоит только одна перевёрнутая, вторая пиала в руке уже поставлена ободом вверх, чайника на подносе нет. Аниматор не сможет показать переход «ремень выскальзывает, пиала переворачивается, чайник поднимается», потому что начальное состояние нарушено.",
+        "timestamp": "2026-12-01T18:12:33.435Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: начальный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-01T18:12:33.435Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:12:34.423Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:14:39.510Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка пройдена (claude-sonnet-5-5). Один герой в кадре, лишних людей нет. Лицо обрезано по глаза, но коса-пара, серьги и бордовое платье с цветочным узором совпадают с эталоном P01. Рюкзак стоит слева на подушке, а не у бедра, лямка лежит расслабленно. Чайник белый керамический, в правой руке за ручку, носик над пиалой. Левая рука касается ближней перевёрнутой пиалы, вторая пиала лежит перевёрнутой справа на подносе. Это читается как начальная поза. Взгляд опущен, брови слегка сведены, губы сжаты. Следов инструмента нет. Мелкие отклонения: лямка не в кулаке, чайник уже над подносом, рюкзак не у бедра. Они не критичны для аниматора.",
+        "timestamp": "2026-12-01T18:14:43.745Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:14:44.642Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:15:35.627Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Одна героиня Зилола, лишних людей нет; косы, серьги и бордовое платье с цветочным узором совпадают с эталоном. Лицо обрезано выше носа, виден нижний фрагмент: брови не видны, губы сжаты, выражение серьёзное, сочтено допустимым. Чайник в правой руке, носик над пиалой, но по ширине кадра выглядит выше примерно на 5 см, пиалы не касается — причинность допустима. Левая рука придерживает ближайшую пиалу, она стоит ободком вверх и пуста; вторая пиала справа остаётся перевёрнутой. Рюкзак слева, лямка лежит расслабленно на подушке. Persistence: лепёшки, стол, шкаф, дверь, рюкзак, поднос на месте, но кадр по сути перекадрирован (обрезан шире, масштаб и композиция отличаются от начального), ближайшая пиала и чайник сдвинуты, ровного совпадения с начальным кадром нет. Основные элементы не исчезли и не появились, поэтому провал спорный; строго отмечено как нарушение стабильности композиции. Пиала в левой руке выглядит приподнятой, а не стоящей на подносе — это мелкое замечание.",
+        "timestamp": "2026-12-01T18:15:41.189Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: конечный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-01T18:15:41.189Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:15:41.854Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:16:48.466Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Одна героиня, Зилола узнаётся: две косы, серьга, бордовое платье с цветочным узором. Лицо обрезано выше глаз, рот сжат, взгляд опущен, выражение не противоречит заданному. Фон сохранён: стопка лепёшек, рюкзак на подушке, поднос, вторая пиала перевёрнута справа, чайник на месте. Главный дефект: по плану чайник в правой руке висит носиком примерно в 5 см над поднятой пиалой. В кадре пиала стоит на подносе справа от чайника, ближе к левой руке, носик направлен в сторону и находится рядом с её краем, а не над ним. Левая рука при этом ещё держит или касается пиалы, хотя по плану она должна быть уже свободна. Поза «чайник удерживается над пиалой» не читается, аниматору нечего продолжать. Ещё одно расхождение: лямка рюкзака лежит на подушке свободно, что соответствует плану, но рюкзак не прислонён к бедру, а стоит отдельно. Это второстепенно. Кадр не проходит из-за неверного взаимного положения носика и пиалы.",
+        "timestamp": "2026-12-01T18:16:53.232Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:17:26.689Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.053622,
+      "totalUsd": 3.430392,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1543,8 +1682,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.852222,
-      "visualGenerationUsd": 1.2014
+      "thinkingUsd": 1.891392,
+      "visualGenerationUsd": 1.539
     },
     "outputs": {},
     "editHistory": [],
@@ -1642,7 +1781,7 @@
       }
     },
     "visualReviewPending": false,
-    "visualReviewSceneIndex": 1
+    "visualReviewSceneIndex": 3
   },
   {
     "id": "sun_mx4wyibq_afe915",
