@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "auditing",
-    "stageMessage": "Проверяем факты, узбекскую речь и параметры 1080×1920 MP4",
-    "progressPercent": 93,
+    "status": "completed",
+    "stageMessage": "Готово (WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)): оба вертикальных MP4 (1080×1920) собраны",
+    "progressPercent": 100,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:56:11.137Z",
+    "updatedAt": "2026-12-01T18:59:00.138Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -2245,23 +2245,50 @@
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 5.273112,
+      "totalUsd": 5.363112,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
       "ttsCharactersRu": 89,
       "ttsCharactersUz": 103,
-      "renderSeconds": 0,
+      "renderSeconds": 309,
       "modelsUsed": [
         "claude-sonnet-5-5",
-        "gemini-3.8-flash-lite-tts"
+        "gemini-3.8-flash-lite-tts",
+        "google/nano-banana-2.1/edit",
+        "bytedance/seedance-v1.5-pro/image-to-video-fast"
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
       "thinkingUsd": 2.165312,
-      "visualGenerationUsd": 3.1078
+      "visualGenerationUsd": 3.1978
     },
-    "outputs": {},
+    "outputs": {
+      "ru": {
+        "language": "ru",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx4ybfuc_cb1f50/download/ru?v=1796151540133",
+        "subtitleUrl": "/api/orders/sun_mx4ybfuc_cb1f50/subtitles/ru?v=1796151540133",
+        "durationSec": 50,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 15098914,
+        "sha256": "a040a8dd87de33de84d3e3ceb9a323dc0fa5f6df77c4a1bf5af6299d2b669917",
+        "visualModeLabel": "WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)"
+      },
+      "uz": {
+        "language": "uz",
+        "ready": true,
+        "downloadUrl": "/api/orders/sun_mx4ybfuc_cb1f50/download/uz?v=1796151540133",
+        "subtitleUrl": "/api/orders/sun_mx4ybfuc_cb1f50/subtitles/uz?v=1796151540133",
+        "durationSec": 50,
+        "width": 1080,
+        "height": 1920,
+        "sizeBytes": 15097090,
+        "sha256": "d5d4d705357242dac75fe8842c1b6bc6ab20b9df5c4a346322644238cd5fb8fa",
+        "visualModeLabel": "WaveSpeed · Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)"
+      }
+    },
     "editHistory": [],
     "storyConcepts": [
       {
@@ -2358,7 +2385,23 @@
     },
     "visualReviewPending": false,
     "visualReviewSceneIndex": 9,
-    "visualTrackHash": "1d96259db6a0bea92443624120949dc54a6cea74d1224bc6629ff7fc7b93013f"
+    "visualTrackHash": "1d96259db6a0bea92443624120949dc54a6cea74d1224bc6629ff7fc7b93013f",
+    "uzReview": {
+      "status": "pending",
+      "updatedAt": "2026-12-01T18:59:00.133Z"
+    },
+    "audit": {
+      "passed": false,
+      "checkedAt": "2026-12-01T18:59:00.133Z",
+      "factAlignmentNote": "Аудит не выполнен.",
+      "uzbekNaturalnessNote": "Аудит не выполнен.",
+      "technicalCheckRu": "1080×1920 MP4 · 50.0 с · 14745 КБ",
+      "technicalCheckUz": "1080×1920 MP4 · 50.0 с · 14743 КБ",
+      "warnings": [
+        "Аудит не выполнен: Ответ Claude Sonnet 5.5 на шаге «audit» обрезан по длине. Нажмите «Продолжить» ещё раз; если повторится — сократите задание. Видео собрано; посмотрите его сами или повторите правкой позже."
+      ],
+      "framesChecked": 0
+    }
   },
   {
     "id": "sun_mx4wyibq_afe915",

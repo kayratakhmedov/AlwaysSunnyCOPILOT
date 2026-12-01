@@ -760,7 +760,7 @@ ${readable.length > 0 ? `Выше ${readable.length} кадров из реал�
     images: readable.map((fp, i) => ({ path: fp, caption: auditFrameCaption(fp, i), maxSide: 768 })),
     schema: AUDIT_SCHEMA,
     effort: "high",
-    maxTokens: 16000,
+    maxTokens: 32000, // 30+ frames with thinking overran 16K on a 10-shot episode
   });
   const parsed = res.data;
 
