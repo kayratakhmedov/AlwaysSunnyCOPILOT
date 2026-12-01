@@ -46,7 +46,7 @@ interface RawCharacterCardJson {
     voice_profile: string;
     lines: {
       ordinary: { ru: string; uz: string };
-      after_mistake: { ru: string; uz: string };
+      after_mistake?: { ru: string; uz: string };
     };
   };
 }
@@ -122,6 +122,12 @@ function loadCastSynchronously(): CharacterCard[] {
       speechStyleUz: `Uzbek: ${raw.sound.delivery}`,
       sampleLineRu: raw.sound.lines.ordinary.ru,
       sampleLineUz: raw.sound.lines.ordinary.uz,
+      speechDelivery: raw.sound.delivery,
+      syncFoley: raw.sound.sync_foley,
+      afterMistakeLineRu: raw.sound.lines.after_mistake?.ru,
+      afterMistakeLineUz: raw.sound.lines.after_mistake?.uz,
+      partnerId: raw.casting.partner?.id,
+      partnerScene: raw.casting.partner?.scene,
       imageUrl: `/cast/${entry.reference}`,
       diskFilename: path.basename(entry.reference),
     };
@@ -228,14 +234,56 @@ export async function getAssetsVerificationStatus(): Promise<{
   }
 }
 
-export async function loadEditorialStandardSummary(): Promise<string> {
+/**
+ * Full editorial standard. The scriptwriter used to receive only the first
+ * 2 400 characters (out of ~14 500), which cut off every section about story
+ * construction ("До сценария", "Форма выпуска", "Сценарий и монтаж").
+ * The whole file is ~5k tokens, so it is passed in full.
+ */
+export async function loadEditorialStandardFull(): Promise<string> {
   try {
-    const raw = await fs.readFile(
+    return await fs.readFile(
       path.resolve(process.cwd(), "editorial/standard.txt"),
       "utf8"
     );
-    return raw.slice(0, 6500);
   } catch {
     return "";
   }
+}
+
+/** @deprecated kept for callers that only need a short excerpt. */
+export async function loadEditorialStandardSummary(): Promise<string> {
+  return (await loadEditorialStandardFull()).slice(0, 6500);
+}
+
+/**
+ * Everything the writers' room needs to know about a character: what they
+ * want, how they fail and repair, how they move and sound. Before this the
+ * writer saw only id, profession, topics and "choose when", so every hero
+ * spoke in the same neutral voice.
+ */
+export function buildWriterDossier(card: CharacterCard): string {
+  const age = card.kind === "lead" ? "ведущая" : `${card.ageYears ?? "?"} лет`;
+  const lines = [
+    `### ${card.id} · ${card.nameRu} / ${card.nameUz} (${age}) — ${card.occupation}`,
+    `Когда брать: ${card.chooseWhen}`,
+    `Функции в сюжете: ${card.functions.join(", ")}. Подачи: ${card.preferredModes.join(", ")}. Темы: ${card.topics.join(", ")}.`,
+    `Мотив и слепое пятно: ${card.personality}`,
+    `Конструктивный поступок (пример): ${card.constructiveAction}`,
+    `Ошибка и исправление (пример): ${card.harmfulChoiceAndRepair}`,
+    `Пластика и жесты: ${card.behaviorBeats}`,
+    `Внешность: ${card.wardrobe}`,
+    card.speechDelivery ? `Манера речи: ${card.speechDelivery}` : "",
+    `Пример реплики: RU «${card.sampleLineRu}» / UZ «${card.sampleLineUz}»`,
+    card.afterMistakeLineRu
+      ? `После ошибки: RU «${card.afterMistakeLineRu}» / UZ «${card.afterMistakeLineUz ?? ""}»`
+      : "",
+    card.syncFoley ? `Синхронные шумы: ${card.syncFoley}` : "",
+    card.partnerId ? `Готовая пара: ${card.partnerId} — ${card.partnerScene ?? ""}` : "",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+export function buildWriterCastCatalog(cards: CharacterCard[] = STUDIO_CAST): string {
+  return cards.map(buildWriterDossier).join("\n\n");
 }

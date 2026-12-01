@@ -17,8 +17,31 @@ export const WAVESPEED_BUDGET_MICROS = 230_000;
 
 const LEDGER_PATH = path.resolve(process.cwd(), "data/wavespeed-ledger.json");
 const API_ROOT = "https://api.wavespeed.ai/api/v3";
-const MAX_QWEN_CALLS = 4;
-const MAX_WAN_CALLS = 3;
+const DEFAULT_MAX_QWEN_CALLS = 4;
+const DEFAULT_MAX_WAN_CALLS = 3;
+
+function readPositiveIntEnv(name: string, fallback: number, max: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isInteger(raw) && raw > 0 ? Math.min(raw, max) : fallback;
+}
+
+/**
+ * The budget and call caps are global for the whole ledger (all orders), not
+ * per order. They stay at the original safe defaults unless the owner sets
+ * WAVESPEED_BUDGET_USD / WAVESPEED_MAX_WAN_CALLS / WAVESPEED_MAX_QWEN_CALLS on
+ * the server. The budget is capped at $20 so a typo cannot unlock a large spend.
+ */
+export function getConfiguredBudgetMicros(): number | undefined {
+  const raw = Number(process.env.WAVESPEED_BUDGET_USD);
+  if (!Number.isFinite(raw) || raw <= 0) return undefined;
+  return Math.round(Math.min(raw, 20) * 1_000_000);
+}
+
+function maxCallsFor(modelId: string): number {
+  return modelId === WAVESPEED_QWEN_MODEL
+    ? readPositiveIntEnv("WAVESPEED_MAX_QWEN_CALLS", DEFAULT_MAX_QWEN_CALLS, 200)
+    : readPositiveIntEnv("WAVESPEED_MAX_WAN_CALLS", DEFAULT_MAX_WAN_CALLS, 100);
+}
 const TERMINAL_STATUSES = new Set(["failed", "cancelled", "timeout", "deleted"]);
 
 type ReservationStatus =
@@ -109,12 +132,13 @@ async function readLedger(ledgerPath = LEDGER_PATH): Promise<WaveSpeedLedger> {
     ) {
       throw new Error("Invalid WaveSpeed ledger schema");
     }
-    return parsed;
+    const configured = getConfiguredBudgetMicros();
+    return configured !== undefined ? { ...parsed, budgetMicros: configured } : parsed;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return {
         version: 1,
-        budgetMicros: WAVESPEED_BUDGET_MICROS,
+        budgetMicros: getConfiguredBudgetMicros() ?? WAVESPEED_BUDGET_MICROS,
         reservations: [],
       };
     }
@@ -224,7 +248,7 @@ async function reserve(
     item.modelId === WAVESPEED_QWEN_MODEL || item.modelId === WAVESPEED_WAN_MODEL
   );
   const modelSlots = usedSlots.filter((item) => item.modelId === modelId).length;
-  const maxSlots = modelId === WAVESPEED_QWEN_MODEL ? MAX_QWEN_CALLS : MAX_WAN_CALLS;
+  const maxSlots = maxCallsFor(modelId);
   if (modelSlots >= maxSlots) {
     throw new WaveSpeedError(
       `Достигнут лимит WaveSpeed: не более ${maxSlots} заданий модели ${modelId}.`,

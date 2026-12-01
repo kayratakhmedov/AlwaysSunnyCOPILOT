@@ -4,3 +4,4 @@ data/renders/
 data/visual-cache/
 data/wavespeed-ledger.json
 *.tmp
+data/style-cache/

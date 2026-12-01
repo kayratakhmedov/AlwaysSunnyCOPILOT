@@ -3,8 +3,10 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { getCharacterImageDiskPath, getStyleSheetAsset } from "./cast.js";
+import { getCharacterImageDiskPath } from "./cast.js";
 import { wrapSubtitleLines } from "./editorialRules.js";
+import { mixVoiceOverBed } from "./soundDesign.js";
+import { getPeopleFreeStyleReference } from "./styleReference.js";
 import type { ResolvedWanMode, SceneItem, SettingSheetId } from "./types.js";
 
 const execFileAsync = promisify(execFile);
@@ -95,11 +97,85 @@ function escapeAssText(text: string): string {
     .replace(/\n/g, "\\N");
 }
 
-function resolveBackgroundSheetForScene(settingSheet: SettingSheetId): string {
-  if (settingSheet === "bazaar") {
-    return getStyleSheetAsset("bazaar").diskPath;
+async function resolveBackgroundSheetForScene(settingSheet: SettingSheetId): Promise<string> {
+  // The full sheets contain Masha and Madina; the animatic used to paste the
+  // hero card on top of them. Use the people-free crop instead.
+  return (await getPeopleFreeStyleReference(settingSheet)).path;
+}
+
+/**
+ * Decides how a generated clip fills its slot on the timeline.
+ * Old behaviour: stretch up to 1.75x (visible slow motion) and then freeze the
+ * last frame for the rest of the slot, which is a large part of why characters
+ * "barely move". Now speed changes stay within ±10–15% and any remaining time is
+ * an explicit hold that the caller can cover with a gentle push-in.
+ */
+export function computeClipTiming(
+  srcDurationSec: number,
+  slotDurationSec: number
+): { ptsScale: number; holdSec: number; pushIn: boolean } {
+  const src = Math.max(0.5, srcDurationSec);
+  const ratio = slotDurationSec / src;
+  const ptsScale = ratio >= 0.9 && ratio <= 1.15 ? ratio : ratio < 0.9 ? 1 : 1.15;
+  const holdSec = Math.max(0, slotDurationSec - src * ptsScale);
+  return {
+    ptsScale: Number(ptsScale.toFixed(4)),
+    holdSec: Number(holdSec.toFixed(3)),
+    pushIn: holdSec > 0.6,
+  };
+}
+
+export async function createSilenceWav(outPath: string, seconds: number): Promise<void> {
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "anullsrc=r=24000:cl=mono",
+    "-t",
+    Math.max(0.3, seconds).toFixed(3),
+    outPath,
+  ]);
+}
+
+/** One JPEG from the middle of each shot of a rendered export, for the auditor. */
+export async function extractAuditFrames(params: {
+  mp4Path: string;
+  outDir: string;
+  sceneDurations: number[];
+}): Promise<string[]> {
+  await fs.mkdir(params.outDir, { recursive: true });
+  const out: string[] = [];
+  let cursor = 0;
+  for (let i = 0; i < params.sceneDurations.length; i++) {
+    const mid = cursor + params.sceneDurations[i] * 0.6;
+    cursor += params.sceneDurations[i];
+    const framePath = path.join(params.outDir, `audit_${String(i).padStart(2, "0")}.jpg`);
+    try {
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-v",
+        "error",
+        "-ss",
+        mid.toFixed(3),
+        "-i",
+        params.mp4Path,
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=432:-2",
+        "-q:v",
+        "4",
+        framePath,
+      ]);
+      out.push(framePath);
+    } catch {
+      // skip a frame that cannot be extracted
+    }
   }
-  return getStyleSheetAsset("courtyard").diskPath;
+  return out;
 }
 
 async function fileExists(p?: string): Promise<boolean> {
@@ -142,20 +218,20 @@ export async function renderSharedVisualTrack(params: {
 
     if (generatedClipPath && (await fileExists(generatedClipPath))) {
       const clipProbe = await probeMedia(generatedClipPath);
-      const srcDur = Math.max(0.5, clipProbe.durationSec);
-      const ptsScale =
-        clipDuration / srcDur <= 1.75 && clipDuration / srcDur >= 0.75
-          ? clipDuration / srcDur
-          : 1.0;
-      const scaledDur = srcDur * ptsScale;
-      const extraPad = Math.max(0, clipDuration - scaledDur + 0.15);
-
+      const timing = computeClipTiming(clipProbe.durationSec, clipDuration);
+      const totalFrames = Math.max(1, Math.round(clipDuration * 30));
+      // No dark band over the picture any more: subtitles carry their own
+      // outline/shadow. Upscale with lanczos + light sharpening instead of the
+      // default bicubic (480x832 sources are enlarged 2.25x).
       const filterComplex = [
-        `[0:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:force_original_aspect_ratio=increase,` +
-          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT},setsar=1,fps=30,` +
-          `setpts=${ptsScale.toFixed(4)}*PTS,` +
-          `tpad=stop_mode=clone:stop_duration=${extraPad.toFixed(3)},` +
-          `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.36:t=fill[outv]`,
+        `[0:v]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,` +
+          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT},setsar=1,unsharp=5:5:0.5:5:5:0.0,` +
+          `setpts=${timing.ptsScale.toFixed(4)}*PTS,fps=30,` +
+          `tpad=stop_mode=clone:stop_duration=${(timing.holdSec + 0.15).toFixed(3)}` +
+          (timing.pushIn
+            ? `,zoompan=z='1+0.04*on/${totalFrames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=30`
+            : "") +
+          `[outv]`,
       ].join(";");
 
       await execFileAsync("ffmpeg", [
@@ -191,8 +267,7 @@ export async function renderSharedVisualTrack(params: {
     if (generatedStartFramePath && (await fileExists(generatedStartFramePath))) {
       const filterComplex = [
         `[0:v]scale=1134:2016:force_original_aspect_ratio=increase,crop=1134:2016,setsar=1,` +
-          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:x='(1134-${VIDEO_WIDTH})/2':y='(2016-${VIDEO_HEIGHT})*(0.35 + 0.25*(t/${clipDuration.toFixed(3)}))',` +
-          `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.38:t=fill[outv]`,
+          `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:x='(1134-${VIDEO_WIDTH})/2':y='(2016-${VIDEO_HEIGHT})*(0.35 + 0.25*(t/${clipDuration.toFixed(3)}))'[outv]`,
       ].join(";");
 
       await execFileAsync("ffmpeg", [
@@ -222,7 +297,7 @@ export async function renderSharedVisualTrack(params: {
     }
 
     // Clean full-bleed fallback animatic without framed card mat or dark header boxes
-    const backdropPath = resolveBackgroundSheetForScene(scene.settingSheet);
+    const backdropPath = await resolveBackgroundSheetForScene(scene.settingSheet);
     let charPath = getCharacterImageDiskPath(scene.characterId);
     if (!(await fileExists(charPath))) {
       charPath = getCharacterImageDiskPath("MASHA");
@@ -233,8 +308,7 @@ export async function renderSharedVisualTrack(params: {
       `[0:v]scale=1160:2062:force_original_aspect_ratio=increase,crop=1160:2062,setsar=1,` +
         `crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:x='(1160-${VIDEO_WIDTH})/2 + ${panSign}*24*(t/${clipDuration.toFixed(3)})':y='(2062-${VIDEO_HEIGHT})*(0.25 + 0.35*(t/${clipDuration.toFixed(3)}))'[bg]`,
       `[1:v]scale=-1:1140[hero]`,
-      `[bg][hero]overlay=x='(W-w)/2 + ${panSign}*12*(1 - t/${clipDuration.toFixed(3)})':y=240,` +
-        `drawbox=x=0:y=1540:w=${VIDEO_WIDTH}:h=380:color=#14110E@0.42:t=fill[outv]`,
+      `[bg][hero]overlay=x='(W-w)/2 + ${panSign}*12*(1 - t/${clipDuration.toFixed(3)})':y=240[outv]`,
     ].join(";");
 
     await execFileAsync("ffmpeg", [
@@ -333,6 +407,8 @@ export async function renderMergedLanguageAudio(params: {
   language: "ru" | "uz";
   wavPaths: string[];
   sceneDurations: number[];
+  /** Optional language-independent ambience/SFX bed (see soundDesign.ts). */
+  soundBedPath?: string;
 }): Promise<string> {
   const { orderDir, language, wavPaths, sceneDurations } = params;
   const paddedWavPaths: string[] = [];
@@ -381,6 +457,16 @@ export async function renderMergedLanguageAudio(params: {
     fs.unlink(audioConcatList),
   ]);
 
+  if (params.soundBedPath && (await fileExists(params.soundBedPath))) {
+    const voiceOnly = path.join(orderDir, `voice_only_${language}.wav`);
+    await fs.rename(mergedAudioPath, voiceOnly);
+    await mixVoiceOverBed({
+      voicePath: voiceOnly,
+      bedPath: params.soundBedPath,
+      outPath: mergedAudioPath,
+    });
+  }
+
   return mergedAudioPath;
 }
 
@@ -423,7 +509,7 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Caption,Noto Sans,56,&H00FFFFFF,&H000000FF,&H00121820,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,72,72,145,1",
+    "Style: Caption,Noto Sans,56,&H00FFFFFF,&H000000FF,&H00121820,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,150,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

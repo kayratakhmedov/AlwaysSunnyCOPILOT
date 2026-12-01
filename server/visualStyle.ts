@@ -17,7 +17,7 @@ export const NEGATIVE_KEYFRAME_PROMPT =
   "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi";
 
 export const NEGATIVE_MOTION_PROMPT =
-  "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic";
+  "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
 
 export function sanitizePublicVisualPrompt(text: string): string {
   return text
@@ -124,8 +124,8 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
 } {
   const prompt = sanitizePublicVisualPrompt(
     [
-      "Use Image 1 ONLY for its 2D sepia-brown ink line art, light paper grain, two-tone cel shading, and warm sunlit color palette.",
-      "Completely REMOVE all people, women, sketchbooks, and foreground seating benches from Image 1 so ZERO characters remain.",
+      "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D sepia-brown ink line art, light paper grain, two-tone cel shading and warm color palette, not its layout.",
+      "Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind.",
       `Paint a 100% empty vertical 9:16 interior environment of: ${bible.locationDescription}.`,
       `Time of day and lighting: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
@@ -171,15 +171,19 @@ export function buildStartKeyframePrompt(params: {
 
   const hasResultChange =
     plan.propStartState.trim().toLowerCase() !== plan.propEndState.trim().toLowerCase();
+  const castNames = referenceRoles.map((r) => describeCharacterAppearanceForPrompt(r.characterId).split(":")[0]);
+  const firstBeat = plan.motionBeats?.[0];
 
   const prompt = sanitizePublicVisualPrompt(
     [
       ...roleInstructions,
-      `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card) featuring ONLY ${referenceRoles.length === 1 ? "that single character" : "the specified characters"}:`,
+      `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card).`,
+      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else, no background figures.`,
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       hasResultChange
-        ? `Start frame BEFORE the action completes (${plan.observableAction}): ${plan.propStartState}. Show the poised starting pose just before contact, with the prop completely clean and unpainted/untouched yet.`
-        : `Action at start frame: ${plan.observableAction}. Initial prop state: ${plan.propStartState}.`,
+        ? `This is the FIRST frame of the shot, before the action (${plan.observableAction}). Prop state now: ${plan.propStartState}. Pose: ${firstBeat ?? "the moment just before the hand makes contact"}. The prop is clearly visible, untouched and not yet changed.`
+        : `First frame of the shot. Pose: ${firstBeat ?? plan.observableAction}. Prop state: ${plan.propStartState}.`,
+      plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
       "Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles).",
       CANONICAL_STYLE_PROFILE,
@@ -225,19 +229,30 @@ export function buildWanMotionPrompt(params: {
   const { scene, mode } = params;
   const plan = buildDefaultShotPlan(scene);
   const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
+  const heroName = heroDesc.split(":")[0];
 
-  const actionClause =
-    mode === "wan_first_last"
-      ? `Smooth continuous 2D hand-drawn animation transitioning from start to end frame: ${plan.observableAction}, transitioning from ${plan.propStartState} to ${plan.propEndState}.`
-      : `Subtle, natural 2D hand-drawn animation: ${plan.observableAction}.`;
+  // The old prompt opened with "Subtle, natural 2D animation" and spent most of
+  // its words on preservation, so the model returned blinking and lip flaps.
+  // Video models follow an explicit, ordered description of the performance.
+  const beats =
+    plan.motionBeats && plan.motionBeats.length > 0
+      ? plan.motionBeats
+      : [plan.observableAction];
 
   const prompt = sanitizePublicVisualPrompt(
     [
-      actionClause,
-      `Preserve ${heroDesc}, exact facial features, fabric ikat/chapan pattern scale, warm dark ink outlines, paper grain texture, two-tone shadow, and lighting.`,
-      `Environmental nuance: ${plan.envMotion}. Camera: ${plan.cameraMotion}.`,
-      "No morphing of props, no extra fingers, no text overlays, no photorealism.",
-    ].join(" ")
+      "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen.",
+      `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
+      plan.reactionNote ? `Reaction: ${plan.reactionNote}.` : "",
+      mode === "wan_first_last"
+        ? `The motion ends exactly on the last frame: ${plan.propEndState}.`
+        : `By the end of the shot: ${plan.propEndState}.`,
+      "Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears.",
+      `Camera: ${plan.cameraMotion}. Background motion: ${plan.envMotion}.`,
+      `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
+    ]
+      .filter(Boolean)
+      .join(" ")
   );
 
   return {

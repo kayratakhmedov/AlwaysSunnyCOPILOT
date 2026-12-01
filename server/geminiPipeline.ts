@@ -1,27 +1,19 @@
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
-import { STUDIO_CAST, getCharacterById, loadEditorialStandardSummary } from "./cast.js";
-import {
-  AUDIENCE_LABELS,
-  EDITORIAL_MODE_LABELS,
-  inferSettingSheetForCast,
-  resolveSpeakersForScene,
-} from "./editorialRules.js";
+import { STUDIO_CAST, getCharacterById } from "./cast.js";
+import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
+import fs from "node:fs/promises";
 import type {
-  AudienceType,
   AuditReport,
-  DurationMode,
-  EditorialMode,
   GroundingSource,
+  KeyframeQaReport,
   SceneItem,
   SettingSheetId,
-  ShotPlan,
   SpeechType,
   VideoOrder,
 } from "./types.js";
-import { buildDefaultShotPlan } from "./visualStyle.js";
 
-const TEXT_MODEL = "gemini-4-hydrogen";
-const TEXT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+export const TEXT_MODEL = "gemini-4-hydrogen";
+export const TEXT_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 const TTS_MODEL = "gemini-3.8-flash-lite-tts";
 const TTS_FALLBACK_MODEL = "gemini-3.8-flash-tts";
 
@@ -160,13 +152,33 @@ async function withTimeout<T>(
   }
 }
 
-async function generateTextWithFallback(
+export interface GenerateTextOptions {
+  /**
+   * Thinking depth for the primary model. Script, critique and audit calls use
+   * HIGH: the old pipeline wrote the whole episode with LOW thinking and an
+   * 18-second timeout, so it often fell back to the weakest model silently.
+   */
+  thinkingLevel?: ThinkingLevel;
+  timeoutMs?: number;
+  fallbackTimeoutMs?: number;
+}
+
+export interface GenerateTextResult {
+  response: Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>;
+  model: string;
+  usedFallback: boolean;
+}
+
+export async function generateText(
   params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
-  contextLabel: string
-) {
+  contextLabel: string,
+  options: GenerateTextOptions = {}
+): Promise<GenerateTextResult> {
   const ai = getClient();
+  const thinkingLevel = options.thinkingLevel ?? ThinkingLevel.LOW;
+  const timeoutMs = options.timeoutMs ?? 18000;
   try {
-    return await withRetry(
+    const response = await withRetry(
       () =>
         withTimeout(
           ai.models.generateContent({
@@ -174,15 +186,16 @@ async function generateTextWithFallback(
             model: TEXT_MODEL,
             config: {
               ...params.config,
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              thinkingConfig: { thinkingLevel },
             },
           }),
-          18000,
+          timeoutMs,
           `${contextLabel}:${TEXT_MODEL}`
         ),
       `${contextLabel}:${TEXT_MODEL}`,
-      0
+      1
     );
+    return { response, model: TEXT_MODEL, usedFallback: false };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const shouldFallback =
@@ -194,20 +207,33 @@ async function generateTextWithFallback(
     if (!shouldFallback) {
       throw err;
     }
-    return withRetry(
+    const response = await withRetry(
       () =>
         withTimeout(
           ai.models.generateContent({
             ...params,
             model: TEXT_FALLBACK_MODEL,
           }),
-          25000,
+          options.fallbackTimeoutMs ?? Math.max(25000, timeoutMs),
           `${contextLabel}:${TEXT_FALLBACK_MODEL}`
         ),
       `${contextLabel}:${TEXT_FALLBACK_MODEL}`,
       1
     );
+    return { response, model: TEXT_FALLBACK_MODEL, usedFallback: true };
   }
+}
+
+async function generateTextWithFallback(
+  params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
+  contextLabel: string,
+  options: GenerateTextOptions = {}
+) {
+  return (await generateText(params, contextLabel, options)).response;
+}
+
+export function hasGeminiKey(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
 async function fetchWikipediaContext(topic: string): Promise<{
@@ -262,9 +288,29 @@ export interface FactCheckResult {
   usedFallbackModel?: string;
 }
 
+/**
+ * Splits the fact desk's answer into lines and tags anything that did not come
+ * with a search source. Exported for tests.
+ */
+export function parseFactLines(rawText: string, grounded: boolean): string[] {
+  return rawText
+    .split(/\n+/)
+    .map((line) => line.replace(/^[\s\-*•\d.)]+/, "").trim())
+    .filter((line) => line.length > 12)
+    .slice(0, 8)
+    .map((line) => {
+      if (/^(НАБЛЮДЕНИЕ|ЖИТЕЙСКАЯ СИТУАЦИЯ)/i.test(line)) return line;
+      if (!grounded && !/^НЕ ПРОВЕРЕНО/i.test(line)) {
+        return `НЕ ПРОВЕРЕНО: ${line.replace(/^ФАКТ:\s*/i, "")}`;
+      }
+      return line;
+    });
+}
+
 export async function factCheckTopic(
   topic: string,
-  theses: string
+  theses: string,
+  coreMessage?: string
 ): Promise<FactCheckResult> {
   const ai = getClient();
   const wiki = await fetchWikipediaContext(topic);
@@ -272,78 +318,76 @@ export async function factCheckTopic(
 
   const prompt = [
     `Тема выпуска для канала «В Узбекистане всё солнечно»: ${topic}`,
-    theses ? `Тезисы владельца: ${theses}` : "",
+    coreMessage ? `Мысль, ради которой делается выпуск: ${coreMessage}` : "",
+    theses ? `Тезисы и факты владельца: ${theses}` : "",
     wiki.excerpts.length > 0
-      ? `Справка из открытой энциклопедии (проверено ${checkedAt}):\n${wiki.excerpts.map((e) => `- ${e}`).join("\n")}`
+      ? `Дополнительная справка из Википедии (проверено ${checkedAt}, вторичный источник):\n${wiki.excerpts.map((e) => `- ${e}`).join("\n")}`
       : "",
-    "Сформулируй 5–6 конкретных проверяемых фактов или жизненных наблюдений по Узбекистану и этой теме на русском языке (с годами/датами или точными условиями, если они подтверждены; не выдумывай точные цифры без основания). По одному факту на строку, без маркдауна.",
+    [
+      "Составь до 6 строк, по одной на строку, без маркдауна.",
+      "Строка «ФАКТ: …» — только то, что подтверждают найденные источники (точные условия, сроки, для кого, с какой даты). Если владелец назвал госинициативу или льготу, обязательно уточни: что изменилось, для кого, на каких условиях, с какой даты.",
+      "Строка «НАБЛЮДЕНИЕ: …» — житейская ситуация, которой не нужен источник.",
+      "Не придумывай цифры и даты. Если источник не найден, не пиши строку как факт.",
+    ].join(" "),
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const systemInstruction =
-    "Ты фактчекер редакции «В Узбекистане всё солнечно». Разделяй проверенный факт и житейскую ситуацию. Если точная цифра или дата не подтверждена, не подставляй выдуманную цифру.";
+    "Ты фактчекер редакции «В Узбекистане всё солнечно». Достоверность важнее красоты: зритель должен доверять каналу годами. Разделяй проверенный факт и житейское наблюдение.";
 
   let response;
   let usedFallbackModel: string | undefined;
+  let grounded = false;
   const searchSources: GroundingSource[] = [];
 
-  if (wiki.sources.length === 0) {
-    try {
-      response = await withRetry(
-        () =>
-          withTimeout(
-            ai.models.generateContent({
-              model: TEXT_MODEL,
-              contents: prompt,
-              config: {
-                systemInstruction: `${systemInstruction} Используй Google Search для проверки данных.`,
-                tools: [{ googleSearch: {} }],
-              },
-            }),
-            12000,
-            `${TEXT_MODEL}+googleSearch`
-          ),
-        `${TEXT_MODEL}+googleSearch`,
-        0
-      );
-      const chunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-      for (const chunk of chunks) {
-        if (chunk.web?.uri) {
-          searchSources.push({
-            title: chunk.web.title?.trim() || chunk.web.uri,
-            uri: chunk.web.uri,
-            checkedAt,
-          });
-        }
+  // Search grounding goes first. The previous version skipped Google Search
+  // whenever Wikipedia returned any hit, so "facts" came from model memory.
+  try {
+    response = await withRetry(
+      () =>
+        withTimeout(
+          ai.models.generateContent({
+            model: TEXT_MODEL,
+            contents: prompt,
+            config: {
+              systemInstruction: `${systemInstruction} Используй Google Search для проверки каждого факта.`,
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+            },
+          }),
+          60000,
+          `${TEXT_MODEL}+googleSearch`
+        ),
+      `${TEXT_MODEL}+googleSearch`,
+      1
+    );
+    const chunks =
+      response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+    for (const chunk of chunks) {
+      if (chunk.web?.uri) {
+        searchSources.push({
+          title: chunk.web.title?.trim() || chunk.web.uri,
+          uri: chunk.web.uri,
+          checkedAt,
+        });
       }
-    } catch {
-      response = await generateTextWithFallback(
-        {
-          contents: prompt,
-          config: { systemInstruction },
-        },
-        "factcheck"
-      );
-      usedFallbackModel = TEXT_FALLBACK_MODEL;
     }
-  } else {
+    grounded = searchSources.length > 0;
+  } catch {
     response = await generateTextWithFallback(
       {
         contents: prompt,
         config: { systemInstruction },
       },
-      "factcheck"
+      "factcheck",
+      { timeoutMs: 40000 }
     );
+    usedFallbackModel = TEXT_FALLBACK_MODEL;
   }
 
   const rawText = (response.text ?? "").trim();
-  const facts = rawText
-    .split(/\n+/)
-    .map((line) => line.replace(/^[\s\-*•\d.)]+/, "").trim())
-    .filter((line) => line.length > 12)
-    .slice(0, 7);
+  const facts = parseFactLines(rawText, grounded);
 
   const combinedSources = [...searchSources, ...wiki.sources];
   const seenUris = new Set<string>();
@@ -359,24 +403,12 @@ export async function factCheckTopic(
     facts:
       facts.length > 0
         ? facts
-        : [rawText || `Проверенная справка по теме: ${topic}`],
+        : [`НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`],
     sources,
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
     outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
     usedFallbackModel,
   };
-}
-
-export interface ScriptGenerationResult {
-  titleRu: string;
-  titleUz: string;
-  hookRu: string;
-  hookUz: string;
-  openingOptions: string[];
-  selectedCharacterIds: string[];
-  scenes: SceneItem[];
-  inputTokens: number;
-  outputTokens: number;
 }
 
 const ALLOWED_SETTING_SHEETS = new Set<SettingSheetId>([
@@ -388,7 +420,7 @@ const ALLOWED_SETTING_SHEETS = new Set<SettingSheetId>([
   "leads",
 ]);
 
-function normalizeSettingSheet(
+export function normalizeSettingSheet(
   raw: string | undefined,
   castIds: string[],
   topic: string
@@ -400,326 +432,11 @@ function normalizeSettingSheet(
   return inferSettingSheetForCast(castIds, topic);
 }
 
-function normalizeSpeechType(raw: string | undefined): SpeechType {
+export function normalizeSpeechType(raw: string | undefined): SpeechType {
   if (raw === "narration" || raw === "off_screen" || raw === "on_screen") {
     return raw;
   }
   return "on_screen";
-}
-
-export async function generateScriptAndCast(params: {
-  topic: string;
-  theses: string;
-  facts: string[];
-  durationMode: DurationMode;
-  audience: AudienceType;
-  editorialMode: EditorialMode;
-  viewerGoal?: string;
-}): Promise<ScriptGenerationResult> {
-  const { topic, theses, facts, durationMode, audience, editorialMode, viewerGoal } =
-    params;
-  const isPilot = durationMode === "pilot";
-  const isSingleShotPilot =
-    isPilot &&
-    (/один\s+(короткий\s+)?план|2[–-]4\s*сек|1\s*сцен/i.test(`${topic} ${theses}`));
-  const targetScenes = isSingleShotPilot
-    ? "1–2 короткие сцены (итого 3–6 секунд; если просят 1 план на 2–4 секунды — сделай ровно 1 сцену)"
-    : isPilot
-      ? "3 сцены (итого 12–15 секунд)"
-      : "5 сцен (итого 45–58 секунд)";
-
-  const editorialSummary = await loadEditorialStandardSummary();
-
-  const castCatalog = STUDIO_CAST.map(
-    (c) =>
-      `- id="${c.id}" (${c.nameRu} / ${c.nameUz}, ${c.kind === "lead" ? "ведущая" : `${c.ageYears ?? ""} лет`}): ${c.occupation}. Темы: ${c.topics.join(", ")}. Подачи: ${c.preferredModes.join(", ")}. Функции: ${c.functions.join(", ")}. Когда выбирать: ${c.chooseWhen}`
-  ).join("\n");
-
-  const prompt = `
-Создай сценарий вертикального короткого видео (9:16) для каналов «В Узбекистане всё солнечно» по редакционному стандарту студии.
-
-ПАРАМЕТРЫ ВЫПУСКА:
-- Тема: ${topic}
-${theses ? `- Тезисы владельца: ${theses}` : ""}
-- Аудитория: ${AUDIENCE_LABELS[audience]}
-- Подача: ${EDITORIAL_MODE_LABELS[editorialMode]}
-${viewerGoal ? `- Что зритель сможет сделать после просмотра: ${viewerGoal}` : ""}
-- Формат: ${targetScenes}
-
-ПРОВЕРЕННЫЕ ФАКТЫ (опирайся только на них и проверяемые обстоятельства; не выдумывай неподтверждённые цифры):
-${facts.map((f, i) => `${i + 1}. ${f}`).join("\n")}
-
-ОФИЦИАЛЬНЫЕ 14 ГЕРОЕВ СТУДИИ (выбирай ТОЛЬКО по точным ID; профессии неизменны, например P08 Рустам всегда столяр):
-${castCatalog}
-
-ДОСТУПНЫЕ ЛИСТЫ СЦЕНЫ (settingSheet):
-- courtyard — двор махалли, тапчан под виноградом
-- bazaar — вечерний базар у прилавка с гранатами
-- study — учёба, школа, университет, кружок (P01–P04)
-- work — мастерская, ателье, библиотека, магазин (P05–P08)
-- family — семья, соседи, двор (P09–P12)
-- leads — ведущие Маша и Мадина
-
-РЕДАКЦИОННЫЙ СТАНДАРТ (выдержка):
-${editorialSummary.slice(0, 2400)}
-
-ПРАВИЛА ПОСТАНОВКИ И ВИЗУАЛЬНОГО ПЛАНА:
-1. Сначала придумай 3 коротких первых кадра/зацепки (openingOptions) и выбери самый точный для темы (hookRu / hookUz).
-2. Начинай с живой ситуации, вопроса, странной детали или действия — без длинного вступления и без нравоучительной концовки в духе лекции.
-3. Подбери героев из 14 официальных ID (MASHA, MADINA, P01–P12). Если сцена в режиме "narration", на русском её ведёт MASHA, а на узбекском MADINA. Если в задании явно указан герой (например, Мадина как посетительница), используй его точный ID в кадре.
-4. Для каждой сцены заполни также план постановки для художника и аниматора (shotPlan):
-   - locationId: краткий латинский идентификатор локации (единый на выпуск, напр. "ceramic_workshop" или "courtyard")
-   - locationDescription: краткое визуальное описание места и реквизита на английском для генератора (без людей)
-   - timeOfDay: время суток (напр. "warm afternoon sunlight")
-   - lightingDirection: направление света (напр. "soft daylight from left window")
-   - patternScaleNote: масштаб узоров ("bold medium-large Uzbek ikat and chapan stripes")
-   - isNewLocation: true, если локация новая (мастерская, класс и т.п., не готовый двор/базар)
-   - shotSize: "wide" | "medium" | "medium_closeup" | "closeup"
-   - observableAction: одно чёткое физическое действие на английском
-   - propStartState: состояние реквизита до действия (на английском)
-   - propEndState: состояние реквизита после действия (на английском)
-   - cameraMotion: движение камеры ("locked calm camera" и т.п.)
-   - envMotion: одно уместное движение среды ("apron hem shifts slightly with torso turn")
-   - recommendedWanMode: "wan_first_last", если заметно меняется предмет/след/результат, иначе "wan_fast"
-5. Текст озвучки:
-   - ruNarration: живая русская реплика (${isSingleShotPilot ? "5–9 слов" : isPilot ? "10–15 слов" : "16–24 слова"}) без ремарок в скобках
-   - uzNarration: естественный современный узбекский (латиница, ${isSingleShotPilot ? "5–9 слов" : isPilot ? "9–14 слов" : "15–22 слова"})
-   - ruSubtitle / uzSubtitle: читабельные субтитры для нижней области 9:16
-   - targetSeconds: ${isSingleShotPilot ? "3–4" : isPilot ? "4–5" : "8–11"}
-`;
-
-  const response = await generateTextWithFallback(
-    {
-      contents: prompt,
-      config: {
-        systemInstruction:
-          "Ты шоураннер и сценарист студии «В Узбекистане всё солнечно». Строго используешь 14 официальных персонажей (MASHA, MADINA, P01–P12) и редакционный стандарт живых историй без навязанной морали.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            titleRu: { type: Type.STRING },
-            titleUz: { type: Type.STRING },
-            hookRu: { type: Type.STRING },
-            hookUz: { type: Type.STRING },
-            openingOptions: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            selectedCharacterIds: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            scenes: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  characterId: { type: Type.STRING },
-                  visibleIds: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
-                  speechType: { type: Type.STRING },
-                  settingSheet: { type: Type.STRING },
-                  sceneTitleRu: { type: Type.STRING },
-                  sceneTitleUz: { type: Type.STRING },
-                  visualDirection: { type: Type.STRING },
-                  action: { type: Type.STRING },
-                  emotionBefore: { type: Type.STRING },
-                  emotionAfter: { type: Type.STRING },
-                  soundEvent: { type: Type.STRING },
-                  ruNarration: { type: Type.STRING },
-                  uzNarration: { type: Type.STRING },
-                  ruSubtitle: { type: Type.STRING },
-                  uzSubtitle: { type: Type.STRING },
-                  targetSeconds: { type: Type.NUMBER },
-                  shotPlan: {
-                    type: Type.OBJECT,
-                    properties: {
-                      locationId: { type: Type.STRING },
-                      locationDescription: { type: Type.STRING },
-                      timeOfDay: { type: Type.STRING },
-                      lightingDirection: { type: Type.STRING },
-                      patternScaleNote: { type: Type.STRING },
-                      isNewLocation: { type: Type.BOOLEAN },
-                      shotSize: { type: Type.STRING },
-                      observableAction: { type: Type.STRING },
-                      propStartState: { type: Type.STRING },
-                      propEndState: { type: Type.STRING },
-                      cameraMotion: { type: Type.STRING },
-                      envMotion: { type: Type.STRING },
-                      recommendedWanMode: { type: Type.STRING },
-                    },
-                  },
-                },
-                required: [
-                  "characterId",
-                  "visibleIds",
-                  "speechType",
-                  "settingSheet",
-                  "sceneTitleRu",
-                  "sceneTitleUz",
-                  "visualDirection",
-                  "action",
-                  "emotionBefore",
-                  "emotionAfter",
-                  "soundEvent",
-                  "ruNarration",
-                  "uzNarration",
-                  "ruSubtitle",
-                  "uzSubtitle",
-                  "targetSeconds",
-                ],
-              },
-            },
-          },
-          required: [
-            "titleRu",
-            "titleUz",
-            "hookRu",
-            "hookUz",
-            "openingOptions",
-            "selectedCharacterIds",
-            "scenes",
-          ],
-        },
-      },
-    },
-    "script"
-  );
-
-  const parsed = JSON.parse((response.text ?? "{}").trim()) as {
-    titleRu?: string;
-    titleUz?: string;
-    hookRu?: string;
-    hookUz?: string;
-    openingOptions?: string[];
-    selectedCharacterIds?: string[];
-    scenes?: Array<{
-      characterId: string;
-      visibleIds?: string[];
-      speechType?: string;
-      settingSheet?: string;
-      sceneTitleRu: string;
-      sceneTitleUz: string;
-      visualDirection: string;
-      action?: string;
-      emotionBefore?: string;
-      emotionAfter?: string;
-      soundEvent?: string;
-      ruNarration: string;
-      uzNarration: string;
-      ruSubtitle: string;
-      uzSubtitle: string;
-      targetSeconds: number;
-      shotPlan?: Partial<ShotPlan>;
-    }>;
-  };
-
-  const rawScenes = parsed.scenes ?? [];
-  const scenes: SceneItem[] = rawScenes.map((s, idx) => {
-    const hero = getCharacterById(s.characterId);
-    const speechType = normalizeSpeechType(s.speechType);
-    const { speakerRuId, speakerUzId } = resolveSpeakersForScene({
-      characterId: hero.id,
-      speechType,
-    });
-    const visibleIds = Array.from(
-      new Set(
-        (s.visibleIds && s.visibleIds.length > 0 ? s.visibleIds : [hero.id]).map(
-          (id) => getCharacterById(id).id
-        )
-      )
-    );
-    const settingSheet = normalizeSettingSheet(
-      s.settingSheet,
-      [hero.id, ...visibleIds],
-      topic
-    );
-
-    const baseScene: SceneItem = {
-      index: idx,
-      characterId: hero.id,
-      characterNameRu: hero.nameRu,
-      characterNameUz: hero.nameUz,
-      visibleIds,
-      speakerRuId,
-      speakerUzId,
-      speechType,
-      settingSheet,
-      sceneTitleRu: s.sceneTitleRu,
-      sceneTitleUz: s.sceneTitleUz,
-      visualDirection: s.visualDirection,
-      action: s.action || s.visualDirection,
-      emotionBefore: s.emotionBefore || "интерес",
-      emotionAfter: s.emotionAfter || "ясность",
-      soundEvent: s.soundEvent || "тишина",
-      ruNarration: s.ruNarration.trim(),
-      uzNarration: s.uzNarration.trim(),
-      ruSubtitle: s.ruSubtitle.trim(),
-      uzSubtitle: s.uzSubtitle.trim(),
-      targetSeconds: Math.max(2, Math.min(14, Math.round(s.targetSeconds || 8))),
-    };
-
-    const fallbackPlan = buildDefaultShotPlan(baseScene, topic);
-    const rawPlan = s.shotPlan;
-    const shotSize =
-      rawPlan?.shotSize === "wide" ||
-      rawPlan?.shotSize === "medium" ||
-      rawPlan?.shotSize === "medium_closeup" ||
-      rawPlan?.shotSize === "closeup"
-        ? rawPlan.shotSize
-        : fallbackPlan.shotSize;
-
-    baseScene.shotPlan = {
-      participants: visibleIds,
-      locationId: rawPlan?.locationId?.trim() || fallbackPlan.locationId,
-      locationDescription:
-        rawPlan?.locationDescription?.trim() || fallbackPlan.locationDescription,
-      timeOfDay: rawPlan?.timeOfDay?.trim() || fallbackPlan.timeOfDay,
-      lightingDirection:
-        rawPlan?.lightingDirection?.trim() || fallbackPlan.lightingDirection,
-      patternScaleNote:
-        rawPlan?.patternScaleNote?.trim() || fallbackPlan.patternScaleNote,
-      isNewLocation:
-        typeof rawPlan?.isNewLocation === "boolean"
-          ? rawPlan.isNewLocation
-          : fallbackPlan.isNewLocation,
-      shotSize,
-      observableAction:
-        rawPlan?.observableAction?.trim() || fallbackPlan.observableAction,
-      propStartState:
-        rawPlan?.propStartState?.trim() || fallbackPlan.propStartState,
-      propEndState: rawPlan?.propEndState?.trim() || fallbackPlan.propEndState,
-      cameraMotion: rawPlan?.cameraMotion?.trim() || fallbackPlan.cameraMotion,
-      envMotion: rawPlan?.envMotion?.trim() || fallbackPlan.envMotion,
-      recommendedWanMode:
-        rawPlan?.recommendedWanMode === "wan_first_last" ||
-        rawPlan?.recommendedWanMode === "wan_fast"
-          ? rawPlan.recommendedWanMode
-          : fallbackPlan.recommendedWanMode,
-    };
-
-    return baseScene;
-  });
-
-  const usedIds = Array.from(
-    new Set(scenes.flatMap((s) => [s.characterId, ...s.visibleIds]))
-  );
-
-  return {
-    titleRu: parsed.titleRu || topic,
-    titleUz: parsed.titleUz || topic,
-    hookRu: parsed.hookRu || scenes[0]?.ruNarration || topic,
-    hookUz: parsed.hookUz || scenes[0]?.uzNarration || topic,
-    openingOptions: (parsed.openingOptions ?? []).slice(0, 3),
-    selectedCharacterIds:
-      usedIds.length > 0 ? usedIds : ["MASHA", "MADINA"],
-    scenes,
-    inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
-    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
-  };
 }
 
 export interface PartialEditResult {
@@ -1021,13 +738,27 @@ export async function synthesizeSceneSpeech(
   return Buffer.from(base64Audio, "base64");
 }
 
+async function imagePart(filePath: string) {
+  const bytes = await fs.readFile(filePath);
+  const mimeType = filePath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+  return { inlineData: { data: bytes.toString("base64"), mimeType } };
+}
+
+/**
+ * Independent final check. The previous auditor received only the script text
+ * and file sizes, never a frame, and defaulted to passed=true; it approved a
+ * slideshow of portrait cards in which the plot's key prop never appeared.
+ * Now it receives real frames from the RU export (one per shot) and must retell
+ * what it sees before judging whether the core message lands.
+ */
 export async function auditEpisode(
   order: VideoOrder,
   ruDurationSec: number,
   uzDurationSec: number,
   ruSizeBytes: number,
   uzSizeBytes: number,
-  videoDims = "1080×1920"
+  videoDims = "1080×1920",
+  framePaths: string[] = []
 ): Promise<{
   report: AuditReport;
   inputTokens: number;
@@ -1036,39 +767,61 @@ export async function auditEpisode(
   const scriptDigest = order.scenes
     .map(
       (s, i) =>
-        `Сцена ${i + 1} [${s.characterId} ${s.characterNameRu} · ${s.settingSheet} · ${s.speechType}]:\nДействие: ${s.action}\nRU (${s.speakerRuId}): ${s.ruNarration}\nUZ (${s.speakerUzId}): ${s.uzNarration}`
+        `Кадр ${i + 1} [${s.characterId} ${s.characterNameRu} · ${s.speechType}]:\nДолжно быть видно: ${s.action}\nRU (${s.speakerRuId}): ${s.ruNarration || "— без слов —"}\nUZ (${s.speakerUzId}): ${s.uzNarration || "— so‘zsiz —"}`
     )
     .join("\n\n");
 
   const prompt = `
 Проверь готовый выпуск «В Узбекистане всё солнечно» перед выдачей владельцу.
+${order.coreMessage ? `Мысль выпуска (зритель должен прийти к ней сам): ${order.coreMessage}` : `Тема: ${order.topic}`}
+
 Факты:
 ${order.verifiedFacts.map((f, i) => `${i + 1}. ${f}`).join("\n")}
 
-Сценарий:
+План и реплики:
 ${scriptDigest}
 
 Технические параметры:
 - RU MP4: ${videoDims}, ${ruDurationSec.toFixed(1)} сек, ${Math.round(ruSizeBytes / 1024)} КБ
 - UZ MP4: ${videoDims}, ${uzDurationSec.toFixed(1)} сек, ${Math.round(uzSizeBytes / 1024)} КБ
 
+${framePaths.length > 0 ? `Ниже ${framePaths.length} кадров из реального RU-экспорта, по одному из середины каждого плана, по порядку.` : "Кадры экспорта недоступны: визуальную часть оценить нельзя, поставь passed=false."}
+
 Оцени:
-1. factAlignmentNote: соответствуют ли утверждения и развязка проверенным фактам и редакционному стандарту (1–2 предложения на русском).
-2. uzbekNaturalnessNote: естественно ли звучит узбекский текст и субтитры без грубых калек и с сохранением имён/чисел (1–2 предложения на русском).
-3. warnings: список замечаний с указанием языка/сцены, если есть (пустой массив, если всё чисто).
-4. passed: true, если выпуск готов к выдаче.
+1. retelling: перескажи 2–3 предложениями, что зритель видит на кадрах, не опираясь на план.
+2. shotNotes: для каждого кадра — видно ли запланированное действие, есть ли лишние или пропавшие персонажи, ключевой предмет. Формат «Кадр N: …».
+3. messageLanded: поймёт ли зритель мысль выпуска из увиденного и услышанного без финальной морали.
+4. factAlignmentNote: соответствуют ли утверждения фактам; строки «НЕ ПРОВЕРЕНО» не должны звучать как факт.
+5. uzbekNaturalnessNote: естественность узбекских реплик; если не уверен — так и напиши, это проверит носитель.
+6. warnings: конкретные дефекты с номером кадра и языком.
+7. passed: true только если действие видно в кадрах, лишних персонажей нет и мысль понятна.
 `;
+
+  const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
+    { text: prompt },
+  ];
+  for (const fp of framePaths.slice(0, 14)) {
+    try {
+      parts.push(await imagePart(fp));
+    } catch {
+      // skip unreadable frame
+    }
+  }
+  const framesChecked = parts.length - 1;
 
   const response = await generateTextWithFallback(
     {
-      contents: prompt,
+      contents: [{ role: "user", parts }],
       config: {
         systemInstruction:
-          "Ты выпускающий редактор ОТК студии «В Узбекистане всё солнечно». Отвечай строго по делу, различай факт и художественную сцену.",
+          "Ты выпускающий редактор ОТК и одновременно первый зритель. Ты строг: лучше вернуть выпуск на доработку, чем выдать слайд-шоу. Различай факт и художественную сцену.",
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            retelling: { type: Type.STRING },
+            shotNotes: { type: Type.ARRAY, items: { type: Type.STRING } },
+            messageLanded: { type: Type.BOOLEAN },
             passed: { type: Type.BOOLEAN },
             factAlignmentNote: { type: Type.STRING },
             uzbekNaturalnessNote: { type: Type.STRING },
@@ -1078,6 +831,9 @@ ${scriptDigest}
             },
           },
           required: [
+            "retelling",
+            "shotNotes",
+            "messageLanded",
             "passed",
             "factAlignmentNote",
             "uzbekNaturalnessNote",
@@ -1086,35 +842,125 @@ ${scriptDigest}
         },
       },
     },
-    "audit"
+    "audit",
+    { thinkingLevel: ThinkingLevel.HIGH, timeoutMs: 120000 }
   );
 
   const parsed = JSON.parse((response.text ?? "{}").trim()) as {
+    retelling?: string;
+    shotNotes?: string[];
+    messageLanded?: boolean;
     passed?: boolean;
     factAlignmentNote?: string;
     uzbekNaturalnessNote?: string;
     warnings?: string[];
   };
 
+  const warnings = [...(parsed.warnings ?? [])];
+  if (framesChecked === 0) {
+    warnings.unshift("Аудитор не видел ни одного кадра экспорта: визуальная проверка не выполнялась.");
+  }
+
   return {
     report: {
       passed:
-        Boolean(parsed.passed ?? true) &&
+        parsed.passed === true &&
+        parsed.messageLanded !== false &&
+        framesChecked > 0 &&
         ruSizeBytes > 10000 &&
         uzSizeBytes > 10000,
       checkedAt: new Date().toISOString(),
-      factAlignmentNote:
-        parsed.factAlignmentNote ||
-        "Сценарий опирается на проверенные факты и соответствует стандарту студии.",
+      factAlignmentNote: parsed.factAlignmentNote || "Аудитор не вернул оценку фактов.",
       uzbekNaturalnessNote:
-        parsed.uzbekNaturalnessNote ||
-        "Узбекский текст адаптирован под живую устную речь.",
+        parsed.uzbekNaturalnessNote || "Аудитор не вернул оценку узбекского текста.",
       technicalCheckRu: `${videoDims} MP4 · ${ruDurationSec.toFixed(1)} с · ${Math.round(ruSizeBytes / 1024)} КБ`,
       technicalCheckUz: `${videoDims} MP4 · ${uzDurationSec.toFixed(1)} с · ${Math.round(uzSizeBytes / 1024)} КБ`,
-      warnings: parsed.warnings ?? [],
+      warnings,
+      retelling: parsed.retelling,
+      messageLanded: parsed.messageLanded,
+      framesChecked,
+      shotNotes: parsed.shotNotes ?? [],
     },
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
     outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+  };
+}
+
+/**
+ * Checks a generated start frame against the shot plan before any money is
+ * spent on motion: right people only, recognisable faces/outfits, the prop and
+ * start pose readable. Returns undefined when no Gemini key is configured.
+ */
+export async function inspectKeyframe(params: {
+  keyframePath: string;
+  referencePaths: Array<{ path: string; characterId: string }>;
+  scene: SceneItem;
+}): Promise<KeyframeQaReport | undefined> {
+  if (!hasGeminiKey()) return undefined;
+  const { scene } = params;
+  const plan = scene.shotPlan;
+  const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
+  const names = expected.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
+
+  const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [
+    {
+      text: [
+        "Первое изображение — сгенерированный стартовый кадр плана. Следующие — эталонные портреты героев.",
+        `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
+        `Действие плана: ${plan?.observableAction ?? scene.action}.`,
+        plan?.motionBeats?.length ? `Стартовая поза: ${plan.motionBeats[0]}.` : "",
+        plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
+        "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и стартовая поза, чтобы аниматор мог показать действие.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    await imagePart(params.keyframePath),
+  ];
+  for (const ref of params.referencePaths.slice(0, 2)) {
+    try {
+      parts.push(await imagePart(ref.path));
+    } catch {
+      // ignore missing reference
+    }
+  }
+
+  const { response, model } = await generateText(
+    {
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction:
+          "Ты арт-директор анимационной студии. Отвечай строго: если в кадре лишний человек или не тот предмет, кадр не проходит.",
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            passed: { type: Type.BOOLEAN },
+            extraPeople: { type: Type.BOOLEAN },
+            identityOk: { type: Type.BOOLEAN },
+            actionReadable: { type: Type.BOOLEAN },
+            notes: { type: Type.STRING },
+          },
+          required: ["passed", "extraPeople", "identityOk", "actionReadable", "notes"],
+        },
+      },
+    },
+    "keyframe_qa",
+    { thinkingLevel: ThinkingLevel.MEDIUM, timeoutMs: 60000 }
+  );
+  const parsed = JSON.parse((response.text ?? "{}").trim()) as Partial<KeyframeQaReport>;
+  return {
+    passed:
+      parsed.passed === true &&
+      parsed.extraPeople !== true &&
+      parsed.identityOk !== false &&
+      parsed.actionReadable !== false,
+    extraPeople: parsed.extraPeople === true,
+    identityOk: parsed.identityOk !== false,
+    actionReadable: parsed.actionReadable !== false,
+    notes: parsed.notes ?? "",
+    model,
+    checkedAt: new Date().toISOString(),
   };
 }
 

@@ -75,8 +75,57 @@ export interface CharacterCard {
   speechStyleUz: string;
   sampleLineRu: string;
   sampleLineUz: string;
+  /** Raw voice delivery notes from the card (sound.delivery). */
+  speechDelivery?: string;
+  /** Sync foley notes from the card (sound.sync_foley). */
+  syncFoley?: string;
+  afterMistakeLineRu?: string;
+  afterMistakeLineUz?: string;
+  partnerId?: string;
+  partnerScene?: string;
   imageUrl: string;
   diskFilename: string;
+}
+
+/** One candidate story produced by the writers' room before any scene is written. */
+export interface StoryConcept {
+  logline: string;
+  heroId: string;
+  partnerId?: string;
+  want: string;
+  obstacle: string;
+  choice: string;
+  visibleTurn: string;
+  howViewerGetsMessage: string;
+  whyNotPreachy: string;
+  locationIdea: string;
+}
+
+/** Independent script critic verdict (separate call from the writer). */
+export interface ScriptCritique {
+  verdict: "approve" | "revise";
+  scores: {
+    story: number;
+    messageWithoutMoral: number;
+    characterTruth: number;
+    dialogue: number;
+    filmability: number;
+    facts: number;
+  };
+  mustFix: string[];
+  revised: boolean;
+  checkedAt: string;
+}
+
+/** Vision check of a generated keyframe before paying for motion. */
+export interface KeyframeQaReport {
+  passed: boolean;
+  extraPeople: boolean;
+  identityOk: boolean;
+  actionReadable: boolean;
+  notes: string;
+  model: string;
+  checkedAt: string;
 }
 
 export interface StyleSheetAsset {
@@ -104,6 +153,13 @@ export interface ShotPlan {
   isNewLocation: boolean;
   shotSize: "wide" | "medium" | "medium_closeup" | "closeup";
   observableAction: string;
+  /**
+   * Timed phases of the performance inside one clip, in English, e.g.
+   * "0-1s: she re-grips the brush", "1-3s: brush tip touches the rim and draws one blue arc".
+   */
+  motionBeats?: string[];
+  /** What the second character (or the hero) visibly does as a reaction. */
+  reactionNote?: string;
   propStartState: string;
   propEndState: string;
   cameraMotion: string;
@@ -144,6 +200,7 @@ export interface SceneVisualAssets {
   clip?: VisualAssetRecord;
   comparedFastClip?: VisualAssetRecord;
   comparedFirstLastClip?: VisualAssetRecord;
+  keyframeQa?: KeyframeQaReport;
   defectNote?: string;
 }
 
@@ -166,7 +223,9 @@ export interface VisualLogEntry {
     | "moderation"
     | "download"
     | "animatic"
-    | "mock_test";
+    | "mock_test"
+    | "sound"
+    | "qa";
   source: GenerationSourceKind;
   message: string;
 }
@@ -188,6 +247,8 @@ export interface SceneItem {
   emotionBefore: string;
   emotionAfter: string;
   soundEvent: string;
+  /** Tags from SFX_VOCABULARY; resolved to files in sound/library by the mixer. */
+  sfxTags?: string[];
   ruNarration: string;
   uzNarration: string;
   ruSubtitle: string;
@@ -223,6 +284,13 @@ export interface AuditReport {
   technicalCheckRu: string;
   technicalCheckUz: string;
   warnings: string[];
+  /** How the auditor retells the episode from real exported frames (viewer test). */
+  retelling?: string;
+  /** Whether the core message is understandable from what is on screen. */
+  messageLanded?: boolean;
+  /** Number of real frames from the export the auditor actually looked at (0 = text-only). */
+  framesChecked?: number;
+  shotNotes?: string[];
 }
 
 export interface VideoOutputMeta {
@@ -257,6 +325,8 @@ export interface VideoOrder {
   audience: AudienceType;
   editorialMode: EditorialMode;
   viewerGoal?: string;
+  /** The single thought the viewer should arrive at by themselves. */
+  coreMessage?: string;
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
   visualOnly?: boolean;
@@ -280,6 +350,13 @@ export interface VideoOrder {
   hookRu: string;
   hookUz: string;
   openingOptions?: string[];
+  storyConcepts?: StoryConcept[];
+  chosenConceptIndex?: number;
+  conceptChoiceReason?: string;
+  scriptCritique?: ScriptCritique;
+  /** Model that actually wrote the script (to expose silent fallbacks). */
+  scriptModel?: string;
+  ambience?: string;
   episodeVisualBible?: EpisodeVisualBible;
   scenes: SceneItem[];
   cost: CostBreakdown;

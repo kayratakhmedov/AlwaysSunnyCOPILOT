@@ -164,7 +164,9 @@ export interface VisualLogEntry {
     | "moderation"
     | "download"
     | "animatic"
-    | "mock_test";
+    | "mock_test"
+    | "sound"
+    | "qa";
   source: GenerationSourceKind;
   message: string;
 }
@@ -221,6 +223,10 @@ export interface AuditReport {
   technicalCheckRu: string;
   technicalCheckUz: string;
   warnings: string[];
+  retelling?: string;
+  messageLanded?: boolean;
+  framesChecked?: number;
+  shotNotes?: string[];
 }
 
 export interface VideoOutputMeta {
@@ -254,6 +260,7 @@ export interface VideoOrder {
   audience?: AudienceType;
   editorialMode?: EditorialMode;
   viewerGoal?: string;
+  coreMessage?: string;
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
   visualOnly?: boolean;
@@ -277,6 +284,21 @@ export interface VideoOrder {
   hookRu: string;
   hookUz: string;
   openingOptions?: string[];
+  storyConcepts?: Array<{
+    logline: string;
+    heroId: string;
+    partnerId?: string;
+    howViewerGetsMessage: string;
+  }>;
+  chosenConceptIndex?: number;
+  conceptChoiceReason?: string;
+  scriptCritique?: {
+    verdict: "approve" | "revise";
+    scores: Record<string, number>;
+    mustFix: string[];
+    revised: boolean;
+  };
+  scriptModel?: string;
   episodeVisualBible?: EpisodeVisualBible;
   scenes: SceneItem[];
   cost: CostBreakdown;

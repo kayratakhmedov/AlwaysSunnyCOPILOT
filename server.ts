@@ -276,6 +276,10 @@ async function startServer(): Promise<void> {
     const theses = typeof req.body?.theses === "string" ? req.body.theses.trim() : "";
     const viewerGoal =
       typeof req.body?.viewerGoal === "string" ? req.body.viewerGoal.trim() : "";
+    const coreMessage =
+      typeof req.body?.coreMessage === "string"
+        ? req.body.coreMessage.trim().slice(0, 600)
+        : "";
     const idempotencyKey =
       typeof req.body?.idempotencyKey === "string"
         ? req.body.idempotencyKey.trim()
@@ -342,6 +346,7 @@ async function startServer(): Promise<void> {
         audience,
         editorialMode,
         viewerGoal,
+        coreMessage,
         wanMode,
         visualProvider,
         idempotencyKey,

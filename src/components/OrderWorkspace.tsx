@@ -627,6 +627,57 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
 
           {detailTab === "script" && (
             <div className="space-y-4">
+              {(order.coreMessage || (order.storyConcepts && order.storyConcepts.length > 0)) && (
+                <div className="rounded-xl border border-[#E6DDD0] bg-white p-4 space-y-2">
+                  {order.coreMessage && (
+                    <div className="text-xs text-[#29231E]">
+                      <strong>Мысль выпуска:</strong> {order.coreMessage}
+                    </div>
+                  )}
+                  {order.storyConcepts && order.storyConcepts.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold text-[#29231E]">
+                        Замыслы комнаты сценаристов
+                      </div>
+                      <ol className="mt-1 space-y-1 text-xs text-[#655240]">
+                        {order.storyConcepts.map((c, idx) => (
+                          <li
+                            key={idx}
+                            className={idx === order.chosenConceptIndex ? "font-semibold text-[#0D7377]" : ""}
+                          >
+                            {idx + 1}. [{c.heroId}] {c.logline}
+                            {idx === order.chosenConceptIndex ? " — выбран" : ""}
+                          </li>
+                        ))}
+                      </ol>
+                      {order.conceptChoiceReason && (
+                        <p className="mt-1 text-[11px] text-[#655240]">{order.conceptChoiceReason}</p>
+                      )}
+                    </div>
+                  )}
+                  {order.scriptCritique && (
+                    <div className="text-xs text-[#4A3E35]">
+                      <strong>Критик:</strong>{" "}
+                      {order.scriptCritique.verdict === "approve" ? "одобрил" : "потребовал правок"}
+                      {order.scriptCritique.revised ? " · сценарий переписан один раз" : ""}
+                      {" · "}
+                      {Object.entries(order.scriptCritique.scores)
+                        .map(([k, v]) => `${k}: ${v}/5`)
+                        .join(", ")}
+                      {order.scriptCritique.mustFix.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-[11px] text-amber-800">
+                          {order.scriptCritique.mustFix.map((m, i) => (
+                            <li key={i}>• {m}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  {order.scriptModel && (
+                    <div className="text-[11px] text-[#655240]">Сценарий писала модель: {order.scriptModel}</div>
+                  )}
+                </div>
+              )}
               {order.openingOptions && order.openingOptions.length > 0 && (
                 <div className="rounded-xl border border-[#E6DDD0] bg-[#FAF5EB] p-4">
                   <div className="text-xs font-semibold text-[#29231E]">
@@ -918,10 +969,26 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
                       )}
                       <span>
                         {order.audit.passed
-                          ? "Выпуск прошёл проверку фактов, речи и контейнера MP4"
+                          ? "Выпуск прошёл проверку: действие видно, мысль считывается, факты сверены"
                           : "Есть замечания к выпуску"}
                       </span>
                     </div>
+                    {order.audit.retelling && (
+                      <p className="text-xs leading-relaxed text-[#4A3E35]">
+                        <strong className="text-[#29231E]">
+                          Что увидел аудитор ({order.audit.framesChecked ?? 0} кадров экспорта):
+                        </strong>{" "}
+                        {order.audit.retelling}
+                        {order.audit.messageLanded === false ? " · мысль выпуска не считывается" : ""}
+                      </p>
+                    )}
+                    {order.audit.shotNotes && order.audit.shotNotes.length > 0 && (
+                      <ul className="space-y-0.5 text-[11px] text-[#655240]">
+                        {order.audit.shotNotes.map((n, i) => (
+                          <li key={i}>{n}</li>
+                        ))}
+                      </ul>
+                    )}
                     <p className="text-xs leading-relaxed text-[#4A3E35]">
                       <strong className="text-[#29231E]">Факты:</strong>{" "}
                       {order.audit.factAlignmentNote}

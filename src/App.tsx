@@ -19,18 +19,21 @@ import type {
 const QUICK_TOPICS = [
   {
     topic: "Дворовый футбол и бутылки вместо ворот («Ворота забери»)",
+    coreMessage: "Двор остаётся чистым, когда каждый забирает за собой своё — даже то, что «вроде ничьё».",
     theses:
       "Добрая игровая сценка во дворе махалли без нотаций: дети оставили две пустые бутылки на поле, а развязка показывает заботу о дворе через поступок.",
     editorialMode: "humorous" as EditorialMode,
   },
   {
     topic: "Как проверить, открыт ли ещё приём на образовательную программу",
+    coreMessage: "Пересланное объявление — не источник: дату и условия проверяют у организатора.",
     theses:
       "Мини-расследование для студентов: в чате переслали старое объявление, Зилола и Нилуфар сверяют дату события, дату публикации и первоисточник.",
     editorialMode: "intriguing" as EditorialMode,
   },
   {
     topic: "Вечерний базар в Ташкенте: двойная оплата и честный чек",
+    coreMessage: "Честность продавца видна в мелочи, которую никто бы не заметил.",
     theses:
       "Муборак замечает на прилавке два чека за один заказ и догоняет покупателя. Наблюдение за честной работой без лишних поучений.",
     editorialMode: "emotional" as EditorialMode,
@@ -77,6 +80,7 @@ export const App: React.FC = () => {
   // Composer state (collapsed advanced settings per plan/04-platform.md)
   const [topic, setTopic] = useState("");
   const [theses, setTheses] = useState("");
+  const [coreMessage, setCoreMessage] = useState("");
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("youth");
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
@@ -253,6 +257,7 @@ export const App: React.FC = () => {
         body: JSON.stringify({
           topic: topic.trim(),
           theses: theses.trim(),
+          coreMessage: coreMessage.trim(),
           durationMode,
           audience,
           editorialMode,
@@ -273,6 +278,7 @@ export const App: React.FC = () => {
       setSelectedOrderId(json.order.id);
       setTopic("");
       setTheses("");
+      setCoreMessage("");
       setViewerGoal("");
       setActiveTab("studio");
     } catch {
@@ -470,6 +476,26 @@ export const App: React.FC = () => {
 
                 <div className="space-y-1.5">
                   <label
+                    htmlFor="message-input"
+                    className="block text-xs font-semibold text-[#29231E]"
+                  >
+                    Какую мысль зритель должен вынести?
+                  </label>
+                  <input
+                    id="message-input"
+                    type="text"
+                    value={coreMessage}
+                    onChange={(e) => setCoreMessage(e.target.value)}
+                    placeholder="Например: за пересланный слух отвечает тот, кто переслал"
+                    className="min-h-[44px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3.5 py-2 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
+                  />
+                  <p className="text-[11px] leading-relaxed text-[#655240]">
+                    Её не произнесут вслух: сценаристы ищут историю, в которой зритель придёт к ней сам.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
                     htmlFor="theses-input"
                     className="block text-xs font-semibold text-[#29231E]"
                   >
@@ -541,12 +567,13 @@ export const App: React.FC = () => {
                             Gradio / ZeroGPU · бесплатная квота
                           </option>
                           <option value="wavespeed">
-                            WaveSpeed · платно, максимум $0.23 на пилот
+                            WaveSpeed · платно, лимит задан на сервере
                           </option>
                         </select>
                         <p className="text-[11px] leading-relaxed text-[#655240]">
                           WaveSpeed использует Qwen Image Edit и Wan 2.2. Цена
-                          сверяется перед каждым заданием; автоматических платных
+                          сверяется перед каждым заданием; ключевой кадр
+                          проверяется до оплаты анимации; автоматических платных
                           повторов нет.
                         </p>
                       </div>
@@ -763,6 +790,7 @@ export const App: React.FC = () => {
                             onClick={() => {
                               setTopic(item.topic);
                               setTheses(item.theses);
+                              setCoreMessage(item.coreMessage);
                               setEditorialMode(item.editorialMode);
                               topicInputRef.current?.focus();
                             }}

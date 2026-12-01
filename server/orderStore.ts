@@ -1,15 +1,18 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getCharacterImageDiskPath, getStyleSheetAsset } from "./cast.js";
+import { getCharacterImageDiskPath } from "./cast.js";
 import { diffScenesForPartialEdit } from "./editorialRules.js";
 import {
   applyPartialEdit,
   auditEpisode,
   factCheckTopic,
-  generateScriptAndCast,
+  inspectKeyframe,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
+import { generateScriptAndCast } from "./writersRoom.js";
+import { renderSoundBed } from "./soundDesign.js";
+import { getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -31,6 +34,8 @@ import type {
   WanMode,
 } from "./types.js";
 import {
+  createSilenceWav,
+  extractAuditFrames,
   extractComparisonFrames,
   getAudioDuration,
   muxLanguageVideoWithSubtitles,
@@ -213,6 +218,42 @@ export async function deleteOrder(id: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Slot length of a shot on the shared timeline. A spoken shot lasts for the
+ * longer of its two lines plus a breath; a shot never ends before its planned
+ * length, so silent beats (reaction, pause, detail) keep their time.
+ */
+export function computeSharedShotDuration(params: {
+  ruSeconds: number;
+  uzSeconds: number;
+  targetSeconds: number;
+  ruHasSpeech: boolean;
+  uzHasSpeech: boolean;
+}): number {
+  const voice = Math.max(
+    params.ruHasSpeech ? params.ruSeconds : 0,
+    params.uzHasSpeech ? params.uzSeconds : 0
+  );
+  const spoken = voice > 0 ? voice + 0.35 : 0;
+  return Number(Math.max(2.4, spoken, params.targetSeconds).toFixed(3));
+}
+
+async function writeVoiceOrSilence(params: {
+  text: string;
+  speakerId: string;
+  language: "ru" | "uz";
+  targetSeconds: number;
+  outPath: string;
+}): Promise<number> {
+  if (!params.text.trim()) {
+    await createSilenceWav(params.outPath, params.targetSeconds);
+    return 0;
+  }
+  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language);
+  await fs.writeFile(params.outPath, wav);
+  return params.text.length;
+}
+
 function updateOrder(
   id: string,
   patch: Partial<VideoOrder>
@@ -270,6 +311,7 @@ export async function createOrder(params: {
   audience: AudienceType;
   editorialMode: EditorialMode;
   viewerGoal?: string;
+  coreMessage?: string;
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
   idempotencyKey?: string;
@@ -297,6 +339,7 @@ export async function createOrder(params: {
     audience: params.audience,
     editorialMode: params.editorialMode,
     viewerGoal: params.viewerGoal?.trim() || undefined,
+    coreMessage: params.coreMessage?.trim() || undefined,
     wanMode: params.wanMode ?? "auto",
     visualProvider: params.visualProvider ?? "gradio",
     styleProfileVersion: STYLE_PROFILE_VERSION,
@@ -443,7 +486,16 @@ async function generateVisualsForOrder(
           : pickStyleSheetForBackdrop(
               order.scenes[0]?.settingSheet ?? "courtyard"
             );
-      const styleRefPath = getStyleSheetAsset(styleRefId).diskPath;
+      const styleRef = await getPeopleFreeStyleReference(styleRefId);
+      if (!styleRef.cropped) {
+        appendVisualLog(id, {
+          level: "warn",
+          category: "space",
+          source: "live_space",
+          message: "Не удалось вырезать образец стиля без людей; передан полный лист — проверьте фон на лишних персонажей.",
+        });
+      }
+      const styleRefPath = styleRef.path;
       const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
 
       try {
@@ -533,14 +585,12 @@ async function generateVisualsForOrder(
       const hasBackdrop =
         bible.backdropAsset?.localPath &&
         (await fileExists(bible.backdropAsset.localPath));
+      // Up to two character references plus the location (max 3 images for
+      // Qwen Image Edit). The old WaveSpeed branch kept only one character when
+      // a backdrop existed and always added a style sheet with other people.
       const refIds = Array.from(
         new Set([scene.characterId, ...(scene.visibleIds ?? [])])
-      ).slice(
-        0,
-        requestedProvider === "wavespeed"
-          ? Math.max(1, 3 - (hasBackdrop ? 2 : 1))
-          : 3
-      );
+      ).slice(0, 2);
       const inputImages: Array<{ path: string; caption?: string }> = [];
       const referenceRoles: Array<{ imageIndex: number; characterId: string }> = [];
 
@@ -552,10 +602,8 @@ async function generateVisualsForOrder(
         }
       }
 
-      const styleSheetPath = getStyleSheetAsset(scene.settingSheet).diskPath;
-      const hasStyleSheet =
-        (requestedProvider === "wavespeed" || !hasBackdrop) &&
-        (await fileExists(styleSheetPath));
+      const styleSheetPath = (await getPeopleFreeStyleReference(scene.settingSheet)).path;
+      const hasStyleSheet = !hasBackdrop && (await fileExists(styleSheetPath));
       if (hasStyleSheet) {
         inputImages.push({ path: styleSheetPath, caption: "style_sheet_only" });
       }
@@ -627,6 +675,48 @@ async function generateVisualsForOrder(
           });
         }
         throw err;
+      }
+    }
+
+    // 1b. Art-director check of the start frame before paying for motion.
+    if (scene.visualAssets.startFrame && !scene.visualAssets.keyframeQa) {
+      try {
+        const refPaths = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
+          .slice(0, 2)
+          .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
+        const qa = await inspectKeyframe({
+          keyframePath: scene.visualAssets.startFrame.localPath,
+          referencePaths: refPaths,
+          scene,
+        });
+        if (qa) {
+          scene.visualAssets.keyframeQa = qa;
+          updatedScenes[i] = scene;
+          updateOrder(id, { scenes: [...updatedScenes] });
+          appendVisualLog(id, {
+            level: qa.passed ? "info" : "warn",
+            category: "qa",
+            source: scene.visualAssets.startFrame.source,
+            message: `Сцена ${i + 1}: проверка ключевого кадра ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`,
+          });
+          if (!qa.passed && requestedProvider === "wavespeed") {
+            updateOrder(id, {
+              status: "waiting_visual_review",
+              visualReviewPending: true,
+              visualReviewSceneIndex: i,
+              stageMessage: `Ключевой кадр сцены ${i + 1} не прошёл проверку: ${qa.notes} Анимация не оплачивалась. «Продолжить» — анимировать этот кадр всё равно.`,
+              progressPercent: 75,
+            });
+            return "paused_review";
+          }
+        }
+      } catch (err) {
+        appendVisualLog(id, {
+          level: "warn",
+          category: "qa",
+          source: scene.visualAssets.startFrame.source,
+          message: `Сцена ${i + 1}: проверка ключевого кадра не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`,
+        });
       }
     }
 
@@ -962,7 +1052,7 @@ export async function runOrderFromCheckpoint(
         progressPercent: 18,
       });
 
-      const factRes = await factCheckTopic(initial.topic, initial.theses);
+      const factRes = await factCheckTopic(initial.topic, initial.theses, initial.coreMessage);
       const afterFacts = ordersMap.get(id)!;
       updateOrder(id, {
         verifiedFacts: factRes.facts,
@@ -984,13 +1074,14 @@ export async function runOrderFromCheckpoint(
       updateOrder(id, {
         status: "scripting",
         stageMessage:
-          "Подбираем героев из 14 карточек и пишем двуязычный сценарий RU + UZ",
+          "Комната сценаристов: три замысла, сценарий по лучшему, проверка критиком",
         progressPercent: 36,
       });
 
       const scriptRes = await generateScriptAndCast({
         topic: current.topic,
         theses: current.theses,
+        coreMessage: current.coreMessage,
         facts: current.verifiedFacts,
         durationMode: current.durationMode,
         audience: current.audience,
@@ -1007,10 +1098,19 @@ export async function runOrderFromCheckpoint(
         openingOptions: scriptRes.openingOptions,
         selectedCharacterIds: scriptRes.selectedCharacterIds,
         scenes: scriptRes.scenes,
+        storyConcepts: scriptRes.storyConcepts,
+        chosenConceptIndex: scriptRes.chosenConceptIndex,
+        conceptChoiceReason: scriptRes.conceptChoiceReason,
+        scriptCritique: scriptRes.scriptCritique,
+        scriptModel: scriptRes.scriptModel,
+        ambience: scriptRes.ambience,
         cost: {
           ...afterScript.cost,
           inputTokens: afterScript.cost.inputTokens + scriptRes.inputTokens,
           outputTokens: afterScript.cost.outputTokens + scriptRes.outputTokens,
+          modelsUsed: Array.from(
+            new Set([...afterScript.cost.modelsUsed, scriptRes.scriptModel])
+          ),
         },
       });
     }
@@ -1042,14 +1142,14 @@ export async function runOrderFromCheckpoint(
           stageMessage: `Озвучка RU сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameRu})`,
           progressPercent: 52 + Math.round(((i + 0.3) / scenesCopy.length) * 14),
         });
-        const ruWav = await synthesizeSceneSpeech(
-          scene.ruNarration,
-          scene.speakerRuId,
-          "ru"
-        );
-        await fs.writeFile(ruPath, ruWav);
-        ttsCharsRu += scene.ruNarration.length;
-        await new Promise((r) => setTimeout(r, 400));
+        ttsCharsRu += await writeVoiceOrSilence({
+          text: scene.ruNarration,
+          speakerId: scene.speakerRuId,
+          language: "ru",
+          targetSeconds: scene.targetSeconds,
+          outPath: ruPath,
+        });
+        if (scene.ruNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
       if (!(await fileExists(uzPath))) {
@@ -1057,14 +1157,14 @@ export async function runOrderFromCheckpoint(
           stageMessage: `Озвучка UZ сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameUz})`,
           progressPercent: 52 + Math.round(((i + 0.7) / scenesCopy.length) * 14),
         });
-        const uzWav = await synthesizeSceneSpeech(
-          scene.uzNarration,
-          scene.speakerUzId,
-          "uz"
-        );
-        await fs.writeFile(uzPath, uzWav);
-        ttsCharsUz += scene.uzNarration.length;
-        await new Promise((r) => setTimeout(r, 400));
+        ttsCharsUz += await writeVoiceOrSilence({
+          text: scene.uzNarration,
+          speakerId: scene.speakerUzId,
+          language: "uz",
+          targetSeconds: scene.targetSeconds,
+          outPath: uzPath,
+        });
+        if (scene.uzNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
       const [ruDur, uzDur] = await Promise.all([
@@ -1072,10 +1172,13 @@ export async function runOrderFromCheckpoint(
         getAudioDuration(uzPath),
       ]);
 
-      const sharedDur = Math.max(
-        2.4,
-        Number((Math.max(ruDur, uzDur) + 0.25).toFixed(3))
-      );
+      const sharedDur = computeSharedShotDuration({
+        ruSeconds: ruDur,
+        uzSeconds: uzDur,
+        targetSeconds: scene.targetSeconds,
+        ruHasSpeech: Boolean(scene.ruNarration.trim()),
+        uzHasSpeech: Boolean(scene.uzNarration.trim()),
+      });
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
       scenesCopy[i] = scene;
@@ -1130,6 +1233,29 @@ export async function runOrderFromCheckpoint(
       progressPercent: 84,
     });
 
+    const soundBed = await renderSoundBed({
+      orderDir,
+      scenes: readyOrder.scenes,
+      sceneDurations: sharedDurations,
+      ambience: readyOrder.ambience,
+    }).catch((err) => {
+      appendVisualLog(id, {
+        level: "warn",
+        category: "sound",
+        source: "animatic",
+        message: `Шумовой слой не собран: ${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}`,
+      });
+      return { path: undefined, usedTags: [] as string[], missingTags: [] as string[] };
+    });
+    if (soundBed.usedTags.length > 0 || soundBed.missingTags.length > 0) {
+      appendVisualLog(id, {
+        level: soundBed.missingTags.length > 0 ? "warn" : "info",
+        category: "sound",
+        source: "animatic",
+        message: `Звук: использованы [${soundBed.usedTags.join(", ") || "—"}]; нет в sound/library: [${soundBed.missingTags.join(", ") || "—"}].`,
+      });
+    }
+
     const [sharedVisual, mergedRuAudio, mergedUzAudio] = await Promise.all([
       renderSharedVisualTrack({
         orderDir,
@@ -1141,12 +1267,14 @@ export async function runOrderFromCheckpoint(
         language: "ru",
         wavPaths: ruWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath: soundBed.path,
       }),
       renderMergedLanguageAudio({
         orderDir,
         language: "uz",
         wavPaths: uzWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath: soundBed.path,
       }),
     ]);
 
@@ -1225,7 +1353,12 @@ export async function runOrderFromCheckpoint(
           uzRender.probe.durationSec,
           ruRender.probe.sizeBytes,
           uzRender.probe.sizeBytes,
-          `${ruRender.probe.width}×${ruRender.probe.height}`
+          `${ruRender.probe.width}×${ruRender.probe.height}`,
+          await extractAuditFrames({
+            mp4Path: ruRender.mp4Path,
+            outDir: path.join(orderDir, "audit_frames"),
+            sceneDurations: sharedDurations,
+          }).catch(() => [])
         );
 
     const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
@@ -1406,32 +1539,35 @@ async function runPartialEditPipeline(
       }
 
       if (needRuSynth) {
-        const ruWav = await synthesizeSceneSpeech(
-          scene.ruNarration,
-          scene.speakerRuId,
-          "ru"
-        );
-        addedTtsRu += scene.ruNarration.length;
-        await fs.writeFile(ruPath, ruWav);
+        addedTtsRu += await writeVoiceOrSilence({
+          text: scene.ruNarration,
+          speakerId: scene.speakerRuId,
+          language: "ru",
+          targetSeconds: scene.targetSeconds,
+          outPath: ruPath,
+        });
       }
       if (needUzSynth) {
-        const uzWav = await synthesizeSceneSpeech(
-          scene.uzNarration,
-          scene.speakerUzId,
-          "uz"
-        );
-        addedTtsUz += scene.uzNarration.length;
-        await fs.writeFile(uzPath, uzWav);
+        addedTtsUz += await writeVoiceOrSilence({
+          text: scene.uzNarration,
+          speakerId: scene.speakerUzId,
+          language: "uz",
+          targetSeconds: scene.targetSeconds,
+          outPath: uzPath,
+        });
       }
 
       const [ruDur, uzDur] = await Promise.all([
         getAudioDuration(ruPath),
         getAudioDuration(uzPath),
       ]);
-      const sharedDur = Math.max(
-        2.4,
-        Number((Math.max(ruDur, uzDur) + 0.25).toFixed(3))
-      );
+      const sharedDur = computeSharedShotDuration({
+        ruSeconds: ruDur,
+        uzSeconds: uzDur,
+        targetSeconds: scene.targetSeconds,
+        ruHasSpeech: Boolean(scene.ruNarration.trim()),
+        uzHasSpeech: Boolean(scene.uzNarration.trim()),
+      });
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
 
@@ -1463,6 +1599,8 @@ async function runPartialEditPipeline(
     const visualPath = path.join(orderDir, "visual_shared.mp4");
     const mergedRuAudioPath = path.join(orderDir, "merged_ru.wav");
     const mergedUzAudioPath = path.join(orderDir, "merged_uz.wav");
+    const existingBedPath = path.join(orderDir, "sound_bed.wav");
+    const soundBedPath = (await fileExists(existingBedPath)) ? existingBedPath : undefined;
 
     let needVisualRebuild = diff.visualChanged;
     if (!needVisualRebuild) {
@@ -1505,6 +1643,7 @@ async function runPartialEditPipeline(
         language: "ru",
         wavPaths: ruWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath,
       });
     } else if (await fileExists(mergedRuAudioPath)) {
       reusedAssetsCount++;
@@ -1514,6 +1653,7 @@ async function runPartialEditPipeline(
         language: "ru",
         wavPaths: ruWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath,
       });
     }
 
@@ -1523,6 +1663,7 @@ async function runPartialEditPipeline(
         language: "uz",
         wavPaths: uzWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath,
       });
     } else if (await fileExists(mergedUzAudioPath)) {
       reusedAssetsCount++;
@@ -1532,6 +1673,7 @@ async function runPartialEditPipeline(
         language: "uz",
         wavPaths: uzWavPaths,
         sceneDurations: sharedDurations,
+        soundBedPath,
       });
     }
 
@@ -1604,7 +1746,12 @@ async function runPartialEditPipeline(
       uzProbe.durationSec,
       ruProbe.sizeBytes,
       uzProbe.sizeBytes,
-      `${ruProbe.width}×${ruProbe.height}`
+      `${ruProbe.width}×${ruProbe.height}`,
+      await extractAuditFrames({
+        mp4Path: ruMp4Path,
+        outDir: path.join(orderDir, "audit_frames"),
+        sceneDurations: sharedDurations,
+      }).catch(() => [])
     );
 
     const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));

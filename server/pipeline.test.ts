@@ -1,0 +1,260 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import {
+  STUDIO_CAST,
+  buildWriterDossier,
+  getCharacterById,
+  loadEditorialStandardFull,
+} from "./cast";
+import { parseFactLines } from "./geminiPipeline";
+import { computeSharedShotDuration } from "./orderStore";
+import { normalizeSfxTags, renderSoundBed } from "./soundDesign";
+import { PEOPLE_FREE_CROPS, buildCropFilter, getPeopleFreeStyleReference } from "./styleReference";
+import type { SceneItem } from "./types";
+import { computeClipTiming } from "./videoRenderer";
+import { buildWanMotionPrompt } from "./visualStyle";
+import {
+  buildConceptPrompt,
+  buildCritiquePrompt,
+  buildScriptDigest,
+  normalizeScenes,
+  resolveFormat,
+} from "./writersRoom";
+
+const execFileAsync = promisify(execFile);
+
+function scene(overrides: Partial<SceneItem> = {}): SceneItem {
+  return {
+    index: 0,
+    characterId: "MADINA",
+    characterNameRu: "Мадина",
+    characterNameUz: "Madina",
+    visibleIds: ["MADINA"],
+    speakerRuId: "MADINA",
+    speakerUzId: "MADINA",
+    speechType: "on_screen",
+    settingSheet: "work",
+    sceneTitleRu: "t",
+    sceneTitleUz: "t",
+    visualDirection: "",
+    action: "paints",
+    emotionBefore: "",
+    emotionAfter: "",
+    soundEvent: "",
+    ruNarration: "",
+    uzNarration: "",
+    ruSubtitle: "",
+    uzSubtitle: "",
+    targetSeconds: 4,
+    ...overrides,
+  };
+}
+
+test("clip timing no longer stretches 1.75x and freezes for seconds", () => {
+  // Real case from sun_mx382xzs_ef1c04: 3.31 s clip in a 4.2 s slot.
+  const a = computeClipTiming(3.31, 4.2);
+  assert.ok(a.ptsScale <= 1.15, `pts scale ${a.ptsScale}`);
+  assert.ok(a.holdSec < 0.5);
+  // Old code: 9 s slot for a 3.3 s clip -> 5.7 s freeze. Now the hold is
+  // explicit and covered by a push-in.
+  const b = computeClipTiming(3.3, 9);
+  assert.equal(b.ptsScale, 1.15);
+  assert.equal(b.pushIn, true);
+  // Slightly long clip is sped up a little, not cut by -shortest blindly.
+  const c = computeClipTiming(5, 4.6);
+  assert.ok(c.ptsScale >= 0.9 && c.ptsScale < 1);
+  assert.equal(c.holdSec, 0);
+});
+
+test("shot duration keeps silent beats and breathes after speech", () => {
+  assert.equal(
+    computeSharedShotDuration({ ruSeconds: 4, uzSeconds: 4, targetSeconds: 4.5, ruHasSpeech: false, uzHasSpeech: false }),
+    4.5
+  );
+  assert.equal(
+    computeSharedShotDuration({ ruSeconds: 2, uzSeconds: 2.4, targetSeconds: 4, ruHasSpeech: true, uzHasSpeech: true }),
+    4
+  );
+  assert.equal(
+    computeSharedShotDuration({ ruSeconds: 4.1, uzSeconds: 5.2, targetSeconds: 4, ruHasSpeech: true, uzHasSpeech: true }),
+    5.55
+  );
+});
+
+test("motion prompt describes ordered beats instead of 'subtle' motion", () => {
+  const s = scene({
+    shotPlan: {
+      participants: ["MADINA"],
+      locationId: "workshop",
+      locationDescription: "pottery workshop",
+      timeOfDay: "day",
+      lightingDirection: "left",
+      patternScaleNote: "",
+      isNewLocation: true,
+      shotSize: "medium_closeup",
+      observableAction: "paints one blue arc on the rim",
+      motionBeats: ["0-1s: re-grips the brush", "1-3s: brush tip draws one blue arc on the rim", "3-5s: turns the bowl toward Rustam"],
+      reactionNote: "Rustam raises his eyebrows and leans in",
+      propStartState: "clean white bowl",
+      propEndState: "one blue arc on the rim, bowl facing Rustam",
+      cameraMotion: "locked",
+      envMotion: "dust in light",
+      recommendedWanMode: "wan_fast",
+    },
+  });
+  const { prompt, negativePrompt } = buildWanMotionPrompt({ scene: s, mode: "wan_fast" });
+  assert.doesNotMatch(prompt, /subtle/i);
+  assert.ok(prompt.indexOf("re-grips") < prompt.indexOf("blue arc") && prompt.indexOf("blue arc") < prompt.indexOf("turns the bowl"));
+  assert.match(prompt, /Rustam raises/);
+  assert.match(negativePrompt, /only lips moving/);
+});
+
+test("writer dossier carries motivation, gestures, voice and foley from the card", () => {
+  const d = buildWriterDossier(getCharacterById("P05"));
+  assert.match(d, /Перехватывает|перехватывает/);
+  assert.match(d, /Расправляет ткань/);
+  assert.match(d, /Синхронные шумы/);
+  assert.match(d, /Давай ты сам/);
+});
+
+test("concept prompt includes the whole standard, all 14 heroes and the core message", async () => {
+  const standard = await loadEditorialStandardFull();
+  assert.ok(standard.length > 14000, `standard length ${standard.length}`);
+  const prompt = buildConceptPrompt(
+    {
+      topic: "Слух в студенческом чате",
+      theses: "",
+      coreMessage: "За пересланное отвечает тот, кто переслал",
+      facts: ["НАБЛЮДЕНИЕ: студенты пересылают объявления в группы"],
+      durationMode: "pilot",
+      audience: "youth",
+      editorialMode: "auto",
+    },
+    standard,
+    STUDIO_CAST.map(buildWriterDossier).join("\n\n")
+  );
+  for (const section of ["До сценария", "Форма выпуска", "Сценарий и монтаж", "Проверка перед выпуском"]) {
+    assert.ok(prompt.includes(section), `missing section ${section}`);
+  }
+  for (const c of STUDIO_CAST) assert.ok(prompt.includes(`### ${c.id} `), `missing ${c.id}`);
+  assert.match(prompt, /За пересланное отвечает тот, кто переслал/);
+  assert.match(prompt, /финальная мораль/);
+});
+
+test("pilot format is three connected actions of one hero", () => {
+  assert.equal(resolveFormat({ durationMode: "pilot", topic: "x", theses: "" }).kind, "pilot");
+  assert.match(resolveFormat({ durationMode: "pilot", topic: "x", theses: "" }).description, /три связанных/);
+  assert.equal(resolveFormat({ durationMode: "pilot", topic: "один план 2–4 сек", theses: "" }).kind, "single");
+  assert.equal(resolveFormat({ durationMode: "standard", topic: "x", theses: "" }).kind, "standard");
+});
+
+test("script normalisation keeps silent shots, clamps length, filters sfx and keeps beats", () => {
+  const scenes = normalizeScenes(
+    [
+      {
+        characterId: "p05",
+        visibleIds: ["P05", "P02"],
+        speechType: "on_screen",
+        action: "Дилрабо протягивает сантиметр",
+        ruNarration: "",
+        uzNarration: "",
+        targetSeconds: 11,
+        sfxTags: ["fabric_slide", "explosion", "TAPE_MEASURE"],
+        shotPlan: {
+          observableAction: "hands the tape measure",
+          motionBeats: ["0-2s: holds the tape", "2-4s: steps back half a step"],
+          propStartState: "tape in her hand",
+          propEndState: "tape in his hand",
+          shotSize: "medium",
+        },
+      },
+    ],
+    "ателье"
+  );
+  assert.equal(scenes.length, 1);
+  assert.equal(scenes[0].characterId, "P05");
+  assert.equal(scenes[0].ruNarration, "");
+  assert.equal(scenes[0].targetSeconds, 6);
+  assert.deepEqual(scenes[0].sfxTags, ["fabric_slide", "tape_measure"]);
+  assert.equal(scenes[0].shotPlan?.motionBeats?.length, 2);
+  const digest = buildScriptDigest(scenes);
+  assert.match(digest, /без слов/);
+  const critique = buildCritiquePrompt(
+    { topic: "t", theses: "", facts: [], durationMode: "pilot", audience: "youth", editorialMode: "auto" },
+    {
+      logline: "l",
+      heroId: "P05",
+      want: "",
+      obstacle: "",
+      choice: "",
+      visibleTurn: "",
+      howViewerGetsMessage: "по жесту",
+      whyNotPreachy: "",
+      locationIdea: "",
+    },
+    digest,
+    ""
+  );
+  assert.match(critique, /messageWithoutMoral/);
+});
+
+test("ungrounded fact lines are marked as unverified", () => {
+  const lines = parseFactLines(
+    "ФАКТ: с 2026 года студентам выплачивают надбавку\nНАБЛЮДЕНИЕ: дети играют во дворе вечером",
+    false
+  );
+  assert.match(lines[0], /^НЕ ПРОВЕРЕНО: с 2026/);
+  assert.match(lines[1], /^НАБЛЮДЕНИЕ/);
+  const grounded = parseFactLines("ФАКТ: подтверждено источником", true);
+  assert.match(grounded[0], /^ФАКТ/);
+});
+
+test("sfx tags are restricted to the vocabulary", () => {
+  assert.deepEqual(normalizeSfxTags(["brush_stroke", "laser", "brush_stroke"]), ["brush_stroke"]);
+  assert.deepEqual(normalizeSfxTags("brush_stroke"), []);
+});
+
+test("people-free style crop removes the band where Masha and Madina are drawn", async () => {
+  assert.equal(buildCropFilter(PEOPLE_FREE_CROPS.courtyard), "crop=iw*1:ih*0.3:iw*0:ih*0");
+  const ref = await getPeopleFreeStyleReference("work");
+  assert.equal(ref.cropped, true);
+  assert.equal(ref.sourceSheet, "courtyard");
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "stream=width,height",
+    "-of",
+    "csv=p=0",
+    ref.path,
+  ]);
+  const [w, h] = stdout.trim().split(",").map(Number);
+  assert.equal(w, 941);
+  assert.ok(h <= Math.ceil(1672 * 0.3) && h > 400, `height ${h}`);
+});
+
+test("sound bed places library sfx on the timeline and reports missing tags", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sound-"));
+  const lib = path.join(dir, "lib");
+  await fs.mkdir(lib);
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=880:duration=0.4", path.join(lib, "brush_stroke.wav")]);
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=3:c=brown:a=0.05", path.join(lib, "ambience_workshop.wav")]);
+  const res = await renderSoundBed({
+    orderDir: dir,
+    scenes: [scene({ sfxTags: ["brush_stroke"] }), scene({ index: 1, sfxTags: ["ceramic_tap"] })],
+    sceneDurations: [4, 4.5],
+    ambience: "workshop",
+    libraryDir: lib,
+  });
+  assert.ok(res.path);
+  assert.deepEqual(res.missingTags, ["ceramic_tap"]);
+  assert.ok(res.usedTags.includes("brush_stroke") && res.usedTags.includes("ambience_workshop"));
+  const { stdout } = await execFileAsync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", res.path!]);
+  assert.ok(Math.abs(Number(stdout.trim()) - 8.5) < 0.1, `bed duration ${stdout}`);
+  await fs.rm(dir, { recursive: true, force: true });
+});
