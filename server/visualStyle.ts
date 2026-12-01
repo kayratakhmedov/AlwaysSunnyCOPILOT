@@ -200,26 +200,85 @@ export function buildStartKeyframePrompt(params: {
 export function buildEndKeyframePrompt(params: {
   scene: SceneItem;
   bible: EpisodeVisualBible;
+  hasIdentityReference?: boolean;
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible } = params;
   const plan = buildDefaultShotPlan(scene);
   const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
+  const lastBeat = plan.motionBeats?.[plan.motionBeats.length - 1];
 
   const prompt = sanitizePublicVisualPrompt(
     [
       "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions.",
-      `Keep ${heroDesc} recognizable and anchored in the exact same position in ${bible.locationDescription}.`,
-      `Show ONLY the completed next moment of the action: ${plan.observableAction}.`,
+      params.hasIdentityReference
+        ? "Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it."
+        : "",
+      `Keep ${heroDesc} recognizable and anchored in the same place in ${bible.locationDescription}.`,
+      `Show the LAST moment of the shot, after the action: ${lastBeat ?? plan.observableAction}.`,
       `Final prop state: ${plan.propEndState}.`,
-      "Ensure realistic hand/tool contact at the exact outer interaction point with one crisp visible mark/result, natural contact shadow, and subtle sleeve fold reaction — do not flood the vessel or move the camera.",
-      "Keep all hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
-    ].join(" ")
+      plan.reactionNote ? `Second character at the end: ${plan.reactionNote}.` : "",
+      "The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow.",
+      "Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+    ]
+      .filter(Boolean)
+      .join(" ")
   );
 
   return {
     prompt,
     negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
   };
+}
+
+export type ShotContinuity = "new" | "continuous" | "reframe";
+
+/**
+ * How shot N starts relative to shot N-1.
+ * - continuous: same place, same people, same framing -> the next clip starts
+ *   on the exact last frame of the previous one (no cut, nothing to redraw);
+ * - reframe: same place and people, different shot size -> the new start frame
+ *   is drawn FROM the previous end frame so the prop, its pattern and the hand
+ *   positions carry over across the cut;
+ * - new: different place or people -> regular keyframe from portraits + location.
+ */
+export function decideShotContinuity(prev: SceneItem | undefined, scene: SceneItem): ShotContinuity {
+  if (!prev) return "new";
+  const a = buildDefaultShotPlan(prev);
+  const b = buildDefaultShotPlan(scene);
+  const samePeople =
+    [...new Set(prev.visibleIds)].sort().join(",") === [...new Set(scene.visibleIds)].sort().join(",");
+  if (a.locationId !== b.locationId || !samePeople) return "new";
+  return a.shotSize === b.shotSize ? "continuous" : "reframe";
+}
+
+export function buildContinuityKeyframePrompt(params: {
+  scene: SceneItem;
+  previous: SceneItem;
+  bible: EpisodeVisualBible;
+  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+}): { prompt: string; negativePrompt: string } {
+  const { scene, previous, bible, referenceRoles } = params;
+  const plan = buildDefaultShotPlan(scene);
+  const prevPlan = buildDefaultShotPlan(previous);
+  const castNames = referenceRoles.map((r) => describeCharacterAppearanceForPrompt(r.characterId).split(":")[0]);
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Image 1 is the previous moment of this same scene. Keep exactly the same room, light, colours, the characters' faces and outfits, and every prop in its current state.",
+      `The prop carries over unchanged from the previous shot: ${prevPlan.propEndState}. Keep its shape, colour and any pattern or mark exactly as in Image 1.`,
+      ...referenceRoles.map(
+        (r) =>
+          `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+      ),
+      `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame of the next moment.`,
+      `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else.`,
+      `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
+      "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
+      CANONICAL_STYLE_PROFILE,
+      "No borders, no split screens, no extra people, no generated text.",
+    ].join(" ")
+  );
+  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
 }
 
 export function buildWanMotionPrompt(params: {

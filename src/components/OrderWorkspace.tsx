@@ -21,6 +21,7 @@ interface OrderWorkspaceProps {
   onApplyEdit: (orderId: string, instruction: string) => Promise<void>;
   onDeleteOrder: (orderId: string) => Promise<void>;
   onResumeOrder?: (orderId: string) => Promise<void>;
+  onUzReview?: (orderId: string, approved: boolean, note?: string) => Promise<void>;
 }
 
 type DetailTab = "sources" | "script" | "cost";
@@ -76,6 +77,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onApplyEdit,
   onDeleteOrder,
   onResumeOrder,
+  onUzReview,
 }) => {
   const withAuthToken = (url: string): string => {
     if (!authToken) return url;
@@ -87,6 +89,22 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(false);
+  const [uzNote, setUzNote] = useState("");
+  const [uzSaving, setUzSaving] = useState(false);
+  const [uzError, setUzError] = useState<string | null>(null);
+
+  const submitUzReview = async (approved: boolean) => {
+    if (!onUzReview || uzSaving) return;
+    setUzSaving(true);
+    setUzError(null);
+    try {
+      await onUzReview(order.id, approved, uzNote);
+    } catch (err) {
+      setUzError(err instanceof Error ? err.message : "Не удалось сохранить проверку");
+    } finally {
+      setUzSaving(false);
+    }
+  };
 
   const isRunning =
     order.status !== "completed" &&
@@ -452,6 +470,71 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Native-speaker check of the Uzbek version */}
+      {order.status === "completed" && order.scenes.some((sc) => sc.uzNarration || sc.uzSubtitle) && (
+        <div className="space-y-3 border-t border-[#E6DDD0] pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-base font-semibold text-[#29231E]">
+              Проверка узбекского носителем
+            </h3>
+            <span
+              className={`text-xs font-medium ${
+                order.uzReview?.status === "approved" ? "text-emerald-700" : "text-amber-700"
+              }`}
+            >
+              {order.uzReview?.status === "approved"
+                ? "проверено носителем"
+                : "ждёт проверки: модели не гарантируют естественный узбекский"}
+            </span>
+          </div>
+          <ol className="space-y-1.5 text-sm text-[#29231E]">
+            {order.scenes
+              .filter((sc) => sc.uzNarration || sc.uzSubtitle)
+              .map((sc) => (
+                <li key={sc.index} className="grid grid-cols-1 gap-0.5 sm:grid-cols-2 sm:gap-3">
+                  <span>
+                    <span className="text-[#985E36]">{sc.index + 1}. {sc.characterNameUz}:</span>{" "}
+                    {sc.uzNarration || sc.uzSubtitle}
+                  </span>
+                  <span className="text-xs text-[#655240]">RU: {sc.ruNarration || sc.ruSubtitle}</span>
+                </li>
+              ))}
+          </ol>
+          <textarea
+            id="uz-review-note"
+            rows={2}
+            value={uzNote}
+            onChange={(e) => setUzNote(e.target.value)}
+            placeholder="Замечание носителя (необязательно). Исправление реплики — через поле «Что исправить?» ниже."
+            className="w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-2 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={uzSaving || !onUzReview}
+              onClick={() => void submitUzReview(true)}
+              className="min-h-[40px] rounded-lg bg-[#0D7377] px-4 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Узбекский звучит естественно
+            </button>
+            {order.uzReview?.status === "approved" && (
+              <button
+                type="button"
+                disabled={uzSaving || !onUzReview}
+                onClick={() => void submitUzReview(false)}
+                className="min-h-[40px] rounded-lg border border-[#D8CCBA] px-4 text-sm text-[#29231E] disabled:opacity-50"
+              >
+                Снять отметку
+              </button>
+            )}
+          </div>
+          {order.uzReview?.note && (
+            <p className="text-xs text-[#655240]">Замечание: {order.uzReview.note}</p>
+          )}
+          {uzError && <p className="text-xs text-red-700">{uzError}</p>}
         </div>
       )}
 

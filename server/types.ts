@@ -201,6 +201,11 @@ export interface SceneVisualAssets {
   comparedFastClip?: VisualAssetRecord;
   comparedFirstLastClip?: VisualAssetRecord;
   keyframeQa?: KeyframeQaReport;
+  endFrameQa?: KeyframeQaReport;
+  startAttempts?: number;
+  endAttempts?: number;
+  /** How this shot's start frame was obtained relative to the previous shot. */
+  continuity?: "new" | "continuous" | "reframe";
   defectNote?: string;
 }
 
@@ -329,6 +334,17 @@ export interface VideoOrder {
   coreMessage?: string;
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
+  /** WaveSpeed video model id for this order (see WAVESPEED_VIDEO_MODELS). */
+  videoModel?: string;
+  /** Stop after script and voice so the owner reads the script before paid visuals. */
+  approveScriptBeforeVisuals?: boolean;
+  scriptApproved?: boolean;
+  /** Native-speaker check of the Uzbek version. */
+  uzReview?: {
+    status: "pending" | "approved";
+    note?: string;
+    updatedAt: string;
+  };
   visualOnly?: boolean;
   visualReviewPending?: boolean;
   visualReviewSceneIndex?: number;

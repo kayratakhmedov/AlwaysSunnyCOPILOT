@@ -509,7 +509,7 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Caption,Noto Sans,56,&H00FFFFFF,&H000000FF,&H00121820,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,150,1",
+    `Style: Caption,${process.env.SUBTITLE_FONT?.replace(/[,\n]/g, " ").trim() || "Noto Sans"},56,&H00FFFFFF,&H000000FF,&H00121820,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,150,1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

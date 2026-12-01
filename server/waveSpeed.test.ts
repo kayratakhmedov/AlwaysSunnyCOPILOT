@@ -54,6 +54,15 @@ function installMockApi(params: {
       assert.equal(headers.has("authorization"), false);
     }
 
+    if (url.pathname.endsWith("/media/upload/binary")) {
+      assert.equal(init?.method, "POST");
+      assert.ok(init?.body instanceof FormData);
+      calls.uploads++;
+      return jsonResponse({
+        code: 200,
+        data: { download_url: "https://cdn.example.test/input.png" },
+      });
+    }
     if (url.pathname.endsWith("/media/uploads")) {
       calls.uploads++;
       return jsonResponse({

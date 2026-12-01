@@ -88,6 +88,8 @@ export const App: React.FC = () => {
   const [wanMode, setWanMode] = useState<WanMode>("auto");
   const [visualProvider, setVisualProvider] =
     useState<VisualProvider>("gradio");
+  const [videoModel, setVideoModel] = useState("bytedance/seedance-v1.5-pro/image-to-video-fast");
+  const [approveScriptFirst, setApproveScriptFirst] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -264,6 +266,8 @@ export const App: React.FC = () => {
           viewerGoal: viewerGoal.trim(),
           wanMode,
           visualProvider,
+          videoModel: visualProvider === "wavespeed" ? videoModel : undefined,
+          approveScriptBeforeVisuals: visualProvider === "wavespeed" && approveScriptFirst,
           idempotencyKey,
         }),
       });
@@ -301,6 +305,19 @@ export const App: React.FC = () => {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? json.order! : o))
     );
+  };
+
+  const handleUzReview = async (orderId: string, approved: boolean, note?: string) => {
+    const res = await apiFetch(`/api/orders/${orderId}/uz-review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approved, note }),
+    });
+    const json = (await res.json()) as { order?: VideoOrder; error?: string };
+    if (!res.ok || !json.order) {
+      throw new Error(json.error || "Не удалось сохранить проверку");
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
   };
 
   const handleDeleteOrder = async (orderId: string) => {
@@ -571,11 +588,40 @@ export const App: React.FC = () => {
                           </option>
                         </select>
                         <p className="text-[11px] leading-relaxed text-[#655240]">
-                          WaveSpeed использует Qwen Image Edit и Wan 2.2. Цена
-                          сверяется перед каждым заданием; ключевой кадр
-                          проверяется до оплаты анимации; автоматических платных
-                          повторов нет.
+                          Кадры — Qwen Image Edit ($0.02), анимация — выбранная модель
+                          с начальным и конечным кадром. Цена сверяется перед каждым
+                          заданием; кадр проверяется до оплаты анимации.
                         </p>
+                        {visualProvider === "wavespeed" && (
+                          <div className="space-y-2 pt-1">
+                            <label htmlFor="video-model-select" className="block text-xs font-semibold text-[#29231E]">
+                              Видеомодель (цена за план 5 с)
+                            </label>
+                            <select
+                              id="video-model-select"
+                              value={videoModel}
+                              onChange={(e) => setVideoModel(e.target.value)}
+                              className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
+                            >
+                              <option value="vidu/q2-pro/start-end-to-video-fast">Vidu Q2 Pro · $0.08</option>
+                              <option value="wavespeed-ai/wan-2.2/i2v-720p-ultra-fast">Wan 2.2 720p ultra-fast · $0.10</option>
+                              <option value="bytedance/seedance-v1.5-pro/image-to-video-fast">Seedance 1.5 Pro fast · $0.10</option>
+                              <option value="wavespeed-ai/wan-2.2/i2v-480p">Wan 2.2 480p · $0.15</option>
+                              <option value="minimax/h3-lite/image-to-video">MiniMax H3 lite · $0.20</option>
+                              <option value="kwaivgi/kling-v3.0-std/image-to-video">Kling 3.0 Standard · $0.42</option>
+                              <option value="wavespeed-ai/wan-2.2/i2v-5b-720p">Wan 2.2 5B · $0.05 (без конечного кадра)</option>
+                            </select>
+                            <label className="flex items-center gap-2 text-xs text-[#29231E]">
+                              <input
+                                id="approve-script-first"
+                                type="checkbox"
+                                checked={approveScriptFirst}
+                                onChange={(e) => setApproveScriptFirst(e.target.checked)}
+                              />
+                              Показать сценарий до платной анимации
+                            </label>
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-1">
@@ -759,6 +805,7 @@ export const App: React.FC = () => {
                   onApplyEdit={handleApplyEdit}
                   onDeleteOrder={handleDeleteOrder}
                   onResumeOrder={handleResumeOrder}
+                  onUzReview={handleUzReview}
                 />
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">

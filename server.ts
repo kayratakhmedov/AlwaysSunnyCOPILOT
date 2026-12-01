@@ -30,6 +30,7 @@ import {
   isStudioPaused,
   listOrders,
   resumeOrder,
+  setUzReview,
   setStudioPaused,
 } from "./server/orderStore.js";
 import type {
@@ -319,6 +320,10 @@ async function startServer(): Promise<void> {
       ? rawWanMode
       : "auto";
 
+    const videoModel =
+      typeof req.body?.videoModel === "string" ? req.body.videoModel.trim() : undefined;
+    const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals === true;
+
     const rawVisualProvider = req.body?.visualProvider;
     const visualProvider: VisualProvider =
       rawVisualProvider === "wavespeed" ? "wavespeed" : "gradio";
@@ -349,6 +354,8 @@ async function startServer(): Promise<void> {
         coreMessage,
         wanMode,
         visualProvider,
+        videoModel,
+        approveScriptBeforeVisuals,
         idempotencyKey,
       });
       res.status(201).json({ order });
@@ -366,6 +373,19 @@ async function startServer(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось продолжить заказ";
       res.status(404).json({ error: message });
+    }
+  });
+
+  app.post("/api/orders/:id/uz-review", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const approved = req.body?.approved === true;
+    const note = typeof req.body?.note === "string" ? req.body.note : undefined;
+    try {
+      const order = await setUzReview(id, approved, note);
+      res.status(200).json({ order });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось сохранить проверку";
+      res.status(409).json({ error: message });
     }
   });
 

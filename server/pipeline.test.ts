@@ -258,3 +258,64 @@ test("sound bed places library sfx on the timeline and reports missing tags", as
   assert.ok(Math.abs(Number(stdout.trim()) - 8.5) < 0.1, `bed duration ${stdout}`);
   await fs.rm(dir, { recursive: true, force: true });
 });
+
+test("shot continuity: same framing continues, new size reframes, new people start fresh", async () => {
+  const { decideShotContinuity } = await import("./visualStyle");
+  const base = (size: "medium" | "closeup", ids: string[]) =>
+    scene({
+      visibleIds: ids,
+      shotPlan: {
+        participants: ids,
+        locationId: "workshop",
+        locationDescription: "",
+        timeOfDay: "",
+        lightingDirection: "",
+        patternScaleNote: "",
+        isNewLocation: true,
+        shotSize: size,
+        observableAction: "",
+        propStartState: "a",
+        propEndState: "b",
+        cameraMotion: "locked",
+        envMotion: "",
+        recommendedWanMode: "wan_first_last",
+      },
+    });
+  assert.equal(decideShotContinuity(undefined, base("medium", ["MADINA"])), "new");
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("medium", ["MADINA"])), "continuous");
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("closeup", ["MADINA"])), "reframe");
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("medium", ["MADINA", "P08"])), "new");
+});
+
+test("video model registry builds first-last-frame inputs matching the live schemas", async () => {
+  const { WAVESPEED_VIDEO_MODELS, resolveWaveSpeedVideoModel } = await import("./waveSpeed");
+  const p = { image: "https://x/a.png", lastImage: "https://x/b.png", prompt: "p", seed: 7, cameraFixed: true };
+  const seedance = WAVESPEED_VIDEO_MODELS["bytedance/seedance-v1.5-pro/image-to-video-fast"].buildInput(p);
+  assert.equal(seedance.last_image, "https://x/b.png");
+  assert.equal(seedance.aspect_ratio, "9:16");
+  assert.equal(seedance.camera_fixed, true);
+  assert.equal(seedance.generate_audio, false);
+  const vidu = WAVESPEED_VIDEO_MODELS["vidu/q2-pro/start-end-to-video-fast"];
+  assert.equal(vidu.requiresLastImage, true);
+  assert.equal(vidu.buildInput(p).bgm, false);
+  const wan5b = WAVESPEED_VIDEO_MODELS["wavespeed-ai/wan-2.2/i2v-5b-720p"].buildInput(p);
+  assert.equal("last_image" in wan5b, false);
+  assert.equal(resolveWaveSpeedVideoModel("unknown/model").id, "bytedance/seedance-v1.5-pro/image-to-video-fast");
+});
+
+test("sound bed mixes picture-driven foley with the library", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-foley-"));
+  const foley = path.join(dir, "foley.wav");
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=6", foley]);
+  const res = await renderSoundBed({
+    orderDir: dir,
+    scenes: [scene(), scene({ index: 1 })],
+    sceneDurations: [3, 3],
+    ambience: "none",
+    libraryDir: path.join(dir, "empty"),
+    foleyPath: foley,
+  });
+  assert.ok(res.path);
+  assert.ok(res.usedTags.includes("foley_from_picture"));
+  await fs.rm(dir, { recursive: true, force: true });
+});

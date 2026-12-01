@@ -261,6 +261,8 @@ export interface VideoOrder {
   editorialMode?: EditorialMode;
   viewerGoal?: string;
   coreMessage?: string;
+  videoModel?: string;
+  uzReview?: { status: "pending" | "approved"; note?: string; updatedAt: string };
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
   visualOnly?: boolean;

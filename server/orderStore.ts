@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { getCharacterImageDiskPath } from "./cast.js";
@@ -11,7 +13,12 @@ import {
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generateScriptAndCast } from "./writersRoom.js";
-import { renderSoundBed } from "./soundDesign.js";
+import {
+  AMBIENCE_PROMPTS,
+  normalizeAmbience,
+  renderSoundBed,
+  resolveSoundFile,
+} from "./soundDesign.js";
 import { getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
@@ -26,6 +33,7 @@ import type {
   DurationMode,
   EditorialMode,
   EpisodeVisualBible,
+  KeyframeQaReport,
   ResolvedWanMode,
   SceneItem,
   VideoOrder,
@@ -49,15 +57,22 @@ import {
   buildEndKeyframePrompt,
   buildEpisodeVisualBiblePrompt,
   buildStartKeyframePrompt,
+  buildContinuityKeyframePrompt,
   buildWanMotionPrompt,
   chooseWanModeForScene,
+  decideShotContinuity,
   pickStyleSheetForBackdrop,
 } from "./visualStyle.js";
 import {
+  WaveSpeedVisualService,
   defaultWaveSpeedVisualService,
   getWaveSpeedOrderCostMicros,
+  isWaveSpeedVideoModel,
+  resolveWaveSpeedVideoModel,
   toWaveSpeedCostUsd,
 } from "./waveSpeed.js";
+
+const execFileAsync = promisify(execFile);
 
 type VisualGenerationService = Pick<
   SpaceVisualService,
@@ -314,6 +329,8 @@ export async function createOrder(params: {
   coreMessage?: string;
   wanMode?: WanMode;
   visualProvider?: VisualProvider;
+  videoModel?: string;
+  approveScriptBeforeVisuals?: boolean;
   idempotencyKey?: string;
 }): Promise<VideoOrder> {
   await initOrderStore();
@@ -342,6 +359,11 @@ export async function createOrder(params: {
     coreMessage: params.coreMessage?.trim() || undefined,
     wanMode: params.wanMode ?? "auto",
     visualProvider: params.visualProvider ?? "gradio",
+    videoModel:
+      (params.visualProvider ?? "gradio") === "wavespeed"
+        ? resolveWaveSpeedVideoModel(params.videoModel).id
+        : undefined,
+    approveScriptBeforeVisuals: Boolean(params.approveScriptBeforeVisuals),
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -412,6 +434,10 @@ export async function resumeOrder(
     stageMessage: "Возобновляем сборку с последнего сохранённого шага",
     visualReviewPending:
       current.status === "waiting_visual_review" ? false : current.visualReviewPending,
+    scriptApproved:
+      current.status === "waiting_visual_review" && current.approveScriptBeforeVisuals
+        ? true
+        : current.scriptApproved,
   })!;
 
   void runOrderFromCheckpoint(id, spaceService);
@@ -976,6 +1002,363 @@ async function generateVisualsForOrder(
   return "ready";
 }
 
+/**
+ * Synchronised foley for the whole edited picture via MMAudio (max 30 s per
+ * call, so longer episodes are split). Returns a WAV aligned to the timeline.
+ */
+async function generateEpisodeFoley(params: {
+  id: string;
+  orderDir: string;
+  visualPath: string;
+  scenes: SceneItem[];
+  locationDescription: string;
+  totalSec: number;
+}): Promise<string | undefined> {
+  const { id, orderDir, visualPath, scenes, totalSec } = params;
+  const out = path.join(orderDir, "foley.wav");
+  if (await fileExists(out)) return out;
+  const actions = scenes
+    .map((s) => s.shotPlan?.observableAction)
+    .filter(Boolean)
+    .join("; ");
+  const prompt = `Natural foley for a hand-drawn cartoon in ${params.locationDescription || "a room"}: ${actions}. Close, realistic sounds of hands, objects and footsteps that match the picture, quiet room tone. No speech, no music.`;
+  const chunkSec = 30;
+  const chunks = Math.max(1, Math.ceil(totalSec / chunkSec));
+  const parts: string[] = [];
+  for (let c = 0; c < chunks; c++) {
+    const start = c * chunkSec;
+    const len = Math.min(chunkSec, totalSec - start);
+    const chunkVideo = path.join(orderDir, `foley_src_${c}.mp4`);
+    await execFileAsync("ffmpeg", [
+      "-y", "-v", "error",
+      "-ss", start.toFixed(3), "-t", len.toFixed(3),
+      "-i", visualPath,
+      "-an", "-vf", "scale=540:-2",
+      "-c:v", "libx264", "-preset", "veryfast",
+      chunkVideo,
+    ]);
+    const res = await defaultWaveSpeedVisualService.generateFoley({
+      orderId: id,
+      reservationKey: `${id}:foley_${c}`,
+      videoPath: chunkVideo,
+      destPath: path.join(orderDir, `foley_${c}.wav`),
+      prompt,
+      durationSec: len,
+    });
+    parts.push(res.path);
+    appendVisualLog(id, {
+      level: "info",
+      category: "sound",
+      source: "wavespeed",
+      message: `Шумы по изображению, часть ${c + 1}/${chunks}: MMAudio, $${(res.priceMicros / 1e6).toFixed(3)}.`,
+    });
+  }
+  if (parts.length === 1) {
+    await fs.copyFile(parts[0], out);
+  } else {
+    const list = path.join(orderDir, "foley_concat.txt");
+    await fs.writeFile(list, parts.map((p) => `file '${p}'`).join("\n"), "utf8");
+    await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", out]);
+  }
+  return out;
+}
+
+/** Generates a loopable ambience for the location once and keeps it in sound/library. */
+async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<void> {
+  const tag = normalizeAmbience(ambience);
+  if (tag === "none") return;
+  if (await resolveSoundFile(`ambience_${tag}`)) return;
+  if (process.env.WAVESPEED_GENERATE_AMBIENCE === "off") return;
+  const libraryDir = path.resolve(process.cwd(), "sound/library");
+  await fs.mkdir(libraryDir, { recursive: true });
+  const dest = path.join(libraryDir, `ambience_${tag}.wav`);
+  const res = await defaultWaveSpeedVisualService.generateAmbienceLoop({
+    orderId: id,
+    reservationKey: `library:ambience_${tag}`,
+    destPath: dest,
+    prompt: AMBIENCE_PROMPTS[tag],
+    durationSec: 20,
+  });
+  await fs.appendFile(
+    path.join(libraryDir, "SOURCES.md"),
+    `| ambience_${tag}.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ ${id}, ${new Date().toISOString().slice(0, 10)} | сгенерировано, условия WaveSpeed/ElevenLabs |\n`,
+    "utf8"
+  );
+  appendVisualLog(id, {
+    level: "info",
+    category: "sound",
+    source: "wavespeed",
+    message: `Фон локации «${tag}» сгенерирован один раз и сохранён в sound/library ($${(res.priceMicros / 1e6).toFixed(3)}).`,
+  });
+}
+
+/**
+ * WaveSpeed path with first-last-frame clips and shot-to-shot continuity.
+ * For every shot: start frame (inherited, reframed from the previous end frame,
+ * or drawn fresh) -> art-director check -> end frame edited from the start
+ * frame -> check -> clip between the two frames. The end frame of shot N is the
+ * start of shot N+1 when the framing continues, so the prop, its pattern and
+ * the hands carry over.
+ */
+async function generateWaveSpeedVisuals(
+  id: string,
+  service: WaveSpeedVisualService = defaultWaveSpeedVisualService
+): Promise<"ready" | "paused_review"> {
+  const order = ordersMap.get(id);
+  if (!order) return "ready";
+  const visualsDir = getOrderVisualsDir(id);
+  await fs.mkdir(visualsDir, { recursive: true });
+  const model = resolveWaveSpeedVideoModel(order.videoModel);
+  const bible = buildVisualBibleFromOrder(order);
+  const log = (message: string, level: "info" | "warn" | "error" = "info", category: VisualLogEntry["category"] = "space") =>
+    appendVisualLog(id, { level, category, source: "wavespeed", message });
+
+  updateOrder(id, {
+    styleProfileVersion: STYLE_PROFILE_VERSION,
+    episodeVisualBible: bible,
+    videoModel: model.id,
+    status: "visual_generating",
+    stageMessage: `Кадры и анимация: ${model.label}`,
+    progressPercent: 68,
+  });
+
+  // 1. Empty location plate (people-free style reference).
+  if (!bible.backdropAsset?.localPath || !(await fileExists(bible.backdropAsset.localPath))) {
+    const styleRef = await getPeopleFreeStyleReference(order.scenes[0]?.settingSheet ?? "courtyard");
+    const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}.png`);
+    const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
+    updateOrder(id, { stageMessage: `Рисуем пустую локацию (${bible.locationId})`, progressPercent: 70 });
+    bible.backdropAsset = await service.generateKeyframe({
+      kind: "backdrop",
+      orderId: id,
+      reservationKey: `${id}:backdrop`,
+      destPath: backdropPath,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
+      inputImages: [{ path: styleRef.path, caption: "style_only" }],
+      prompt,
+      negativePrompt,
+      onLog: (m, l = "info") => log(m, l),
+    });
+    updateOrder(id, { episodeVisualBible: { ...bible } });
+  }
+
+  const runQa = async (
+    scene: SceneItem,
+    framePath: string,
+    label: string
+  ): Promise<KeyframeQaReport | undefined> => {
+    try {
+      const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
+        .slice(0, 2)
+        .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
+      const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene });
+      if (qa) {
+        log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+      }
+      return qa;
+    } catch (err) {
+      log(`${label}: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
+      return undefined;
+    }
+  };
+
+  const updatedScenes: SceneItem[] = [...order.scenes];
+  const lastIndex = order.visualReviewPending
+    ? Math.min(order.visualReviewSceneIndex ?? 0, updatedScenes.length - 1)
+    : updatedScenes.length - 1;
+
+  for (let i = 0; i <= lastIndex; i++) {
+    const scene: SceneItem = { ...updatedScenes[i] };
+    scene.shotPlan = buildDefaultShotPlan(scene, order.topic);
+    scene.visualAssets = { ...(scene.visualAssets ?? {}) };
+    const assets = scene.visualAssets;
+    const prev = i > 0 ? updatedScenes[i - 1] : undefined;
+    const continuity = decideShotContinuity(prev, scene);
+    const prevEnd = prev?.visualAssets?.endFrame;
+    assets.continuity = continuity;
+    const save = () => {
+      updatedScenes[i] = { ...scene, visualAssets: { ...assets } };
+      updateOrder(id, { scenes: [...updatedScenes] });
+    };
+    const label = `План ${i + 1}`;
+    const pct = (k: number) => 72 + Math.round(((i + k) / updatedScenes.length) * 10);
+
+    // 2. Start frame
+    const startPath = path.join(visualsDir, `scene_${i}_start.png`);
+    if (!assets.startFrame?.localPath || !(await fileExists(assets.startFrame.localPath))) {
+      if (continuity === "continuous" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
+        await fs.copyFile(prevEnd.localPath, startPath);
+        assets.startFrame = {
+          ...prevEnd,
+          kind: "start_frame",
+          localPath: startPath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(startPath)}`,
+          operation: `inherit:scene_${i - 1}_end`,
+          costNote: "Унаследован от конечного кадра предыдущего плана ($0)",
+          createdAt: new Date().toISOString(),
+        };
+        log(`${label}: начинается с последнего кадра плана ${i} (непрерывное действие, $0).`);
+      } else {
+        const charIds = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).slice(0, 2);
+        const inputImages: Array<{ path: string; caption?: string }> = [];
+        const roles: Array<{ imageIndex: number; characterId: string }> = [];
+        let prompt: string;
+        let negativePrompt: string;
+        if (continuity === "reframe" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
+          inputImages.push({ path: prevEnd.localPath, caption: "previous_moment" });
+          for (const cid of charIds) {
+            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+            roles.push({ imageIndex: inputImages.length, characterId: cid });
+          }
+          ({ prompt, negativePrompt } = buildContinuityKeyframePrompt({
+            scene,
+            previous: prev!,
+            bible,
+            referenceRoles: roles,
+          }));
+        } else {
+          for (const cid of charIds) {
+            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+            roles.push({ imageIndex: inputImages.length, characterId: cid });
+          }
+          inputImages.push({ path: bible.backdropAsset!.localPath, caption: "fixed_location_backdrop" });
+          ({ prompt, negativePrompt } = buildStartKeyframePrompt({
+            scene,
+            bible,
+            hasBackdropImage: true,
+            hasStyleSheetImage: false,
+            referenceRoles: roles,
+          }));
+        }
+        updateOrder(id, { stageMessage: `${label}: начальный кадр (${continuity === "reframe" ? "новый ракурс того же момента" : "новый план"})`, progressPercent: pct(0.1) });
+        assets.startFrame = await service.generateKeyframe({
+          kind: "start_frame",
+          orderId: id,
+          reservationKey: `${id}:scene_${i}_start_frame${assets.startAttempts ? `_r${assets.startAttempts}` : ""}`,
+          destPath: startPath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(startPath)}`,
+          inputImages,
+          prompt,
+          negativePrompt,
+          onLog: (m, l = "info") => log(m, l),
+        });
+      }
+      save();
+    }
+    if (!assets.keyframeQa && assets.startFrame && !assets.startFrame.operation?.startsWith("inherit:")) {
+      assets.keyframeQa = await runQa(scene, assets.startFrame.localPath, `${label}, начальный кадр`);
+      save();
+      if (assets.keyframeQa && !assets.keyframeQa.passed && (assets.startAttempts ?? 0) < 1) {
+        // One automatic redraw with a new seed ($0.02), then pause for the owner.
+        assets.startAttempts = (assets.startAttempts ?? 0) + 1;
+        log(`${label}: начальный кадр перерисовывается (попытка ${assets.startAttempts + 1}).`, "warn", "qa");
+        const prevFrame = assets.startFrame;
+        assets.startFrame = undefined;
+        assets.keyframeQa = undefined;
+        save();
+        await fs.rm(prevFrame.localPath, { force: true });
+        i -= 1;
+        continue;
+      }
+      if (assets.keyframeQa && !assets.keyframeQa.passed) {
+        updateOrder(id, {
+          status: "waiting_visual_review",
+          visualReviewPending: true,
+          visualReviewSceneIndex: i,
+          stageMessage: `${label}: начальный кадр не прошёл проверку: ${assets.keyframeQa.notes} Анимация не оплачивалась. «Продолжить» — использовать кадр всё равно.`,
+          progressPercent: pct(0.2),
+        });
+        return "paused_review";
+      }
+    }
+
+    // 3. End frame (edited from the start frame)
+    if (model.supportsLastImage) {
+      const endPath = path.join(visualsDir, `scene_${i}_end.png`);
+      if (!assets.endFrame?.localPath || !(await fileExists(assets.endFrame.localPath))) {
+        const { prompt, negativePrompt } = buildEndKeyframePrompt({ scene, bible, hasIdentityReference: true });
+        updateOrder(id, { stageMessage: `${label}: конечный кадр действия`, progressPercent: pct(0.4) });
+        assets.endFrame = await service.generateKeyframe({
+          kind: "end_frame",
+          orderId: id,
+          reservationKey: `${id}:scene_${i}_end_frame${assets.endAttempts ? `_r${assets.endAttempts}` : ""}`,
+          destPath: endPath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(endPath)}`,
+          inputImages: [
+            { path: assets.startFrame!.localPath, caption: "start_frame" },
+            { path: getCharacterImageDiskPath(scene.characterId), caption: scene.characterId },
+          ],
+          prompt,
+          negativePrompt,
+          onLog: (m, l = "info") => log(m, l),
+        });
+        save();
+      }
+      if (!assets.endFrameQa && assets.endFrame) {
+        assets.endFrameQa = await runQa(scene, assets.endFrame.localPath, `${label}, конечный кадр`);
+        save();
+        if (assets.endFrameQa && !assets.endFrameQa.passed && (assets.endAttempts ?? 0) < 1) {
+          assets.endAttempts = (assets.endAttempts ?? 0) + 1;
+          log(`${label}: конечный кадр перерисовывается (попытка ${assets.endAttempts + 1}).`, "warn", "qa");
+          const prevFrame = assets.endFrame;
+          assets.endFrame = undefined;
+          assets.endFrameQa = undefined;
+          save();
+          await fs.rm(prevFrame.localPath, { force: true });
+          i -= 1;
+          continue;
+        }
+        if (assets.endFrameQa && !assets.endFrameQa.passed) {
+          updateOrder(id, {
+            status: "waiting_visual_review",
+            visualReviewPending: true,
+            visualReviewSceneIndex: i,
+            stageMessage: `${label}: конечный кадр не прошёл проверку: ${assets.endFrameQa.notes} Анимация не оплачивалась. «Продолжить» — использовать кадр всё равно.`,
+            progressPercent: pct(0.5),
+          });
+          return "paused_review";
+        }
+      }
+    }
+
+    // 4. Clip between the two frames
+    const clipPath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}.mp4`);
+    if (!assets.clip?.localPath || assets.clip.model !== model.id || !(await fileExists(assets.clip.localPath))) {
+      const mode = model.supportsLastImage && assets.endFrame ? "wan_first_last" : "wan_fast";
+      const { prompt, negativePrompt } = buildWanMotionPrompt({ scene, mode });
+      updateOrder(id, { stageMessage: `${label}: анимация (${model.label})`, progressPercent: pct(0.7) });
+      assets.clip = await service.generateMotionClip({
+        mode,
+        orderId: id,
+        reservationKey: `${id}:scene_${i}_clip:${model.id}`,
+        destPath: clipPath,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(clipPath)}`,
+        startFramePath: assets.startFrame!.localPath,
+        endFramePath: assets.endFrame?.localPath,
+        prompt,
+        negativePrompt,
+        durationSeconds: model.clipSeconds,
+        videoModelId: model.id,
+        cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
+        withAudio: false,
+        onLog: (m, l = "info") => log(m, l),
+      });
+      scene.visualMode = mode;
+      save();
+    }
+  }
+
+  if (order.visualReviewPending) {
+    updateOrder(id, {
+      status: "waiting_visual_review",
+      stageMessage: `Клип плана ${lastIndex + 1} сохранён. Проверьте его и нажмите «Продолжить»; остальные платные планы не запускались.`,
+      progressPercent: 79,
+    });
+    return "paused_review";
+  }
+  return "ready";
+}
+
 async function handleQuotaPause(
   id: string,
   stepName: string,
@@ -1203,8 +1586,23 @@ export async function runOrderFromCheckpoint(
       },
     });
 
-    // 4. Visual Generation (Qwen 2.1 + Wan Fast / First-Last)
-    const visualStatus = await generateVisualsForOrder(id, selectedVisualService);
+    // 3b. Optional owner gate: read the script for free before paid visuals.
+    const gateOrder = ordersMap.get(id)!;
+    if (gateOrder.approveScriptBeforeVisuals && !gateOrder.scriptApproved) {
+      updateOrder(id, {
+        status: "waiting_visual_review",
+        stageMessage:
+          "Сценарий и озвучка готовы. Прочитайте сценарий и нажмите «Продолжить», чтобы запустить платные кадры и анимацию.",
+        progressPercent: 66,
+      });
+      return;
+    }
+
+    // 4. Visual Generation
+    const visualStatus =
+      visualProvider === "wavespeed"
+        ? await generateWaveSpeedVisuals(id)
+        : await generateVisualsForOrder(id, selectedVisualService);
     if (visualStatus === "paused_quota" || visualStatus === "paused_review") {
       return;
     }
@@ -1217,11 +1615,11 @@ export async function runOrderFromCheckpoint(
         if (
           !clip ||
           clip.source !== "wavespeed" ||
-          clip.model !== "wavespeed-ai/wan-2.2/i2v-5b-720p" ||
+          !isWaveSpeedVideoModel(clip.model) ||
           !(await fileExists(clip.localPath))
         ) {
           throw new Error(
-            `Финальный монтаж остановлен: у сцены ${i + 1} нет сохранённого клипа Wan WaveSpeed.`
+            `Финальный монтаж остановлен: у плана ${i + 1} нет сохранённого клипа WaveSpeed.`
           );
         }
       }
@@ -1233,11 +1631,42 @@ export async function runOrderFromCheckpoint(
       progressPercent: 84,
     });
 
+    // Picture first: foley is generated from the edited picture itself.
+    const sharedVisual = await renderSharedVisualTrack({
+      orderDir,
+      scenes: readyOrder.scenes,
+      sceneDurations: sharedDurations,
+    });
+
+    let foleyPath: string | undefined;
+    if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
+      try {
+        updateOrder(id, { stageMessage: "Шумы по изображению (MMAudio) и фон локации", progressPercent: 86 });
+        foleyPath = await generateEpisodeFoley({
+          id,
+          orderDir,
+          visualPath: sharedVisual.visualPath,
+          scenes: readyOrder.scenes,
+          locationDescription: readyOrder.episodeVisualBible?.locationDescription ?? "",
+          totalSec: sharedDurations.reduce((acc, d) => acc + d, 0),
+        });
+        await ensureAmbienceInLibrary(id, readyOrder.ambience);
+      } catch (err) {
+        appendVisualLog(id, {
+          level: "warn",
+          category: "sound",
+          source: "wavespeed",
+          message: `Звук WaveSpeed не получен: ${err instanceof Error ? err.message.slice(0, 200) : "ошибка"}. Выпуск собирается без него.`,
+        });
+      }
+    }
+
     const soundBed = await renderSoundBed({
       orderDir,
       scenes: readyOrder.scenes,
       sceneDurations: sharedDurations,
       ambience: readyOrder.ambience,
+      foleyPath,
     }).catch((err) => {
       appendVisualLog(id, {
         level: "warn",
@@ -1256,12 +1685,7 @@ export async function runOrderFromCheckpoint(
       });
     }
 
-    const [sharedVisual, mergedRuAudio, mergedUzAudio] = await Promise.all([
-      renderSharedVisualTrack({
-        orderDir,
-        scenes: readyOrder.scenes,
-        sceneDurations: sharedDurations,
-      }),
+    const [mergedRuAudio, mergedUzAudio] = await Promise.all([
       renderMergedLanguageAudio({
         orderDir,
         language: "ru",
@@ -1313,7 +1737,7 @@ export async function runOrderFromCheckpoint(
 
     const visualModeLabel =
       visualProvider === "wavespeed"
-        ? "WaveSpeed Wan 2.2"
+        ? `WaveSpeed · ${resolveWaveSpeedVideoModel(readyOrder.videoModel).label}`
         : sharedVisual.isAnimatic
           ? "аниматик"
           : sharedVisual.resolvedModes.includes("wan_first_last")
@@ -1366,6 +1790,7 @@ export async function runOrderFromCheckpoint(
 
     updateOrder(id, {
       status: "completed",
+      uzReview: { status: "pending", updatedAt: new Date().toISOString() },
       quotaResetAt: undefined,
       quotaPauseStep: undefined,
       quotaErrorMessage: undefined,
@@ -1438,6 +1863,28 @@ export async function runOrderFromCheckpoint(
     }
     activeRuns.delete(id);
   }
+}
+
+/** Records the native speaker's verdict on the Uzbek version. */
+export async function setUzReview(
+  id: string,
+  approved: boolean,
+  note?: string
+): Promise<VideoOrder> {
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "completed") {
+    throw new Error("Узбекскую версию проверяют после сборки выпуска");
+  }
+  const updated = updateOrder(id, {
+    uzReview: {
+      status: approved ? "approved" : "pending",
+      note: note?.trim().slice(0, 1000) || undefined,
+      updatedAt: new Date().toISOString(),
+    },
+  })!;
+  await persistOrders();
+  return updated;
 }
 
 export async function enqueuePartialEdit(
@@ -1578,6 +2025,7 @@ async function runPartialEditPipeline(
 
     // If visual fields of a scene actually changed, invalidate that scene's visualAssets and re-run visual step cleanly
     if (diff.visualChanged) {
+      let chainBroken = false;
       const nextScenes = editRes.scenes.map((sc, idx) => {
         const prev = current.scenes[idx];
         const changed =
@@ -1586,11 +2034,18 @@ async function runPartialEditPipeline(
           prev.settingSheet !== sc.settingSheet ||
           prev.action !== sc.action ||
           prev.visualDirection !== sc.visualDirection;
-        return changed ? { ...sc, visualAssets: undefined } : sc;
+        // A shot that inherited its start from a changed shot must be redrawn too.
+        const inherits = sc.visualAssets?.continuity && sc.visualAssets.continuity !== "new";
+        const invalidate = changed || (chainBroken && Boolean(inherits));
+        chainBroken = invalidate;
+        return invalidate ? { ...sc, visualAssets: undefined } : sc;
       });
       updateOrder(id, { scenes: nextScenes });
-      const visualStatus = await generateVisualsForOrder(id, defaultSpaceVisualService);
-      if (visualStatus === "paused_quota") {
+      const visualStatus =
+        (current.visualProvider ?? "gradio") === "wavespeed"
+          ? await generateWaveSpeedVisuals(id)
+          : await generateVisualsForOrder(id, defaultSpaceVisualService);
+      if (visualStatus === "paused_quota" || visualStatus === "paused_review") {
         return;
       }
     }
@@ -1757,8 +2212,14 @@ async function runPartialEditPipeline(
     const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const versionTag = Date.now();
 
+    const uzTextChanged =
+      diff.uzAudioChangedScenes.length > 0 || diff.uzSubtitleChanged;
     updateOrder(id, {
       status: "completed",
+      uzReview:
+        uzTextChanged || !latest.uzReview
+          ? { status: "pending", updatedAt: new Date().toISOString() }
+          : latest.uzReview,
       stageMessage: !needRuVideo
         ? "Правка применена: обновлён только UZ, русский MP4 сохранён без изменений"
         : "Правка применена: выпуск обновлён",

@@ -63,6 +63,30 @@ export const SFX_VOCABULARY = [
 ] as const;
 
 export type AmbienceTag = (typeof AMBIENCE_VOCABULARY)[number];
+
+/** English prompts for generating a loopable ambience once per location. */
+export const AMBIENCE_PROMPTS: Record<Exclude<AmbienceTag, "none">, string> = {
+  workshop:
+    "Quiet craft workshop room tone in Uzbekistan: soft ventilation hum, faint street outside the window, occasional sparrows, no voices, no music",
+  atelier:
+    "Small tailoring atelier room tone: faint sewing machine far away, quiet street through the window, no voices, no music",
+  courtyard:
+    "Uzbek mahalla courtyard on a warm afternoon: sparrows, grapevine leaves rustling, distant children playing, no clear voices, no music",
+  bazaar:
+    "Evening bazaar in Tashkent: distant crowd murmur without words, crates moved far away, light breeze, no music",
+  classroom:
+    "Empty school classroom room tone: clock ticking, faint corridor sounds far away, no voices, no music",
+  corridor:
+    "University corridor ambience: distant footsteps, doors far away, soft reverb, no clear voices, no music",
+  library:
+    "Quiet library room tone: occasional page turn far away, soft air conditioning, no voices, no music",
+  shop:
+    "Small neighbourhood shop room tone: fridge hum, street outside the open door, no voices, no music",
+  street:
+    "Residential street in Tashkent: light traffic far away, birds, breeze in trees, no voices, no music",
+  home:
+    "Quiet family home room tone: kettle far away, birds outside, no voices, no music",
+};
 export type SfxTag = (typeof SFX_VOCABULARY)[number];
 
 const LIBRARY_DIR = path.resolve(process.cwd(), "sound/library");
@@ -119,6 +143,8 @@ export async function renderSoundBed(params: {
   sceneDurations: number[];
   ambience?: string;
   libraryDir?: string;
+  /** Synchronised foley generated from the edited picture (MMAudio). */
+  foleyPath?: string;
 }): Promise<SoundBedResult> {
   const { orderDir, scenes, sceneDurations } = params;
   const libraryDir = params.libraryDir ?? LIBRARY_DIR;
@@ -143,6 +169,23 @@ export async function renderSoundBed(params: {
       usedTags.push(`ambience_${ambienceTag}`);
     } else {
       missingTags.push(`ambience_${ambienceTag}`);
+    }
+  }
+
+  if (params.foleyPath) {
+    try {
+      const st = await fs.stat(params.foleyPath);
+      if (st.size > 256) {
+        inputs.push("-i", params.foleyPath);
+        const idx = inputs.filter((x) => x === "-i").length - 1;
+        filters.push(
+          `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${total.toFixed(3)},volume=0.8[foley]`
+        );
+        mixLabels.push("[foley]");
+        usedTags.push("foley_from_picture");
+      }
+    } catch {
+      // no foley file
     }
   }
 

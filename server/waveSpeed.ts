@@ -13,12 +13,154 @@ import type { VisualAssetRecord } from "./types.js";
 
 export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
 export const WAVESPEED_WAN_MODEL = "wavespeed-ai/wan-2.2/i2v-5b-720p";
+export const WAVESPEED_FOLEY_MODEL = "wavespeed-ai/mmaudio-v2";
+export const WAVESPEED_AMBIENCE_MODEL = "elevenlabs/sound-effects-v3";
 export const WAVESPEED_BUDGET_MICROS = 230_000;
+
+export interface VideoModelInputParams {
+  image: string;
+  lastImage?: string;
+  prompt: string;
+  negativePrompt?: string;
+  seed: number;
+  cameraFixed?: boolean;
+  withAudio?: boolean;
+}
+
+export interface WaveSpeedVideoModel {
+  id: string;
+  label: string;
+  /** Model accepts a last frame (first-last-frame interpolation). */
+  supportsLastImage: boolean;
+  /** Model refuses to run without a last frame. */
+  requiresLastImage?: boolean;
+  /** Clip length the model produces with our input (seconds). */
+  clipSeconds: number;
+  buildInput(p: VideoModelInputParams): Record<string, unknown>;
+}
+
+/**
+ * Video models checked against the live WaveSpeed catalog (GET /api/v3/models,
+ * 2026-12-01). Prices are 5-second quotes from POST /model/price on that date;
+ * the code still asks for the live price before every job.
+ */
+export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
+  "wavespeed-ai/wan-2.2/i2v-5b-720p": {
+    id: "wavespeed-ai/wan-2.2/i2v-5b-720p",
+    label: "Wan 2.2 5B 720p ($0.05, без конечного кадра)",
+    supportsLastImage: false,
+    clipSeconds: 5,
+    buildInput: (p) => ({ image: p.image, prompt: p.prompt, seed: p.seed }),
+  },
+  "vidu/q2-pro/start-end-to-video-fast": {
+    id: "vidu/q2-pro/start-end-to-video-fast",
+    label: "Vidu Q2 Pro start-end fast 720p ($0.08)",
+    supportsLastImage: true,
+    requiresLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      last_image: p.lastImage,
+      prompt: p.prompt,
+      duration: 5,
+      resolution: "720p",
+      movement_amplitude: "auto",
+      bgm: false,
+      seed: p.seed,
+    }),
+  },
+  "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast": {
+    id: "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast",
+    label: "Wan 2.2 720p ultra-fast ($0.10)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      prompt: p.prompt,
+      negative_prompt: p.negativePrompt ?? "",
+      duration: 5,
+      seed: p.seed,
+    }),
+  },
+  "wavespeed-ai/wan-2.2/i2v-480p": {
+    id: "wavespeed-ai/wan-2.2/i2v-480p",
+    label: "Wan 2.2 480p ($0.15)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      prompt: p.prompt,
+      negative_prompt: p.negativePrompt ?? "",
+      duration: 5,
+      seed: p.seed,
+    }),
+  },
+  "bytedance/seedance-v1.5-pro/image-to-video-fast": {
+    id: "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    label: "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      prompt: p.prompt,
+      duration: 5,
+      resolution: "720p",
+      aspect_ratio: "9:16",
+      camera_fixed: Boolean(p.cameraFixed),
+      generate_audio: Boolean(p.withAudio),
+      seed: p.seed,
+    }),
+  },
+  "minimax/h3-lite/image-to-video": {
+    id: "minimax/h3-lite/image-to-video",
+    label: "MiniMax H3 lite 768p ($0.20)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      prompt: p.prompt,
+      duration: 5,
+      resolution: "768p",
+    }),
+  },
+  "kwaivgi/kling-v3.0-std/image-to-video": {
+    id: "kwaivgi/kling-v3.0-std/image-to-video",
+    label: "Kling 3.0 Standard ($0.42, со звуком $0.63)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    buildInput: (p) => ({
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      prompt: p.prompt,
+      duration: 5,
+      sound: Boolean(p.withAudio),
+    }),
+  },
+};
+
+export const DEFAULT_WAVESPEED_VIDEO_MODEL = "bytedance/seedance-v1.5-pro/image-to-video-fast";
+
+export function isWaveSpeedVideoModel(modelId: string | undefined): boolean {
+  return Boolean(modelId && WAVESPEED_VIDEO_MODELS[modelId]);
+}
+
+export function resolveWaveSpeedVideoModel(requested?: string): WaveSpeedVideoModel {
+  const candidates = [requested, process.env.WAVESPEED_VIDEO_MODEL, DEFAULT_WAVESPEED_VIDEO_MODEL];
+  for (const c of candidates) {
+    if (c && WAVESPEED_VIDEO_MODELS[c]) return WAVESPEED_VIDEO_MODELS[c];
+  }
+  return WAVESPEED_VIDEO_MODELS[DEFAULT_WAVESPEED_VIDEO_MODEL];
+}
 
 const LEDGER_PATH = path.resolve(process.cwd(), "data/wavespeed-ledger.json");
 const API_ROOT = "https://api.wavespeed.ai/api/v3";
 const DEFAULT_MAX_QWEN_CALLS = 4;
 const DEFAULT_MAX_WAN_CALLS = 3;
+const DEFAULT_MAX_AUDIO_CALLS = 4;
 
 function readPositiveIntEnv(name: string, fallback: number, max: number): number {
   const raw = Number(process.env[name]);
@@ -37,10 +179,27 @@ export function getConfiguredBudgetMicros(): number | undefined {
   return Math.round(Math.min(raw, 20) * 1_000_000);
 }
 
+type CallClass = "image" | "video" | "audio";
+
+function callClassOf(modelId: string): CallClass {
+  if (modelId === WAVESPEED_QWEN_MODEL) return "image";
+  if (modelId === WAVESPEED_FOLEY_MODEL || modelId === WAVESPEED_AMBIENCE_MODEL) return "audio";
+  return "video";
+}
+
 function maxCallsFor(modelId: string): number {
-  return modelId === WAVESPEED_QWEN_MODEL
-    ? readPositiveIntEnv("WAVESPEED_MAX_QWEN_CALLS", DEFAULT_MAX_QWEN_CALLS, 200)
-    : readPositiveIntEnv("WAVESPEED_MAX_WAN_CALLS", DEFAULT_MAX_WAN_CALLS, 100);
+  const cls = callClassOf(modelId);
+  if (cls === "image") {
+    return readPositiveIntEnv("WAVESPEED_MAX_QWEN_CALLS", DEFAULT_MAX_QWEN_CALLS, 200);
+  }
+  if (cls === "audio") {
+    return readPositiveIntEnv("WAVESPEED_MAX_AUDIO_CALLS", DEFAULT_MAX_AUDIO_CALLS, 200);
+  }
+  return readPositiveIntEnv(
+    "WAVESPEED_MAX_VIDEO_CALLS",
+    readPositiveIntEnv("WAVESPEED_MAX_WAN_CALLS", DEFAULT_MAX_WAN_CALLS, 100),
+    100
+  );
 }
 const TERMINAL_STATUSES = new Set(["failed", "cancelled", "timeout", "deleted"]);
 
@@ -244,10 +403,10 @@ async function reserve(
   const existing = ledger.reservations.find((item) => item.key === key);
   if (existing) return existing;
 
-  const usedSlots = ledger.reservations.filter((item) =>
-    item.modelId === WAVESPEED_QWEN_MODEL || item.modelId === WAVESPEED_WAN_MODEL
-  );
-  const modelSlots = usedSlots.filter((item) => item.modelId === modelId).length;
+  const cls = callClassOf(modelId);
+  const modelSlots = ledger.reservations.filter(
+    (item) => item.status !== "rejected" && callClassOf(item.modelId) === cls
+  ).length;
   const maxSlots = maxCallsFor(modelId);
   if (modelSlots >= maxSlots) {
     throw new WaveSpeedError(
@@ -312,56 +471,52 @@ export async function getWaveSpeedOrderCostMicros(
     .reduce((sum, item) => sum + item.amountMicros, 0);
 }
 
-async function uploadMedia(filePath: string): Promise<string> {
-  const stat = await fs.stat(filePath);
-  const filename = path.basename(filePath);
-  const ticketResult = await apiRequest<{
-    download_url?: string;
-    upload?: {
-      method?: string;
-      url?: string;
-      headers?: Record<string, string>;
-    };
-  }>("POST", "/media/uploads", {
-    filename,
-    size: stat.size,
-    content_type: "image/png",
-  });
-  const { response, payload } = ticketResult;
-  const ticket = payload.data;
-  if (
-    !response.ok ||
-    payload.code !== 200 ||
-    !ticket?.download_url ||
-    ticket.upload?.method !== "PUT" ||
-    !ticket.upload.url ||
-    !ticket.upload.headers
-  ) {
-    throw new WaveSpeedError("WaveSpeed не выдал билет загрузки изображения.", "task");
-  }
-  let signedUrl: URL;
-  try {
-    signedUrl = new URL(ticket.upload.url);
-  } catch {
-    throw new WaveSpeedError("Некорректный адрес загрузки WaveSpeed.", "task");
-  }
-  if (signedUrl.protocol !== "https:") {
-    throw new WaveSpeedError("Загрузка WaveSpeed должна использовать HTTPS.", "task");
-  }
+function guessContentType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".png") return "image/png";
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".mp4") return "video/mp4";
+  if (ext === ".wav") return "audio/wav";
+  return "application/octet-stream";
+}
 
-  const uploadResponse = await fetch(ticket.upload.url, {
-    method: ticket.upload.method,
-    headers: ticket.upload.headers,
-    body: await fs.readFile(filePath),
+/**
+ * Direct multipart upload to api.wavespeed.ai. The earlier signed-PUT ticket
+ * flow also works, but it sends the file to a separate S3 host; this keeps all
+ * uploads on the API host.
+ */
+async function uploadMedia(filePath: string): Promise<string> {
+  const bytes = await fs.readFile(filePath);
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob([new Uint8Array(bytes)], { type: guessContentType(filePath) }),
+    path.basename(filePath)
+  );
+  const response = await fetch(`${API_ROOT}/media/upload/binary`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getApiKey()}` },
+    body: form,
     signal: AbortSignal.timeout(180_000),
   });
-  if (!uploadResponse.ok) {
+  let payload: ApiEnvelope<{ download_url?: string }> = {};
+  try {
+    payload = (await response.json()) as ApiEnvelope<{ download_url?: string }>;
+  } catch {
+    payload = {};
+  }
+  const url = payload.data?.download_url;
+  if (!response.ok || payload.code !== 200 || !url) {
     throw new WaveSpeedError(
-      `Не удалось загрузить входное изображение WaveSpeed (HTTP ${uploadResponse.status}).`,
+      `WaveSpeed не принял файл ${path.basename(filePath)} (HTTP ${response.status}).`,
       "task"
     );
   }
-  return ticket.download_url;
+  if (new URL(url).protocol !== "https:") {
+    throw new WaveSpeedError("Адрес загруженного файла WaveSpeed должен быть HTTPS.", "task");
+  }
+  return url;
 }
 
 async function findUnknownTask(
@@ -502,7 +657,7 @@ async function pollAndSave(
         );
       }
       const bytes = Buffer.from(await download.arrayBuffer());
-      const minBytes = reservation.modelId === WAVESPEED_WAN_MODEL ? 1_024 : 512;
+      const minBytes = callClassOf(reservation.modelId) === "video" ? 1_024 : 512;
       if (bytes.length < minBytes) {
         throw new WaveSpeedError("Файл результата WaveSpeed слишком мал.", "task");
       }
@@ -631,8 +786,9 @@ async function obtainResult(
 }
 
 async function assetRecord(params: {
-  kind: "backdrop" | "start_frame" | "clip";
+  kind: "backdrop" | "start_frame" | "end_frame" | "clip";
   modelId: string;
+  usedLastImage?: boolean;
   destPath: string;
   previewUrl?: string;
   prompt: string;
@@ -673,7 +829,9 @@ async function assetRecord(params: {
   const sha256 = await sha256Buffer(bytes);
   return {
     kind: params.kind,
-    ...(params.kind === "clip" ? { mode: "wan_fast" as const } : {}),
+    ...(params.kind === "clip"
+      ? { mode: params.usedLastImage ? ("wan_first_last" as const) : ("wan_fast" as const) }
+      : {}),
     localPath: params.destPath,
     previewUrl: params.previewUrl,
     sha256,
@@ -761,7 +919,7 @@ export class WaveSpeedVisualService {
           ?.amountMicros ??
         0;
       const record = await assetRecord({
-        kind: params.kind === "end_frame" ? "start_frame" : params.kind,
+        kind: params.kind,
         modelId: WAVESPEED_QWEN_MODEL,
         destPath: params.destPath,
         previewUrl: params.previewUrl,
@@ -781,8 +939,19 @@ export class WaveSpeedVisualService {
     params: Parameters<SpaceVisualService["generateMotionClip"]>[0] & {
       reservationKey?: string;
       orderId?: string;
+      videoModelId?: string;
+      cameraFixed?: boolean;
+      withAudio?: boolean;
     }
   ): Promise<VisualAssetRecord> {
+    const model = resolveWaveSpeedVideoModel(params.videoModelId);
+    const useLast = model.supportsLastImage && Boolean(params.endFramePath);
+    if (model.requiresLastImage && !params.endFramePath) {
+      throw new WaveSpeedError(
+        `${model.label} требует конечный кадр; задание не отправлялось.`,
+        "configuration"
+      );
+    }
     return withWaveSpeedLock(async () => {
       const reservationKey =
         params.reservationKey ?? `${path.basename(params.destPath)}:motion`;
@@ -792,20 +961,25 @@ export class WaveSpeedVisualService {
         let input: Record<string, unknown> = {};
         if (!existing) {
           const image = await uploadMedia(params.startFramePath);
-          input = {
-            prompt: params.prompt,
+          const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
+          input = model.buildInput({
             image,
+            lastImage,
+            prompt: params.prompt,
+            negativePrompt: params.negativePrompt,
             seed: seedFor(reservationKey),
-          };
+            cameraFixed: params.cameraFixed,
+            withAudio: params.withAudio,
+          });
           params.onLog?.(
-            `WaveSpeed: запрашиваем цену ${WAVESPEED_WAN_MODEL} перед отправкой задания.`
+            `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}.`
           );
         }
         await obtainResult(
           reservationKey,
           params.orderId ?? "",
           "motion",
-          WAVESPEED_WAN_MODEL,
+          model.id,
           input,
           params.destPath,
           this.options.pollIntervalMs,
@@ -816,24 +990,134 @@ export class WaveSpeedVisualService {
         existing?.amountMicros ??
         (await readLedger(this.options.ledgerPath)).reservations.find(
           (item) => item.key === reservationKey
-        )
-          ?.amountMicros ??
+        )?.amountMicros ??
         0;
       const record = await assetRecord({
         kind: "clip",
-        modelId: WAVESPEED_WAN_MODEL,
+        modelId: model.id,
+        usedLastImage: useLast,
         destPath: params.destPath,
         previewUrl: params.previewUrl,
         prompt: params.prompt,
-        dimensions: "720p · 9:16",
+        negativePrompt: params.negativePrompt,
+        dimensions: `${model.label} · 9:16`,
         priceMicros: amountMicros,
       });
       params.onLog?.(
-        `WaveSpeed: сохранён вертикальный Wan 2.2 клип ${record.width}×${record.height} (${record.durationSec?.toFixed(2)} с), резерв $${formatUsd(amountMicros)}.`
+        `WaveSpeed: сохранён клип ${model.id} ${record.width}×${record.height} (${record.durationSec?.toFixed(2)} с${useLast ? ", с конечным кадром" : ""}), резерв $${formatUsd(amountMicros)}.`
       );
       return record;
     });
   }
+
+  /**
+   * Synchronised foley for an already edited (silent) visual track:
+   * MMAudio v2 hears nothing and sees everything, so the sound follows the
+   * visible action. ~$0.001 per second on 2026-12-01.
+   */
+  async generateFoley(params: {
+    orderId: string;
+    reservationKey: string;
+    videoPath: string;
+    destPath: string;
+    prompt: string;
+    negativePrompt?: string;
+    durationSec: number;
+  }): Promise<{ path: string; priceMicros: number }> {
+    return withWaveSpeedLock(async () => {
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === params.reservationKey);
+      const rawPath = `${params.destPath}.raw`;
+      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
+        let input: Record<string, unknown> = {};
+        if (!existing) {
+          input = {
+            video: await uploadMedia(params.videoPath),
+            prompt: params.prompt,
+            negative_prompt: params.negativePrompt ?? "speech, talking, voices, singing, music",
+            duration: Math.max(1, Math.min(30, Math.ceil(params.durationSec))),
+          };
+        }
+        await obtainResult(
+          params.reservationKey,
+          params.orderId,
+          "foley",
+          WAVESPEED_FOLEY_MODEL,
+          input,
+          rawPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath
+        );
+        await extractAudioToWav(rawPath, params.destPath);
+      }
+      const priceMicros =
+        (await readLedger(this.options.ledgerPath)).reservations.find(
+          (item) => item.key === params.reservationKey
+        )?.amountMicros ?? 0;
+      return { path: params.destPath, priceMicros };
+    });
+  }
+
+  /** A loopable ambience bed for a location, generated once and kept in the library. */
+  async generateAmbienceLoop(params: {
+    orderId: string;
+    reservationKey: string;
+    destPath: string;
+    prompt: string;
+    durationSec: number;
+  }): Promise<{ path: string; priceMicros: number }> {
+    return withWaveSpeedLock(async () => {
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === params.reservationKey);
+      const rawPath = `${params.destPath}.raw`;
+      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
+        let input: Record<string, unknown> = {};
+        if (!existing) {
+          input = {
+            prompt: params.prompt,
+            duration: Math.max(1, Math.min(30, params.durationSec)),
+            loop: true,
+            prompt_influence: 0.5,
+          };
+        }
+        await obtainResult(
+          params.reservationKey,
+          params.orderId,
+          "ambience",
+          WAVESPEED_AMBIENCE_MODEL,
+          input,
+          rawPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath
+        );
+        await extractAudioToWav(rawPath, params.destPath);
+      }
+      const priceMicros =
+        (await readLedger(this.options.ledgerPath)).reservations.find(
+          (item) => item.key === params.reservationKey
+        )?.amountMicros ?? 0;
+      return { path: params.destPath, priceMicros };
+    });
+  }
+}
+
+async function extractAudioToWav(inputPath: string, outPath: string): Promise<void> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  await promisify(execFile)("ffmpeg", [
+    "-y",
+    "-v",
+    "error",
+    "-i",
+    inputPath,
+    "-vn",
+    "-ar",
+    "24000",
+    "-ac",
+    "1",
+    outPath,
+  ]);
+  await fs.rm(inputPath, { force: true });
 }
 
 export const defaultWaveSpeedVisualService = new WaveSpeedVisualService();
