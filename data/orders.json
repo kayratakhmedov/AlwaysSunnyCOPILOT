@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 6: начальный кадр (новый план)",
-    "progressPercent": 77,
+    "stageMessage": "План 7: начальный кадр (новый план)",
+    "progressPercent": 78,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T18:30:50.547Z",
+    "updatedAt": "2026-12-01T18:34:24.428Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -934,7 +934,105 @@
           "recommendedWanMode": "wan_fast"
         },
         "actualRuSeconds": 5,
-        "actualUzSeconds": 5
+        "actualUzSeconds": 5,
+        "visualAssets": {
+          "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_5_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_5_start.png",
+            "sha256": "7760d59506fab792c40645ac5b832b1e6265f5cbdfa44b4c0ffa51090e689880",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка.. Image 2 defines the exact face, hair, proportions, and outfit of Зилола (Школьница, ведёт календарь школьного кружка): Две тёмные косы, сливовая туника с мелким рисунком, прямые тёмные брюки, чёрный рюкзак.. Image 3 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.), and furniture consistent. Compose a single cohesive vertical 9:16 medium closeup 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: medium close-up from the chest up. The hands, the tool and the prop are large in the lower half of the frame; legs and feet are NOT visible. Exactly 2 people are in the frame: Рустам (Столяр, ремонтирует двери и мебель в мастерской) and Зилола (Школьница, ведёт календарь школьного кружка). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). This is the FIRST frame of the shot, before the action (Rustam looks at the piala on the corner spot, lifts his eyes to the empty kitchen doorway, his jaw tightens, his eyes return to the piala and his right hand presses on his knee.). Prop state now: Piala full of tea stands on the bare corner spot beside Rustam's seat; Zilola's hands in her lap; empty pialas before Rustam and Anvar.. Pose: 0-1.2s: his eyes rest on the piala at the table corner. The prop is clearly visible, untouched and not yet changed. Facial expression in this frame: Brows lifted, lips parted, eyes turning toward the piala. Hands and props, exactly: Rustam's right hand rests on his knee and presses down; his left hand lies on his thigh; the filled palm-sized plain white piala stands on the bare corner spot of the table beside his seat; blurred in the foreground Zilola's clasped hands lie in her lap. Second character placement: Zilola's blurred shoulder in the foreground stays rigid; she does not look up.. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.041400",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:31:54.531Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "Ровно два героя: Рустам (тюбетейка, седая борода, полосатая тёмно-синяя куртка, клетчатая рубашка) и Зилола в размытом переднем плане (тёмные волосы, бордовое платье с цветочным узором, сложенные на коленях руки). Оба узнаются по эталонам. Пиала с чаем стоит на столе, но не на пустом угловом месте рядом с его сиденьем, а ближе к центру перед чайником; перед ним нет пустых пиал, зато есть лепёшки. Это второстепенная расстановка посуды. Правая рука Рустама лежит на столе или у колена, и жим на колено читается слабо, но поза допускает действие. Взгляд направлен скорее вперёд, чем на пиалу, а брови приподняты, рот приоткрыт, выражение обеспокоенное и подходит стыку. Следов инструмента нет. Кадр проходит с замечаниями.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:31:58.728Z",
+            "costUsd": 0.009398
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_5_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_5_end.png",
+            "sha256": "4e00c6883be1168189f993b0135ee71ac96fdc7979d68f054588e97e5c987bf3",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4-5s: hold, jaw tight, eyes on the piala. Final prop state: Unchanged: piala full on the corner spot; Rustam's right hand pressing on his knee.. Facial expression at this last moment: Brows lowered, jaw clenched, lips pressed, eyes fixed on the piala. Staging of hands and props (keep consistent): Rustam's right hand rests on his knee and presses down; his left hand lies on his thigh; the filled palm-sized plain white piala stands on the bare corner spot of the table beside his seat; blurred in the foreground Zilola's clasped hands lie in her lap. Second character at the end: Zilola's blurred shoulder in the foreground stays rigid; she does not look up.. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:33:06.044Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "notes": "В кадре ровно двое: Рустам (тюбетейка, борода, полосатая куртка, как в эталоне) и Зилола на переднем плане, размытая. Костюм Зилолы (бордовое платье с цветочным узором) и тёмные волосы соответствуют эталону; лицо в нижнем плане узнаётся, косы не видны, но это не критично. Рустам смотрит вниз на стол, брови нахмурены, губы сжаты, лицо напряжено, что соответствует выражению. Пиала с чаем стоит на угловом месте стола, наполнена, как в начальном кадре. Чайник, две пустые пиалы, лепёшки, скатерть, курпача и мебель на месте. Правая рука Рустама лежит на колене или у края стола, давление читается слабо, поза в целом читается. Руки Зилолы сложены на коленях. Следов инструмента нет. Мелкие расхождения: небольшой сдвиг кадрирования и ракурса относительно начального кадра, они не критичны.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:33:11.087Z",
+            "costUsd": 0.010744
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "notes": "Двое в кадре: Рустам и Зилола, лишних людей нет. Мимика Рустама меняется постепенно: 0,02–0,94 с брови приподняты, 1,40 с глаза почти закрыты, моргание, 1,86–2,78 с взгляд поднят к дверному проёму, рот приоткрыт, 3,24 с жест левой рукой, 3,70–5,09 с брови нахмурены, челюсть напряжена, взгляд опущен. Рывков лица нет. Лепёшка, пиалы, чайник, скатерть и подушка остаются на местах, ничего не телепортируется. Пар над пиалой появляется с 1,40 с, это не след инструмента. Мелкие отклонения от плана: на 3,24 с Рустам вытягивает левую руку вперёд, а правая рука на колене не видна. Пиала на угловом месте различается плохо, у Рустама перед ним вроде бы стоит пиала с чаем, а не пустая. Зилола почти неподвижна, на 1,40 с её глаза прикрыты, это нормальное моргание.",
+            "framesChecked": 12,
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T18:34:23.621Z",
+            "costUsd": 0.01256
+          },
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_first_last",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_5_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_5_bytedance_seedance_v1_5_pro_image_to_video_fast.mp4",
+            "sha256": "aaf491e9c40f106a87675f0693fb28f0834e59ace970129463a177e0e05c6dad",
+            "width": 704,
+            "height": 1280,
+            "originalWidth": 704,
+            "originalHeight": 1280,
+            "durationSec": 5.166667,
+            "model": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "operation": "bytedance/seedance-v1.5-pro/image-to-video-fast",
+            "prompt": "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen. Рустам (Столяр, ремонтирует двери и мебель в мастерской) performs on camera, in this order: 0-1.2s: his eyes rest on the piala at the table corner; 1.2-2.6s: his eyes lift to the kitchen doorway, he swallows, the jaw muscle tightens under the stubble; 2.6-4s: his eyes return to the piala, right hand presses on his knee; 4-5s: hold, jaw tight, eyes on the piala. Staging: Rustam's right hand rests on his knee and presses down; his left hand lies on his thigh; the filled palm-sized plain white piala stands on the bare corner spot of the table beside his seat; blurred in the foreground Zilola's clasped hands lie in her lap. Reaction: Zilola's blurred shoulder in the foreground stays rigid; she does not look up.. Facial acting: the shot opens with Brows lifted, lips parted, eyes turning toward the piala; between about 1.5 s and 3.5 s the expression changes gradually and visibly to Brows lowered, jaw clenched, lips pressed, eyes fixed on the piala (no sudden snap), then holds. The motion ends exactly on the last frame: Unchanged: piala full on the corner spot; Rustam's right hand pressing on his knee.. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible. No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another. Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears. Camera: Static with a very slow push-in on his face.. Background motion: Steam curls up from the piala; kitchen light flickers faintly.. Keep Рустам (Столяр, ремонтирует двери и мебель в мастерской): Тёмная тюбетейка, седина в щетине, короткая стёганая рабочая куртка на пуговицах, жёлтая рулетка.: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.",
+            "negativePrompt": "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.100000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T18:34:16.018Z"
+          }
+        },
+        "visualMode": "wan_first_last"
       },
       {
         "index": 6,
@@ -1186,69 +1284,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1: проверка клипа НЕ пройдена (claude-sonnet-5-5). 0,74 с → 1,47 с: блюдо с пловом уже опущено, но в 2,19 с оно лежит на столе слева, а рядом появилась лепёшка и пар встал в центре; на 0,02 с блюдо в руках над столом, пар у блюда. 1,47 с → 2,19 с: Мубарак скачком меняет позу и положение: из наклона над столом в вертикаль, поворот головы профилем к кухне без промежуточных кадров, и расстояние до стола резко увеличивается. 2,19 с → 2,92 с: поворачивается спиной в одном шаге, при этом дверной проём слева сдвинут вперёд, ноги не показывают хода, выглядит как скачок. Рустам (спиной) на всём клипе не поворачивает голову к Зилоле, фаза реплики не отыграна. Анвар улыбается ровно, взгляд к пиале меняется едва заметно. Лишних людей нет, следов без причины нет. Пар — не дефект. Итог: заметный рывок позы Мубарак на 1,47–2,19 с, проваливаю.",
-        "timestamp": "2026-12-01T17:51:35.638Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1: клип переделывается (попытка 2): 0,74 с → 1,47 с: блюдо с пловом уже опущено, но в 2,19 с оно лежит на столе слева, а рядом появилась лепёшка и пар встал в центре; на 0,02 с блюдо в руках над столом, пар у блюда. 1,47 с → 2,19 с: Мубарак скачком меняет позу и положение: из наклона над столом в вертикаль, поворот головы профилем к кухне без промежуточных кадров, и расстояние до стола резко увеличивается. 2,19 с → 2,92 с: поворачивается спиной в одном шаге, при этом дверной проём слева сдвинут вперёд, ноги не показывают хода, выглядит как скачок. Рустам (спиной) на всём клипе не поворачивает голову к Зилоле, фаза реплики не отыграна. Анвар улыбается ровно, взгляд к пиале меняется едва заметно. Лишних людей нет, следов без причины нет. Пар — не дефект. Итог: заметный рывок позы Мубарак на 1,47–2,19 с, проваливаю.",
-        "timestamp": "2026-12-01T17:51:35.638Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
-        "timestamp": "2026-12-01T17:51:36.924Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
-        "timestamp": "2026-12-01T17:52:41.383Z"
-      },
-      {
-        "level": "warn",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1: проверка клипа НЕ пройдена (claude-sonnet-5-5). 1,47 с → 2,19 с: Муборак резко переходит из согнутой позы над столом в прямую позу у двери, блюдо исчезает из рук и оказывается на столе, а поза и положение за один шаг сильно меняются (рывок). 0,02 с: блюдо с пловом в руках, на столе только лепёшки, затем в 0,74 с блюдо уже частично скрыто, лепёшки слева пропадают/смещаются, а в 2,19 с лепёшки снова на другом месте и плов стоит перед Анваром, а не по центру. 2,19 с → 2,92 с: Муборак разворачивается спиной к залу слишком резко. Лицо Анвара меняется плавно, полуулыбка сохраняется, опущенных к пиале глаз почти не видно (мелочь). Лишних людей нет, следов без причины нет, пар не считается.",
-        "timestamp": "2026-12-01T17:52:48.682Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 1: проверка клипа пройдена (claude-sonnet-5-5). Три персонажа на месте, лишних людей нет. 0,02–1,40 с: Муборак опускает блюдо, пар идёт, блюдо плавно переходит на стол. 1,86 с: она выпрямляется, блюдо и лепёшки на столе, пар над столом. 2,32–4,17 с: уходит к кухне спиной, на 4,17–5,09 с стоит в дверном проёме, одежда и причёска стабильны. Лицо Анвара остаётся в полуулыбке на всём клипе, рывков нет; взгляд на пиалу заметно не опускается, а Рустам со спины не поворачивает голову — это несыгранные мелкие детали, не провал. Лепёшки: в начале одна круглая стопка рядом с блюдом, позже лежат слева от блюда, смена объяснима положением блюда. Пар как эффект, не след.",
-        "timestamp": "2026-12-01T17:53:43.645Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-01T17:53:45.412Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-01T17:54:36.704Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 2, начальный кадр: проверка пройдена (claude-sonnet-5-5). Одна героиня, лишних людей нет. Причёска (тёмный пучок), серьга, красно-жёлтое икатное платье и бордовые шаровары совпадают с эталоном P07; обувь тёмная, как у эталона. Она у плиты, видна со спины в три четверти, правая рука приподнимает крышку кастрюли, идёт пар, поэтому действие читается. Лепёшка целая на маленькой тарелке рядом, полотенце белое на крючке, фартука нет, так что реквизит соответствует. Поза с поднятым подбородком и расправленными плечами читается, лицо в профиль растерянное или удивлённое, но не противоположное заданному. Следов инструмента нет, пар и свет не считаются. Второстепенное: левая рука держит край стола у тарелки, а не лежит на столешнице точно у неё, ещё есть вторая лепёшка на столе в комнате (стопка), что допустимо. Телевизор, подушки и посуда не мешают.",
-        "timestamp": "2026-12-01T17:54:42.148Z"
-      },
       {
         "level": "info",
         "category": "space",
@@ -1745,11 +1780,74 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T18:30:50.547Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
+        "timestamp": "2026-12-01T18:31:54.531Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 6, начальный кадр: проверка пройдена (claude-sonnet-5-5). Ровно два героя: Рустам (тюбетейка, седая борода, полосатая тёмно-синяя куртка, клетчатая рубашка) и Зилола в размытом переднем плане (тёмные волосы, бордовое платье с цветочным узором, сложенные на коленях руки). Оба узнаются по эталонам. Пиала с чаем стоит на столе, но не на пустом угловом месте рядом с его сиденьем, а ближе к центру перед чайником; перед ним нет пустых пиал, зато есть лепёшки. Это второстепенная расстановка посуды. Правая рука Рустама лежит на столе или у колена, и жим на колено читается слабо, но поза допускает действие. Взгляд направлен скорее вперёд, чем на пиалу, а брови приподняты, рот приоткрыт, выражение обеспокоенное и подходит стыку. Следов инструмента нет. Кадр проходит с замечаниями.",
+        "timestamp": "2026-12-01T18:31:58.728Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:31:59.470Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T18:33:06.044Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 6, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре ровно двое: Рустам (тюбетейка, борода, полосатая куртка, как в эталоне) и Зилола на переднем плане, размытая. Костюм Зилолы (бордовое платье с цветочным узором) и тёмные волосы соответствуют эталону; лицо в нижнем плане узнаётся, косы не видны, но это не критично. Рустам смотрит вниз на стол, брови нахмурены, губы сжаты, лицо напряжено, что соответствует выражению. Пиала с чаем стоит на угловом месте стола, наполнена, как в начальном кадре. Чайник, две пустые пиалы, лепёшки, скатерть, курпача и мебель на месте. Правая рука Рустама лежит на колене или у края стола, давление читается слабо, поза в целом читается. Руки Зилолы сложены на коленях. Следов инструмента нет. Мелкие расхождения: небольшой сдвиг кадрирования и ракурса относительно начального кадра, они не критичны.",
+        "timestamp": "2026-12-01T18:33:11.087Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T18:33:12.042Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип bytedance/seedance-v1.5-pro/image-to-video-fast 704×1280 (5.17 с, с конечным кадром), резерв $0.100000.",
+        "timestamp": "2026-12-01T18:34:16.018Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 6: проверка клипа пройдена (claude-sonnet-5-5). Двое в кадре: Рустам и Зилола, лишних людей нет. Мимика Рустама меняется постепенно: 0,02–0,94 с брови приподняты, 1,40 с глаза почти закрыты, моргание, 1,86–2,78 с взгляд поднят к дверному проёму, рот приоткрыт, 3,24 с жест левой рукой, 3,70–5,09 с брови нахмурены, челюсть напряжена, взгляд опущен. Рывков лица нет. Лепёшка, пиалы, чайник, скатерть и подушка остаются на местах, ничего не телепортируется. Пар над пиалой появляется с 1,40 с, это не след инструмента. Мелкие отклонения от плана: на 3,24 с Рустам вытягивает левую руку вперёд, а правая рука на колене не видна. Пиала на угловом месте различается плохо, у Рустама перед ним вроде бы стоит пиала с чаем, а не пустая. Зилола почти неподвижна, на 1,40 с её глаза прикрыты, это нормальное моргание.",
+        "timestamp": "2026-12-01T18:34:23.621Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T18:34:24.428Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 3.878878,
+      "totalUsd": 3.91158,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1762,7 +1860,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.977878,
+      "thinkingUsd": 2.01058,
       "visualGenerationUsd": 1.901
     },
     "outputs": {},
