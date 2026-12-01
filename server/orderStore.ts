@@ -1204,7 +1204,7 @@ async function generateWaveSpeedVisuals(
   ): Promise<KeyframeQaReport | "unavailable" | undefined> => {
     try {
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
-        .slice(0, 2)
+        .slice(0, 3)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
       const qa = await inspectKeyframe({ keyframePath: framePath, referencePaths: refs, scene, which });
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
@@ -1289,7 +1289,12 @@ async function generateWaveSpeedVisuals(
         };
         log(`${label}: начинается с последнего кадра плана ${i} (непрерывное действие, $0).`);
       } else {
-        const charIds = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).slice(0, 2);
+        // Every visible hero gets a reference portrait (up to 3, within the
+        // image model's input limit, one slot kept for the backdrop or the
+        // previous frame). With two, a third person was invented by the model
+        // and looked different in every shot.
+        const maxRefs = Math.max(1, Math.min(3, resolveWaveSpeedImageModel(order.imageModel).maxImages - 1));
+        const charIds = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).slice(0, maxRefs);
         const inputImages: Array<{ path: string; caption?: string }> = [];
         const roles: Array<{ imageIndex: number; characterId: string }> = [];
         let prompt: string;

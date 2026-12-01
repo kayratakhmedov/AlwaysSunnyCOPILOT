@@ -861,7 +861,7 @@ export async function inspectKeyframe(params: {
     prompt,
     images: [
       { path: params.keyframePath, caption: "Сгенерированный кадр:", maxSide: 1024 },
-      ...params.referencePaths.slice(0, 2).map((ref) => ({
+      ...params.referencePaths.slice(0, 3).map((ref) => ({
         path: ref.path,
         caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
         maxSide: 768,
