@@ -15,10 +15,10 @@
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 2: начальный кадр (новый план)",
-    "progressPercent": 73,
+    "stageMessage": "План 2: анимация (Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20))",
+    "progressPercent": 74,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:53:45.412Z",
+    "updatedAt": "2026-12-01T17:57:00.047Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -288,7 +288,72 @@
           "recommendedWanMode": "wan_fast"
         },
         "actualRuSeconds": 3.38,
-        "actualUzSeconds": 4.57
+        "actualUzSeconds": 4.57,
+        "visualAssets": {
+          "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_1_start.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_1_start.png",
+            "sha256": "f781ca9cb74545b1cc7377635dc7a440f2a3077b111e66def3d06e056d056cba",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 defines the exact face, hair, proportions, and outfit of Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета.. Image 2 is the fixed empty room/location background; place ONLY the specified character(s) inside it while keeping its architecture, lighting (Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.), and furniture consistent. Compose a single cohesive vertical 9:16 medium 2D hand-drawn frame (NOT a pasted sticker or framed card). Framing: medium shot from the knees up; hands and the prop clearly visible. Exactly 1 person is in the frame: Муборак (Хозяйка небольшого магазина в махалле). Nobody else: no children, no background figures, no partial faces at the edges. The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them. Props are exactly the objects named in this shot, at their real size relative to the hands. Location: Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook. (evening, Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.). This is the FIRST frame of the shot, before the action (Muborak at the stove, seen from behind, lifts a pot lid aside, calls over her shoulder toward the living room, tears a corner off a flatbread and bites it standing.). Prop state now: Whole round flatbread on a small plate by the stove; pot lid on the pot.. Pose: 0-1s: her right hand slides the pot lid aside and steam rises; her left hand rests on the counter by the flatbread plate. The prop is clearly visible, untouched and not yet changed. Facial expression in this frame: Seen from behind and slightly in profile: chin raised, shoulders squared, energetic stance. Hands and props, exactly: Right hand holds the pot lid by its knob then sets it aside on the pot rim; left hand holds a round flatbread (non) about 20 cm across on a small plate and tears a corner off it; no apron, a plain white towel hangs on the wall hook. Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor. Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles). Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor. No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T17:54:36.703Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "notes": "Одна героиня, лишних людей нет. Причёска (тёмный пучок), серьга, красно-жёлтое икатное платье и бордовые шаровары совпадают с эталоном P07; обувь тёмная, как у эталона. Она у плиты, видна со спины в три четверти, правая рука приподнимает крышку кастрюли, идёт пар, поэтому действие читается. Лепёшка целая на маленькой тарелке рядом, полотенце белое на крючке, фартука нет, так что реквизит соответствует. Поза с поднятым подбородком и расправленными плечами читается, лицо в профиль растерянное или удивлённое, но не противоположное заданному. Следов инструмента нет, пар и свет не считаются. Второстепенное: левая рука держит край стола у тарелки, а не лежит на столешнице точно у неё, ещё есть вторая лепёшка на столе в комнате (стопка), что допустимо. Телевизор, подушки и посуда не мешают.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T17:54:42.148Z",
+            "costUsd": 0.00864
+          },
+          "endFrame": {
+            "kind": "end_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
+            "previewUrl": "/api/orders/sun_mx4ybfuc_cb1f50/visuals/scene_1_end.png",
+            "sha256": "47a169b79bd53a33c692bd35a8e60c0aa06e8c556178d6bda0d49ba7a8289b12",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions. Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it. Keep Муборак (Хозяйка небольшого магазина в махалле): Платье из малинового адраса, бордовые лозимы, волосы собраны на затылке; в референсе сложенная газета. recognizable and anchored in the same place in Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.. Show the LAST moment of the shot, after the action: 4.2-5s: she chews standing, hands back on the counter edge, shoulders squared, hold. Final prop state: Flatbread with one torn-off corner on the plate; pot lid set aside on the pot rim; a bite of bread in her mouth; both hands on the counter edge.. Facial expression at this last moment: Seen in partial profile: cheek moving as she chews, eyes on the stove, shoulders squared. Staging of hands and props (keep consistent): Right hand holds the pot lid by its knob then sets it aside on the pot rim; left hand holds a round flatbread (non) about 20 cm across on a small plate and tears a corner off it; no apron, a plain white towel hangs on the wall hook. A previous attempt was rejected for this reason, avoid it: Один герой в кадре, лишних людей нет. Муборак узнаётся: икатное бордово-жёлтое платье, шаровары, тёмные волосы в пучке. Выражение (профиль, жуёт, смотрит в сторону плиты) в целом соответствует. Но финальная поза и состояние предмета не соответствуют плану. Кусок лепёшки торчит у неё изо рта, а не откусывается и не жуётся. Обе руки должны лежать на краю столешницы, плечи расправлены, а здесь правая рука на столешнице, левая опущена, поза не читается как «руки на краю». Лепёшка на тарелке на столешнице выглядит целой, оторванный уголок не виден. Крышка кастрюли приподнята и стоит на краю кастрюли, это ок. Ещё одна лепёшка лежит на столе в центре комнаты, что создаёт путаницу с главным предметом. Полотенце на крючке есть, фартука нет, это ок. Следов инструмента нет, причинность в порядке. Кадр не проходит из-за главного предмета и действия: оторванный уголок на тарелке не читается, а поза рук не совпадает с финальной. The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow. Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-01T17:56:54.223Z"
+          },
+          "endFrameQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "notes": "В кадре одна героиня, лишних людей нет. Причёска (тёмный пучок), красно-малиновое икатное платье и шаровары совпадают с эталоном P07; лицо видно в частичном профиле, оно узнаваемо. Поза соответствует финалу: она стоит у стойки, рука на краю, плечи расправлены, взгляд на плиту. Крышка снята и стоит на кастрюле, на тарелке лежит лепёшка с отломанным краем, виден пар. Белое полотенце висит на крючке, фартука нет. Мелкие замечания: жевание и кусок хлеба во рту читаются слабо, выражение нейтральное, крышка лежит скорее поверх кастрюли, чем сбоку на ободе. Вторая рука видна плохо. Эти недочёты второстепенные. Следов инструмента нет.",
+            "model": "claude-sonnet-5-5",
+            "checkedAt": "2026-12-01T17:56:58.876Z",
+            "costUsd": 0.008224
+          },
+          "endAttempts": 1,
+          "endRejectNote": "Один герой в кадре, лишних людей нет. Муборак узнаётся: икатное бордово-жёлтое платье, шаровары, тёмные волосы в пучке. Выражение (профиль, жуёт, смотрит в сторону плиты) в целом соответствует. Но финальная поза и состояние предмета не соответствуют плану. Кусок лепёшки торчит у неё изо рта, а не откусывается и не жуётся. Обе руки должны лежать на краю столешницы, плечи расправлены, а здесь правая рука на столешнице, левая опущена, поза не читается как «руки на краю». Лепёшка на тарелке на столешнице выглядит целой, оторванный уголок не виден. Крышка кастрюли приподнята и стоит на краю кастрюли, это ок. Ещё одна лепёшка лежит на столе в центре комнаты, что создаёт путаницу с главным предметом. Полотенце на крючке есть, фартука нет, это ок. Следов инструмента нет, причинность в порядке. Кадр не проходит из-за главного предмета и действия: оторванный уголок на тарелке не читается, а поза рук не совпадает с финальной."
+        }
       },
       {
         "index": 2,
@@ -1074,11 +1139,81 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-01T17:53:45.412Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T17:54:36.704Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, начальный кадр: проверка пройдена (claude-sonnet-5-5). Одна героиня, лишних людей нет. Причёска (тёмный пучок), серьга, красно-жёлтое икатное платье и бордовые шаровары совпадают с эталоном P07; обувь тёмная, как у эталона. Она у плиты, видна со спины в три четверти, правая рука приподнимает крышку кастрюли, идёт пар, поэтому действие читается. Лепёшка целая на маленькой тарелке рядом, полотенце белое на крючке, фартука нет, так что реквизит соответствует. Поза с поднятым подбородком и расправленными плечами читается, лицо в профиль растерянное или удивлённое, но не противоположное заданному. Следов инструмента нет, пар и свет не считаются. Второстепенное: левая рука держит край стола у тарелки, а не лежит на столешнице точно у неё, ещё есть вторая лепёшка на столе в комнате (стопка), что допустимо. Телевизор, подушки и посуда не мешают.",
+        "timestamp": "2026-12-01T17:54:42.148Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T17:54:43.021Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T17:55:45.408Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка НЕ пройдена (claude-sonnet-5-5). Один герой в кадре, лишних людей нет. Муборак узнаётся: икатное бордово-жёлтое платье, шаровары, тёмные волосы в пучке. Выражение (профиль, жуёт, смотрит в сторону плиты) в целом соответствует. Но финальная поза и состояние предмета не соответствуют плану. Кусок лепёшки торчит у неё изо рта, а не откусывается и не жуётся. Обе руки должны лежать на краю столешницы, плечи расправлены, а здесь правая рука на столешнице, левая опущена, поза не читается как «руки на краю». Лепёшка на тарелке на столешнице выглядит целой, оторванный уголок не виден. Крышка кастрюли приподнята и стоит на краю кастрюли, это ок. Ещё одна лепёшка лежит на столе в центре комнаты, что создаёт путаницу с главным предметом. Полотенце на крючке есть, фартука нет, это ок. Следов инструмента нет, причинность в порядке. Кадр не проходит из-за главного предмета и действия: оторванный уголок на тарелке не читается, а поза рук не совпадает с финальной.",
+        "timestamp": "2026-12-01T17:55:50.556Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: конечный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-01T17:55:50.556Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T17:55:52.197Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён end_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-01T17:56:54.224Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, конечный кадр: проверка пройдена (claude-sonnet-5-5). В кадре одна героиня, лишних людей нет. Причёска (тёмный пучок), красно-малиновое икатное платье и шаровары совпадают с эталоном P07; лицо видно в частичном профиле, оно узнаваемо. Поза соответствует финалу: она стоит у стойки, рука на краю, плечи расправлены, взгляд на плиту. Крышка снята и стоит на кастрюле, на тарелке лежит лепёшка с отломанным краем, виден пар. Белое полотенце висит на крючке, фартука нет. Мелкие замечания: жевание и кусок хлеба во рту читаются слабо, выражение нейтральное, крышка лежит скорее поверх кастрюли, чем сбоку на ободе. Вторая рука видна плохо. Эти недочёты второстепенные. Следов инструмента нет.",
+        "timestamp": "2026-12-01T17:56:58.876Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену bytedance/seedance-v1.5-pro/image-to-video-fast (начальный + конечный кадр).",
+        "timestamp": "2026-12-01T17:57:00.047Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.379142,
+      "totalUsd": 2.40536,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 140566,
       "outputTokens": 127667,
@@ -1091,7 +1226,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 1.736142,
+      "thinkingUsd": 1.76236,
       "visualGenerationUsd": 0.643
     },
     "outputs": {},
