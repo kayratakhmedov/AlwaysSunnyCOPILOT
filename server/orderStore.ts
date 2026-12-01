@@ -1879,6 +1879,47 @@ export async function runOrderFromCheckpoint(
   }
 }
 
+/**
+ * Owner action at a keyframe check pause: draw the start or end frame of a
+ * shot again with a new seed (one Qwen job, ~$0.02) and continue.
+ */
+export async function redrawKeyframe(
+  id: string,
+  sceneIndex: number,
+  which: "start" | "end"
+): Promise<VideoOrder> {
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  if (current.status !== "waiting_visual_review" && current.status !== "failed") {
+    throw new Error("Перерисовать кадр можно на остановке проверки");
+  }
+  const scenes = [...current.scenes];
+  const scene = scenes[sceneIndex];
+  if (!scene) throw new Error("Нет такого плана");
+  const assets = { ...(scene.visualAssets ?? {}) };
+  const frame = which === "start" ? assets.startFrame : assets.endFrame;
+  if (frame?.localPath && (await fileExists(frame.localPath))) {
+    await fs.rename(frame.localPath, `${frame.localPath}.rejected_${Date.now()}.png`);
+  }
+  if (which === "start") {
+    assets.startFrame = undefined;
+    assets.keyframeQa = undefined;
+    assets.startAttempts = (assets.startAttempts ?? 0) + 1;
+    // Everything derived from the old start frame must be redrawn too.
+    assets.endFrame = undefined;
+    assets.endFrameQa = undefined;
+  } else {
+    assets.endFrame = undefined;
+    assets.endFrameQa = undefined;
+    assets.endAttempts = (assets.endAttempts ?? 0) + 1;
+  }
+  assets.clip = undefined;
+  scenes[sceneIndex] = { ...scene, visualAssets: assets };
+  updateOrder(id, { scenes });
+  return resumeOrder(id);
+}
+
 /** Records the native speaker's verdict on the Uzbek version. */
 export async function setUzReview(
   id: string,

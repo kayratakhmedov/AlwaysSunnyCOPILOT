@@ -48,6 +48,23 @@ export function describeCharacterAppearanceForPrompt(characterId: string): strin
 const RESULT_ACTION_RE =
   /мазок|крас|рису|кист|пиал|пиш|став|клад|переда|откры|закры|берет|берёт|подним|сгреб|убира|ремонт|измер|реж|налив|смеш|кле|paint|brush|stroke|piala|draw|write|hand|open|close|pick|place|pour|fix|wipe/i;
 
+/**
+ * Image models read "medium closeup" loosely; the first live keyframe came
+ * back full body, so the hands and the prop were too small for a phone.
+ */
+export function describeFraming(shotSize: ShotPlan["shotSize"]): string {
+  switch (shotSize) {
+    case "wide":
+      return "Framing: wide shot, full body with the surrounding room visible.";
+    case "medium":
+      return "Framing: medium shot from the knees up; hands and the prop clearly visible.";
+    case "medium_closeup":
+      return "Framing: medium close-up from the chest up. The hands, the tool and the prop are large in the lower half of the frame; legs and feet are NOT visible.";
+    case "closeup":
+      return "Framing: close-up. The hands and the prop fill most of the frame; the face may be partly visible at the top edge.";
+  }
+}
+
 export function buildDefaultShotPlan(scene: SceneItem, topic = ""): ShotPlan {
   if (scene.shotPlan) {
     return scene.shotPlan;
@@ -179,6 +196,7 @@ export function buildStartKeyframePrompt(params: {
     [
       ...roleInstructions,
       `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card).`,
+      describeFraming(plan.shotSize),
       `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else: no children, no background figures, no partial faces at the edges.`,
       "The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them.",
       "Props are exactly the objects named in this shot, at their real size relative to the hands.",
@@ -273,6 +291,7 @@ export function buildContinuityKeyframePrompt(params: {
           `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
       ),
       `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame of the next moment.`,
+      describeFraming(plan.shotSize),
       `Exactly ${castNames.length} ${castNames.length === 1 ? "person is" : "people are"} in the frame: ${castNames.join(" and ")}. Nobody else.`,
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,

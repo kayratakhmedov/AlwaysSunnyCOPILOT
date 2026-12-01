@@ -307,6 +307,19 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleRedrawFrame = async (orderId: string, sceneIndex: number, which: "start" | "end") => {
+    const res = await apiFetch(`/api/orders/${orderId}/redraw-frame`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sceneIndex, which }),
+    });
+    const json = (await res.json()) as { order?: VideoOrder; error?: string };
+    if (!res.ok || !json.order) {
+      throw new Error(json.error || "Не удалось перерисовать кадр");
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
+  };
+
   const handleUzReview = async (orderId: string, approved: boolean, note?: string) => {
     const res = await apiFetch(`/api/orders/${orderId}/uz-review`, {
       method: "POST",
@@ -806,6 +819,7 @@ export const App: React.FC = () => {
                   onDeleteOrder={handleDeleteOrder}
                   onResumeOrder={handleResumeOrder}
                   onUzReview={handleUzReview}
+                  onRedrawFrame={handleRedrawFrame}
                 />
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">

@@ -29,6 +29,7 @@ import {
   initOrderStore,
   isStudioPaused,
   listOrders,
+  redrawKeyframe,
   resumeOrder,
   setUzReview,
   setStudioPaused,
@@ -373,6 +374,23 @@ async function startServer(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось продолжить заказ";
       res.status(404).json({ error: message });
+    }
+  });
+
+  app.post("/api/orders/:id/redraw-frame", requireStudioAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const sceneIndex = Number(req.body?.sceneIndex);
+    const which = req.body?.which === "end" ? "end" : "start";
+    if (!Number.isInteger(sceneIndex) || sceneIndex < 0) {
+      res.status(400).json({ error: "Укажите номер плана" });
+      return;
+    }
+    try {
+      const order = await redrawKeyframe(id, sceneIndex, which);
+      res.status(202).json({ order });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Не удалось перерисовать кадр";
+      res.status(409).json({ error: message });
     }
   });
 

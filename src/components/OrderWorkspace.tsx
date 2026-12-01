@@ -22,6 +22,7 @@ interface OrderWorkspaceProps {
   onDeleteOrder: (orderId: string) => Promise<void>;
   onResumeOrder?: (orderId: string) => Promise<void>;
   onUzReview?: (orderId: string, approved: boolean, note?: string) => Promise<void>;
+  onRedrawFrame?: (orderId: string, sceneIndex: number, which: "start" | "end") => Promise<void>;
 }
 
 type DetailTab = "sources" | "script" | "cost";
@@ -78,6 +79,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onDeleteOrder,
   onResumeOrder,
   onUzReview,
+  onRedrawFrame,
 }) => {
   const withAuthToken = (url: string): string => {
     if (!authToken) return url;
@@ -327,6 +329,27 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>{resuming ? "Запуск..." : "Продолжить после проверки"}</span>
+              </button>
+            )}
+            {onRedrawFrame && /кадр не прошёл проверку/.test(order.stageMessage) && (
+              <button
+                type="button"
+                disabled={resuming}
+                onClick={async () => {
+                  setResuming(true);
+                  try {
+                    await onRedrawFrame(
+                      order.id,
+                      order.visualReviewSceneIndex ?? 0,
+                      /конечный кадр/.test(order.stageMessage) ? "end" : "start"
+                    );
+                  } finally {
+                    setResuming(false);
+                  }
+                }}
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border border-[#0D7377] px-4 py-2 text-xs font-semibold text-[#0D7377] disabled:opacity-50"
+              >
+                Перерисовать кадр (~$0.02)
               </button>
             )}
           </div>
