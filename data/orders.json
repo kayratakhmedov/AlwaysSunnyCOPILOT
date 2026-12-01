@@ -14,11 +14,11 @@
     "imageModel": "google/nano-banana-2.1/edit",
     "approveScriptBeforeVisuals": true,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "voicing",
-    "stageMessage": "Озвучка RU сцены 9 из 11 (Рустам)",
-    "progressPercent": 63,
+    "status": "visual_generating",
+    "stageMessage": "Рисуем пустую локацию (home_dastarkhan_evening)",
+    "progressPercent": 70,
     "createdAt": "2026-12-01T17:08:52.596Z",
-    "updatedAt": "2026-12-01T17:34:23.579Z",
+    "updatedAt": "2026-12-01T17:34:54.427Z",
     "verifiedFacts": [
       "ФАКТ: Президент Мирзиёев 2 сентября (2019 года) подписал закон «О гарантиях равных прав и возможностей для женщин и мужчин». Закон гарантирует равные права при приёме на работу, в управлении делами общества и государства и в семейных отношениях. Равенство основано, среди прочего, на равном участии в содержании, воспитании и образовании детей",
       "ФАКТ: В докладе МОТ говорится, что по данным официальной статистики женщины тратят на неоплачиваемый труд по хозяйству в среднем 5,27 часа в день, а мужчины — 2,15 часа. Год этих данных в найденном фрагменте не указан, поэтому в кадре и в тексте года не называем",
@@ -129,7 +129,9 @@
           "cameraMotion": "Static, very slow push-in toward the table.",
           "envMotion": "Steam rises from the plov; faint flicker of TV glow in the corner.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 2.8,
+        "actualUzSeconds": 2.73
       },
       {
         "index": 1,
@@ -183,7 +185,9 @@
           "cameraMotion": "Static.",
           "envMotion": "Steam rises from the pot; faint bubbling in the pot.",
           "recommendedWanMode": "wan_fast"
-        }
+        },
+        "actualRuSeconds": 3.38,
+        "actualUzSeconds": 4.57
       },
       {
         "index": 2,
@@ -238,7 +242,9 @@
           "cameraMotion": "Static with a barely perceptible drift.",
           "envMotion": "A thin wisp of steam from the teapot spout; faint TV flicker.",
           "recommendedWanMode": "wan_fast"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 3,
@@ -295,7 +301,9 @@
           "cameraMotion": "Static.",
           "envMotion": "A thin wisp of steam from the spout.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 1.18,
+        "actualUzSeconds": 1.02
       },
       {
         "index": 4,
@@ -352,7 +360,9 @@
           "cameraMotion": "Static.",
           "envMotion": "A wisp of steam rises from the filled piala.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 5,
@@ -413,7 +423,9 @@
           "cameraMotion": "Static.",
           "envMotion": "A wisp of steam rises from the piala; TV glow flickers faintly.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 6,
@@ -470,7 +482,9 @@
           "cameraMotion": "Static with a very slow push-in on his face.",
           "envMotion": "Steam curls up from the piala; kitchen light flickers faintly.",
           "recommendedWanMode": "wan_fast"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 7,
@@ -527,7 +541,9 @@
           "cameraMotion": "Static.",
           "envMotion": "Steam from the kitchen drifts behind her.",
           "recommendedWanMode": "wan_fast"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 8,
@@ -588,7 +604,9 @@
           "cameraMotion": "Static.",
           "envMotion": "Steam from the piala; faint TV flicker.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 1,
+        "actualUzSeconds": 1.2
       },
       {
         "index": 9,
@@ -650,7 +668,9 @@
           "cameraMotion": "Static.",
           "envMotion": "Steam rises from the piala; TV glow flickers faintly.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       },
       {
         "index": 10,
@@ -710,21 +730,32 @@
           "cameraMotion": "Static with a very slow push-in on her face and hands.",
           "envMotion": "Steam rises from both pialas; faint TV flicker.",
           "recommendedWanMode": "wan_first_last"
-        }
+        },
+        "actualRuSeconds": 5,
+        "actualUzSeconds": 5
       }
     ],
-    "visualLogs": [],
+    "visualLogs": [
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-01T17:34:54.427Z"
+      }
+    ],
     "cost": {
       "currency": "USD",
       "totalUsd": 1.629508,
       "tierLabel": "WaveSpeed · цена проверяется перед заданием",
       "inputTokens": 140566,
       "outputTokens": 127667,
-      "ttsCharactersRu": 0,
-      "ttsCharactersUz": 0,
+      "ttsCharactersRu": 89,
+      "ttsCharactersUz": 103,
       "renderSeconds": 0,
       "modelsUsed": [
-        "claude-sonnet-5-5"
+        "claude-sonnet-5-5",
+        "gemini-3.8-flash-lite-tts"
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
@@ -800,7 +831,14 @@
       "shots": 11,
       "note": "11 план(ов): кадры Nano Banana 2.1 ($0.04), анимация Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20), шумы MMAudio, фон локации (один раз), проверки кадров и клипов, аудит Claude ≈ $0.84. Запас 30% — на перерисовку забракованных кадров."
     },
-    "scriptApproved": true
+    "scriptApproved": true,
+    "episodeVisualBible": {
+      "locationId": "home_dastarkhan_evening",
+      "locationDescription": "Evening living room of an ordinary Tashkent apartment: a low table (dastarkhan) on a patterned carpet with quilted floor cushions around it, a stack of round flatbreads (non), a tray in the table center with a white ceramic teapot and two upturned plain white pialas, a muted television in the far corner giving only a soft blurred glow, and on the left an open doorway to a lit kitchen with a plain white towel on a hook.",
+      "timeOfDay": "evening",
+      "lightingDirection": "Warm ceiling lamp from above center, faint cool TV glow from the far corner, yellow light spilling from the kitchen doorway on the left.",
+      "patternScaleNote": "Muborak's crimson adras sleeve shows large bold ikat stripes; the carpet has a medium-scale pattern; pialas are plain white with one thin blue line under the rim; no text anywhere."
+    }
   },
   {
     "id": "sun_mx4wyibq_afe915",
