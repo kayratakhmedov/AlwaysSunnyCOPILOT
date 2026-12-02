@@ -290,6 +290,9 @@ test("only the speaker moves the lips; silent shots keep mouths closed", async (
   assert.match(describeSpeech({ ruNarration: "", speechType: "on_screen", characterId: "P01" }), /Nobody speaks/);
   assert.match(describeSpeech({ ruNarration: "Остынет.", speechType: "off_screen", characterId: "P08" }), /off screen/);
   assert.match(describeSpeech({ ruNarration: "Сейчас.", speechType: "on_screen", characterId: "P01" }), /Only .* speaks/);
+  // Voices are recorded before the clips: the mouth moves only while they talk.
+  const timed = describeSpeech({ ruNarration: "Сейчас.", speechType: "on_screen", characterId: "P01", actualRuSeconds: 2.1, actualUzSeconds: 2.9 });
+  assert.match(timed, /until about 2\.5 s, then closes the mouth/);
 });
 
 test("required sounds and the library gap are known before production", async () => {
@@ -349,6 +352,25 @@ test("shot continuity: same framing continues, new size reframes, new people sta
   assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("medium", ["MADINA"])), "continuous");
   assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("closeup", ["MADINA"])), "reframe");
   assert.equal(decideShotContinuity(base("medium", ["MADINA"]), base("medium", ["MADINA", "P08"])), "new");
+  // The cut reason comes first: a jump in time never continues the last picture.
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), { ...base("medium", ["MADINA"]), cutReason: "time_jump" }), "new");
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), { ...base("medium", ["MADINA"]), cutReason: "reveal" }), "reframe");
+  assert.equal(decideShotContinuity(base("medium", ["MADINA"]), { ...base("medium", ["MADINA"]), cutReason: "continue_action" }), "continuous");
+});
+
+test("the critic hears the dialogue in a row, with the silences between lines", async () => {
+  const { buildDialogueChain, buildScriptDigest } = await import("./writersRoom");
+  const shots = [
+    scene({ characterId: "P11", ruNarration: "Пап, сегодня концерт!", targetSeconds: 6, cutReason: "opening" }),
+    scene({ characterId: "P08", ruNarration: "", targetSeconds: 6, cutReason: "reaction" }),
+    scene({ characterId: "P08", ruNarration: "А платье кто гладить будет?", targetSeconds: 6, cutReason: "reaction" }),
+  ];
+  const chain = buildDialogueChain(shots);
+  assert.match(chain, /^1\. .+: «Пап, сегодня концерт!»/);
+  assert.match(chain, /… 11 с без слов …\n3\./);
+  const digest = buildScriptDigest(shots);
+  assert.match(digest, /склейка: reaction/);
+  assert.match(digest, /ДИАЛОГ ПОДРЯД/);
 });
 
 test("video model registry builds first-last-frame inputs matching the live schemas", async () => {

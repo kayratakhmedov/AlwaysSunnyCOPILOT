@@ -1630,7 +1630,7 @@ export async function generateWaveSpeedVisuals(
   ): Promise<KeyframeQaReport | "unavailable" | undefined> => {
     try {
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
-        .slice(0, 3)
+        .slice(0, 4)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
       const qa = await inspectKeyframe({
         keyframePath: framePath,
@@ -1726,11 +1726,11 @@ export async function generateWaveSpeedVisuals(
         };
         log(`${label}: начинается с последнего кадра плана ${i} (непрерывное действие, $0).`);
       } else {
-        // Every visible hero gets a reference portrait (up to 3, within the
-        // image model's input limit, one slot kept for the backdrop or the
-        // previous frame). With two, a third person was invented by the model
-        // and looked different in every shot.
-        const maxRefs = Math.max(1, Math.min(3, resolveWaveSpeedImageModel(order.imageModel).maxImages - 1));
+        // Every visible hero gets a reference portrait (up to 4, the most a
+        // shot may hold, within the image model's input limit, one slot kept
+        // for the backdrop or the previous frame). Without one, a person was
+        // invented by the model and looked different in every shot.
+        const maxRefs = Math.max(1, Math.min(4, resolveWaveSpeedImageModel(order.imageModel).maxImages - 1));
         const charIds = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).slice(0, maxRefs);
         const inputImages: Array<{ path: string; caption?: string }> = [];
         const roles: Array<{ imageIndex: number; characterId: string }> = [];
@@ -1739,8 +1739,9 @@ export async function generateWaveSpeedVisuals(
         // The master frame of the shot's own place (each place has one).
         const plates = platesOf(scene.shotPlan.locationId);
         const master = await masterOf(scene.shotPlan.locationId);
+        // After a jump in time the moment before is not this moment.
         const prevSameRoom =
-          prev && prevEnd?.localPath && buildDefaultShotPlan(prev).locationId === scene.shotPlan.locationId && (await fileExists(prevEnd.localPath))
+          prev && prevEnd?.localPath && scene.cutReason !== "time_jump" && buildDefaultShotPlan(prev).locationId === scene.shotPlan.locationId && (await fileExists(prevEnd.localPath))
             ? prevEnd
             : undefined;
         if (master) {
@@ -1748,7 +1749,7 @@ export async function generateWaveSpeedVisuals(
           // before (state of people and objects), then the visible heroes.
           inputImages.push({ path: master.localPath, caption: "master_shot" });
           if (prevSameRoom) inputImages.push({ path: prevSameRoom.localPath, caption: "previous_moment" });
-          const slots = Math.max(1, Math.min(3, imageModelSpec.maxImages - inputImages.length));
+          const slots = Math.max(1, Math.min(4, imageModelSpec.maxImages - inputImages.length));
           for (const cid of charIds.slice(0, slots)) {
             inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
             roles.push({ imageIndex: inputImages.length, characterId: cid });

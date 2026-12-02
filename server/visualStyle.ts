@@ -352,7 +352,9 @@ export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expr
  * Who moves the lips. Mouths that moved without a line looked like silent
  * talking, and the sound-from-picture model turned them into invented speech.
  */
-export function describeSpeech(scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId">): string {
+export function describeSpeech(
+  scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId"> & Partial<Pick<SceneItem, "actualRuSeconds" | "actualUzSeconds">>
+): string {
   const hasLine = Boolean(scene.ruNarration?.trim());
   if (!hasLine || scene.speechType === "narration") {
     return "Nobody speaks in this shot: everyone's lips stay closed; no talking, no mouthing words.";
@@ -361,6 +363,13 @@ export function describeSpeech(scene: Pick<SceneItem, "ruNarration" | "speechTyp
     return "The line is heard from off screen: the people in the frame keep their lips closed.";
   }
   const name = describeCharacterAppearanceForPrompt(scene.characterId).split(":")[0];
+  // The voice starts with the shot; one picture serves both languages, so the
+  // mouth moves for the average of the two recordings (to the half second).
+  const spoken = [scene.actualRuSeconds, scene.actualUzSeconds].filter((x): x is number => typeof x === "number" && x > 0);
+  if (spoken.length > 0) {
+    const until = Math.max(1, Math.round((spoken.reduce((a, b) => a + b, 0) / spoken.length) * 2) / 2);
+    return `Only ${name} speaks, from the first moment of the shot until about ${until} s, then closes the mouth and keeps it closed to the end of the shot; everyone else keeps their lips closed the whole time.`;
+  }
   return `Only ${name} speaks, one short line early in the shot; everyone else keeps their lips closed.`;
 }
 
@@ -560,12 +569,17 @@ export type ShotContinuity = "new" | "continuous" | "reframe";
  */
 export function decideShotContinuity(prev: SceneItem | undefined, scene: SceneItem): ShotContinuity {
   if (!prev) return "new";
+  // The writer's cut reason comes first: after a jump in time or a change of
+  // place the previous end frame is the wrong moment (people moved, an
+  // ironing board appeared), and a "continuous" start teleported them.
+  if (scene.cutReason === "time_jump" || scene.cutReason === "scene_change" || scene.cutReason === "opening") return "new";
   const a = buildDefaultShotPlan(prev);
   const b = buildDefaultShotPlan(scene);
   const samePeople =
     [...new Set(prev.visibleIds)].sort().join(",") === [...new Set(scene.visibleIds)].sort().join(",");
   if (a.locationId !== b.locationId || !samePeople) return "new";
-  return a.shotSize === b.shotSize ? "continuous" : "reframe";
+  // A reveal shows what the hero looks at: the same moment from another view.
+  return a.shotSize === b.shotSize && scene.cutReason !== "reveal" ? "continuous" : "reframe";
 }
 
 export function buildContinuityKeyframePrompt(params: {

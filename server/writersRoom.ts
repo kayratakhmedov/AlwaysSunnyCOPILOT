@@ -206,7 +206,7 @@ const UNFILMABLE: Array<{ en: RegExp; ru: RegExp; why: string }> = [
   { en: /\b(tears? (off|a|the)|tearing|rips?|ripping|ties|tying|laces?|knots?)\b/i, ru: /(рв[её]т\b|отрывает\s+(кусок|угол|край)|завязыва|шнурк)/i, why: "мелкую работу пальцами модель путает" },
   { en: /\b(writes|writing|scribbles?|types|typing)\b|text on|screen (shows|reads)|reads the (note|screen)/i, ru: /(пишет|печата|надпис|на экране)/i, why: "текст и мелкое письмо не читаются и искажаются" },
   { en: /\b(hand|arm|person|someone)\b[^.;]{0,40}\b(enters?|appears?|comes?)\b[^.;]{0,20}\b(frame|edge)\b/i, ru: /(входит в кадр|появляется в кадре|рука[^.]{0,30}из-за края)/i, why: "человек или рука, входящие из-за края, появляются из ниоткуда" },
-  { en: /\b(steam|smoke)\b/i, ru: /(\bпар\b|\bпара\b|\bдым)/i, why: "пар и дым модель отрывает от источника и пускает облаками" },
+  { en: /\b(steam(?!\s*iron)|smoke)\b/i, ru: /(\bпар\b|\bпара\b|\bдым)/i, why: "пар и дым модель отрывает от источника и пускает облаками" },
 ];
 
 /** Actions the current video models render badly (from the failures of past episodes). */
@@ -483,7 +483,7 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
   return scenes
     .map(
       (s, i) =>
-        `Кадр ${i + 1} (${s.targetSeconds} с) [${s.characterId}; в кадре: ${s.visibleIds.join(", ")}; ${s.speechType}]
+        `Кадр ${i + 1} (${s.targetSeconds} с) [${s.characterId}; в кадре: ${s.visibleIds.join(", ")}; ${s.speechType}; склейка: ${s.cutReason || "—"}; место: ${s.shotPlan?.locationId || "—"}; ${s.shotPlan?.shotSize || "—"}]
 Действие: ${s.action}
 Постановка: ${s.stagingRu ?? "—"}
 Фазы: ${(s.shotPlan?.motionBeats ?? []).join(" | ") || "—"}
@@ -496,14 +496,70 @@ RU: ${s.ruNarration || "— без слов —"}
 UZ: ${s.uzNarration || "— so‘zsiz —"}
 Звук: ${s.soundEvent} ${s.sfxCues?.length ? `[${s.sfxCues.map((c) => `${c.tag}@${c.atSec}с`).join(", ")}]` : s.sfxTags?.length ? `[${s.sfxTags.join(", ")}]` : ""}`
     )
-    .join("\n\n");
+    .join("\n\n")
+    .concat(`\n\nДИАЛОГ ПОДРЯД — как его услышит зритель, отвернувшись от экрана:\n${buildDialogueChain(scenes)}`);
+}
+
+/**
+ * The lines in order with the silence between them: written shot by shot,
+ * a script can read well and still sound like unrelated phrases with long
+ * pauses. The critic reads it as a conversation.
+ */
+export function buildDialogueChain(scenes: SceneItem[]): string {
+  let silence = 0;
+  const out: string[] = [];
+  scenes.forEach((s, i) => {
+    const sec = s.targetSeconds || 5;
+    const line = s.ruNarration?.trim();
+    if (!line) {
+      silence += sec;
+      return;
+    }
+    if (silence > 0) out.push(`   … ${silence} с без слов …`);
+    const who = s.speechType === "narration" ? "Ведущая" : getCharacterById(s.characterId).nameRu;
+    out.push(`${i + 1}. ${who}${s.speechType === "off_screen" ? " (за кадром)" : ""}: «${line}»`);
+    // About 2.6 words a second; the rest of the shot is silence before the next line.
+    const spoken = line.split(/\s+/).filter(Boolean).length / 2.6;
+    silence = Math.max(0, Math.round(sec - spoken));
+  });
+  if (silence > 0) out.push(`   … ${silence} с без слов до конца …`);
+  return out.join("\n") || "— реплик нет —";
+}
+
+/** Scene maps, extras and the chosen story, for the critic. */
+function critiqueContext(ctx: CritiqueContext): string {
+  const parts: string[] = [];
+  if (ctx.pitch) {
+    parts.push(`ВЫБРАННЫЙ ВЛАДЕЛЬЦЕМ СЮЖЕТ — сценарий должен рассказывать именно его\n${ctx.pitch.synopsisRu}\nКлючевые моменты: ${ctx.pitch.beatsRu.join(" | ")}`);
+  }
+  if (ctx.maps?.length) {
+    parts.push(
+      `КАРТЫ СЦЕН (по ним проверяй, кто где стоит, кто входит и какие предметы есть)\n${ctx.maps
+        .map(
+          (m) =>
+            `[${m.locationId ?? "—"}] ${m.roomLayout}\nРасстановка: ${m.placements.map((p) => `${p.characterId} — ${p.position}`).join("; ") || "—"}\nКлючевые предметы: ${m.keyProps.join("; ") || "—"}\nВходы и выходы: ${(m.entrances ?? []).map((e) => `${e.characterId}, кадр ${e.shot}: ${e.how}`).join("; ") || "—"}`
+        )
+        .join("\n")}`
+    );
+  }
+  if (ctx.extras?.length) {
+    parts.push(`ЭПИЗОДИЧЕСКИЕ ЛЮДИ\n${ctx.extras.map((e) => `${e.id} ${e.nameRu}, ${e.roleRu}: ${e.appearanceEn}`).join("\n")}`);
+  }
+  return parts.length ? `\n${parts.join("\n\n")}\n` : "";
+}
+
+export interface CritiqueContext {
+  maps?: SceneMap[];
+  extras?: EpisodeExtra[];
+  pitch?: StoryPitch;
 }
 
 export function buildCritiquePrompt(
   brief: WritersRoomBrief,
   concept: StoryConcept,
   digest: string,
-  dossiers: string
+  dossiers: string,
+  ctx: CritiqueContext = {}
 ): string {
   return `Ты независимый критик-редактор. Сценарий писал другой автор; твоя задача — найти, где замысел потеряется по дороге на экран. Мерило — студийная библия в системных инструкциях: тон, правила ремесла и постановки, карточки героев, редакционный стандарт.
 
@@ -513,7 +569,7 @@ ${briefBlock(brief)}
 ЗАМЫСЕЛ
 ${concept.logline}
 Как зритель поймёт мысль: ${concept.howViewerGetsMessage}
-
+${critiqueContext(ctx)}
 СЦЕНАРИЙ
 ${digest}
 
@@ -531,11 +587,11 @@ ${dossiers}
 - dialogue: живые ли реплики, у каждого ли свой голос, естествен ли узбекский (если не уверен — скажи, что нужен носитель);
 - filmability: можно ли каждый кадр сделать клипом ≤5 с, видно ли действие и предмет, нет ли синхрона губ на крупном плане;
 - facts: нет ли утверждений сверх строк «ФАКТ»;
-- readability: поймёт ли зритель историю только по репликам и только по картинке; нет ли реплик-заполнителей; укладываются ли действия в список того, что видеомодель умеет;
+- readability: поймёт ли зритель историю только по репликам и только по картинке; нет ли реплик-заполнителей; укладываются ли действия в список того, что видеомодель умеет; читается ли «ДИАЛОГ ПОДРЯД» как разговор, где каждая реплика отвечает на предыдущую или на видимое действие, без длинных пауз ни о чём; не слишком ли сложно (зритель не успеет понять за секунды кадра) и не слишком ли очевидно (всё ясно с первого кадра, нет поворота и вопроса «что будет дальше»);
 - continuity: стыки — начинается ли каждый кадр с той позы, выражения и состояния предмета, которыми закончился предыдущий; меняется ли эмоция плавно (не больше шага за кадр, с удержанием в конце); появляется ли изменение на предмете только там, где его касается инструмент, и не больше одного мазка за кадр;
 - tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас;
 - feasibility: итог оси ИСПОЛНИМОСТЬ — можно ли каждый кадр сделать видеомоделью ровно так, как написано.
-shotIssues — каждая найденная проблема отдельно: shot (номер кадра с 1), axis ("content" или "feasibility"), problem (что не так и как исправить, одной фразой). mustFix — самые важные правки с номером кадра (не больше 8). verdict = "revise", если любая оценка ≤ 3 или есть проблема исполнимости, иначе "approve".`;
+shotIssues — каждая найденная проблема отдельно: shot (номер кадра с 1), axis ("content" или "feasibility"), problem (что не так и как исправить, одной фразой). mustFix — самые важные правки с номером кадра (не больше 8); если сценарий готов к съёмке, mustFix пустой. verdict = "revise", если любая оценка ≤ 3, есть проблема исполнимости или mustFix не пустой, иначе "approve".`;
 }
 
 const SHOT_PLAN_SCHEMA = js.obj({
@@ -693,7 +749,10 @@ function toCritique(c: Partial<ScriptCritique>, revised: boolean, rounds = 1): S
     ])
   ).slice(0, 12);
   return {
-    verdict: c.verdict === "approve" && !anyLow && !feasibilityProblem ? "approve" : "revise",
+    verdict:
+      c.verdict === "approve" && !anyLow && !feasibilityProblem && !(c.mustFix ?? []).some((x) => String(x ?? "").trim())
+        ? "approve"
+        : "revise",
     scores,
     shotIssues,
     mustFix,
@@ -831,10 +890,11 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
       rawPlan?.shotSize === "closeup"
         ? rawPlan.shotSize
         : fallbackPlan.shotSize);
+    // Up to five phases (the prompt asks for 2–5): the last one is the held pose.
     const motionBeats = (rawPlan?.motionBeats ?? [])
       .map((b) => String(b).trim())
       .filter(Boolean)
-      .slice(0, 4);
+      .slice(0, 5);
 
     baseScene.shotPlan = {
       participants: visibleIds,
@@ -1269,13 +1329,19 @@ export async function generateScriptAndCast(
     scenes?: RawScene[];
   };
 
-  // 2. Script
-  const writeScript = async (notes: string[]) => {
+  // 2. Script. A revision gets the script the critic read and edits it in
+  // place: without it the writer wrote a new script from the notes, the notes
+  // ("shot 3: …") no longer matched, and every round brought new problems.
+  const writeScript = async (notes: string[], current?: ParsedScript) => {
     const res = await runThinkingJson<ParsedScript>({
       role: notes.length > 0 ? "script_revision" : "script",
       sharedContext: bible,
       system: SCRIPT_SYSTEM,
       prompt: `${buildScriptPrompt(brief, concept, dossiers, notes)}${
+        current
+          ? `\n\nТЕКУЩИЙ СЦЕНАРИЙ (JSON) — именно его прочитал критик. Исправь в нём то, что затрагивают замечания, и всё, что от этого зависит (субтитры, stagingRu, shotPlan, карты сцен); остальное верни без изменений.\n${JSON.stringify(current)}`
+          : ""
+      }${
         chosen.ownerNote ? `\n\nПОЖЕЛАНИЕ ВЛАДЕЛЬЦА К ВЫБРАННОМУ СЮЖЕТУ (обязательно учти): ${chosen.ownerNote}` : ""
       }${
         chosen.pitch
@@ -1320,7 +1386,11 @@ export async function generateScriptAndCast(
         role: "critique",
         sharedContext: bible,
         system: CRITIC_SYSTEM,
-        prompt: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers),
+        prompt: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers, {
+          maps: normalizeSceneMaps(mapsRaw, scenes),
+          extras,
+          pitch: chosen.pitch,
+        }),
         schema: CRITIQUE_SCHEMA,
         effort: WRITERS_EFFORT,
         maxTokens: 16000,
@@ -1334,7 +1404,7 @@ export async function generateScriptAndCast(
         critique.mustFix = Array.from(new Set([...formatIssues, ...critique.mustFix])).slice(0, 12);
       }
       if (critique.verdict !== "revise" || critique.mustFix.length === 0 || round === MAX_ROUNDS) break;
-      const revisedRes = await writeScript(critique.mustFix);
+      const revisedRes = await writeScript(critique.mustFix, parsed);
       const revisedRead = readScript(revisedRes.data);
       if (revisedRead.scenes.length === 0) break;
       scriptRes = revisedRes;
@@ -1583,7 +1653,10 @@ ${dossiers}`;
       role: "critique",
       sharedContext: bible,
       system: CRITIC_SYSTEM,
-      prompt: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers),
+      prompt: buildCritiquePrompt(params.brief, params.concept, buildScriptDigest(scenes), dossiers, {
+        maps: normalizeSceneMaps(mapsRaw, scenes),
+        extras: read.extras,
+      }),
       schema: CRITIQUE_SCHEMA,
       effort: WRITERS_EFFORT,
       maxTokens: 16000,

@@ -1478,7 +1478,9 @@ export function pickEffectsTrack(outputs: unknown[]): unknown {
       : "";
   const named = outputs.find((o) => /effect|sfx|foley|ambien|background|non.?vocal|other/i.test(label(o)) && !/^\s*voice/i.test(label(o)));
   if (named) return named;
-  return outputs.length >= 2 ? outputs[1] : outputs[0];
+  // A single unnamed output is not a separation (it may be the input with
+  // the voices still in it): no track, so the library takes over.
+  return outputs.length >= 2 ? outputs[1] : undefined;
 }
 
 export const defaultWaveSpeedVisualService = new WaveSpeedVisualService();

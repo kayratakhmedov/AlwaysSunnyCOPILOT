@@ -1015,7 +1015,7 @@ export async function inspectKeyframe(params: {
       ...(params.masterFramePath
         ? [{ path: params.masterFramePath, caption: "Мастер-кадр сцены (места и размеры):", maxSide: 768 }]
         : []),
-      ...params.referencePaths.slice(0, 3).map((ref) => ({
+      ...params.referencePaths.slice(0, 4).map((ref) => ({
         path: ref.path,
         caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
         maxSide: 768,

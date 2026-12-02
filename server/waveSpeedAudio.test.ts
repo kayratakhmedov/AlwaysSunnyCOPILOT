@@ -169,7 +169,8 @@ test("output helpers: the effects track is found by name, else the second; any h
     url: "https://a/2",
   });
   assert.equal(pickEffectsTrack(["https://a/1", "https://a/2"]), "https://a/2");
-  assert.equal(pickEffectsTrack(["https://a/only"]), "https://a/only");
+  // One unnamed output is not a separation: the voices may still be in it.
+  assert.equal(pickEffectsTrack(["https://a/only"]), undefined);
   assert.equal(outputUrlOf({ audio_url: "https://x/y.wav" }), "https://x/y.wav");
   assert.equal(outputUrlOf({ meta: "z", link: "https://x/z.wav" }), "https://x/z.wav");
   assert.equal(outputUrlOf({ url: "http://insecure" }), "");

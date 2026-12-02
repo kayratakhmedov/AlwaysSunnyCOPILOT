@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { getCharacterImageDiskPath } from "./cast.js";
 import { wrapSubtitleLines } from "./editorialRules.js";
-import { mixVoiceOverBed } from "./soundDesign.js";
+import { gainToTarget, measureLevels, mixVoiceOverBed } from "./soundDesign.js";
 import { getPeopleFreeStyleReference } from "./styleReference.js";
 import type { ResolvedWanMode, SceneItem, SettingSheetId } from "./types.js";
 
@@ -483,6 +483,11 @@ export async function extractComparisonFrames(params: {
   return { firstPath, midPath, lastPath };
 }
 
+/** Mean level of every line: each is a separate TTS call, and their loudness differed by several dB. */
+export const VOICE_MEAN_DB = -18;
+/** Loudness of the finished track (short-form platforms play at about −14…−16 LUFS). */
+export const FINAL_LOUDNESS_LUFS = -16;
+
 export async function renderMergedLanguageAudio(params: {
   orderDir: string;
   language: "ru" | "uz";
@@ -497,12 +502,17 @@ export async function renderMergedLanguageAudio(params: {
   for (let i = 0; i < wavPaths.length; i++) {
     const dur = sceneDurations[i];
     const paddedWav = path.join(orderDir, `scene_${language}_${i}_padded.wav`);
+    // Every line at the same level (a silent shot is left alone), peaks held
+    // under −1.5 dBFS.
+    const levels = await measureLevels(wavPaths[i]);
+    const gain = levels && levels.mean > -60 ? gainToTarget(levels.mean, VOICE_MEAN_DB) : 0;
+    const level = gain !== 0 ? `volume=${gain}dB,alimiter=limit=0.84:level=disabled,` : "";
     await execFileAsync("ffmpeg", [
       "-y",
       "-i",
       wavPaths[i],
       "-af",
-      `apad=whole_dur=${dur.toFixed(3)}`,
+      `${level}apad=whole_dur=${dur.toFixed(3)}`,
       "-ar",
       "24000",
       "-ac",
@@ -546,6 +556,30 @@ export async function renderMergedLanguageAudio(params: {
       bedPath: params.soundBedPath,
       outPath: mergedAudioPath,
     });
+  }
+
+  // The whole track at one loudness: the episode no longer plays quieter
+  // than the clip before it in the feed (it measured −23 dB).
+  const beforeLoudness = path.join(orderDir, `pre_loudness_${language}.wav`);
+  await fs.rename(mergedAudioPath, beforeLoudness);
+  try {
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-v",
+      "error",
+      "-i",
+      beforeLoudness,
+      "-af",
+      `loudnorm=I=${FINAL_LOUDNESS_LUFS}:TP=-1.5:LRA=11`,
+      "-ar",
+      "24000",
+      "-ac",
+      "1",
+      mergedAudioPath,
+    ]);
+    await fs.unlink(beforeLoudness).catch(() => undefined);
+  } catch {
+    await fs.rename(beforeLoudness, mergedAudioPath);
   }
 
   return mergedAudioPath;
