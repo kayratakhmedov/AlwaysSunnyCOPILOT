@@ -3,6 +3,7 @@ export type OrderStatus =
   | "fact_checking"
   | "scripting"
   | "script_ready"
+  | "concepts_ready"
   | "voicing"
   | "storyboard_ready"
   | "visual_generating"
@@ -299,6 +300,20 @@ export interface VideoOrder {
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;
   storyboardApproved?: boolean;
+  pitchFirst?: boolean;
+  storyPitches?: Array<{
+    titleRu: string;
+    logline: string;
+    synopsisRu: string;
+    beatsRu: string[];
+    heroesRu: string;
+    placesRu: string;
+    feelingRu: string;
+    whyFreshRu: string;
+    review?: { scores: Record<string, number>; strengthsRu: string; risksRu: string; mustFix: string[]; passed: boolean; revised: boolean };
+  }>;
+  chosenPitchIndex?: number;
+  scriptConverged?: boolean;
   storyboardReview?: StoryboardReport;
   /** Shots the first storyboard check sent back for an automatic redraw, and why. */
   storyboardAutoRedrawn?: Array<{ shot: number; reason: string }>;

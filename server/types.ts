@@ -3,6 +3,8 @@ export type OrderStatus =
   | "fact_checking"
   | "scripting"
   | "script_ready"
+  /** Story pitches are ready: the owner chooses one; everything else runs by itself. */
+  | "concepts_ready"
   | "voicing"
   /** All frames drawn and checked as one sequence; clips are paid only after the owner approves. */
   | "storyboard_ready"
@@ -108,6 +110,29 @@ export interface EpisodeExtra {
   appearanceEn: string;
   /** Portrait drawn for this episode (after the first visual step). */
   portraitPath?: string;
+}
+
+/**
+ * A full story offered to the owner before anything else: told in plain words
+ * (synopsis, key moments, heroes, place, feeling), with the critic's verdict.
+ */
+export interface StoryPitch extends StoryConcept {
+  titleRu: string;
+  synopsisRu: string;
+  beatsRu: string[];
+  heroesRu: string;
+  placesRu: string;
+  feelingRu: string;
+  whyFreshRu: string;
+  review?: {
+    scores: Record<string, number>;
+    strengthsRu: string;
+    risksRu: string;
+    mustFix: string[];
+    passed: boolean;
+    /** Rewritten once by the writers after the critic's first review. */
+    revised: boolean;
+  };
 }
 
 /** One candidate story produced by the writers' room before any scene is written. */
@@ -524,6 +549,18 @@ export interface VideoOrder {
    */
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;
+  /** Owner chooses a story among pitches first (default for orders from the studio screen). */
+  pitchFirst?: boolean;
+  storyPitches?: StoryPitch[];
+  chosenPitchIndex?: number;
+  /** Owner's words with the choice ("make the father older"). */
+  pitchChoiceNote?: string;
+  /** Owner's wish for new pitches ("more humour", "another hero"). */
+  pitchRequestNote?: string;
+  /** Titles the owner has already seen and not chosen. */
+  previousPitchTitles?: string[];
+  /** The critic approved the script and no automatic check is left: production goes on without the owner. */
+  scriptConverged?: boolean;
   /** Owner approved the storyboard: clips may be paid for. */
   storyboardApproved?: boolean;
   storyboardReview?: StoryboardReport;

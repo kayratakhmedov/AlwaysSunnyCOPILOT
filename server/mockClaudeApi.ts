@@ -40,7 +40,7 @@ function sample(schema: any, key = ""): unknown {
       if (key === "keyProps") return ["a white teapot on the low table"];
       if (key === "propsInFrame") return ["white teapot"];
       if (key === "changedScenes") return [0];
-      const n = key === "scenes" || key === "concepts" || key === "openingOptions" ? PILOT_SHOT_COUNT : 1;
+      const n = key === "scenes" || key === "concepts" || key === "openingOptions" || key === "pitches" || key === "reviews" ? PILOT_SHOT_COUNT : 1;
       return Array.from({ length: n }, (_, i) => {
         const v = sample(schema.items, key);
         return v && typeof v === "object" && "index" in (v as object) ? { ...(v as object), index: i } : v;

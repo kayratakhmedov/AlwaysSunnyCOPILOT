@@ -49,7 +49,9 @@ function formatOrderStatusShort(status: VideoOrder["status"]): string {
     case "scripting":
       return "Сценарий";
     case "script_ready":
-      return "На утверждении";
+      return "Сценарий: замечания";
+    case "concepts_ready":
+      return "Выбор сюжета";
     case "storyboard_ready":
       return "Раскадровка";
     case "voicing":
@@ -193,7 +195,9 @@ export const App: React.FC = () => {
       o.status !== "failed" &&
       o.status !== "waiting_quota" &&
       o.status !== "waiting_visual_review" &&
-      o.status !== "storyboard_ready"
+      o.status !== "storyboard_ready" &&
+      o.status !== "concepts_ready" &&
+      o.status !== "script_ready"
   );
   const hasWaitingQuotaOrder = orders.some((o) => o.status === "waiting_quota");
 
@@ -336,6 +340,10 @@ export const App: React.FC = () => {
 
   const handleApproveScript = (orderId: string) => postOrderAction(orderId, "approve-script");
   const handleApproveStoryboard = (orderId: string) => postOrderAction(orderId, "approve-storyboard");
+  const handleChoosePitch = (orderId: string, index: number, note?: string) =>
+    postOrderAction(orderId, "choose-pitch", { index, note });
+  const handleRegeneratePitches = (orderId: string, note?: string) =>
+    postOrderAction(orderId, "regenerate-pitches", { note });
   const handleReviseScript = (orderId: string, instruction: string) =>
     postOrderAction(orderId, "revise-script", { instruction });
   const handleEditScriptLine = (
@@ -571,14 +579,14 @@ export const App: React.FC = () => {
                     htmlFor="theses-input"
                     className="block text-xs font-semibold text-[#29231E]"
                   >
-                    Детали сюжета или факты (необязательно)
+                    Материалы (необязательно): факты, цитаты, документы, наблюдения
                   </label>
                   <textarea
                     id="theses-input"
-                    rows={3}
+                    rows={5}
                     value={theses}
                     onChange={(e) => setTheses(e.target.value)}
-                    placeholder="Кто из героев участвует, место действия или важная оговорка"
+                    placeholder="Можно вставить большой текст как есть: статью, постановление, заметки. Сценаристы возьмут из него главное."
                     className="w-full rounded-lg border border-[#D8CCBA] bg-white px-3.5 py-2.5 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
                   />
                 </div>
@@ -693,7 +701,7 @@ export const App: React.FC = () => {
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A5C5F] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Clapperboard className="h-4 w-4" />
-                  <span>{creating ? "Отправка..." : "Написать сценарий"}</span>
+                  <span>{creating ? "Отправка..." : "Предложить сюжеты"}</span>
                 </button>
               </form>
 
@@ -768,6 +776,8 @@ export const App: React.FC = () => {
                   onRedrawFrame={handleRedrawFrame}
                   onApproveScript={handleApproveScript}
                   onApproveStoryboard={handleApproveStoryboard}
+                  onChoosePitch={handleChoosePitch}
+                  onRegeneratePitches={handleRegeneratePitches}
                   onReviseScript={handleReviseScript}
                   onEditScriptLine={handleEditScriptLine}
                 />
@@ -782,7 +792,7 @@ export const App: React.FC = () => {
                         Один экран от идеи до двух готовых MP4
                       </h1>
                       <p className="text-sm leading-relaxed text-[#655240]">
-                        Введите тему слева и нажмите «Написать сценарий». Сценарий бесплатный; видео создаётся после вашего утверждения. Можно закрыть
+                        Введите тему слева и нажмите «Предложить сюжеты». Выберите сюжет — сценарий, озвучка и раскадровка соберутся сами; видео оплачивается после утверждения раскадровки. Можно закрыть
                         страницу — сервер завершит фактчекинг, подбор из 14 героев
                         (Маша, Мадина и P01–P12), озвучку на русском и узбекском, монтаж
                         1080×1920 и проверку ОТК.

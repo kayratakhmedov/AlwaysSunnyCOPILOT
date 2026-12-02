@@ -198,7 +198,7 @@ test("writers' room: concept, script and critic share one cached studio bible", 
   assert.ok(res.usage.cacheReadTokens > 0 && res.usage.cacheWriteTokens > 0);
 });
 
-test("writer and critic work together: a feasibility problem sends the script back, a second critic round checks it", async () => {
+test("writer and critic work together: a feasibility problem sends the script back; at most three critic rounds", async () => {
   const { generateScriptAndCast } = await import("./writersRoom");
   const from = mock.requests.length;
   // concepts and script answer as usual; the first critique finds a problem the model cannot film.
@@ -223,9 +223,11 @@ test("writer and critic work together: a feasibility problem sends the script ba
   });
   const calls = mock.requests.slice(from);
   const prompts = calls.map((c) => JSON.stringify(c.body.messages));
-  assert.equal(calls.length, 5, "concepts, script, critique, revision, second critique");
+  // The mock cannot fix its 12-second format, so all three rounds run, then the owner sees what is left.
+  assert.equal(calls.length, 7, "concepts, script, then critique + revision twice, then the last critique");
   assert.match(prompts[3], /ЗАМЕЧАНИЯ КРИТИКА[^]*Кадр 2 \(исполнимость\): она откусывает лепёшку/);
-  assert.equal(res.scriptCritique?.rounds, 2);
+  assert.equal(res.scriptCritique?.rounds, 3);
+  assert.equal(res.converged, false);
   assert.equal(res.scriptCritique?.revised, true);
   // The mock writes 3 shots of 4 s (12 s): the long-shot pilot needs 14–22 s,
   // so the remaining format problem is shown to the owner, not hidden.
@@ -239,6 +241,78 @@ test("writer and critic work together: a feasibility problem sends the script ba
   assert.equal(res.sceneMaps.length, 1);
   // The mock fills every schema field, so it "invents" one extra: it gets an episode id.
   assert.ok(res.extras.every((e) => /_[A-Z0-9]{1,6}$/.test(e.id) && e.appearanceEn), JSON.stringify(res.extras));
+});
+
+test("pitches: the writers propose, the critic scores, the weak one is rewritten once, the best three are shown", async () => {
+  const { generatePitches } = await import("./writersRoom");
+  const brief = {
+    topic: "Отцовство",
+    theses: "Длинная статья владельца о декретном отпуске для отцов...",
+    coreMessage: "Забота — общее дело",
+    facts: ["НАБЛЮДЕНИЕ: x"],
+    durationMode: "standard" as const,
+    audience: "youth" as const,
+    editorialMode: "emotional" as const,
+    clipRange: [5, 15] as [number, number],
+  };
+  const from = mock.requests.length;
+  // 1st call: 3 pitches (mock). 2nd: the critic finds pitch #1 weak. 3rd: the writer rewrites it. 4th: scored again.
+  mock.queue.push({ json: {} });
+  mock.queue.push({
+    json: {
+      reviews: [
+        { index: 0, scores: { story: 5, emotion: 5, freshness: 4, message: 4, feasibility: 4, format: 5, culture: 5 }, strengthsRu: "живой спор", risksRu: "", mustFix: [] },
+        { index: 1, scores: { story: 2, emotion: 3, freshness: 2, message: 3, feasibility: 4, format: 2, culture: 4 }, strengthsRu: "", risksRu: "одна сценка, а не выпуск", mustFix: ["добавь поворот и развязку"] },
+        { index: 2, scores: { story: 4, emotion: 4, freshness: 4, message: 4, feasibility: 4, format: 4, culture: 4 }, strengthsRu: "тепло", risksRu: "", mustFix: [] },
+      ],
+    },
+  });
+  const res = await generatePitches(brief, { ownerNote: "больше юмора", previousTitles: ["Первая пиала"] });
+  const calls = mock.requests.slice(from);
+  assert.equal(calls.length, 4, "pitches, review, rewrite of the weak one, review of the rewrite");
+  const prompts = calls.map((c) => JSON.stringify(c.body.messages));
+  assert.match(prompts[0], /ПОЖЕЛАНИЕ ВЛАДЕЛЬЦА К НОВЫМ СЮЖЕТАМ: больше юмора/);
+  assert.match(prompts[0], /уже видел и не выбрал — не повторяй их и их ходы: Первая пиала/);
+  assert.match(prompts[0], /полноценный выпуск этого формата/);
+  assert.match(prompts[0], /Длинная статья владельца/);
+  assert.match(prompts[2], /ПЕРЕПИШИ ТОЛЬКО ЭТИ 1 СЮЖЕТА[^]*добавь поворот и развязку[^]*одна сценка, а не выпуск/);
+  assert.equal(res.pitches.length, 3);
+  assert.ok(res.pitches.every((p) => p.review), "every shown pitch carries the critic's verdict");
+  assert.ok(res.pitches.some((p) => p.review?.revised), "the weak one was rewritten");
+  assert.ok(res.pitches.every((p) => p.synopsisRu && p.beatsRu.length > 0));
+  assert.ok(res.usage.usd > 0);
+});
+
+test("the chosen story is scripted with the owner's note; a converged script needs no owner", async () => {
+  const { generateScriptAndCast } = await import("./writersRoom");
+  const { scriptGate } = await import("./orderStore");
+  const pitch = {
+    titleRu: "Чей сегодня ужин",
+    logline: "Отец хочет приготовить ужин, но ...",
+    synopsisRu: "Рустам впервые готовит плов для семьи...",
+    beatsRu: ["Рустам надевает фартук", "Муборак удивлена"],
+    heroesRu: "Рустам, Муборак",
+    placesRu: "кухня",
+    feelingRu: "тепло",
+    whyFreshRu: "смешно",
+    heroId: "P08",
+    want: "", obstacle: "", choice: "", visibleTurn: "", howViewerGetsMessage: "", whyNotPreachy: "", locationIdea: "kitchen",
+  };
+  const from = mock.requests.length;
+  const res = await generateScriptAndCast(
+    { topic: "t", theses: "", facts: [], durationMode: "pilot", audience: "youth", editorialMode: "auto" },
+    { pitch, ownerNote: "пусть Рустам будет в тюбетейке" }
+  );
+  const calls = mock.requests.slice(from);
+  assert.equal(calls[0].body.output_config.format.schema.required.includes("sceneMaps"), true, "no concept call: the first call is the script");
+  assert.match(JSON.stringify(calls[0].body.messages), /ПОЖЕЛАНИЕ ВЛАДЕЛЬЦА К ВЫБРАННОМУ СЮЖЕТУ \(обязательно учти\): пусть Рустам будет в тюбетейке/);
+  assert.match(JSON.stringify(calls[0].body.messages), /ПЕРЕСКАЗ ВЫБРАННОГО СЮЖЕТА[^]*Рустам впервые готовит плов/);
+  assert.equal(res.storyConcepts[0].logline, pitch.logline);
+  assert.equal(typeof res.converged, "boolean");
+  assert.equal(scriptGate({ pitchFirst: true, scriptConverged: true }), "auto");
+  assert.equal(scriptGate({ pitchFirst: true, scriptConverged: false }), "owner_unconverged");
+  assert.equal(scriptGate({ pitchFirst: true, scriptConverged: true, approveScriptBeforeVisuals: true }), "owner_requested");
+  assert.equal(scriptGate({ scriptApproved: true, scriptConverged: false, pitchFirst: true }), "approved");
 });
 
 test("clip check sends timed frames and returns a priced report", async () => {

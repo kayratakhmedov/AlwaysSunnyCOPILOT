@@ -40,6 +40,7 @@ import type {
   ScriptCritique,
   ShotPlan,
   StoryConcept,
+  StoryPitch,
 } from "./types.js";
 import { buildDefaultShotPlan } from "./visualStyle.js";
 
@@ -93,6 +94,8 @@ export interface ScriptGenerationResult {
   sceneMap: SceneMap;
   sceneMaps: SceneMap[];
   extras: EpisodeExtra[];
+  /** The critic approved and no automatic check is left after the rounds. */
+  converged: boolean;
   inputTokens: number;
   outputTokens: number;
   usage: ThinkingUsage;
@@ -981,8 +984,229 @@ function dossiersFor(ids: string[]): string {
   return unique.map((id) => buildWriterDossier(getCharacterById(id))).join("\n\n");
 }
 
+/* ---------- Story pitches: the owner chooses a story, not a script ----------
+ * The first stage the owner sees. The writers propose several full stories,
+ * told in plain words; an independent critic scores each one and the weak
+ * ones are rewritten once before the owner sees them. After the choice,
+ * the script, its critique and its revisions run without the owner. */
+
+const PITCH_OBJ = js.obj({
+  titleRu: js.str,
+  logline: js.str,
+  synopsisRu: js.str,
+  beatsRu: js.arr(js.str),
+  heroesRu: js.str,
+  placesRu: js.str,
+  feelingRu: js.str,
+  whyFreshRu: js.str,
+  heroId: js.str,
+  partnerId: js.str,
+  want: js.str,
+  obstacle: js.str,
+  choice: js.str,
+  visibleTurn: js.str,
+  howViewerGetsMessage: js.str,
+  whyNotPreachy: js.str,
+  locationIdea: js.str,
+});
+
+const PITCHES_SCHEMA = js.obj({ pitches: js.arr(PITCH_OBJ) });
+
+const PITCH_REVIEW_SCHEMA = js.obj({
+  reviews: js.arr(
+    js.obj({
+      index: js.int,
+      scores: js.obj({
+        story: js.int,
+        emotion: js.int,
+        freshness: js.int,
+        message: js.int,
+        feasibility: js.int,
+        format: js.int,
+        culture: js.int,
+      }),
+      strengthsRu: js.str,
+      risksRu: js.str,
+      mustFix: js.arr(js.str),
+    })
+  ),
+});
+
+export const PITCH_SCORE_RU: Record<string, string> = {
+  story: "история",
+  emotion: "эмоция",
+  freshness: "свежесть",
+  message: "мысль без морали",
+  feasibility: "можно снять",
+  format: "полный выпуск",
+  culture: "правда жизни",
+};
+
+const PITCH_COUNT = 4;
+const PITCHES_SHOWN = 3;
+
+export function buildPitchPrompt(brief: WritersRoomBrief, opts: { ownerNote?: string; previousTitles?: string[] } = {}): string {
+  return `Ты ведёшь комнату сценаристов студии «В Узбекистане всё солнечно». Задача этого шага — предложить владельцу ${PITCH_COUNT} РАЗНЫХ сюжета на выбор. Студийная библия (тон, ремесло, постановка, реквизит, карточки героев, стандарт) — в системных инструкциях.
+
+ЗАДАНИЕ
+${briefBlock(brief)}
+${opts.ownerNote ? `\nПОЖЕЛАНИЕ ВЛАДЕЛЬЦА К НОВЫМ СЮЖЕТАМ: ${opts.ownerNote}\n` : ""}${opts.previousTitles?.length ? `\nЭти сюжеты владелец уже видел и не выбрал — не повторяй их и их ходы: ${opts.previousTitles.join("; ")}\n` : ""}
+Каждый сюжет — полноценный выпуск этого формата (не одна сценка и не один момент): завязка → развитие → поворот → развязка, с ценой выбора героя. Эмоционально, небанально, без морали, правдиво для сегодняшнего Узбекистана. Сюжеты должны отличаться ходом, героями или жанром (сценка, спор, расследование, неловкая ситуация, тёплая история).
+Учитывай материалы и факты владельца: используй их как основу, но рассказывай историю, а не пересказывай документ.
+Каждый сюжет должно быть реально снять нашей видеомоделью: 1–2 места, до четырёх людей в кадре, действия из словаря, мало реквизита.
+
+Поля каждого сюжета:
+- titleRu — короткое название;
+- logline — одна фраза «герой хочет …, но …, и тогда …»;
+- synopsisRu — пересказ по-человечески, 5–8 предложений, как другу: что происходит от первой секунды до последней и чем заканчивается;
+- beatsRu — 4–7 ключевых моментов по порядку, каждый — что зритель видит и слышит (с главной репликой);
+- heroesRu — кто герои (по именам из карточек) и почему именно они; эпизодические люди, если нужны;
+- placesRu — где происходит и как выглядит место;
+- feelingRu — что зритель почувствует и поймёт в конце;
+- whyFreshRu — почему это не банально и почему 20-летний досмотрит и перешлёт;
+- heroId, partnerId (точные ID или пустая строка), want, obstacle, choice, visibleTurn, howViewerGetsMessage, whyNotPreachy, locationIdea — как в замысле.`;
+}
+
+export function buildPitchReviewPrompt(brief: WritersRoomBrief, pitches: StoryPitch[]): string {
+  return `Ты независимый редактор-критик. Сюжеты предлагал другой автор; оцени каждый честно — владельцу покажут только сильные. Мерило — студийная библия в системных инструкциях.
+
+ЗАДАНИЕ
+${briefBlock(brief)}
+
+СЮЖЕТЫ
+${pitches.map((p, i) => `#${i} «${p.titleRu}»\n${p.logline}\n${p.synopsisRu}\nМоменты: ${p.beatsRu.join(" | ")}\nГерои: ${p.heroesRu}\nМесто: ${p.placesRu}`).join("\n\n")}
+
+Для каждого сюжета (index — номер с #) оценки 1–5:
+- story — желание, препятствие, выбор с ценой, поворот, развязка;
+- emotion — зацепит ли, будет ли смешно, тревожно, трогательно; захочется ли переслать;
+- freshness — не первая идея, не банальность, не школьная сценка;
+- message — мысль понятна без морали;
+- feasibility — можно ли снять нашей моделью: 1–2 места, до четырёх людей в кадре, простые крупные действия, мало реквизита;
+- format — это полноценный выпуск нужной длины, а не одна сценка;
+- culture — правдиво и уважительно для сегодняшнего Узбекистана, герои ведут себя по карточкам.
+strengthsRu — сильная сторона одной фразой; risksRu — главный риск одной фразой; mustFix — конкретные правки (пусто, если сюжет сильный).`;
+}
+
+function toPitch(raw: Partial<StoryPitch>): StoryPitch {
+  const s = (v: unknown) => String(v ?? "").trim();
+  const heroId = getCharacterById(s(raw.heroId) || "P07").id;
+  return {
+    titleRu: s(raw.titleRu) || s(raw.logline).slice(0, 60),
+    logline: s(raw.logline),
+    synopsisRu: s(raw.synopsisRu),
+    beatsRu: (Array.isArray(raw.beatsRu) ? raw.beatsRu : []).map(s).filter(Boolean).slice(0, 8),
+    heroesRu: s(raw.heroesRu),
+    placesRu: s(raw.placesRu),
+    feelingRu: s(raw.feelingRu),
+    whyFreshRu: s(raw.whyFreshRu),
+    heroId,
+    partnerId: s(raw.partnerId) && isKnownCharacterId(s(raw.partnerId)) ? getCharacterById(s(raw.partnerId)).id : undefined,
+    want: s(raw.want),
+    obstacle: s(raw.obstacle),
+    choice: s(raw.choice),
+    visibleTurn: s(raw.visibleTurn),
+    howViewerGetsMessage: s(raw.howViewerGetsMessage),
+    whyNotPreachy: s(raw.whyNotPreachy),
+    locationIdea: s(raw.locationIdea),
+  };
+}
+
+type RawReview = { index?: number; scores?: Record<string, number>; strengthsRu?: string; risksRu?: string; mustFix?: string[] };
+
+function toReview(r: RawReview | undefined, revised: boolean): NonNullable<StoryPitch["review"]> {
+  const scores = Object.fromEntries(
+    Object.keys(PITCH_SCORE_RU).map((k) => [k, Math.max(1, Math.min(5, Math.round(Number(r?.scores?.[k]) || 3)))])
+  );
+  const mustFix = (r?.mustFix ?? []).map((m) => String(m).trim()).filter(Boolean).slice(0, 6);
+  return {
+    scores,
+    strengthsRu: String(r?.strengthsRu ?? "").trim(),
+    risksRu: String(r?.risksRu ?? "").trim(),
+    mustFix,
+    passed: Object.values(scores).every((v) => v >= 4) && mustFix.length === 0,
+    revised,
+  };
+}
+
+const PITCH_SYSTEM =
+  "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства и рассказываешь их живым человеческим языком.";
+
+/**
+ * Several full stories for the owner to choose from. The critic scores each;
+ * the weak ones are rewritten once and scored again; the strongest are shown.
+ */
+export async function generatePitches(
+  brief: WritersRoomBrief,
+  opts: { ownerNote?: string; previousTitles?: string[] } = {}
+): Promise<{ pitches: StoryPitch[]; usage: ThinkingUsage; model: string }> {
+  const standard = await loadEditorialStandardFull();
+  const tone = (await loadToneGuide()).text;
+  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone, loadDefectLessons());
+  let usage: ThinkingUsage = ZERO_USAGE;
+
+  const write = async (prompt: string) => {
+    const res = await runThinkingJson<{ pitches?: Array<Partial<StoryPitch>> }>({
+      role: "pitches",
+      sharedContext: bible,
+      system: PITCH_SYSTEM,
+      prompt,
+      schema: PITCHES_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 32000,
+    });
+    usage = addUsage(usage, res.usage);
+    return { pitches: (res.data.pitches ?? []).map(toPitch).filter((p) => p.synopsisRu), model: modelLabel(res) };
+  };
+  const review = async (list: StoryPitch[]) => {
+    const res = await runThinkingJson<{ reviews?: RawReview[] }>({
+      role: "pitch_review",
+      sharedContext: bible,
+      system: CRITIC_SYSTEM,
+      prompt: buildPitchReviewPrompt(brief, list),
+      schema: PITCH_REVIEW_SCHEMA,
+      effort: WRITERS_EFFORT,
+      maxTokens: 16000,
+    });
+    usage = addUsage(usage, res.usage);
+    return res.data.reviews ?? [];
+  };
+
+  const first = await write(buildPitchPrompt(brief, opts));
+  let pitches = first.pitches.slice(0, PITCH_COUNT);
+  if (pitches.length === 0) throw new Error("Комната сценаристов не вернула ни одного сюжета.");
+  const reviews = await review(pitches);
+  pitches = pitches.map((p, i) => ({ ...p, review: toReview(reviews.find((r) => r.index === i) ?? reviews[i], false) }));
+
+  // The weak ones are rewritten once with the critic's notes, then scored again.
+  const weak = pitches.map((p, i) => ({ p, i })).filter(({ p }) => !p.review?.passed);
+  if (weak.length > 0) {
+    const fix = await write(
+      `${buildPitchPrompt(brief, opts)}\n\nПЕРЕПИШИ ТОЛЬКО ЭТИ ${weak.length} СЮЖЕТА по замечаниям критика (верни ровно ${weak.length}, в том же порядке; можно заменить сюжет новым, если его не спасти):\n${weak
+        .map(({ p }, k) => `${k + 1}. «${p.titleRu}»: ${p.logline}\nЗамечания: ${[...(p.review?.mustFix ?? []), p.review?.risksRu].filter(Boolean).join("; ")}`)
+        .join("\n")}`
+    );
+    const rewritten = fix.pitches.slice(0, weak.length);
+    if (rewritten.length > 0) {
+      const rr = await review(rewritten);
+      rewritten.forEach((p, k) => {
+        const old = pitches[weak[k].i];
+        const next = { ...p, review: toReview(rr.find((r) => r.index === k) ?? rr[k], true) };
+        // Keep the better of the two versions.
+        const mean = (x: StoryPitch) => Object.values(x.review?.scores ?? {}).reduce((a, b) => a + b, 0);
+        pitches[weak[k].i] = mean(next) >= mean(old) ? next : old;
+      });
+    }
+  }
+
+  const mean = (x: StoryPitch) => Object.values(x.review?.scores ?? {}).reduce((a, b) => a + b, 0) / 7;
+  const ranked = [...pitches].sort((a, b) => Number(b.review?.passed) - Number(a.review?.passed) || mean(b) - mean(a));
+  return { pitches: ranked.slice(0, PITCHES_SHOWN), usage, model: first.model };
+}
+
 export async function generateScriptAndCast(
-  brief: WritersRoomBrief
+  brief: WritersRoomBrief,
+  /** The story the owner chose among pitches, and their words with the choice. */
+  chosen: { pitch?: StoryPitch; ownerNote?: string } = {}
 ): Promise<ScriptGenerationResult> {
   const standard = await loadEditorialStandardFull();
   const tone = (await loadToneGuide()).text;
@@ -994,23 +1218,27 @@ export async function generateScriptAndCast(
   let mapsRaw: unknown;
   const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc));
 
-  // 1. Concepts
-  const conceptRes = await runThinkingJson<{
-    concepts?: StoryConcept[];
-    chosenIndex?: number;
-    choiceReason?: string;
-  }>({
-    role: "concepts",
-    sharedContext: bible,
-    system:
-      "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства.",
-    prompt: buildConceptPrompt(brief),
-    schema: CONCEPTS_SCHEMA,
-    effort: WRITERS_EFFORT,
-    maxTokens: 16000,
-  });
-  usage = addUsage(usage, conceptRes.usage);
-  const conceptParsed = conceptRes.data;
+  // 1. Concepts — or the story the owner chose among pitches.
+  const conceptParsed: { concepts?: StoryConcept[]; chosenIndex?: number; choiceReason?: string } = chosen.pitch
+    ? { concepts: [chosen.pitch], chosenIndex: 0, choiceReason: "Сюжет выбран владельцем из предложенных." }
+    : await (async () => {
+        const conceptRes = await runThinkingJson<{
+          concepts?: StoryConcept[];
+          chosenIndex?: number;
+          choiceReason?: string;
+        }>({
+          role: "concepts",
+          sharedContext: bible,
+          system:
+            "Ты главный сценарист короткой анимации уровня лучших взрослых мультсериалов. Пишешь цепляющие, логичные, небанальные истории без морализаторства.",
+          prompt: buildConceptPrompt(brief),
+          schema: CONCEPTS_SCHEMA,
+          effort: WRITERS_EFFORT,
+          maxTokens: 16000,
+        });
+        usage = addUsage(usage, conceptRes.usage);
+        return conceptRes.data;
+      })();
   const concepts = (conceptParsed.concepts ?? []).slice(0, 3).map((c) => ({
     ...c,
     heroId: getCharacterById(c.heroId).id,
@@ -1047,7 +1275,13 @@ export async function generateScriptAndCast(
       role: notes.length > 0 ? "script_revision" : "script",
       sharedContext: bible,
       system: SCRIPT_SYSTEM,
-      prompt: buildScriptPrompt(brief, concept, dossiers, notes),
+      prompt: `${buildScriptPrompt(brief, concept, dossiers, notes)}${
+        chosen.ownerNote ? `\n\nПОЖЕЛАНИЕ ВЛАДЕЛЬЦА К ВЫБРАННОМУ СЮЖЕТУ (обязательно учти): ${chosen.ownerNote}` : ""
+      }${
+        chosen.pitch
+          ? `\n\nПЕРЕСКАЗ ВЫБРАННОГО СЮЖЕТА — держись его ходов и ключевых моментов:\n${chosen.pitch.synopsisRu}\nКлючевые моменты: ${chosen.pitch.beatsRu.join(" | ")}`
+          : ""
+      }`,
       schema: SCRIPT_SCHEMA,
       effort: WRITERS_EFFORT,
       maxTokens: 64000,
@@ -1077,7 +1311,9 @@ export async function generateScriptAndCast(
   // 3. Writer and critic work together: the critic checks content and
   // feasibility shot by shot; the writer revises; at most two rounds.
   let critique: ScriptCritique | undefined;
-  const MAX_ROUNDS = 2;
+  // Writer and critic finish the script together; the owner sees it only if
+  // it does not converge (approve + no automatic check left) in three rounds.
+  const MAX_ROUNDS = 3;
   try {
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       const critRes = await runThinkingJson<Partial<ScriptCritique>>({
@@ -1128,6 +1364,7 @@ export async function generateScriptAndCast(
     critique.mustFix = Array.from(new Set([...remaining, ...critique.mustFix])).slice(0, 12);
   }
   const sceneMaps = normalizeSceneMaps(read.sceneMaps, scenes);
+  const converged = Boolean(critique && critique.verdict === "approve" && remaining.length === 0);
 
   const usedIds = Array.from(new Set(scenes.flatMap((s) => [s.characterId, ...s.visibleIds])));
   const firstLine = scenes.find((s) => s.ruNarration)?.ruNarration;
@@ -1150,6 +1387,7 @@ export async function generateScriptAndCast(
     sceneMap: sceneMaps[0],
     sceneMaps,
     extras,
+    converged,
     inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
     outputTokens: usage.outputTokens,
     usage,

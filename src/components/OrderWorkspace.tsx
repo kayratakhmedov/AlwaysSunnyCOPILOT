@@ -15,6 +15,7 @@ import {
 import type { CharacterCard, VideoOrder } from "../types";
 import { ScriptReview } from "./ScriptReview";
 import { StoryboardReview } from "./StoryboardReview";
+import { PitchPicker } from "./PitchPicker";
 
 interface OrderWorkspaceProps {
   order: VideoOrder;
@@ -27,6 +28,8 @@ interface OrderWorkspaceProps {
   onRedrawFrame?: (orderId: string, sceneIndex: number, which: "start" | "end", note?: string) => Promise<void>;
   onApproveScript?: (orderId: string) => Promise<void>;
   onApproveStoryboard?: (orderId: string) => Promise<void>;
+  onChoosePitch?: (orderId: string, index: number, note?: string) => Promise<void>;
+  onRegeneratePitches?: (orderId: string, note?: string) => Promise<void>;
   onReviseScript?: (orderId: string, instruction: string) => Promise<void>;
   onEditScriptLine?: (
     orderId: string,
@@ -39,8 +42,8 @@ type DetailTab = "sources" | "script" | "cost";
 
 const PIPELINE_STEPS: Array<{ key: VideoOrder["status"]; label: string }> = [
   { key: "fact_checking", label: "Фактчекинг" },
-  { key: "scripting", label: "Сценарий и планы" },
-  { key: "script_ready", label: "Утверждение сценария" },
+  { key: "concepts_ready", label: "Выбор сюжета" },
+  { key: "scripting", label: "Сценарий и проверка критиком" },
   { key: "voicing", label: "Озвучка RU/UZ" },
   { key: "visual_generating", label: "Кадры и раскадровка" },
   { key: "storyboard_ready", label: "Утверждение раскадровки и анимация" },
@@ -65,7 +68,9 @@ function getStageStatusLabel(status: VideoOrder["status"]): string {
     case "scripting":
       return "Сценарий";
     case "script_ready":
-      return "Сценарий на утверждении";
+      return "Сценарий: остались замечания";
+    case "concepts_ready":
+      return "Выбор сюжета";
     case "voicing":
       return "Озвучка";
     case "visual_generating":
@@ -98,6 +103,8 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onRedrawFrame,
   onApproveScript,
   onApproveStoryboard,
+  onChoosePitch,
+  onRegeneratePitches,
   onReviseScript,
   onEditScriptLine,
 }) => {
@@ -134,11 +141,16 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
     order.status !== "waiting_quota" &&
     order.status !== "waiting_visual_review" &&
     order.status !== "script_ready" &&
-    order.status !== "storyboard_ready";
+    order.status !== "storyboard_ready" &&
+    order.status !== "concepts_ready";
 
   // Clips are drawn under "visual_generating" too, after the storyboard is approved.
   const stepKey: VideoOrder["status"] =
-    order.status === "visual_generating" && order.storyboardApproved ? "storyboard_ready" : order.status;
+    order.status === "visual_generating" && order.storyboardApproved
+      ? "storyboard_ready"
+      : order.status === "script_ready"
+        ? "scripting"
+        : order.status;
   const currentStepIdx = PIPELINE_STEPS.findIndex((s) => s.key === stepKey);
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -341,6 +353,10 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
             onEditLine={onEditScriptLine}
           />
         )}
+
+      {order.status === "concepts_ready" && onChoosePitch && onRegeneratePitches && (
+        <PitchPicker order={order} onChoose={onChoosePitch} onRegenerate={onRegeneratePitches} />
+      )}
 
       {order.status === "storyboard_ready" && onApproveStoryboard && onRedrawFrame && (
         <StoryboardReview

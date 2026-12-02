@@ -15,7 +15,7 @@ import {
   inspectStoryboard,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
-import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
+import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
@@ -188,7 +188,8 @@ export async function initOrderStore(): Promise<void> {
         order.status === "waiting_quota" ||
         order.status === "waiting_visual_review" ||
         order.status === "script_ready" ||
-        order.status === "storyboard_ready"
+        order.status === "storyboard_ready" ||
+        order.status === "concepts_ready"
       ) {
         ordersMap.set(order.id, order);
         if (order.status === "waiting_quota" && order.quotaResetAt) {
@@ -421,6 +422,8 @@ export async function createOrder(params: {
   videoModel?: string;
   imageModel?: string;
   approveScriptBeforeVisuals?: boolean;
+  /** Owner chooses a story among pitches first (the studio screen does). */
+  pitchFirst?: boolean;
   idempotencyKey?: string;
 }): Promise<VideoOrder> {
   await initOrderStore();
@@ -459,7 +462,8 @@ export async function createOrder(params: {
             params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL
           ).id
         : undefined,
-    approveScriptBeforeVisuals: params.approveScriptBeforeVisuals ?? true,
+    approveScriptBeforeVisuals: params.approveScriptBeforeVisuals ?? false,
+    pitchFirst: params.pitchFirst ?? true,
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -512,7 +516,12 @@ export async function resumeOrder(
   if (activeRuns.has(id)) {
     return current;
   }
-  if (current.status === "completed" || current.status === "script_ready" || current.status === "storyboard_ready") {
+  if (
+    current.status === "completed" ||
+    current.status === "script_ready" ||
+    current.status === "storyboard_ready" ||
+    current.status === "concepts_ready"
+  ) {
     // A script or storyboard waiting for approval continues only via
     // approveScript() / approveStoryboard() or a frame redraw.
     return current;
@@ -2258,28 +2267,59 @@ export async function runOrderFromCheckpoint(
       });
     }
 
-    // 2. Script
+    // 2a. Story pitches: the owner chooses a story; nothing else needs them.
     let current = ordersMap.get(id)!;
+    const brief = {
+      topic: current.topic,
+      theses: current.theses,
+      coreMessage: current.coreMessage,
+      facts: current.verifiedFacts,
+      durationMode: current.durationMode,
+      audience: current.audience,
+      editorialMode: current.editorialMode,
+      viewerGoal: current.viewerGoal,
+      clipRange: clipRangeOf(current),
+      extrasNamespace: id,
+    };
+    if (current.scenes.length === 0 && current.pitchFirst && current.chosenPitchIndex === undefined) {
+      if (!current.storyPitches?.length) {
+        updateOrder(id, {
+          status: "scripting",
+          stageMessage: "Команда сценаристов придумывает сюжеты, критик отбирает и улучшает лучшие",
+          progressPercent: 28,
+        });
+        const res = await generatePitches(brief, {
+          ownerNote: current.pitchRequestNote,
+          previousTitles: current.previousPitchTitles,
+        });
+        const afterPitches = ordersMap.get(id)!;
+        updateOrder(id, {
+          storyPitches: res.pitches,
+          cost: withThinkingCost(afterPitches.cost, res.usage, res.model),
+        });
+      }
+      updateOrder(id, {
+        status: "concepts_ready",
+        stageMessage: "Сюжеты готовы. Выберите один — сценарий, его проверка, озвучка и раскадровка соберутся сами.",
+        progressPercent: 32,
+      });
+      return;
+    }
+
+    // 2. Script
+    current = ordersMap.get(id)!;
     if (current.scenes.length === 0) {
       updateOrder(id, {
         status: "scripting",
-        stageMessage:
-          "Комната сценаристов: три замысла, сценарий по лучшему, проверка критиком",
+        stageMessage: current.storyPitches?.length
+          ? "Сценарист пишет сценарий выбранного сюжета, критик проверяет его до трёх кругов"
+          : "Комната сценаристов: три замысла, сценарий по лучшему, проверка критиком",
         progressPercent: 36,
       });
 
-      const scriptRes = await generateScriptAndCast({
-        topic: current.topic,
-        theses: current.theses,
-        coreMessage: current.coreMessage,
-        facts: current.verifiedFacts,
-        durationMode: current.durationMode,
-        audience: current.audience,
-        editorialMode: current.editorialMode,
-        viewerGoal: current.viewerGoal,
-        clipRange: clipRangeOf(current),
-        extrasNamespace: id,
-      });
+      const chosenPitch =
+        current.chosenPitchIndex !== undefined ? current.storyPitches?.[current.chosenPitchIndex] : undefined;
+      const scriptRes = await generateScriptAndCast(brief, { pitch: chosenPitch, ownerNote: current.pitchChoiceNote });
 
       const afterScript = ordersMap.get(id)!;
       updateOrder(id, {
@@ -2299,6 +2339,7 @@ export async function runOrderFromCheckpoint(
         sceneMap: scriptRes.sceneMap,
         sceneMaps: scriptRes.sceneMaps,
         extras: scriptRes.extras,
+        scriptConverged: scriptRes.converged,
         cost: withThinkingCost(afterScript.cost, scriptRes.usage, scriptRes.scriptModel),
       });
     }
@@ -2306,15 +2347,21 @@ export async function runOrderFromCheckpoint(
     // 2b. Script-first: the owner reads and corrects the script before
     // voice, keyframes or clips are produced. Nothing paid has run yet.
     const gateOrder = ordersMap.get(id)!;
-    if (gateOrder.approveScriptBeforeVisuals && !gateOrder.scriptApproved) {
+    const gate = scriptGate(gateOrder);
+    const unconverged = gate === "owner_unconverged";
+    if (gate !== "auto" && gate !== "approved") {
       updateOrder(id, {
         status: "script_ready",
-        stageMessage:
-          "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
+        stageMessage: unconverged
+          ? "Сценаристы и критик не закрыли все замечания за три круга — остались пункты ниже. Поправьте словами или нажмите «Создать видео». До этого деньги не тратятся."
+          : "Сценарий готов. Прочитайте его, при необходимости поправьте и нажмите «Создать видео». До этого деньги не тратятся.",
         progressPercent: 45,
         costEstimate: estimateOrderCost(gateOrder),
       });
       return;
+    }
+    if (!gateOrder.scriptApproved) {
+      updateOrder(id, { scriptApproved: true, costEstimate: estimateOrderCost(gateOrder) });
     }
 
     // 3. Voicing (reusing any already-written WAV files on disk)
@@ -2854,6 +2901,60 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     shots,
     note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
+}
+
+/**
+ * Who moves the script on: "approved" — already approved; "auto" — the
+ * writer and the critic converged, production goes on by itself;
+ * "owner_unconverged" — notes are left after three rounds, the owner looks;
+ * "owner_requested" — the order asks for script approval explicitly.
+ */
+export function scriptGate(
+  order: Pick<VideoOrder, "scriptApproved" | "pitchFirst" | "scriptConverged" | "approveScriptBeforeVisuals">
+): "approved" | "auto" | "owner_unconverged" | "owner_requested" {
+  if (order.scriptApproved) return "approved";
+  if (order.pitchFirst && order.scriptConverged === false) return "owner_unconverged";
+  if (order.approveScriptBeforeVisuals) return "owner_requested";
+  return "auto";
+}
+
+/** Owner picks a story; the script, its critique and production run by themselves. */
+export async function choosePitch(id: string, index: number, note?: string): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "concepts_ready") throw new Error("Сюжеты сейчас не ждут выбора");
+  if (!current.storyPitches?.[index]) throw new Error("Нет такого сюжета");
+  const updated = updateOrder(id, {
+    chosenPitchIndex: index,
+    pitchChoiceNote: note?.trim().slice(0, 1500) || undefined,
+    status: "queued",
+    stageMessage: `Выбран сюжет «${current.storyPitches[index].titleRu}»: пишем и проверяем сценарий`,
+    progressPercent: 34,
+    errorMessage: undefined,
+  })!;
+  void runOrderFromCheckpoint(id);
+  return updated;
+}
+
+/** Owner wants other stories, optionally saying what to change. */
+export async function regeneratePitches(id: string, note?: string): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "concepts_ready") throw new Error("Сюжеты сейчас не ждут выбора");
+  const updated = updateOrder(id, {
+    previousPitchTitles: Array.from(
+      new Set([...(current.previousPitchTitles ?? []), ...(current.storyPitches ?? []).map((p) => p.titleRu)])
+    ).slice(-12),
+    storyPitches: undefined,
+    pitchRequestNote: note?.trim().slice(0, 1500) || undefined,
+    status: "queued",
+    stageMessage: "Команда сценаристов придумывает новые сюжеты",
+    progressPercent: 28,
+  })!;
+  void runOrderFromCheckpoint(id);
+  return updated;
 }
 
 /** Owner approves the script: voice, keyframes, clips and edit run now. */
