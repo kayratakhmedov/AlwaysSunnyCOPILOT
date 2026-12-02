@@ -32,6 +32,7 @@ import {
   isStudioPaused,
   listOrders,
   approveScript,
+  approveStoryboard,
   editScriptLine,
   redrawKeyframe,
   resumeOrder,
@@ -412,6 +413,15 @@ async function startServer(): Promise<void> {
     }
   });
 
+  app.post("/api/orders/:id/approve-storyboard", requireStudioAuth, async (req, res) => {
+    try {
+      const order = await approveStoryboard(String(req.params.id));
+      res.status(202).json({ order });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось утвердить раскадровку" });
+    }
+  });
+
   app.post("/api/orders/:id/revise-script", requireStudioAuth, async (req, res) => {
     const instruction = typeof req.body?.instruction === "string" ? req.body.instruction : "";
     try {
@@ -443,12 +453,13 @@ async function startServer(): Promise<void> {
     const id = String(req.params.id);
     const sceneIndex = Number(req.body?.sceneIndex);
     const which = req.body?.which === "end" ? "end" : "start";
+    const note = typeof req.body?.note === "string" ? req.body.note : undefined;
     if (!Number.isInteger(sceneIndex) || sceneIndex < 0) {
       res.status(400).json({ error: "Укажите номер плана" });
       return;
     }
     try {
-      const order = await redrawKeyframe(id, sceneIndex, which);
+      const order = await redrawKeyframe(id, sceneIndex, which, note);
       res.status(202).json({ order });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Не удалось перерисовать кадр";

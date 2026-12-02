@@ -12,6 +12,7 @@ import {
   inspectClip,
   inspectKeyframe,
   inspectMasterFrame,
+  inspectStoryboard,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
@@ -45,6 +46,7 @@ import type {
   KeyframeQaReport,
   ResolvedWanMode,
   SceneItem,
+  StoryboardReport,
   VideoOrder,
   VisualProvider,
   VisualLogEntry,
@@ -172,7 +174,8 @@ export async function initOrderStore(): Promise<void> {
       if (
         order.status === "waiting_quota" ||
         order.status === "waiting_visual_review" ||
-        order.status === "script_ready"
+        order.status === "script_ready" ||
+        order.status === "storyboard_ready"
       ) {
         ordersMap.set(order.id, order);
         if (order.status === "waiting_quota" && order.quotaResetAt) {
@@ -485,8 +488,9 @@ export async function resumeOrder(
   if (activeRuns.has(id)) {
     return current;
   }
-  if (current.status === "completed" || current.status === "script_ready") {
-    // A script waiting for approval continues only via approveScript().
+  if (current.status === "completed" || current.status === "script_ready" || current.status === "storyboard_ready") {
+    // A script or storyboard waiting for approval continues only via
+    // approveScript() / approveStoryboard() or a frame redraw.
     return current;
   }
 
@@ -1218,9 +1222,14 @@ async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<v
 export async function generateWaveSpeedVisuals(
   id: string,
   service: WaveSpeedVisualService = defaultWaveSpeedVisualService
-): Promise<"ready" | "paused_review"> {
+): Promise<"ready" | "paused_review" | "paused_storyboard"> {
   const order = ordersMap.get(id);
   if (!order) return "ready";
+  // Storyboard gate: every frame is drawn and checked first, then Claude
+  // looks at the whole sequence and the owner approves it; clips are paid
+  // only after that. Orders whose clips all exist (older episodes, edits
+  // after release) skip the gate.
+  const framesOnly = !order.storyboardApproved && !order.scenes.every((s) => s.visualAssets?.clip?.localPath);
   const visualsDir = getOrderVisualsDir(id);
   await fs.mkdir(visualsDir, { recursive: true });
   const model = resolveWaveSpeedVideoModel(order.videoModel);
@@ -1403,7 +1412,8 @@ export async function generateWaveSpeedVisuals(
   };
 
   const updatedScenes: SceneItem[] = [...order.scenes];
-  const lastIndex = order.visualReviewPending
+  // Frames are cheap: the storyboard always covers every shot.
+  const lastIndex = order.visualReviewPending && !framesOnly
     ? Math.min(order.visualReviewSceneIndex ?? 0, updatedScenes.length - 1)
     : updatedScenes.length - 1;
 
@@ -1607,7 +1617,8 @@ export async function generateWaveSpeedVisuals(
       }
     }
 
-    // 4. Clip between the two frames
+    // 4. Clip between the two frames — only once the storyboard is approved.
+    if (framesOnly) continue;
     const clipPath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}.mp4`);
     if (!assets.clip?.localPath || assets.clip.model !== model.id || !(await fileExists(assets.clip.localPath))) {
       const mode = model.supportsLastImage && assets.endFrame ? "wan_first_last" : "wan_fast";
@@ -1677,6 +1688,8 @@ export async function generateWaveSpeedVisuals(
     }
   }
 
+  if (framesOnly) return storyboardGate(id, service, bible);
+
   if (order.visualReviewPending) {
     updateOrder(id, {
       status: "waiting_visual_review",
@@ -1686,6 +1699,186 @@ export async function generateWaveSpeedVisuals(
     return "paused_review";
   }
   return "ready";
+}
+
+/**
+ * Which frames the storyboard check sends back: the start of a shot with a
+ * broken junction or a problem inside it (its end frame follows), or the end
+ * frame when the start continues the previous shot as is. At most four
+ * shots, so one bad check cannot spend much.
+ */
+export function storyboardRedrawTargets(
+  report: StoryboardReport,
+  scenes: SceneItem[]
+): Array<{ index: number; which: "start" | "end"; note: string }> {
+  const byIndex = new Map<number, { which: "start" | "end"; notes: string[] }>();
+  const add = (index: number, which: "start" | "end", note: string) => {
+    if (index < 0 || index >= scenes.length) return;
+    const cur = byIndex.get(index);
+    if (cur) {
+      if (which === "start") cur.which = "start";
+      if (note) cur.notes.push(note);
+    } else byIndex.set(index, { which, notes: note ? [note] : [] });
+  };
+  const inherited = (i: number) => Boolean(scenes[i]?.visualAssets?.startFrame?.operation?.startsWith("inherit:"));
+  for (const j of report.junctions) {
+    // An inherited start IS the previous end frame: that junction cannot break.
+    if (!j.ok && !inherited(j.shot - 1)) add(j.shot - 1, "start", j.problem);
+  }
+  for (const s of report.shots) {
+    if (!s.ok) add(s.shot - 1, inherited(s.shot - 1) ? "end" : "start", s.problem);
+  }
+  return Array.from(byIndex.entries())
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, 4)
+    .map(([index, v]) => ({ index, which: v.which, note: v.notes.join(" ") }));
+}
+
+/**
+ * Clears a frame of a shot so the next run draws it again (new reservation
+ * key, the reason goes into the prompt). A new start also clears the end
+ * frame; a new end frame also clears every following shot that continued
+ * from it frame-for-frame. Clips derived from them are dropped.
+ */
+async function resetShotFrames(
+  scenes: SceneItem[],
+  index: number,
+  which: "start" | "end",
+  note?: string
+): Promise<SceneItem[]> {
+  const next = [...scenes];
+  const archive = async (p?: string) => {
+    if (p && (await fileExists(p))) await fs.rename(p, `${p}.rejected_${Date.now()}.png`).catch(() => undefined);
+  };
+  let i = index;
+  let mode: "start" | "end" = which;
+  while (i < next.length) {
+    const assets = { ...(next[i].visualAssets ?? {}) };
+    if (mode === "start") {
+      await archive(assets.startFrame?.localPath);
+      assets.startRejectNote = note || assets.keyframeQa?.notes || assets.startRejectNote;
+      assets.startFrame = undefined;
+      assets.keyframeQa = undefined;
+      assets.startAttempts = (assets.startAttempts ?? 0) + 1;
+    } else {
+      assets.endRejectNote = note || assets.endFrameQa?.notes || assets.endRejectNote;
+    }
+    // The end frame is drawn from the start: it goes too, under a new
+    // reservation key — the ledger returns the earlier task's picture for a
+    // key it has seen, which was drawn from the rejected start.
+    await archive(assets.endFrame?.localPath);
+    assets.endFrame = undefined;
+    assets.endFrameQa = undefined;
+    assets.endAttempts = (assets.endAttempts ?? 0) + 1;
+    if (assets.clip?.localPath) await fs.rename(assets.clip.localPath, `${assets.clip.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
+    // A new clip gets a new reservation key, or the ledger would return the old one.
+    assets.clip = undefined;
+    assets.clipQa = undefined;
+    assets.clipAttempts = 0;
+    assets.clipRejectNote = undefined;
+    assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
+    next[i] = { ...next[i], visualAssets: assets };
+    const following = next[i + 1]?.visualAssets?.startFrame?.operation;
+    if (following !== `inherit:scene_${i}_end`) break;
+    // The next shot started from the end frame that is being redrawn.
+    i += 1;
+    mode = "start";
+    note = undefined;
+  }
+  return next;
+}
+
+/**
+ * After every frame is drawn: Claude looks at the storyboard as one sequence;
+ * on problems the named shots are redrawn once automatically and checked
+ * again; then the owner approves the storyboard before any clip is paid.
+ */
+async function storyboardGate(
+  id: string,
+  service: WaveSpeedVisualService,
+  bible: EpisodeVisualBible
+): Promise<"paused_review" | "paused_storyboard"> {
+  const latest = ordersMap.get(id)!;
+  const log = (message: string, level: "info" | "warn" = "info") =>
+    appendVisualLog(id, { level, category: "qa", source: "wavespeed", message });
+  if (!latest.storyboardReview) {
+    updateOrder(id, { stageMessage: "Раскадровка: Claude смотрит все кадры подряд, как зритель", progressPercent: 80 });
+    let report: StoryboardReport | undefined;
+    try {
+      report = await inspectStoryboard({
+        scenes: latest.scenes,
+        coreMessage: latest.coreMessage || latest.topic,
+        masterFramePath: bible.masterAsset?.localPath,
+        map: latest.sceneMap,
+      });
+    } catch (err) {
+      log(`Раскадровка: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn");
+      updateOrder(id, {
+        status: "waiting_visual_review",
+        visualReviewPending: true,
+        visualReviewSceneIndex: latest.scenes.length - 1,
+        stageMessage: "Раскадровка: проверка не выполнилась (Claude недоступен). Анимация не оплачивалась. «Продолжить» — повторить проверку.",
+      });
+      return "paused_review";
+    }
+    if (report) {
+      addOrderThinkingCost(id, report.costUsd, report.model);
+      log(`Раскадровка: ${report.passed ? "замечаний нет" : "есть замечания"} (${report.model}). ${report.notes}`, report.passed ? "info" : "warn");
+      if (!report.passed && (latest.storyboardAttempts ?? 0) < 1) {
+        const targets = storyboardRedrawTargets(report, latest.scenes);
+        if (targets.length) {
+          let scenes = latest.scenes;
+          for (const t of targets) scenes = await resetShotFrames(scenes, t.index, t.which, t.note);
+          updateOrder(id, {
+            scenes,
+            storyboardAttempts: (latest.storyboardAttempts ?? 0) + 1,
+            storyboardAutoRedrawn: targets.map((t) => ({ shot: t.index + 1, reason: t.note })),
+            storyboardReview: undefined,
+          });
+          log(`Раскадровка: автоматически перерисовываются планы ${targets.map((t) => t.index + 1).join(", ")}.`, "warn");
+          return generateWaveSpeedVisuals(id, service) as Promise<"paused_review" | "paused_storyboard">;
+        }
+      }
+      updateOrder(id, { storyboardReview: report });
+    }
+  }
+  const r = ordersMap.get(id)!.storyboardReview;
+  const issues = r ? r.junctions.filter((j) => !j.ok).length + r.shots.filter((s) => !s.ok).length : 0;
+  updateOrder(id, {
+    status: "storyboard_ready",
+    visualReviewPending: false,
+    progressPercent: 80,
+    stageMessage: !r
+      ? "Раскадровка готова (проверка Claude не настроена). Посмотрите все кадры и утвердите — после этого оплачивается анимация."
+      : r.passed
+        ? "Раскадровка готова и проверена. Посмотрите все кадры и утвердите — после этого оплачивается анимация."
+        : `Раскадровка готова, у проверки замечаний: ${issues}${r.storyReadable ? "" : ", история не читается"}. Перерисуйте отмеченные кадры или утвердите как есть.`,
+  });
+  return "paused_storyboard";
+}
+
+/**
+ * Checks that failed and were let through anyway (the owner pressed
+ * «Продолжить» or approved the storyboard with remarks). They go into the
+ * final report, so nobody mistakes an accepted defect for a passed check.
+ */
+export function collectQaOverrides(order: VideoOrder): string[] {
+  const out: string[] = [];
+  const m = order.episodeVisualBible?.masterQa;
+  if (m && !m.passed) out.push(`Мастер-кадр принят несмотря на проверку: ${m.notes}`);
+  order.scenes.forEach((s, i) => {
+    const a = s.visualAssets;
+    if (a?.keyframeQa && !a.keyframeQa.passed) out.push(`План ${i + 1}: начальный кадр принят несмотря на проверку: ${a.keyframeQa.notes}`);
+    if (a?.endFrameQa && !a.endFrameQa.passed) out.push(`План ${i + 1}: конечный кадр принят несмотря на проверку: ${a.endFrameQa.notes}`);
+    if (a?.clipQa && !a.clipQa.passed) out.push(`План ${i + 1}: клип принят несмотря на проверку: ${a.clipQa.notes}`);
+  });
+  const r = order.storyboardReview;
+  if (order.storyboardApproved && r && !r.passed) {
+    for (const j of r.junctions) if (!j.ok) out.push(`Стык перед планом ${j.shot} утверждён с замечанием: ${j.problem}`);
+    for (const s of r.shots) if (!s.ok) out.push(`План ${s.shot} утверждён с замечанием раскадровки: ${s.problem}`);
+    if (!r.storyReadable) out.push(`Раскадровка утверждена, хотя история по ней не читалась: ${r.storyNotes}`);
+  }
+  return out;
 }
 
 async function handleQuotaPause(
@@ -1925,7 +2118,7 @@ export async function runOrderFromCheckpoint(
       visualProvider === "wavespeed"
         ? await generateWaveSpeedVisuals(id)
         : await generateVisualsForOrder(id, selectedVisualService);
-    if (visualStatus === "paused_quota" || visualStatus === "paused_review") {
+    if (visualStatus === "paused_quota" || visualStatus === "paused_review" || visualStatus === "paused_storyboard") {
       return;
     }
 
@@ -2152,7 +2345,11 @@ export async function runOrderFromCheckpoint(
       progressPercent: 100,
       audit: {
         ...auditRes.report,
-        warnings: [...(latestForAudit.soundReport?.warnings ?? []), ...auditRes.report.warnings],
+        warnings: [
+          ...collectQaOverrides(latestForAudit),
+          ...(latestForAudit.soundReport?.warnings ?? []),
+          ...auditRes.report.warnings,
+        ],
       },
       cost: {
         ...withThinkingCost(latestForAudit.cost, auditRes.usage),
@@ -2280,7 +2477,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
-  const claude = shots * 0.07 + 0.07 + 0.03; // + master frame check
+  const claude = shots * 0.07 + 0.07 + 0.03 + 0.1; // + master frame check + storyboard check
   const base =
     images * image.approxPriceUsd + shots * video.approxPriceUsd + foleySeconds * 0.001 + ambience + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
@@ -2447,46 +2644,44 @@ export async function editScriptLine(
 export async function redrawKeyframe(
   id: string,
   sceneIndex: number,
-  which: "start" | "end"
+  which: "start" | "end",
+  /** The owner's words on what is wrong; they go into the drawing prompt. */
+  note?: string
 ): Promise<VideoOrder> {
   const current = ordersMap.get(id);
   if (!current) throw new Error("Заказ не найден");
   if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
-  if (current.status !== "waiting_visual_review" && current.status !== "failed") {
-    throw new Error("Перерисовать кадр можно на остановке проверки");
+  if (current.status !== "waiting_visual_review" && current.status !== "failed" && current.status !== "storyboard_ready") {
+    throw new Error("Перерисовать кадр можно на раскадровке или на остановке проверки");
   }
-  const scenes = [...current.scenes];
-  const scene = scenes[sceneIndex];
-  if (!scene) throw new Error("Нет такого плана");
-  const assets = { ...(scene.visualAssets ?? {}) };
-  const frame = which === "start" ? assets.startFrame : assets.endFrame;
-  if (frame?.localPath && (await fileExists(frame.localPath))) {
-    await fs.rename(frame.localPath, `${frame.localPath}.rejected_${Date.now()}.png`);
-  }
-  if (which === "start") {
-    assets.startRejectNote = assets.keyframeQa?.notes ?? assets.startRejectNote;
-    assets.startFrame = undefined;
-    assets.keyframeQa = undefined;
-    assets.startAttempts = (assets.startAttempts ?? 0) + 1;
-    // Everything derived from the old start frame must be redrawn too.
-    assets.endFrame = undefined;
-    assets.endFrameQa = undefined;
-  } else {
-    assets.endRejectNote = assets.endFrameQa?.notes ?? assets.endRejectNote;
-    assets.endFrame = undefined;
-    assets.endFrameQa = undefined;
-    assets.endAttempts = (assets.endAttempts ?? 0) + 1;
-  }
-  // The clip is generated anew from the new frames: a new reservation key,
-  // otherwise WaveSpeed's ledger would hand back the previous task's clip.
-  assets.clip = undefined;
-  assets.clipQa = undefined;
-  assets.clipAttempts = 0;
-  assets.clipRejectNote = undefined;
-  assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
-  scenes[sceneIndex] = { ...scene, visualAssets: assets };
-  updateOrder(id, { scenes });
+  if (!current.scenes[sceneIndex]) throw new Error("Нет такого плана");
+  const ownerNote = note?.trim().slice(0, 600) || undefined;
+  // A new start also redraws the end frame; following shots that continued
+  // from a redrawn end frame are redrawn too; their clips get new keys.
+  const scenes = await resetShotFrames(current.scenes, sceneIndex, which, ownerNote);
+  updateOrder(id, {
+    scenes,
+    // The new frames are looked at again as a sequence before approval.
+    storyboardReview: current.storyboardApproved ? current.storyboardReview : undefined,
+    status: current.status === "storyboard_ready" ? "queued" : current.status,
+  });
   return resumeOrder(id);
+}
+
+/** Owner approves the storyboard: clips are generated and paid now. */
+export async function approveStoryboard(id: string): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.status !== "storyboard_ready") throw new Error("Раскадровка не ждёт утверждения");
+  const updated = updateOrder(id, {
+    storyboardApproved: true,
+    status: "queued",
+    stageMessage: "Раскадровка утверждена: анимируем планы",
+    errorMessage: undefined,
+  })!;
+  void runOrderFromCheckpoint(id);
+  return updated;
 }
 
 /** Records the native speaker's verdict on the Uzbek version. */
@@ -2673,7 +2868,7 @@ async function runPartialEditPipeline(
         (current.visualProvider ?? "gradio") === "wavespeed"
           ? await generateWaveSpeedVisuals(id)
           : await generateVisualsForOrder(id, defaultSpaceVisualService);
-      if (visualStatus === "paused_quota" || visualStatus === "paused_review") {
+      if (visualStatus === "paused_quota" || visualStatus === "paused_review" || visualStatus === "paused_storyboard") {
         return;
       }
     }

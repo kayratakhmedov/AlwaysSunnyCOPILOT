@@ -50,6 +50,8 @@ function formatOrderStatusShort(status: VideoOrder["status"]): string {
       return "Сценарий";
     case "script_ready":
       return "На утверждении";
+    case "storyboard_ready":
+      return "Раскадровка";
     case "voicing":
       return "Озвучка";
     case "visual_generating":
@@ -190,7 +192,8 @@ export const App: React.FC = () => {
       o.status !== "completed" &&
       o.status !== "failed" &&
       o.status !== "waiting_quota" &&
-      o.status !== "waiting_visual_review"
+      o.status !== "waiting_visual_review" &&
+      o.status !== "storyboard_ready"
   );
   const hasWaitingQuotaOrder = orders.some((o) => o.status === "waiting_quota");
 
@@ -332,6 +335,7 @@ export const App: React.FC = () => {
   );
 
   const handleApproveScript = (orderId: string) => postOrderAction(orderId, "approve-script");
+  const handleApproveStoryboard = (orderId: string) => postOrderAction(orderId, "approve-storyboard");
   const handleReviseScript = (orderId: string, instruction: string) =>
     postOrderAction(orderId, "revise-script", { instruction });
   const handleEditScriptLine = (
@@ -340,11 +344,11 @@ export const App: React.FC = () => {
     patch: { ruNarration?: string; uzNarration?: string }
   ) => postOrderAction(orderId, "script-line", { index, ...patch });
 
-  const handleRedrawFrame = async (orderId: string, sceneIndex: number, which: "start" | "end") => {
+  const handleRedrawFrame = async (orderId: string, sceneIndex: number, which: "start" | "end", note?: string) => {
     const res = await apiFetch(`/api/orders/${orderId}/redraw-frame`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneIndex, which }),
+      body: JSON.stringify({ sceneIndex, which, note }),
     });
     const json = (await res.json()) as { order?: VideoOrder; error?: string };
     if (!res.ok || !json.order) {
@@ -763,6 +767,7 @@ export const App: React.FC = () => {
                   onUzReview={handleUzReview}
                   onRedrawFrame={handleRedrawFrame}
                   onApproveScript={handleApproveScript}
+                  onApproveStoryboard={handleApproveStoryboard}
                   onReviseScript={handleReviseScript}
                   onEditScriptLine={handleEditScriptLine}
                 />

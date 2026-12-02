@@ -4,6 +4,7 @@ export type OrderStatus =
   | "scripting"
   | "script_ready"
   | "voicing"
+  | "storyboard_ready"
   | "visual_generating"
   | "waiting_quota"
   | "waiting_visual_review"
@@ -151,6 +152,22 @@ export interface SceneVisualAssets {
   comparedFirstLastClip?: VisualAssetRecord;
   defectNote?: string;
   clipQa?: { passed: boolean; notes: string; framesChecked: number };
+  keyframeQa?: { passed: boolean; notes: string };
+  endFrameQa?: { passed: boolean; notes: string };
+  continuity?: "continuous" | "reframe" | "new";
+}
+
+export interface StoryboardReport {
+  passed: boolean;
+  storyReadable: boolean;
+  storyNotes: string;
+  junctions: Array<{ shot: number; ok: boolean; problem: string }>;
+  shots: Array<{ shot: number; ok: boolean; problem: string }>;
+  notes: string;
+  framesChecked: number;
+  model: string;
+  checkedAt: string;
+  costUsd?: number;
 }
 
 export interface EpisodeVisualBible {
@@ -160,6 +177,8 @@ export interface EpisodeVisualBible {
   lightingDirection: string;
   patternScaleNote: string;
   backdropAsset?: VisualAssetRecord;
+  masterAsset?: VisualAssetRecord;
+  masterQa?: { passed: boolean; notes: string };
 }
 
 export interface VisualLogEntry {
@@ -276,6 +295,10 @@ export interface VideoOrder {
   imageModel?: string;
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;
+  storyboardApproved?: boolean;
+  storyboardReview?: StoryboardReport;
+  /** Shots the first storyboard check sent back for an automatic redraw, and why. */
+  storyboardAutoRedrawn?: Array<{ shot: number; reason: string }>;
   scriptRevisions?: Array<{ instruction: string; appliedAt: string; summary: string }>;
   costEstimate?: {
     baseUsd: number;

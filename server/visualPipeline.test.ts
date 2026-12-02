@@ -135,7 +135,7 @@ function fakeService(calls: Call[]) {
   };
 }
 
-test("master frame comes first, is redrawn once after a failed check, and every new shot is drawn from it", async () => {
+test("master frame comes first, is redrawn once after a failed check, every new shot is drawn from it, and the storyboard stops before clips", async () => {
   const scenes = [
     // Wide: both at the table.
     scene(0, "P07", ["P07", "P08"], { shotSize: "wide" }),
@@ -175,7 +175,7 @@ test("master frame comes first, is redrawn once after a failed check, and every 
   mock.queue.push({ json: { passed: false, scaleOk: false, notes: "Муборак на переднем плане вдвое больше Рустама" } });
   const calls: Call[] = [];
   const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
-  assert.equal(result, "ready");
+  assert.equal(result, "paused_storyboard", "frames only: clips wait for the storyboard approval");
 
   const keys = calls.map((c) => c.reservationKey.replace(`${ORDER_ID}:`, ""));
   assert.equal(calls[0].kind, "backdrop", "empty room first");
@@ -191,9 +191,11 @@ test("master frame comes first, is redrawn once after a failed check, and every 
   assert.equal(starts[1].captions[0], "master_shot");
   assert.equal(starts[1].captions[1], "previous_moment", "second shot also sees the state right before it");
   assert.match(starts[1].prompt, /nobody becomes bigger or smaller relative to the furniture/);
-  assert.equal(calls.filter((c) => c.kind === "clip").length, 3);
+  assert.equal(calls.filter((c) => c.kind === "end_frame").length, 3);
+  assert.equal(calls.filter((c) => c.kind === "clip").length, 0, "no clip is paid before the storyboard is approved");
 
   const saved = store.getOrder(ORDER_ID)!;
+  assert.equal(saved.status, "storyboard_ready");
   const bible = saved.episodeVisualBible!;
   assert.equal(bible.masterAttempts, 1);
   assert.equal(bible.masterQa?.passed, true, "the redraw passed");
@@ -204,8 +206,52 @@ test("master frame comes first, is redrawn once after a failed check, and every 
   // Every keyframe check of a shot also sees the master frame.
   const keyframeChecks = mock.requests.filter((r) => /Мастер-кадр сцены \(места и размеры\)/.test(JSON.stringify(r.body.messages ?? [])));
   assert.ok(keyframeChecks.length >= 4, `keyframe checks with the master: ${keyframeChecks.length}`);
-  // Only the test folder was written.
-  await fs.access(path.join(root, "data", "orders.json"));
+  // The storyboard check saw the master and both frames of every shot, with the lines.
+  const sb = mock.requests[mock.requests.length - 1].body;
+  const sbContent = sb.messages[0].content as Array<Record<string, any>>;
+  assert.equal(sbContent.filter((b) => b.type === "image").length, 1 + 3 * 2);
+  assert.match(JSON.stringify(sbContent), /План 3 .*продолжает предыдущий план тем же кадром/);
+  assert.deepEqual(sb.output_config.format.schema.required, ["storyReadable", "storyNotes", "junctions", "shots", "notes"]);
+  assert.equal(saved.storyboardReview?.passed, true);
+});
+
+test("a storyboard remark sends the named shot back once, with the reason, and its frame-for-frame successor too", async () => {
+  const store = await import("./orderStore");
+  const before = store.getOrder(ORDER_ID)!;
+  store.__putOrderForTests({ ...before, storyboardReview: undefined, status: "visual_generating" });
+  // The next Claude call is the storyboard check: all frames are already there.
+  mock.queue.push({
+    json: {
+      junctions: [{ shot: 2, ok: false, problem: "Рустам исчез со своего места слева" }],
+      shots: [{ shot: 1, ok: true, problem: "" }],
+      notes: "Стык 1→2 рвётся",
+    },
+  });
+  const calls: Call[] = [];
+  const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
+  assert.equal(result, "paused_storyboard");
+  const keys = calls.map((c) => `${c.kind}:${c.reservationKey.replace(`${ORDER_ID}:`, "")}`);
+  assert.deepEqual(keys, [
+    "start_frame:scene_1_start_frame_r1",
+    "end_frame:scene_1_end_frame_r1",
+    "end_frame:scene_2_end_frame_r1",
+  ], "new keys everywhere: the ledger would return the old picture for a known key; shot 3 inherits the new end frame");
+  assert.match(calls[0].prompt, /rejected for this reason, avoid it: Рустам исчез со своего места слева/);
+  const after = store.getOrder(ORDER_ID)!;
+  assert.deepEqual(after.storyboardAutoRedrawn, [{ shot: 2, reason: "Рустам исчез со своего места слева" }]);
+  assert.equal(after.storyboardAttempts, 1);
+  assert.equal(after.storyboardReview?.passed, true, "checked again after the redraw");
+  assert.equal(after.status, "storyboard_ready");
+  assert.deepEqual(store.collectQaOverrides(after), []);
+});
+
+test("after approval only the clips are made — no frame is drawn again", async () => {
+  const store = await import("./orderStore");
+  store.__putOrderForTests({ ...store.getOrder(ORDER_ID)!, storyboardApproved: true, status: "visual_generating" });
+  const calls: Call[] = [];
+  const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
+  assert.equal(result, "ready");
+  assert.deepEqual(calls.map((c) => c.kind), ["clip", "clip", "clip"]);
 });
 
 test("a master frame that fails twice stops before any shot is paid", async () => {
@@ -216,6 +262,10 @@ test("a master frame that fails twice stops before any shot is paid", async () =
     ...saved,
     id,
     episodeVisualBible: undefined,
+    storyboardReview: undefined,
+    storyboardApproved: undefined,
+    storyboardAttempts: undefined,
+    storyboardAutoRedrawn: undefined,
     scenes: saved.scenes.map((s) => ({ ...s, visualAssets: undefined })),
     visualLogs: [],
   } as VideoOrder;
@@ -231,10 +281,12 @@ test("a master frame that fails twice stops before any shot is paid", async () =
   assert.match(paused.stageMessage ?? "", /Мастер-кадр не прошёл проверку и после повтора: Рустам снова отсутствует/);
 
   // «Продолжить» (resumeOrder clears the review flag): the owner takes the
-  // frame as it is — no third master, shots go on.
+  // frame as it is — no third master, shots go on up to the storyboard.
   store.__putOrderForTests({ ...paused, visualReviewPending: false, status: "visual_generating" });
   const resumed = await store.generateWaveSpeedVisuals(id, fakeService(calls) as never);
-  assert.equal(resumed, "ready");
+  assert.equal(resumed, "paused_storyboard");
   assert.equal(calls.filter((c) => c.reservationKey.includes("master_frame")).length, 2);
   assert.ok(calls.some((c) => c.kind === "start_frame"));
+  // The accepted defect is not forgotten: it goes into the final report.
+  assert.deepEqual(store.collectQaOverrides(store.getOrder(id)!), ["Мастер-кадр принят несмотря на проверку: Рустам снова отсутствует"]);
 });

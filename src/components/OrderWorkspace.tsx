@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { CharacterCard, VideoOrder } from "../types";
 import { ScriptReview } from "./ScriptReview";
+import { StoryboardReview } from "./StoryboardReview";
 
 interface OrderWorkspaceProps {
   order: VideoOrder;
@@ -23,8 +24,9 @@ interface OrderWorkspaceProps {
   onDeleteOrder: (orderId: string) => Promise<void>;
   onResumeOrder?: (orderId: string) => Promise<void>;
   onUzReview?: (orderId: string, approved: boolean, note?: string) => Promise<void>;
-  onRedrawFrame?: (orderId: string, sceneIndex: number, which: "start" | "end") => Promise<void>;
+  onRedrawFrame?: (orderId: string, sceneIndex: number, which: "start" | "end", note?: string) => Promise<void>;
   onApproveScript?: (orderId: string) => Promise<void>;
+  onApproveStoryboard?: (orderId: string) => Promise<void>;
   onReviseScript?: (orderId: string, instruction: string) => Promise<void>;
   onEditScriptLine?: (
     orderId: string,
@@ -40,7 +42,8 @@ const PIPELINE_STEPS: Array<{ key: VideoOrder["status"]; label: string }> = [
   { key: "scripting", label: "Сценарий и планы" },
   { key: "script_ready", label: "Утверждение сценария" },
   { key: "voicing", label: "Озвучка RU/UZ" },
-  { key: "visual_generating", label: "Кадры и Wan" },
+  { key: "visual_generating", label: "Кадры и раскадровка" },
+  { key: "storyboard_ready", label: "Утверждение раскадровки и анимация" },
   { key: "rendering", label: "Монтаж 1080×1920" },
   { key: "auditing", label: "ОТК" },
 ];
@@ -69,6 +72,8 @@ function getStageStatusLabel(status: VideoOrder["status"]): string {
       return "Кадры и Wan";
     case "waiting_quota":
       return "Ожидает квоты ZeroGPU";
+    case "storyboard_ready":
+      return "Раскадровка на утверждении";
     case "waiting_visual_review":
       return "Проверка клипа перед продолжением";
     case "rendering":
@@ -92,6 +97,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onUzReview,
   onRedrawFrame,
   onApproveScript,
+  onApproveStoryboard,
   onReviseScript,
   onEditScriptLine,
 }) => {
@@ -127,11 +133,13 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
     order.status !== "failed" &&
     order.status !== "waiting_quota" &&
     order.status !== "waiting_visual_review" &&
-    order.status !== "script_ready";
+    order.status !== "script_ready" &&
+    order.status !== "storyboard_ready";
 
-  const currentStepIdx = PIPELINE_STEPS.findIndex(
-    (s) => s.key === order.status
-  );
+  // Clips are drawn under "visual_generating" too, after the storyboard is approved.
+  const stepKey: VideoOrder["status"] =
+    order.status === "visual_generating" && order.storyboardApproved ? "storyboard_ready" : order.status;
+  const currentStepIdx = PIPELINE_STEPS.findIndex((s) => s.key === stepKey);
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,6 +341,15 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
             onEditLine={onEditScriptLine}
           />
         )}
+
+      {order.status === "storyboard_ready" && onApproveStoryboard && onRedrawFrame && (
+        <StoryboardReview
+          order={order}
+          withAuthToken={withAuthToken}
+          onApprove={onApproveStoryboard}
+          onRedraw={onRedrawFrame}
+        />
+      )}
 
       {order.status === "waiting_visual_review" && (
         <div className="space-y-4 rounded-xl border border-sky-300 bg-sky-50/90 p-5 text-sm text-sky-950">

@@ -415,10 +415,11 @@ test("cost estimate counts inherited start frames as free and matches the live p
   // WaveSpeed part as measured in the live pilot: backdrop + master frame +
   // first start + 3 end frames = 6 images; 3 clips. Plus Claude Sonnet 5.5:
   // per shot two keyframe checks and one clip check ($0.07) + audit ($0.07)
-  // + master frame check ($0.03) = $0.31. No picture-foley by default; the
-  // workshop ambience is already in sound/library, so it costs nothing.
-  assert.equal(est.baseUsd, 0.85);
-  assert.equal(est.withReserveUsd, 1.1);
+  // + master frame check ($0.03) + storyboard check ($0.10) = $0.41. No
+  // picture-foley by default; the workshop ambience is already in
+  // sound/library, so it costs nothing.
+  assert.equal(est.baseUsd, 0.95);
+  assert.equal(est.withReserveUsd, 1.23);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money.
   assert.equal(free.baseUsd, 0.22);
@@ -749,4 +750,65 @@ test("master frame prompt puts everybody at their place and scale; shots are cut
   assert.match(shot.prompt, /Prop state now: teapot in her hands/);
   const first = buildShotFromMasterPrompt({ scene: scene({ characterId: "P07", visibleIds: ["P07"] }), bible, referenceRoles: [] });
   assert.doesNotMatch(first.prompt, /Image 2/, "no previous moment, no Image 2");
+});
+
+test("storyboard remarks pick the frames to redraw: start of a broken junction, end of an inherited shot, at most four", async () => {
+  const { storyboardRedrawTargets } = await import("./orderStore");
+  const inherited = { startFrame: { operation: "inherit:scene_1_end" } } as never;
+  const scenes = [0, 1, 2, 3, 4, 5].map((i) => scene({ index: i, visualAssets: i === 2 ? inherited : {} }));
+  const report = {
+    passed: false,
+    storyReadable: true,
+    storyNotes: "",
+    junctions: [
+      { shot: 2, ok: false, problem: "Рустам исчез" },
+      { shot: 3, ok: false, problem: "стык к унаследованному кадру не может рваться" },
+      { shot: 5, ok: true, problem: "" },
+    ],
+    shots: [
+      { shot: 2, ok: false, problem: "непонятный предмет на подносе" },
+      { shot: 3, ok: false, problem: "кусает огромный хлеб" },
+      { shot: 5, ok: false, problem: "a" },
+      { shot: 6, ok: false, problem: "b" },
+    ],
+    notes: "",
+    framesChecked: 12,
+    model: "m",
+    checkedAt: "",
+  };
+  const targets = storyboardRedrawTargets(report, scenes);
+  assert.deepEqual(targets, [
+    { index: 1, which: "start", note: "Рустам исчез непонятный предмет на подносе" },
+    { index: 2, which: "end", note: "кусает огромный хлеб" },
+    { index: 4, which: "start", note: "a" },
+    { index: 5, which: "start", note: "b" },
+  ]);
+  assert.equal(storyboardRedrawTargets({ ...report, shots: [...report.shots, { shot: 1, ok: false, problem: "c" }] }, scenes).length, 4);
+});
+
+test("accepted defects are listed for the final report, a clean episode lists none", async () => {
+  const { collectQaOverrides } = await import("./orderStore");
+  const qa = (passed: boolean, notes: string) => ({ passed, notes }) as never;
+  const order = {
+    episodeVisualBible: { masterQa: qa(true, "") },
+    scenes: [
+      scene({ visualAssets: { keyframeQa: qa(false, "лишний человек"), endFrameQa: qa(true, ""), clipQa: qa(false, "рука прыгает") } }),
+      scene({ index: 1, visualAssets: { keyframeQa: qa(true, "") } }),
+    ],
+    storyboardApproved: true,
+    storyboardReview: {
+      passed: false,
+      storyReadable: false,
+      storyNotes: "непонятно, почему мать встаёт",
+      junctions: [{ shot: 2, ok: false, problem: "Рустам исчез" }],
+      shots: [],
+    },
+  } as never;
+  assert.deepEqual(collectQaOverrides(order), [
+    "План 1: начальный кадр принят несмотря на проверку: лишний человек",
+    "План 1: клип принят несмотря на проверку: рука прыгает",
+    "Стык перед планом 2 утверждён с замечанием: Рустам исчез",
+    "Раскадровка утверждена, хотя история по ней не читалась: непонятно, почему мать встаёт",
+  ]);
+  assert.deepEqual(collectQaOverrides({ scenes: [scene()] } as never), []);
 });

@@ -18,6 +18,7 @@ import type {
   AuditReport,
   ClipQaReport,
   SceneMap,
+  StoryboardReport,
   GroundingSource,
   KeyframeQaReport,
   SceneItem,
@@ -978,6 +979,98 @@ export async function inspectMasterFrame(params: {
     actionReadable: p.positionsOk !== false,
     scaleOk: p.scaleOk !== false,
     notes: p.notes ?? "",
+    model: res.model,
+    checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
+  };
+}
+
+const STORYBOARD_SCHEMA = js.obj({
+  storyReadable: js.bool,
+  storyNotes: js.str,
+  junctions: js.arr(js.obj({ shot: js.int, ok: js.bool, problem: js.str })),
+  shots: js.arr(js.obj({ shot: js.int, ok: js.bool, problem: js.str })),
+  notes: js.str,
+});
+
+/**
+ * Looks at the whole storyboard at once — the start and end frame of every
+ * shot with its line — before any clip is paid for. Frame-by-frame checks
+ * passed in «Первая пиала» while people vanished between shots, a woman grew
+ * into a giant, a girl removed an unexplained object from a tray and the
+ * story did not come across; only the sequence shows that.
+ */
+export async function inspectStoryboard(params: {
+  scenes: SceneItem[];
+  coreMessage: string;
+  masterFramePath?: string;
+  map?: SceneMap;
+}): Promise<StoryboardReport | undefined> {
+  if (!hasThinkingKey()) return undefined;
+  const { scenes } = params;
+  const images: Array<{ path: string; caption: string; maxSide: number }> = [];
+  if (params.masterFramePath) {
+    images.push({ path: params.masterFramePath, caption: "Мастер-кадр сцены (места и размеры людей):", maxSide: 640 });
+  }
+  scenes.forEach((scene, i) => {
+    const a = scene.visualAssets;
+    const who = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
+      .map((id) => getCharacterById(id).nameRu)
+      .join(", ");
+    const line = scene.ruNarration?.trim() ? `реплика (${getCharacterById(scene.speakerRuId || scene.characterId).nameRu}): «${scene.ruNarration.trim()}»` : "без реплики";
+    const what = scene.stagingRu?.trim() || scene.shotPlan?.observableAction || scene.action;
+    const head = `План ${i + 1} (${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what})`;
+    if (a?.startFrame?.localPath) {
+      const inherited = a.startFrame.operation?.startsWith("inherit:") ? " — продолжает предыдущий план тем же кадром" : "";
+      images.push({ path: a.startFrame.localPath, caption: `${head} — НАЧАЛО${inherited}:`, maxSide: 512 });
+    }
+    if (a?.endFrame?.localPath) images.push({ path: a.endFrame.localPath, caption: `План ${i + 1} — КОНЕЦ:`, maxSide: 512 });
+  });
+  const places = (params.map?.placements ?? []).map((p) => `${getCharacterById(p.characterId).nameRu}: ${p.position}`).join("; ");
+  const res = await runThinkingJson<{
+    storyReadable?: boolean;
+    storyNotes?: string;
+    junctions?: Array<{ shot?: number; ok?: boolean; problem?: string }>;
+    shots?: Array<{ shot?: number; ok?: boolean; problem?: string }>;
+    notes?: string;
+  }>({
+    role: "storyboard_qa",
+    system:
+      "Ты режиссёр монтажа короткого вертикального мультфильма. Перед оплатой анимации ты смотришь всю раскадровку подряд, как зритель, и находишь то, что зритель заметит: пропавших и появившихся людей, скачки размеров, непонятные предметы и действия, историю, которую не понять.",
+    prompt: [
+      `Выше раскадровка выпуска: ${scenes.length} планов по порядку, у каждого начальный и конечный кадр; анимация пойдёт от начала к концу плана, планы склеиваются встык.`,
+      `Главная мысль, которую должен понять зритель: «${params.coreMessage}».`,
+      places ? `Карта сцены: ${places}.` : "",
+      "Проверь:",
+      "1. junctions — стык перед каждым планом со 2-го: конец плана N−1 → начало плана N. Те же люди на тех же местах (кто вне ракурса — может не попасть в кадр, но не исчезает из сцены), те же размеры людей относительно мебели, те же предметы в том же состоянии, одежда и свет те же. Новый человек появляется только если сценарий так говорит. Сам по себе смена крупности или ракурса — норма.",
+      "2. shots — внутри плана: понятно ли действие и каждый важный предмет без пояснений (непонятный предмет в руках — проблема), естественны ли движения и пропорции (огромный кусок хлеба у рта — проблема), совпадают ли кадры с описанием и репликой.",
+      "3. storyReadable — поймёт ли зритель историю и главную мысль по этим кадрам и репликам. В storyNotes — чего не хватает, конкретно.",
+      "Перечисли в junctions все стыки (shot = номер плана после стыка, с 2), в shots — все планы (shot с 1). problem — одна конкретная фраза, что не так и что перерисовать (пусто, если ok). Мелочи, которых зритель не заметит, не проблема. В notes — общий вывод.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    images,
+    schema: STORYBOARD_SCHEMA,
+    effort: "high",
+    maxTokens: 16000,
+    timeoutMs: 300_000,
+  });
+  const p = res.data;
+  const clean = (list: typeof p.junctions, from: number) =>
+    (list ?? [])
+      .map((x) => ({ shot: Math.round(Number(x?.shot)), ok: x?.ok !== false, problem: String(x?.problem ?? "").trim() }))
+      .filter((x) => Number.isFinite(x.shot) && x.shot >= from && x.shot <= scenes.length);
+  const junctions = clean(p.junctions, 2);
+  const shots = clean(p.shots, 1);
+  const storyReadable = p.storyReadable !== false;
+  return {
+    passed: storyReadable && junctions.every((j) => j.ok) && shots.every((s) => s.ok),
+    storyReadable,
+    storyNotes: p.storyNotes ?? "",
+    junctions,
+    shots,
+    notes: p.notes ?? "",
+    framesChecked: images.length,
     model: res.model,
     checkedAt: new Date().toISOString(),
     costUsd: res.usage.usd,

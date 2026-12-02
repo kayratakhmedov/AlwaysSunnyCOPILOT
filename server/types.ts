@@ -4,6 +4,8 @@ export type OrderStatus =
   | "scripting"
   | "script_ready"
   | "voicing"
+  /** All frames drawn and checked as one sequence; clips are paid only after the owner approves. */
+  | "storyboard_ready"
   | "visual_generating"
   | "waiting_quota"
   | "waiting_visual_review"
@@ -154,6 +156,27 @@ export interface ClipQaReport {
   /** New marks appear only where the tool touches, growing with the stroke. */
   causalityOk: boolean;
   extraPeople: boolean;
+  notes: string;
+  framesChecked: number;
+  model: string;
+  checkedAt: string;
+  costUsd?: number;
+}
+
+/**
+ * Claude's look at the whole storyboard (start and end frame of every shot,
+ * with the lines) before any clip is paid: junctions, sizes, readable
+ * actions, and whether the story comes across at all.
+ */
+export interface StoryboardReport {
+  passed: boolean;
+  /** A viewer gets the story and the core message from these frames and lines. */
+  storyReadable: boolean;
+  storyNotes: string;
+  /** Junction into shot N (1-based): people, places, sizes and objects carry over from shot N−1. */
+  junctions: Array<{ shot: number; ok: boolean; problem: string }>;
+  /** Problems inside one shot: unclear object or action, unnatural movement, wrong person. */
+  shots: Array<{ shot: number; ok: boolean; problem: string }>;
   notes: string;
   framesChecked: number;
   model: string;
@@ -434,6 +457,13 @@ export interface VideoOrder {
    */
   approveScriptBeforeVisuals?: boolean;
   scriptApproved?: boolean;
+  /** Owner approved the storyboard: clips may be paid for. */
+  storyboardApproved?: boolean;
+  storyboardReview?: StoryboardReport;
+  /** Shots the first storyboard check sent back for an automatic redraw, and why. */
+  storyboardAutoRedrawn?: Array<{ shot: number; reason: string }>;
+  /** Automatic redraw rounds after a failed storyboard check (max 1). */
+  storyboardAttempts?: number;
   scriptRevisions?: Array<{ instruction: string; appliedAt: string; summary: string }>;
   costEstimate?: {
     baseUsd: number;
