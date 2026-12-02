@@ -33,6 +33,8 @@ import {
   listOrders,
   approveScript,
   approveStoryboard,
+  choosePitch,
+  regeneratePitches,
   editScriptLine,
   redrawKeyframe,
   resumeOrder,
@@ -330,8 +332,10 @@ async function startServer(): Promise<void> {
 
     const videoModel =
       typeof req.body?.videoModel === "string" ? req.body.videoModel.trim() : undefined;
-    // Script-first unless an API caller explicitly opts out.
-    const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals !== false;
+    // The owner chooses a story among pitches; the script is shown only when
+    // the writers and the critic did not converge, or when asked explicitly.
+    const approveScriptBeforeVisuals = req.body?.approveScriptBeforeVisuals === true;
+    const pitchFirst = req.body?.pitchFirst !== false;
     const imageModel =
       typeof req.body?.imageModel === "string" ? req.body.imageModel.trim() : undefined;
 
@@ -375,6 +379,7 @@ async function startServer(): Promise<void> {
         videoModel,
         imageModel,
         approveScriptBeforeVisuals,
+        pitchFirst,
         idempotencyKey,
       });
       res.status(201).json({ order });
@@ -410,6 +415,29 @@ async function startServer(): Promise<void> {
       res.status(202).json({ order });
     } catch (err) {
       res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось утвердить сценарий" });
+    }
+  });
+
+  app.post("/api/orders/:id/choose-pitch", requireStudioAuth, async (req, res) => {
+    const index = Number(req.body?.index);
+    const note = typeof req.body?.note === "string" ? req.body.note : undefined;
+    if (!Number.isInteger(index) || index < 0) {
+      res.status(400).json({ error: "Укажите номер сюжета" });
+      return;
+    }
+    try {
+      res.status(202).json({ order: await choosePitch(String(req.params.id), index, note) });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось выбрать сюжет" });
+    }
+  });
+
+  app.post("/api/orders/:id/regenerate-pitches", requireStudioAuth, async (req, res) => {
+    const note = typeof req.body?.note === "string" ? req.body.note : undefined;
+    try {
+      res.status(202).json({ order: await regeneratePitches(String(req.params.id), note) });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось заказать новые сюжеты" });
     }
   });
 
