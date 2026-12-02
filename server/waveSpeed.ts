@@ -1144,6 +1144,48 @@ export class WaveSpeedVisualService {
   }
 
   /** A loopable ambience bed for a location, generated once and kept in the library. */
+  /** One short sync sound for the library (not looped). ~$0.002 per second. */
+  async generateSoundEffect(params: {
+    orderId: string;
+    reservationKey: string;
+    destPath: string;
+    prompt: string;
+    durationSec: number;
+  }): Promise<{ path: string; priceMicros: number }> {
+    return withWaveSpeedLock(async () => {
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === params.reservationKey);
+      const rawPath = `${params.destPath}.raw`;
+      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
+        let input: Record<string, unknown> = {};
+        if (!existing) {
+          input = {
+            prompt: `${params.prompt}. Single clean sound effect, no voices, no speech, no music.`,
+            duration: Math.max(1, Math.min(10, Math.round(params.durationSec))),
+            loop: false,
+            prompt_influence: 0.6,
+          };
+        }
+        await obtainResult(
+          params.reservationKey,
+          params.orderId,
+          "sfx",
+          WAVESPEED_AMBIENCE_MODEL,
+          input,
+          rawPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath
+        );
+        await extractAudioToWav(rawPath, params.destPath);
+      }
+      const priceMicros =
+        (await readLedger(this.options.ledgerPath)).reservations.find(
+          (item) => item.key === params.reservationKey
+        )?.amountMicros ?? 0;
+      return { path: params.destPath, priceMicros };
+    });
+  }
+
   async generateAmbienceLoop(params: {
     orderId: string;
     reservationKey: string;

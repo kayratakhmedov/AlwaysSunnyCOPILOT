@@ -317,6 +317,8 @@ export interface SceneItem {
   stagingRu?: string;
   /** Tags from SFX_VOCABULARY; resolved to files in sound/library by the mixer. */
   sfxTags?: string[];
+  /** Sync sounds with the second inside the shot when the action makes them. */
+  sfxCues?: Array<{ tag: string; atSec: number }>;
   ruNarration: string;
   uzNarration: string;
   ruSubtitle: string;
@@ -452,6 +454,8 @@ export interface VideoOrder {
   scriptCritique?: ScriptCritique;
   /** Model that actually wrote the script (to expose silent fallbacks). */
   scriptModel?: string;
+  /** What the sound bed actually contains; warnings go into the final report. */
+  soundReport?: { usedTags: string[]; missingTags: string[]; cues: number; foleyFromPicture: boolean; warnings: string[] };
   ambience?: string;
   episodeVisualBible?: EpisodeVisualBible;
   scenes: SceneItem[];

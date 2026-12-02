@@ -19,6 +19,10 @@ import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
   renderSoundBed,
+  requiredSoundTags,
+  normalizeSfxCues,
+  SFX_PROMPTS,
+  missingLibraryTagsSync,
   resolveSoundFile,
 } from "./soundDesign.js";
 import { STYLE_REFERENCE_VERSION, getPeopleFreeStyleReference } from "./styleReference.js";
@@ -1115,6 +1119,55 @@ async function generateEpisodeFoley(params: {
   return out;
 }
 
+/**
+ * Every sync sound the script asks for must be in sound/library before the
+ * mix. A missing one is generated once (~$0.004 for a 2-second sound) and kept
+ * for all later episodes; it is never silently dropped.
+ */
+async function ensureSfxInLibrary(id: string, scenes: SceneItem[]): Promise<string[]> {
+  const libraryDir = path.resolve(process.cwd(), "sound/library");
+  await fs.mkdir(libraryDir, { recursive: true });
+  const failed: string[] = [];
+  const tags = requiredSoundTags(scenes, "none");
+  for (const tag of tags) {
+    if (await resolveSoundFile(tag)) continue;
+    const spec = SFX_PROMPTS[tag as keyof typeof SFX_PROMPTS];
+    if (!spec || process.env.WAVESPEED_GENERATE_SFX === "off") {
+      failed.push(tag);
+      continue;
+    }
+    try {
+      const res = await defaultWaveSpeedVisualService.generateSoundEffect({
+        orderId: id,
+        reservationKey: `library:sfx_${tag}`,
+        destPath: path.join(libraryDir, `${tag}.wav`),
+        prompt: spec.prompt,
+        durationSec: spec.seconds,
+      });
+      await fs.appendFile(
+        path.join(libraryDir, "SOURCES.md"),
+        `| ${tag}.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ ${id}, ${new Date().toISOString().slice(0, 10)} | сгенерировано, условия WaveSpeed/ElevenLabs |\n`,
+        "utf8"
+      );
+      appendVisualLog(id, {
+        level: "info",
+        category: "sound",
+        source: "wavespeed",
+        message: `Звук «${tag}» создан для библиотеки ($${(res.priceMicros / 1e6).toFixed(3)}).`,
+      });
+    } catch (err) {
+      failed.push(tag);
+      appendVisualLog(id, {
+        level: "warn",
+        category: "sound",
+        source: "wavespeed",
+        message: `Звук «${tag}» не создан: ${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}.`,
+      });
+    }
+  }
+  return failed;
+}
+
 /** Generates a loopable ambience for the location once and keeps it in sound/library. */
 async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<void> {
   const tag = normalizeAmbience(ambience);
@@ -1792,16 +1845,22 @@ export async function runOrderFromCheckpoint(
     let foleyPath: string | undefined;
     if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
       try {
-        updateOrder(id, { stageMessage: "Шумы по изображению (MMAudio) и фон локации", progressPercent: 86 });
-        foleyPath = await generateEpisodeFoley({
-          id,
-          orderDir,
-          visualPath: sharedVisual.visualPath,
-          scenes: readyOrder.scenes,
-          locationDescription: readyOrder.episodeVisualBible?.locationDescription ?? "",
-          totalSec: sharedDurations.reduce((acc, d) => acc + d, 0),
-        });
+        updateOrder(id, { stageMessage: "Звук: фон локации и синхронные звуки по сценарию", progressPercent: 86 });
+        // MMAudio (sound from the picture) invents speech whenever a mouth
+        // moves on screen: in «Первая пиала» it laid babble louder than the
+        // dialogue. Off unless explicitly enabled for scenes without faces.
+        if (process.env.WAVESPEED_FOLEY === "on") {
+          foleyPath = await generateEpisodeFoley({
+            id,
+            orderDir,
+            visualPath: sharedVisual.visualPath,
+            scenes: readyOrder.scenes,
+            locationDescription: readyOrder.episodeVisualBible?.locationDescription ?? "",
+            totalSec: sharedDurations.reduce((acc, d) => acc + d, 0),
+          });
+        }
         await ensureAmbienceInLibrary(id, readyOrder.ambience);
+        await ensureSfxInLibrary(id, readyOrder.scenes);
       } catch (err) {
         appendVisualLog(id, {
           level: "warn",
@@ -1825,7 +1884,7 @@ export async function runOrderFromCheckpoint(
         source: "animatic",
         message: `Шумовой слой не собран: ${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}`,
       });
-      return { path: undefined, usedTags: [] as string[], missingTags: [] as string[] };
+      return { path: undefined, usedTags: [] as string[], missingTags: [] as string[], cueCount: 0 };
     });
     if (soundBed.usedTags.length > 0 || soundBed.missingTags.length > 0) {
       appendVisualLog(id, {
@@ -1835,6 +1894,28 @@ export async function runOrderFromCheckpoint(
         message: `Звук: использованы [${soundBed.usedTags.join(", ") || "—"}]; нет в sound/library: [${soundBed.missingTags.join(", ") || "—"}].`,
       });
     }
+    // Gaps in the sound are part of the report, not only of a log line.
+    const soundWarnings: string[] = [];
+    if (soundBed.missingTags.length > 0) {
+      soundWarnings.push(`Звук: не прозвучали ${soundBed.missingTags.join(", ")} — их нет в библиотеке.`);
+    }
+    if (normalizeAmbience(readyOrder.ambience) === "none") {
+      soundWarnings.push("Звук: у выпуска нет фона локации — сцена будет звучать как вакуум.");
+    }
+    const expectedCues = readyOrder.scenes.reduce(
+      (n, s) => n + normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? []).length,
+      0
+    );
+    if (expectedCues === 0) soundWarnings.push("Звук: в сценарии нет ни одного синхронного звука.");
+    updateOrder(id, {
+      soundReport: {
+        usedTags: soundBed.usedTags,
+        missingTags: soundBed.missingTags,
+        cues: soundBed.cueCount ?? 0,
+        foleyFromPicture: Boolean(foleyPath),
+        warnings: soundWarnings,
+      },
+    });
 
     const [mergedRuAudio, mergedUzAudio] = await Promise.all([
       renderMergedLanguageAudio({
@@ -1951,7 +2032,10 @@ export async function runOrderFromCheckpoint(
           ? "Готово (аниматик): оба вертикальных MP4 (1080×1920) собраны"
           : `Готово (${visualModeLabel}): оба вертикальных MP4 (1080×1920) собраны`,
       progressPercent: 100,
-      audit: auditRes.report,
+      audit: {
+        ...auditRes.report,
+        warnings: [...(latestForAudit.soundReport?.warnings ?? []), ...auditRes.report.warnings],
+      },
       cost: {
         ...withThinkingCost(latestForAudit.cost, auditRes.usage),
         renderSeconds: latestForAudit.cost.renderSeconds + elapsedSec,
@@ -2070,14 +2154,17 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     if (video.supportsLastImage) images += 1;
   });
   const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
-  const ambience = normalizeAmbience(order.ambience) !== "none" ? 0.04 : 0;
+  // Sounds missing from sound/library are generated once: ambience $0.04, a sync sound ~$0.004.
+  const missingSounds = missingLibraryTagsSync(requiredSoundTags(order.scenes, order.ambience));
+  const ambience = missingSounds.reduce((sum, tag) => sum + (tag.startsWith("ambience_") ? 0.04 : 0.004), 0);
+  const foleySeconds = process.env.WAVESPEED_FOLEY === "on" ? seconds : 0;
   // Claude Sonnet 5.5 ($2 / $10 per 1M tokens): two keyframe checks per shot
   // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
   const claude = shots * 0.07 + 0.07;
   const base =
-    images * image.approxPriceUsd + shots * video.approxPriceUsd + seconds * 0.001 + ambience + claude;
+    images * image.approxPriceUsd + shots * video.approxPriceUsd + foleySeconds * 0.001 + ambience + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
   return {
     baseUsd: round(base),
@@ -2086,7 +2173,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, шумы MMAudio${ambience ? ", фон локации (один раз)" : ""}, проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}, проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 

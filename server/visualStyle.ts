@@ -298,6 +298,22 @@ export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expr
   return "";
 }
 
+/**
+ * Who moves the lips. Mouths that moved without a line looked like silent
+ * talking, and the sound-from-picture model turned them into invented speech.
+ */
+export function describeSpeech(scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId">): string {
+  const hasLine = Boolean(scene.ruNarration?.trim());
+  if (!hasLine || scene.speechType === "narration") {
+    return "Nobody speaks in this shot: everyone's lips stay closed; no talking, no mouthing words.";
+  }
+  if (scene.speechType === "off_screen") {
+    return "The line is heard from off screen: the people in the frame keep their lips closed.";
+  }
+  const name = describeCharacterAppearanceForPrompt(scene.characterId).split(":")[0];
+  return `Only ${name} speaks, one short line early in the shot; everyone else keeps their lips closed.`;
+}
+
 export type ShotContinuity = "new" | "continuous" | "reframe";
 
 /**
@@ -387,6 +403,7 @@ export function buildWanMotionPrompt(params: {
         ? `The motion ends exactly on the last frame: ${plan.propEndState}. The last second holds the final pose and expression almost still, so the cut to the next shot is invisible.`
         : `By the end of the shot: ${plan.propEndState}. The last second holds the final pose and expression almost still.`,
       "No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another.",
+      describeSpeech(scene),
       params.rejectNote ? `A previous version of this shot was rejected, avoid it: ${params.rejectNote}` : "",
       "Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears.",
       `Camera: ${plan.cameraMotion}. Background motion: ${plan.envMotion}.`,

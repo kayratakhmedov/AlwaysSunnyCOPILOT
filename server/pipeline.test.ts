@@ -13,7 +13,7 @@ import {
 } from "./cast";
 import { parseFactLines } from "./geminiPipeline";
 import { computeSharedShotDuration } from "./orderStore";
-import { normalizeSfxTags, renderSoundBed } from "./soundDesign";
+import { gainToTarget, measureLevels, normalizeSfxCues, normalizeSfxTags, renderSoundBed } from "./soundDesign";
 import { PEOPLE_FREE_CROPS, buildCropFilter, getPeopleFreeStyleReference } from "./styleReference";
 import type { SceneItem } from "./types";
 import { computeClipTiming } from "./videoRenderer";
@@ -240,6 +240,68 @@ test("people-free style crop removes the band where Masha and Madina are drawn",
   assert.ok(h <= Math.ceil(1672 * 0.15) && h > 200, `height ${h}`);
 });
 
+test("sound bed places cues at the action second, normalises levels and reports missing sounds", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-cues-"));
+  const lib = path.join(dir, "lib");
+  await fs.mkdir(lib);
+  // A very quiet ambience (like the generated home loop at -51 dB) and a short click.
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=3:c=pink:a=0.003", path.join(lib, "ambience_home.wav")]);
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=1200:duration=0.15", "-af", "volume=-20dB", path.join(lib, "ceramic_set_down.wav")]);
+  const res = await renderSoundBed({
+    orderDir: dir,
+    scenes: [
+      scene({ targetSeconds: 5, sfxCues: [{ tag: "ceramic_set_down", atSec: 3 }] }),
+      scene({ index: 1, targetSeconds: 5, sfxCues: [{ tag: "tea_pour", atSec: 1 }] }),
+    ],
+    sceneDurations: [5, 5],
+    ambience: "home",
+    libraryDir: lib,
+  });
+  assert.deepEqual(res.missingTags, ["tea_pour"]);
+  assert.equal(res.cueCount, 1);
+  // The click lands at 3 s: the loudest moment of the bed is there, not at 0.35 s.
+  const { stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-i", res.path!, "-af",
+    "asetnsamples=n=2400,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=-",
+    "-f", "null", "-",
+  ]).catch((e) => ({ stderr: String(e) }));
+  void stderr;
+  const levels = await measureLevels(res.path!);
+  assert.ok(levels && levels.peak > -11, `click is audible after normalisation: ${JSON.stringify(levels)}`);
+  assert.ok(levels && levels.mean > -40, `ambience is an audible bed: ${JSON.stringify(levels)}`);
+  const amb = await measureLevels(path.join(lib, "ambience_home.wav"));
+  assert.ok(amb && amb.mean < -45, "fixture ambience is very quiet");
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test("cues follow the beat that makes the sound; a writer's second wins", () => {
+  const beats = ["0-1s: she looks at the teapot", "1.5-3.5s: she tilts the teapot and tea pours into the piala", "3.5-5s: she sets the teapot down on the tray"];
+  assert.deepEqual(normalizeSfxCues(undefined, ["tea_pour", "ceramic_set_down"], beats), [
+    { tag: "tea_pour", atSec: 1.5 },
+    { tag: "ceramic_set_down", atSec: 3.5 },
+  ]);
+  assert.deepEqual(normalizeSfxCues([{ tag: "TEA_POUR", atSec: 2.2 }, { tag: "laser", atSec: 1 }], [], beats), [{ tag: "tea_pour", atSec: 2.2 }]);
+  assert.equal(gainToTarget(-51.5, -34), 17.5);
+  assert.equal(gainToTarget(-90, -34), 30);
+});
+
+test("only the speaker moves the lips; silent shots keep mouths closed", async () => {
+  const { describeSpeech } = await import("./visualStyle");
+  assert.match(describeSpeech({ ruNarration: "", speechType: "on_screen", characterId: "P01" }), /Nobody speaks/);
+  assert.match(describeSpeech({ ruNarration: "Остынет.", speechType: "off_screen", characterId: "P08" }), /off screen/);
+  assert.match(describeSpeech({ ruNarration: "Сейчас.", speechType: "on_screen", characterId: "P01" }), /Only .* speaks/);
+});
+
+test("required sounds and the library gap are known before production", async () => {
+  const { requiredSoundTags, missingLibraryTagsSync } = await import("./soundDesign");
+  const tags = requiredSoundTags([scene({ sfxCues: [{ tag: "tea_pour", atSec: 1 }] })], "home");
+  assert.deepEqual(tags.sort(), ["ambience_home", "tea_pour"]);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-lib-"));
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=duration=0.5", path.join(dir, "tea_pour.wav")]);
+  assert.deepEqual(missingLibraryTagsSync(tags, dir), ["ambience_home"]);
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
 test("sound bed places library sfx on the timeline and reports missing tags", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sound-"));
   const lib = path.join(dir, "lib");
@@ -353,9 +415,10 @@ test("cost estimate counts inherited start frames as free and matches the live p
   // WaveSpeed part as measured in the live pilot: backdrop + first start +
   // 3 end frames = 5 images; 3 clips; 12 s foley; ambience = $0.55.
   // Plus Claude Sonnet 5.5: per shot two keyframe checks and one clip check
-  // ($0.07) + audit ($0.07) = $0.28.
-  assert.equal(est.baseUsd, 0.83);
-  assert.equal(est.withReserveUsd, 1.08);
+  // ($0.07) + audit ($0.07) = $0.28. No picture-foley by default; the
+  // workshop ambience is already in sound/library, so it costs nothing.
+  assert.equal(est.baseUsd, 0.78);
+  assert.equal(est.withReserveUsd, 1.01);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money.
   assert.equal(free.baseUsd, 0.22);

@@ -23,6 +23,7 @@ import {
   AMBIENCE_VOCABULARY,
   SFX_VOCABULARY,
   normalizeAmbience,
+  normalizeSfxCues,
   normalizeSfxTags,
 } from "./soundDesign.js";
 import { DEFAULT_TONE_GUIDE, detectToneViolations, loadToneGuide } from "./tone.js";
@@ -157,7 +158,7 @@ export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под в
 - Эмоция меняется не больше чем на один шаг за кадр и не мгновенно: перемена выражения занимает 1–2 секунды в середине кадра, последнюю секунду герой держит итоговое выражение и позу — это конечный кадр и начало следующего. expressionStart / expressionEnd — по-английски, конкретно и рисуемо: брови, взгляд, рот, наклон головы (например "brows slightly knitted, lips pressed, eyes fixed on the bowl rim"), без слов вроде "happy".
 - Причинность. Предмет меняется только там, где его касается инструмент, и только настолько, насколько рука успевает за кадр: не больше одного короткого мазка или штриха за кадр; готовый узор целиком за один кадр не появляется. toolContact — по-английски, где кончик инструмента касается предмета в последний момент кадра (например "the brush tip touches the outer wall of the piala at the end of the new blue stroke"); пустая строка, если инструмента нет. Долгий процесс показывай монтажом: касание крупно → результат в следующем кадре.
 - Одна локация на пилот, повторяемый мир: только герои из карточек, профессии неизменны.
-- Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}]; sfxTags — до 3 синхронных шумов на кадр из списка [${SFX_VOCABULARY.join(", ")}], только если звук рождается видимым действием.`;
+- Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}], для любой сцены в помещении или на улице (без фона сцена звучит как вакуум). sfxCues — до 3 синхронных звуков на кадр из списка [${SFX_VOCABULARY.join(", ")}] с моментом atSec (секунда внутри кадра, 0–5), когда видимое действие рождает звук (пиалу поставили на 2,5 с — ceramic_set_down в 2.5). Каждый кадр с физическим действием получает хотя бы один звук. Звуки голоса (смех, вздох) — только если герой их явно издаёт.`;
 
 function briefBlock(brief: WritersRoomBrief): string {
   return [
@@ -239,7 +240,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
 - stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
-- soundEvent — звук по-русски; sfxTags — из словаря.
+- soundEvent — звук по-русски; sfxCues — [{tag, atSec}] из словаря, секунда совпадает с фазой действия в motionBeats.
 - targetSeconds — 5 (длина одного клипа видеомодели).
 - shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом на 5 секунд, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
@@ -262,7 +263,7 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
 Касание инструмента в конце: ${s.shotPlan?.toolContact || "—"}
 RU: ${s.ruNarration || "— без слов —"}
 UZ: ${s.uzNarration || "— so‘zsiz —"}
-Звук: ${s.soundEvent} ${s.sfxTags?.length ? `[${s.sfxTags.join(", ")}]` : ""}`
+Звук: ${s.soundEvent} ${s.sfxCues?.length ? `[${s.sfxCues.map((c) => `${c.tag}@${c.atSec}с`).join(", ")}]` : s.sfxTags?.length ? `[${s.sfxTags.join(", ")}]` : ""}`
     )
     .join("\n\n");
 }
@@ -343,7 +344,7 @@ const SCRIPT_SCHEMA = js.obj({
       emotionAfter: js.str,
       soundEvent: js.str,
       stagingRu: js.str,
-      sfxTags: js.arr(js.str),
+      sfxCues: js.arr(js.obj({ tag: js.str, atSec: js.num })),
       ruNarration: js.str,
       uzNarration: js.str,
       ruSubtitle: js.str,
@@ -430,6 +431,7 @@ interface RawScene {
   soundEvent?: string;
   stagingRu?: string;
   sfxTags?: string[];
+  sfxCues?: Array<{ tag?: string; atSec?: number }>;
   ruNarration?: string;
   uzNarration?: string;
   ruSubtitle?: string;
@@ -515,7 +517,7 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
       emotionAfter: s.emotionAfter || "ясность",
       soundEvent: s.soundEvent || "тишина",
       stagingRu: s.stagingRu?.trim() || undefined,
-      sfxTags: normalizeSfxTags(s.sfxTags),
+      sfxTags: normalizeSfxTags(s.sfxTags ?? (s.sfxCues ?? []).map((c) => c?.tag)),
       ruNarration,
       uzNarration,
       ruSubtitle: (s.ruSubtitle ?? ruNarration).trim(),
@@ -565,6 +567,8 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
           ? rawPlan.recommendedWanMode
           : fallbackPlan.recommendedWanMode,
     };
+    baseScene.sfxCues = normalizeSfxCues(s.sfxCues, s.sfxTags, baseScene.shotPlan.motionBeats ?? []);
+    baseScene.sfxTags = Array.from(new Set(baseScene.sfxCues.map((c) => c.tag)));
     return baseScene;
   });
 }
@@ -790,7 +794,7 @@ export async function reviseScriptForOwner(params: {
       emotionBefore: s.emotionBefore,
       emotionAfter: s.emotionAfter,
       soundEvent: s.soundEvent,
-      sfxTags: s.sfxTags,
+      sfxCues: s.sfxCues,
       ruNarration: s.ruNarration,
       uzNarration: s.uzNarration,
       ruSubtitle: s.ruSubtitle,
