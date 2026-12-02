@@ -278,7 +278,7 @@ test("cues follow the beat that makes the sound; a writer's second wins", () => 
   const beats = ["0-1s: she looks at the teapot", "1.5-3.5s: she tilts the teapot and tea pours into the piala", "3.5-5s: she sets the teapot down on the tray"];
   assert.deepEqual(normalizeSfxCues(undefined, ["tea_pour", "ceramic_set_down"], beats), [
     { tag: "tea_pour", atSec: 1.5 },
-    { tag: "ceramic_set_down", atSec: 3.5 },
+    { tag: "ceramic_set_down", atSec: 4.7 },
   ]);
   assert.deepEqual(normalizeSfxCues([{ tag: "TEA_POUR", atSec: 2.2 }, { tag: "laser", atSec: 1 }], [], beats), [{ tag: "tea_pour", atSec: 2.2 }]);
   assert.equal(gainToTarget(-51.5, -34), 17.5);

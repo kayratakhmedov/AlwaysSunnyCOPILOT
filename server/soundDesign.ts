@@ -150,11 +150,14 @@ const SFX_BEAT_HINTS: Partial<Record<SfxTag, RegExp>> = {
   phone_notification: /phone.*(light|buzz|ring|vibrat)/i,
 };
 
-/** Start second of a timed beat such as "1.5-3s: …". */
-function beatStart(beat: string): number | undefined {
-  const m = beat.match(/^\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*\d+(?:[.,]\d+)?\s*s/i);
-  return m ? Number(m[1].replace(",", ".")) : undefined;
+/** Start and end second of a timed beat such as "1.5-3s: …". */
+function beatSpan(beat: string): { start: number; end: number } | undefined {
+  const m = beat.match(/^\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*s/i);
+  return m ? { start: Number(m[1].replace(",", ".")), end: Number(m[2].replace(",", ".")) } : undefined;
 }
+
+/** Sounds made at the moment of contact, i.e. at the end of the beat (a bowl lowered, a person sitting down). */
+const SFX_AT_BEAT_END = new Set<string>(["ceramic_set_down", "cup_set_down", "fabric_slide", "door_close", "ceramic_tap"]);
 
 /**
  * Cues of one shot: the writer's timed cues when given; otherwise each tag is
@@ -179,7 +182,8 @@ export function normalizeSfxCues(
     normalizeSfxTags(fallbackTags).forEach((tag, i) => {
       const hint = SFX_BEAT_HINTS[tag];
       const beat = hint ? motionBeats.find((b) => hint.test(b)) : undefined;
-      const at = beat !== undefined ? beatStart(beat) : undefined;
+      const span = beat !== undefined ? beatSpan(beat) : undefined;
+      const at = span ? (SFX_AT_BEAT_END.has(tag) ? Math.max(span.start, span.end - 0.3) : span.start) : undefined;
       cues.push({ tag, atSec: clamp(at ?? 0.35 + i * 1.2) });
     });
   }
