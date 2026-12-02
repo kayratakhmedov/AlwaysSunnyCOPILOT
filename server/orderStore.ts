@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getCharacterImageDiskPath } from "./cast.js";
+import { getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { diffScenesForPartialEdit } from "./editorialRules.js";
 import {
   applyPartialEdit,
@@ -18,6 +18,7 @@ import {
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import type { ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
+import { recordDefect } from "./defectJournal.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -175,6 +176,7 @@ export async function initOrderStore(): Promise<void> {
     const raw = await fs.readFile(ORDERS_FILE, "utf8");
     const parsed = JSON.parse(raw) as VideoOrder[];
     for (const order of parsed) {
+      registerEpisodeExtras(order.extras);
       if (
         order.status === "waiting_quota" ||
         order.status === "waiting_visual_review" ||
@@ -228,7 +230,18 @@ export function getOrder(id: string): VideoOrder | undefined {
 
 /** Tests only: put an order into the store as is. */
 export function __putOrderForTests(order: VideoOrder): void {
+  registerEpisodeExtras(order.extras);
   ordersMap.set(order.id, order);
+}
+
+/**
+ * Shortest and longest clip of the order's video model: the writers plan
+ * shot lengths for it (5–15 s with Pruna, fixed 5 s with Seedance).
+ */
+export function clipRangeOf(order: Pick<VideoOrder, "visualProvider" | "videoModel">): [number, number] | undefined {
+  if ((order.visualProvider ?? "gradio") !== "wavespeed") return undefined;
+  const model = resolveWaveSpeedVideoModel(order.videoModel);
+  return model.durationRange ?? [model.clipSeconds, model.clipSeconds];
 }
 
 export function findOrderByIdempotencyKey(key: string): VideoOrder | undefined {
@@ -1446,6 +1459,7 @@ export async function generateWaveSpeedVisuals(
     if (qa) {
       addOrderThinkingCost(id, qa.costUsd, qa.model);
       log(`Мастер-кадр: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+      if (!qa.passed) void recordDefect({ orderId: id, stage: "master", note: qa.notes });
       bible.masterQa = qa;
       updateOrder(id, { episodeVisualBible: { ...bible } });
       if (!qa.passed && (bible.masterAttempts ?? 0) < 1) {
@@ -1494,6 +1508,7 @@ export async function generateWaveSpeedVisuals(
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+        if (!qa.passed) void recordDefect({ orderId: id, stage: which === "end" ? "end_frame" : "start_frame", note: qa.notes });
       }
       return qa;
     } catch (err) {
@@ -1519,6 +1534,7 @@ export async function generateWaveSpeedVisuals(
       if (qa) {
         addOrderThinkingCost(id, qa.costUsd, qa.model);
         log(`${label}: проверка клипа ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+        if (!qa.passed) void recordDefect({ orderId: id, stage: "clip", note: qa.notes });
       }
       return qa;
     } catch (err) {
@@ -1973,6 +1989,9 @@ async function storyboardGate(
     if (report) {
       addOrderThinkingCost(id, report.costUsd, report.model);
       log(`Раскадровка: ${report.passed ? "замечаний нет" : "есть замечания"} (${report.model}). ${report.notes}`, report.passed ? "info" : "warn");
+      for (const j of report.junctions) if (!j.ok) void recordDefect({ orderId: id, stage: "storyboard", note: `стык: ${j.problem}` });
+      for (const sh of report.shots) if (!sh.ok) void recordDefect({ orderId: id, stage: "storyboard", note: sh.problem });
+      if (!report.storyReadable && report.storyNotes) void recordDefect({ orderId: id, stage: "storyboard", note: `история не читается: ${report.storyNotes}` });
       if (!report.passed && (latest.storyboardAttempts ?? 0) < 1) {
         const targets = storyboardRedrawTargets(report, latest.scenes);
         if (targets.length) {
@@ -2134,6 +2153,8 @@ export async function runOrderFromCheckpoint(
         audience: current.audience,
         editorialMode: current.editorialMode,
         viewerGoal: current.viewerGoal,
+        clipRange: clipRangeOf(current),
+        extrasNamespace: id,
       });
 
       const afterScript = ordersMap.get(id)!;
@@ -2152,6 +2173,8 @@ export async function runOrderFromCheckpoint(
         scriptModel: scriptRes.scriptModel,
         ambience: scriptRes.ambience,
         sceneMap: scriptRes.sceneMap,
+        sceneMaps: scriptRes.sceneMaps,
+        extras: scriptRes.extras,
         cost: withThinkingCost(afterScript.cost, scriptRes.usage, scriptRes.scriptModel),
       });
     }
@@ -2758,6 +2781,8 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
           audience: current.audience,
           editorialMode: current.editorialMode,
           viewerGoal: current.viewerGoal,
+          clipRange: clipRangeOf(current),
+          extrasNamespace: id,
         },
         concept,
         currentScenes: current.scenes,
@@ -2767,6 +2792,8 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
         hookUz: current.hookUz,
         ambience: current.ambience,
         sceneMap: current.sceneMap,
+        sceneMaps: current.sceneMaps,
+        extras: current.extras,
         instruction: text,
       });
       const latest = ordersMap.get(id)!;
@@ -2787,6 +2814,8 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
         hookUz: res.hookUz,
         ambience: res.ambience,
         sceneMap: res.sceneMap,
+        sceneMaps: res.sceneMaps,
+        extras: res.extras,
         scriptModel: res.scriptModel,
         scriptCritique: res.scriptCritique ?? latest.scriptCritique,
         selectedCharacterIds: Array.from(new Set(res.scenes.flatMap((s) => [s.characterId, ...s.visibleIds]))),

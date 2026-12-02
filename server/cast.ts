@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 // @ts-expect-error ESM script without .d.ts
 import { verifyAssets } from "../tools/check_assets.mjs";
-import type { CharacterCard, SettingSheetId, StyleSheetAsset } from "./types.js";
+import type { CharacterCard, EpisodeExtra, SettingSheetId, StyleSheetAsset } from "./types.js";
 
 interface RawCastIndex {
   version: string;
@@ -189,16 +189,77 @@ export const STUDIO_STYLE_SHEETS: StyleSheetAsset[] = [
 
 export const STUDIO_BACKDROP_ASSET = STUDIO_STYLE_SHEETS[0];
 
+/**
+ * Episode extras (passers-by, neighbours) registered by the orders that use
+ * them. Their ids are unique per episode, so several orders can run at once.
+ */
+const EPISODE_EXTRAS = new Map<string, { card: CharacterCard; extra: EpisodeExtra }>();
+
+function extraVoice(e: Pick<EpisodeExtra, "gender" | "ageYears">): CharacterCard["voiceName"] {
+  if (e.gender === "female") return e.ageYears >= 45 ? "Kore" : "Zephyr";
+  return e.ageYears >= 45 ? "Charon" : e.ageYears < 18 ? "Puck" : "Fenrir";
+}
+
+export function extraToCard(e: EpisodeExtra): CharacterCard {
+  return {
+    id: e.id,
+    nameRu: e.nameRu,
+    nameUz: e.nameUz,
+    ageYears: e.ageYears,
+    occupation: e.roleRu,
+    kind: "supporting",
+    roleRu: e.roleRu,
+    roleUz: e.roleRu,
+    topics: [],
+    preferredModes: [],
+    functions: ["эпизодический персонаж"],
+    chooseWhen: "",
+    personality: "",
+    constructiveAction: "",
+    harmfulChoiceAndRepair: "",
+    wardrobe: e.appearanceEn,
+    behaviorBeats: "",
+    visualLocation: "",
+    voiceName: extraVoice(e),
+    speechStyleRu: "обычная разговорная речь",
+    speechStyleUz: "oddiy so‘zlashuv",
+    sampleLineRu: "",
+    sampleLineUz: "",
+    imageUrl: "",
+    diskFilename: "",
+  };
+}
+
+/** Makes an episode's extras known to every step (lookups, prompts, voices). */
+export function registerEpisodeExtras(extras: EpisodeExtra[] | undefined): void {
+  for (const e of extras ?? []) EPISODE_EXTRAS.set(e.id.toUpperCase(), { card: extraToCard(e), extra: e });
+}
+
+export function getEpisodeExtra(id: string): EpisodeExtra | undefined {
+  return EPISODE_EXTRAS.get(id.trim().toUpperCase())?.extra;
+}
+
+export function isKnownCharacterId(id: string): boolean {
+  const n = id.trim().toUpperCase();
+  return STUDIO_CAST.some((c) => c.id.toUpperCase() === n) || EPISODE_EXTRAS.has(n);
+}
+
 export function getCharacterById(id: string): CharacterCard {
   const normalized = id.trim().toUpperCase();
   return (
     STUDIO_CAST.find((c) => c.id.toUpperCase() === normalized) ??
+    EPISODE_EXTRAS.get(normalized)?.card ??
     STUDIO_CAST.find((c) => c.id === "MASHA") ??
     STUDIO_CAST[0]
   );
 }
 
 export function getCharacterImageDiskPath(id: string): string {
+  const extra = getEpisodeExtra(id);
+  if (extra) {
+    if (!extra.portraitPath) throw new Error(`Портрет эпизодического персонажа ${extra.nameRu} ещё не нарисован.`);
+    return extra.portraitPath;
+  }
   const char = getCharacterById(id);
   return path.resolve(process.cwd(), "cast/references", char.diskFilename);
 }

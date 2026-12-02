@@ -141,6 +141,49 @@ test("writers' room: concept, script and critic share one cached studio bible", 
   assert.ok(res.usage.cacheReadTokens > 0 && res.usage.cacheWriteTokens > 0);
 });
 
+test("writer and critic work together: a feasibility problem sends the script back, a second critic round checks it", async () => {
+  const { generateScriptAndCast } = await import("./writersRoom");
+  const from = mock.requests.length;
+  // concepts and script answer as usual; the first critique finds a problem the model cannot film.
+  mock.queue.push({ json: {} }, { json: {} });
+  mock.queue.push({
+    json: {
+      verdict: "approve",
+      shotIssues: [{ shot: 2, axis: "feasibility", problem: "она откусывает лепёшку — замени на «протягивает лепёшку соседу»" }],
+      mustFix: [],
+    },
+  });
+  const res = await generateScriptAndCast({
+    topic: "Роспись пиалы",
+    theses: "",
+    coreMessage: "Ошибку не прячут",
+    facts: ["НАБЛЮДЕНИЕ: x"],
+    durationMode: "pilot",
+    audience: "youth",
+    editorialMode: "auto",
+    clipRange: [5, 15],
+    extrasNamespace: "sun_test_e2e",
+  });
+  const calls = mock.requests.slice(from);
+  const prompts = calls.map((c) => JSON.stringify(c.body.messages));
+  assert.equal(calls.length, 5, "concepts, script, critique, revision, second critique");
+  assert.match(prompts[3], /ЗАМЕЧАНИЯ КРИТИКА[^]*Кадр 2 \(исполнимость\): она откусывает лепёшку/);
+  assert.equal(res.scriptCritique?.rounds, 2);
+  assert.equal(res.scriptCritique?.revised, true);
+  // The mock writes 3 shots of 4 s (12 s): the long-shot pilot needs 14–22 s,
+  // so the remaining format problem is shown to the owner, not hidden.
+  assert.equal(res.scriptCritique?.verdict, "revise");
+  assert.ok(res.scriptCritique?.mustFix.some((m) => /Формат: суммарная длительность 12 с, нужно 14–22 с/.test(m)), JSON.stringify(res.scriptCritique?.mustFix));
+  assert.ok(!res.scriptCritique?.mustFix.some((m) => /откусывает/.test(m)), "the applied note is not repeated");
+  assert.ok(calls[2].body.output_config.format.schema.properties.scores.required.includes("feasibility"));
+  assert.ok(calls[1].body.output_config.format.schema.required.includes("sceneMaps"));
+  assert.match(String(calls[0].body.system[0].text), /ЧТО ВИДЕОМОДЕЛЬ ДЕЛАЕТ НАДЁЖНО/);
+  assert.match(prompts[1], /2–3 кадра, итого 15–20 с/, "long-shot pilot format");
+  assert.equal(res.sceneMaps.length, 1);
+  // The mock fills every schema field, so it "invents" one extra: it gets an episode id.
+  assert.ok(res.extras.every((e) => /_[A-Z0-9]{1,6}$/.test(e.id) && e.appearanceEn), JSON.stringify(res.extras));
+});
+
 test("clip check sends timed frames and returns a priced report", async () => {
   const { inspectClip } = await import("./geminiPipeline");
   const frames = ["style/courtyard.png", "style/bazaar.png", "style/courtyard.png"].map((p, k) => ({ path: p, atSec: k * 2.5 }));

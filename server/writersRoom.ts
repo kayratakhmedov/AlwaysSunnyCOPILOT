@@ -3,8 +3,11 @@ import {
   buildWriterCastCatalog,
   buildWriterDossier,
   getCharacterById,
+  isKnownCharacterId,
   loadEditorialStandardFull,
+  registerEpisodeExtras,
 } from "./cast.js";
+import { loadDefectLessons } from "./defectJournal.js";
 import {
   AUDIENCE_LABELS,
   EDITORIAL_MODE_LABELS,
@@ -31,6 +34,7 @@ import type {
   AudienceType,
   DurationMode,
   EditorialMode,
+  EpisodeExtra,
   SceneItem,
   SceneMap,
   ScriptCritique,
@@ -62,6 +66,14 @@ export interface WritersRoomBrief {
   audience: AudienceType;
   editorialMode: EditorialMode;
   viewerGoal?: string;
+  /**
+   * Shortest and longest clip the video model makes. With a long range
+   * (Pruna: 5–15 s) an episode is fewer, longer shots: fewer junctions, and
+   * inside one clip the model itself keeps people and objects in place.
+   */
+  clipRange?: [number, number];
+  /** Suffix that makes the ids of this episode's extras unique (the order id). */
+  extrasNamespace?: string;
 }
 
 export interface ScriptGenerationResult {
@@ -79,6 +91,8 @@ export interface ScriptGenerationResult {
   scriptModel: string;
   ambience: string;
   sceneMap: SceneMap;
+  sceneMaps: SceneMap[];
+  extras: EpisodeExtra[];
   inputTokens: number;
   outputTokens: number;
   usage: ThinkingUsage;
@@ -86,11 +100,33 @@ export interface ScriptGenerationResult {
 
 export type EpisodeFormatKind = "single" | "pilot" | "standard";
 
-export function resolveFormat(brief: Pick<WritersRoomBrief, "durationMode" | "topic" | "theses">): {
+/** True when the video model makes clips longer than 5 s (shots follow their content). */
+export function hasLongShots(brief: Pick<WritersRoomBrief, "clipRange">): boolean {
+  return (brief.clipRange?.[1] ?? 5) >= 10;
+}
+
+export function resolveFormat(brief: Pick<WritersRoomBrief, "durationMode" | "topic" | "theses" | "clipRange">): {
   kind: EpisodeFormatKind;
   description: string;
 } {
   const isPilot = brief.durationMode === "pilot";
+  if (hasLongShots(brief)) {
+    const single =
+      isPilot && /один\s+(короткий\s+)?план|2[–-]4\s*сек|1\s*сцен/i.test(`${brief.topic} ${brief.theses}`);
+    if (single) return { kind: "single", description: "ровно 1 кадр длиной 5–10 секунд с одним заметным действием." };
+    if (isPilot) {
+      return {
+        kind: "pilot",
+        description:
+          "2–3 кадра, итого 15–20 с. Длина каждого кадра — столько, сколько нужно его действию и реплике (5–12 с). Один узнаваемый герой (второй — реакция), одна живая локация, завязка → действие → результат или реакция, 2–3 реплики, которые двигают историю.",
+      };
+    }
+    return {
+      kind: "standard",
+      description:
+        "5–8 кадров, итого 40–60 с. Длина кадра — столько, сколько нужно его действию и реплике: обычно 6–10 с, не меньше 5 и не больше 12. Длинный кадр лучше двух коротких: внутри одного клипа модель сама удерживает людей и предметы, а каждая склейка — риск скачка. В кадре одна реплика (до 16 слов по-русски); реплика, которая двигает историю, хотя бы в каждом втором кадре; кадр без слов (реакция, пауза) допустим, но не два подряд.",
+    };
+  }
   const single =
     isPilot &&
     /один\s+(короткий\s+)?план|2[–-]4\s*сек|1\s*сцен/i.test(`${brief.topic} ${brief.theses}`);
@@ -124,6 +160,18 @@ export const FORMAT_LIMITS: Record<EpisodeFormatKind, { minShots: number; maxSho
   pilot: { minShots: 3, maxShots: 3, minSec: 10, maxSec: 16 },
   standard: { minShots: 8, maxShots: 12, minSec: 36, maxSec: 60 },
 };
+
+/** Limits with long shots (video models of 5–15 s). */
+export const LONG_SHOT_FORMAT_LIMITS: Record<EpisodeFormatKind, { minShots: number; maxShots: number; minSec: number; maxSec: number }> = {
+  single: { minShots: 1, maxShots: 1, minSec: 5, maxSec: 10 },
+  pilot: { minShots: 2, maxShots: 3, minSec: 14, maxSec: 22 },
+  standard: { minShots: 5, maxShots: 8, minSec: 38, maxSec: 62 },
+};
+
+/** The longest a shot may be with this brief (the model's longest clip, but never above 12 s). */
+export function maxShotSeconds(brief: Pick<WritersRoomBrief, "clipRange">): number {
+  return hasLongShots(brief) ? Math.min(12, brief.clipRange?.[1] ?? 12) : 6;
+}
 
 /**
  * Dialogue carries the story: «Первая пиала» had four lines in 50 s («Сейчас.»,
@@ -168,25 +216,49 @@ export function detectUnfilmableActions(scenes: SceneItem[]): string[] {
       const m = en.match(rule.en) ?? ru.match(rule.ru);
       if (m) issues.push(`Кадр ${i + 1}: «${m[0].trim()}» — ${rule.why}; замени действием из списка надёжных.`);
     }
-    if ((s.visibleIds ?? []).length > 3) {
-      issues.push(`Кадр ${i + 1}: в кадре ${(s.visibleIds ?? []).length} человека — больше трёх модель не удерживает.`);
+    if ((s.visibleIds ?? []).length > 4) {
+      issues.push(`Кадр ${i + 1}: в кадре ${(s.visibleIds ?? []).length} человек — больше четырёх модель не удерживает.`);
     }
   });
   return Array.from(new Set(issues)).slice(0, 8);
 }
 
-/** Every deterministic check of a script: format, tone, dialogue, filmability. */
-export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
+/**
+ * Cuts and timing: a change of place needs a bridge (cutReason
+ * scene_change), and every line must fit into its shot with a breath and
+ * the last second held.
+ */
+export function checkCutsAndTiming(scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+  scenes.forEach((s, i) => {
+    const prev = scenes[i - 1];
+    if (prev && prev.shotPlan?.locationId && s.shotPlan?.locationId && prev.shotPlan.locationId !== s.shotPlan.locationId && s.cutReason !== "scene_change") {
+      issues.push(`Кадр ${i + 1}: смена места (${prev.shotPlan.locationId} → ${s.shotPlan.locationId}) без мостика — нужен cutReason "scene_change" и видимый переход (герои выходят в дверь в конце кадра ${i}, входят в начале кадра ${i + 1}).`);
+    }
+    const n = words(s.ruNarration || "");
+    // Russian speech ~2.6 words per second, plus a breath and the held last second.
+    const need = n > 0 ? n / 2.6 + 1.5 : 0;
+    if (need > (s.targetSeconds || 5) + 0.01) {
+      issues.push(`Кадр ${i + 1}: реплика из ${n} слов не помещается в ${s.targetSeconds} с — удлини кадр до ${Math.ceil(need)} с или сократи реплику.`);
+    }
+  });
+  return issues;
+}
+
+/** Every deterministic check of a script: format, tone, dialogue, filmability, cuts. */
+export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false): string[] {
   return [
-    ...checkScriptFormat(kind, scenes),
+    ...checkScriptFormat(kind, scenes, longShots),
     ...detectToneViolations(scenes),
     ...checkDialogueDensity(kind, scenes),
     ...detectUnfilmableActions(scenes),
+    ...(longShots ? checkCutsAndTiming(scenes) : []),
   ];
 }
 
-export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
-  const lim = FORMAT_LIMITS[kind];
+export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false): string[] {
+  const lim = (longShots ? LONG_SHOT_FORMAT_LIMITS : FORMAT_LIMITS)[kind];
   const seconds = scenes.reduce((acc, s) => acc + (s.targetSeconds || 0), 0);
   const issues: string[] = [];
   if (scenes.length < lim.minShots || scenes.length > lim.maxShots) {
@@ -195,7 +267,9 @@ export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]):
     );
   }
   if (seconds < lim.minSec || seconds > lim.maxSec) {
-    issues.push(`Формат: суммарная длительность ${seconds} с, нужно ${lim.minSec}–${lim.maxSec} с (каждый кадр 5 с — длина клипа видеомодели).`);
+    issues.push(
+      `Формат: суммарная длительность ${seconds} с, нужно ${lim.minSec}–${lim.maxSec} с${longShots ? " (длина кадра — по его действию и реплике, 5–12 с)" : " (каждый кадр 5 с — длина клипа видеомодели)"}.`
+    );
   }
   return issues;
 }
@@ -217,13 +291,35 @@ export const DIALOGUE_RULES = `ДИАЛОГ (обязателен — без н�
 - Реплик, которые двигают историю (от трёх слов), — не меньше половины числа кадров; больше двух кадров подряд без слов нельзя.
 - Мысль выпуска по-прежнему не произносится вслух: герои говорят о деле, а не о морали.`;
 
-export const GENERATOR_LIMITS = `ЧТО ВИДЕОМОДЕЛЬ УМЕЕТ И ЧЕГО НЕТ (по опыту прошлых выпусков):
-- Надёжно: сидеть, встать, сесть, сделать 1–3 шага, повернуться, посмотреть, кивнуть, пожать плечами, протянуть или взять крупный предмет, поставить крупный предмет на стол, налить чай из чайника, выражения лица.
-- Плохо — не используй: есть, кусать, жевать, рвать, резать, завязывать шнурки, писать или рисовать мелко, печатать, надписи на экранах и бумагах, рука или человек входит в кадр из-за края посреди плана (появляется из ниоткуда), мелкий предмет как ключ к смыслу (кольцо, монета), пар и дым как часть действия (их рисует отдельными облаками), отражения, быстрые движения, больше трёх людей в одном кадре.
-- Все, кто находится в сцене, остаются на своих местах; уйти или прийти можно только отдельной фазой через видимую дверь.`;
+/**
+ * What the video model does reliably. The writers compose every phase of a
+ * shot from this vocabulary; anything else they must justify. A finite list
+ * of what works replaces an endless list of what does not.
+ */
+export const RELIABLE_ACTIONS = [
+  "сидеть, сесть, встать",
+  "сделать 1–4 шага, подойти к столу или двери, выйти в видимую дверь, войти через неё",
+  "повернуть голову или корпус, посмотреть на человека или предмет, отвести взгляд",
+  "кивнуть, покачать головой, пожать плечами, развести руками, жестикулировать при разговоре",
+  "протянуть, передать, взять крупный предмет (чайник, пиала, поднос, книга, сумка, телефон)",
+  "поставить крупный предмет на стол, отодвинуть или пододвинуть его",
+  "налить чай из чайника в пиалу",
+  "положить руку на плечо, обнять, пожать руку",
+  "открыть или закрыть дверь, окно, крышку кастрюли",
+  "выражение лица меняется на один шаг (удивление → улыбка, тревога → облегчение)",
+];
+
+export const GENERATOR_LIMITS = `ЧТО ВИДЕОМОДЕЛЬ ДЕЛАЕТ НАДЁЖНО — собирай каждую фазу кадра из этого словаря:
+${RELIABLE_ACTIONS.map((a) => `- ${a}`).join("\n")}
+Всё, чего нет в словаре, — только если без этого нельзя рассказать историю, и тогда крупно, медленно, одним движением; критик проверит такие места отдельно.
+Известные провалы прошлых выпусков (не повторяй): еда и укусы, мелкая работа пальцами, письмо и надписи, рука или человек из-за края кадра, пар и дым как часть действия, мелкий предмет как ключ к смыслу, быстрые движения, больше четырёх людей в кадре.
+Все, кто находится в сцене, остаются на своих местах; уйти или прийти можно только отдельной фазой через видимую дверь.`;
 
 export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под возможности видеомодели):
-- Один кадр = один сгенерированный клип не длиннее 5 секунд. В кадре одно физическое действие, разложенное на 2–4 фазы с таймингом (motionBeats, по-английски, например "0-1s: she re-grips the brush", "1-3s: the brush tip touches the rim and draws one blue arc", "3-5s: she turns the bowl toward him").
+- Один кадр = один сгенерированный клип; его длина — в формате выпуска. В кадре одно главное действие из словаря, разложенное на 2–5 фаз с таймингом по секундам этого кадра (motionBeats, по-английски, например "0-2s: she lifts the teapot", "2-5s: she pours tea into his piala", "5-7s: she sets the teapot down and looks at him"); последняя фаза — около секунды удержания итоговой позы.
+- Монтаж: у каждой склейки есть причина (cutReason): "opening" — первый кадр; "continue_action" — движение продолжается с той же позы; "reaction" — ответ на реплику или действие; "reveal" — то, на что смотрит герой; "scene_change" — мост в другое место; "time_jump" — прошло время. Нет причины — не режь, продли кадр. Реплика отвечает на предыдущую реплику или видимое действие.
+- Несколько мест в выпуске — только через мостик: в конце кадра герои выходят в видимую дверь, следующий кадр начинается с того, как они входят или выходят на новом месте (cutReason "scene_change"). Для каждого места своя карта сцены.
+- Эпизодические люди (сосед, продавец, прохожий) — только если история без них не работает; сколько нужно, столько и опиши в extras (id "EX1", "EX2"…; внешность по-английски так, чтобы художник нарисовал одинаково в каждом кадре); в visibleIds, characterId и на карте сцены — по этим id. Безымянной «толпы» в кадре нет.
 - Видеомодель плохо синхронизирует губы: ставь реплики за кадр, со спины, на руки, на реакцию слушателя. Крупный план говорящего лица — только если без него нельзя.
 - Реквизит называй по-английски точно и с размером, как его нарисует художник: не "bowl", а "a small palm-sized white Uzbek tea bowl (piala)"; не "brush", а "a thin pointed paint brush". Руки героя заняты только тем, что нужно действию.
 - Предмет и его изменение должны быть крупно видны: propStartState → propEndState. Если результат действия должен сохраниться (тот же рисунок, та же надпись), опиши его одинаково в соседних кадрах.
@@ -232,8 +328,8 @@ export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под в
 - Эмоция меняется не больше чем на один шаг за кадр и не мгновенно: перемена выражения занимает 1–2 секунды в середине кадра, последнюю секунду герой держит итоговое выражение и позу — это конечный кадр и начало следующего. expressionStart / expressionEnd — по-английски, конкретно и рисуемо: брови, взгляд, рот, наклон головы (например "brows slightly knitted, lips pressed, eyes fixed on the bowl rim"), без слов вроде "happy".
 - Причинность. Предмет меняется только там, где его касается инструмент, и только настолько, насколько рука успевает за кадр: не больше одного короткого мазка или штриха за кадр; готовый узор целиком за один кадр не появляется. toolContact — по-английски, где кончик инструмента касается предмета в последний момент кадра (например "the brush tip touches the outer wall of the piala at the end of the new blue stroke"); пустая строка, если инструмента нет. Долгий процесс показывай монтажом: касание крупно → результат в следующем кадре.
 - Одна локация на пилот, повторяемый мир: только герои из карточек, профессии неизменны.
-- Карта сцены (sceneMap) обязательна: где мебель и дверь, где стоит камера, где сидит или стоит каждый герой сцены, где ключевые предметы. Все кадры рисуются из одного общего кадра по этой карте: герой не исчезает со своего места и не меняет размер. visibleIds — все герои карты, которые попадают в эту крупность с этого ракурса; в общем плане — все, кто в комнате.
-- Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}], для любой сцены в помещении или на улице (без фона сцена звучит как вакуум). sfxCues — до 3 синхронных звуков на кадр из списка [${SFX_VOCABULARY.join(", ")}] с моментом atSec (секунда внутри кадра, 0–5), когда видимое действие рождает звук (пиалу поставили на 2,5 с — ceramic_set_down в 2.5). Каждый кадр с физическим действием получает хотя бы один звук. Звуки голоса (смех, вздох) — только если герой их явно издаёт.`;
+- Карта сцены обязательна для каждого места выпуска (sceneMaps): где мебель и дверь, где стоит камера, где сидит или стоит каждый герой, где ключевые предметы, кто входит или выходит и в каком кадре. Все кадры места рисуются из одного общего кадра по этой карте: герой не исчезает со своего места и не меняет размер. visibleIds — все герои карты, которые попадают в эту крупность с этого ракурса; в общем плане — все, кто сейчас в комнате.
+- Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}], для любой сцены в помещении или на улице (без фона сцена звучит как вакуум). sfxCues — до 3 синхронных звуков на кадр из списка [${SFX_VOCABULARY.join(", ")}] с моментом atSec (секунда внутри кадра), когда видимое действие рождает звук (пиалу поставили на 2,5 с — ceramic_set_down в 2.5). Каждый кадр с физическим действием получает хотя бы один звук. Звуки голоса (смех, вздох) — только если герой их явно издаёт.`;
 
 function briefBlock(brief: WritersRoomBrief): string {
   return [
@@ -260,7 +356,9 @@ function briefBlock(brief: WritersRoomBrief): string {
 export function buildStudioBible(
   standard: string,
   catalog: string,
-  tone: string = DEFAULT_TONE_GUIDE
+  tone: string = DEFAULT_TONE_GUIDE,
+  /** Latest distinct defects of past episodes (defect journal). */
+  lessons: string[] = []
 ): string {
   return `СТУДИЙНАЯ БИБЛИЯ «В Узбекистане всё солнечно» — общая для всех шагов комнаты сценаристов: замысел, сценарий, критика, правки.
 
@@ -273,7 +371,10 @@ ${DIALOGUE_RULES}
 ${GENERATOR_LIMITS}
 
 ${FILMABILITY_RULES}
-
+${lessons.length ? `
+ОПЫТ ПРОШЛЫХ ВЫПУСКОВ — что проверка уже забраковала на готовых кадрах и клипах; не пиши кадров, которые к этому ведут:
+${lessons.map((l) => `- ${l}`).join("\n")}
+` : ""}
 КАРТОЧКИ ВСЕХ 14 ГЕРОЕВ СТУДИИ (используй только их и только точные ID)
 ${catalog}
 
@@ -320,10 +421,12 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
 - stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
 - soundEvent — звук по-русски; sfxCues — [{tag, atSec}] из словаря, секунда совпадает с фазой действия в motionBeats.
-- targetSeconds — 5 (длина одного клипа видеомодели).
-- shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом на 5 секунд, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
+- targetSeconds — длина кадра в секундах по формату выпуска: реплика (≈ 2,6 слова в секунду) + действие + около секунды удержания.
+- cutReason — почему монтаж переходит к этому кадру: opening, continue_action, reaction, reveal, scene_change, time_jump (см. «Монтаж»).
+- shotPlan: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
-sceneMap (по-английски): roomLayout — комната, мебель, дверь или кухня и откуда смотрит камера; placements — каждый герой сцены и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят.
+sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят; entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь).
+extras — эпизодические люди, если история без них не работает (иначе пустой список): id ("EX1"…), nameRu, nameUz, gender ("female"/"male"), ageYears, roleRu (кто это), appearanceEn (лицо, волосы, телосложение, одежда — по-английски, конкретно).
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
 ${dossiers}`;
@@ -369,6 +472,10 @@ ${digest}
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА
 ${dossiers}
 
+Проверь сценарий по двум осям — СОДЕРЖАНИЕ и ИСПОЛНИМОСТЬ — и пройди каждый кадр.
+
+ИСПОЛНИМОСТЬ (каждый кадр отдельно): одно главное действие из словаря надёжных действий (или оправданное исключение — крупно, медленно, одним движением); предметы крупные и названы точно; кто в кадре и где — совпадает с картой сцены, никто не исчезает и не появляется без входа через дверь; есть причина склейки (cutReason) и она верна; реплика помещается в длину кадра; фазы motionBeats укладываются в секунды кадра; при смене места есть мостик; эпизодические люди описаны в extras и одинаковы во всех кадрах.
+
 Оцени по шкале 1–5:
 - story: есть ли желание, препятствие, выбор с ценой и развязка; цепляет ли первые 2 секунды;
 - messageWithoutMoral: поймёт ли зритель мысль, если убрать последнюю реплику; нет ли нотации;
@@ -378,8 +485,9 @@ ${dossiers}
 - facts: нет ли утверждений сверх строк «ФАКТ»;
 - readability: поймёт ли зритель историю только по репликам и только по картинке; нет ли реплик-заполнителей; укладываются ли действия в список того, что видеомодель умеет;
 - continuity: стыки — начинается ли каждый кадр с той позы, выражения и состояния предмета, которыми закончился предыдущий; меняется ли эмоция плавно (не больше шага за кадр, с удержанием в конце); появляется ли изменение на предмете только там, где его касается инструмент, и не больше одного мазка за кадр;
-- tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас.
-mustFix — конкретные правки с номером кадра (не больше 6). verdict = "revise", если любая оценка ≤ 3, иначе "approve".`;
+- tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас;
+- feasibility: итог оси ИСПОЛНИМОСТЬ — можно ли каждый кадр сделать видеомоделью ровно так, как написано.
+shotIssues — каждая найденная проблема отдельно: shot (номер кадра с 1), axis ("content" или "feasibility"), problem (что не так и как исправить, одной фразой). mustFix — самые важные правки с номером кадра (не больше 8). verdict = "revise", если любая оценка ≤ 3 или есть проблема исполнимости, иначе "approve".`;
 }
 
 const SHOT_PLAN_SCHEMA = js.obj({
@@ -405,13 +513,26 @@ const SHOT_PLAN_SCHEMA = js.obj({
 });
 
 const SCENE_MAP_SCHEMA = js.obj({
+  locationId: js.str,
   roomLayout: js.str,
   placements: js.arr(js.obj({ characterId: js.str, position: js.str })),
   keyProps: js.arr(js.str),
+  entrances: js.arr(js.obj({ characterId: js.str, shot: js.int, how: js.str })),
+});
+
+const EXTRA_SCHEMA = js.obj({
+  id: js.str,
+  nameRu: js.str,
+  nameUz: js.str,
+  gender: js.str,
+  ageYears: js.int,
+  roleRu: js.str,
+  appearanceEn: js.str,
 });
 
 const SCRIPT_SCHEMA = js.obj({
-  sceneMap: SCENE_MAP_SCHEMA,
+  sceneMaps: js.arr(SCENE_MAP_SCHEMA),
+  extras: js.arr(EXTRA_SCHEMA),
   titleRu: js.str,
   titleUz: js.str,
   hookRu: js.str,
@@ -432,6 +553,7 @@ const SCRIPT_SCHEMA = js.obj({
       emotionAfter: js.str,
       soundEvent: js.str,
       stagingRu: js.str,
+      cutReason: js.str,
       sfxCues: js.arr(js.obj({ tag: js.str, atSec: js.num })),
       ruNarration: js.str,
       uzNarration: js.str,
@@ -455,7 +577,9 @@ const CRITIQUE_SCHEMA = js.obj({
     tone: js.int,
     continuity: js.int,
     readability: js.int,
+    feasibility: js.int,
   }),
+  shotIssues: js.arr(js.obj({ shot: js.int, axis: js.str, problem: js.str })),
   mustFix: js.arr(js.str),
 });
 
@@ -485,7 +609,7 @@ const SCRIPT_SYSTEM =
 const CRITIC_SYSTEM =
   "Ты строгий script doctor. Хвалить не нужно, нужно найти слабые места и дать конкретные правки.";
 
-function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritique {
+function toCritique(c: Partial<ScriptCritique>, revised: boolean, rounds = 1): ScriptCritique {
   const scores = {
     story: c.scores?.story ?? 3,
     messageWithoutMoral: c.scores?.messageWithoutMoral ?? 3,
@@ -496,13 +620,32 @@ function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritiqu
     tone: c.scores?.tone ?? 3,
     continuity: c.scores?.continuity ?? 3,
     readability: c.scores?.readability ?? 3,
+    feasibility: c.scores?.feasibility ?? 3,
   };
   const anyLow = Object.values(scores).some((v) => v <= 3);
+  const shotIssues = (c.shotIssues ?? [])
+    .map((x) => ({
+      shot: Math.round(Number(x?.shot)) || 0,
+      axis: (x?.axis === "feasibility" ? "feasibility" : "content") as "content" | "feasibility",
+      problem: String(x?.problem ?? "").trim(),
+    }))
+    .filter((x) => x.problem)
+    .slice(0, 16);
+  const feasibilityProblem = shotIssues.some((x) => x.axis === "feasibility");
+  // The writer gets the critic's must-fix list plus every shot-level problem it did not cover.
+  const mustFix = Array.from(
+    new Set([
+      ...(c.mustFix ?? []).slice(0, 8),
+      ...shotIssues.map((x) => `Кадр ${x.shot} (${x.axis === "feasibility" ? "исполнимость" : "содержание"}): ${x.problem}`),
+    ])
+  ).slice(0, 12);
   return {
-    verdict: c.verdict === "approve" && !anyLow ? "approve" : "revise",
+    verdict: c.verdict === "approve" && !anyLow && !feasibilityProblem ? "approve" : "revise",
     scores,
-    mustFix: (c.mustFix ?? []).slice(0, 6),
+    shotIssues,
+    mustFix,
     revised,
+    rounds,
     checkedAt: new Date().toISOString(),
   };
 }
@@ -527,6 +670,7 @@ interface RawScene {
   ruSubtitle?: string;
   uzSubtitle?: string;
   targetSeconds?: number;
+  cutReason?: string;
   shotPlan?: Partial<ShotPlan>;
 }
 
@@ -566,11 +710,13 @@ export function linkShotContinuity(scenes: SceneItem[]): SceneItem[] {
 }
 
 /** Converts raw model scenes into SceneItem. Silent shots keep empty lines. */
-export function normalizeScenes(rawScenes: RawScene[], topic: string): SceneItem[] {
-  return linkShotContinuity(normalizeScenesRaw(rawScenes, topic));
+export function normalizeScenes(rawScenes: RawScene[], topic: string, opts: { maxSeconds?: number } = {}): SceneItem[] {
+  return linkShotContinuity(normalizeScenesRaw(rawScenes, topic, opts.maxSeconds ?? 6));
 }
 
-function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
+export const CUT_REASONS = ["opening", "continue_action", "reaction", "reveal", "scene_change", "time_jump"] as const;
+
+function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: number): SceneItem[] {
   return rawScenes.map((s, idx) => {
     const hero = getCharacterById(s.characterId);
     const speechType = normalizeSpeechType(s.speechType);
@@ -578,12 +724,13 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
       characterId: hero.id,
       speechType,
     });
+    // Only people the episode knows (14 heroes and its extras): an unknown id
+    // used to become Masha and put a stranger into the frame.
     const visibleIds = Array.from(
-      new Set(
-        (s.visibleIds && s.visibleIds.length > 0 ? s.visibleIds : [hero.id]).map(
-          (id) => getCharacterById(id).id
-        )
-      )
+      new Set([
+        hero.id,
+        ...(s.visibleIds ?? []).filter((id) => isKnownCharacterId(String(id))).map((id) => getCharacterById(id).id),
+      ])
     );
     const settingSheet = normalizeSettingSheet(s.settingSheet, [hero.id, ...visibleIds], topic);
     const ruNarration = (s.ruNarration ?? "").trim();
@@ -612,8 +759,13 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
       uzNarration,
       ruSubtitle: (s.ruSubtitle ?? ruNarration).trim(),
       uzSubtitle: (s.uzSubtitle ?? uzNarration).trim(),
-      // One shot is one generated clip of ~5 s.
-      targetSeconds: Math.max(2, Math.min(6, Math.round(s.targetSeconds || 5))),
+      // One shot is one generated clip: ~5 s, or up to 12 s with long-clip models.
+      targetSeconds: Math.max(2, Math.min(maxSeconds, Math.round(s.targetSeconds || 5))),
+      cutReason: idx === 0
+        ? "opening"
+        : (CUT_REASONS as readonly string[]).includes(String(s.cutReason ?? "").trim())
+          ? String(s.cutReason).trim()
+          : "reaction",
     };
 
     const fallbackPlan = buildDefaultShotPlan(baseScene, topic);
@@ -667,18 +819,22 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
  * Cleans the writer's scene map: valid cast ids only, one place per person,
  * and everybody who appears in any shot gets a place.
  */
+/** Id of a hero or an extra of the episode by id or name; undefined for anybody else. */
+function knownIdOf(raw: unknown): string | undefined {
+  const key = String(raw ?? "").trim().toUpperCase();
+  if (!key) return undefined;
+  if (isKnownCharacterId(key)) return getCharacterById(key).id;
+  // Exact name only: the generic lookup falls back to Masha, which would put
+  // a person who is not in the scene into the master frame.
+  return STUDIO_CAST.find((c) => c.nameRu.toUpperCase() === key || c.nameUz.toUpperCase() === key)?.id;
+}
+
 export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
-  const r = (raw ?? {}) as { roomLayout?: unknown; placements?: unknown; keyProps?: unknown };
+  const r = (raw ?? {}) as { roomLayout?: unknown; placements?: unknown; keyProps?: unknown; locationId?: unknown; entrances?: unknown };
   const placements: SceneMap["placements"] = [];
   const seen = new Set<string>();
   for (const p of Array.isArray(r.placements) ? (r.placements as Array<{ characterId?: unknown; position?: unknown }>) : []) {
-    // Exact id or name only: the generic lookup falls back to Masha, which
-    // would put a person who is not in the scene into the master frame.
-    const key = String(p?.characterId ?? "").trim().toUpperCase();
-    const card = STUDIO_CAST.find(
-      (c) => c.id.toUpperCase() === key || c.nameRu.toUpperCase() === key || c.nameUz.toUpperCase() === key
-    );
-    const id = card?.id;
+    const id = knownIdOf(p?.characterId);
     const position = String(p?.position ?? "").trim();
     if (!id || seen.has(id) || !position) continue;
     seen.add(id);
@@ -692,11 +848,79 @@ export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
       }
     }
   }
+  const entrances = (Array.isArray(r.entrances) ? (r.entrances as Array<{ characterId?: unknown; shot?: unknown; how?: unknown }>) : [])
+    .map((e) => ({ characterId: knownIdOf(e?.characterId) ?? "", shot: Math.round(Number(e?.shot)) || 0, how: String(e?.how ?? "").trim() }))
+    .filter((e) => e.characterId && e.shot > 0);
+  const locationId = String(r.locationId ?? "").trim() || scenes[0]?.shotPlan?.locationId || undefined;
   return {
+    ...(locationId ? { locationId } : {}),
     roomLayout: String(r.roomLayout ?? "").trim(),
     placements,
     keyProps: (Array.isArray(r.keyProps) ? r.keyProps : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 6),
+    ...(entrances.length ? { entrances } : {}),
   };
+}
+
+/**
+ * One map per place of the episode, in order of appearance: the writer's
+ * map for that locationId (or the n-th map when ids do not match), cleaned,
+ * with everybody seen there placed.
+ */
+export function normalizeSceneMaps(raw: unknown, scenes: SceneItem[]): SceneMap[] {
+  const maps = Array.isArray(raw) ? (raw as Array<{ locationId?: unknown }>) : raw ? [raw as { locationId?: unknown }] : [];
+  const locations = Array.from(new Set(scenes.map((s) => s.shotPlan?.locationId).filter((x): x is string => Boolean(x))));
+  if (locations.length === 0) return [normalizeSceneMap(maps[0], scenes)];
+  return locations.map((loc, k) => {
+    const own = maps.find((m) => String(m?.locationId ?? "").trim() === loc) ?? maps[k];
+    const here = scenes.filter((s) => s.shotPlan?.locationId === loc);
+    return { ...normalizeSceneMap(own, here), locationId: loc };
+  });
+}
+
+/**
+ * The writer's extras with ids made unique for this episode ("EX1" →
+ * "EX1_MX4YBF"), registered so every later step knows them. Returns the id
+ * map to rename them in the scenes and maps.
+ */
+export function normalizeExtras(raw: unknown, namespace: string): { extras: EpisodeExtra[]; idMap: Map<string, string> } {
+  const extras: EpisodeExtra[] = [];
+  const idMap = new Map<string, string>();
+  const ns = namespace.replace(/[^A-Za-z0-9]/g, "").slice(-6).toUpperCase() || "EP";
+  for (const e of Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : []) {
+    const rawId = String(e?.id ?? "").trim().toUpperCase();
+    const appearanceEn = String(e?.appearanceEn ?? "").trim();
+    if (!rawId || !appearanceEn || idMap.has(rawId) || STUDIO_CAST.some((c) => c.id.toUpperCase() === rawId)) continue;
+    const id = `${rawId.replace(/[^A-Z0-9]/g, "").slice(0, 6) || `EX${extras.length + 1}`}_${ns}`;
+    idMap.set(rawId, id);
+    extras.push({
+      id,
+      nameRu: String(e?.nameRu ?? "").trim() || `Прохожий ${extras.length + 1}`,
+      nameUz: String(e?.nameUz ?? "").trim() || `O‘tkinchi ${extras.length + 1}`,
+      gender: e?.gender === "female" ? "female" : "male",
+      ageYears: Math.max(5, Math.min(90, Math.round(Number(e?.ageYears) || 40))),
+      roleRu: String(e?.roleRu ?? "").trim() || "эпизодический персонаж",
+      appearanceEn: appearanceEn.slice(0, 400),
+    });
+    if (extras.length >= 8) break;
+  }
+  registerEpisodeExtras(extras);
+  return { extras, idMap };
+}
+
+/** Renames the writer's extra ids ("EX1") to the episode's ids in scenes and maps. */
+export function renameExtraIds<T>(value: T, idMap: Map<string, string>): T {
+  if (idMap.size === 0) return value;
+  const walk = (v: unknown, key = ""): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === "object") {
+      return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x, k)]));
+    }
+    if (typeof v === "string" && /^(characterId|visibleIds|heroId|partnerId)$/.test(key)) {
+      return idMap.get(v.trim().toUpperCase()) ?? v;
+    }
+    return v;
+  };
+  return walk(value) as T;
 }
 
 function dossiersFor(ids: string[]): string {
@@ -709,8 +933,11 @@ export async function generateScriptAndCast(
 ): Promise<ScriptGenerationResult> {
   const standard = await loadEditorialStandardFull();
   const tone = (await loadToneGuide()).text;
-  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone);
+  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone, loadDefectLessons());
   let usage: ThinkingUsage = ZERO_USAGE;
+  const longShots = hasLongShots(brief);
+  const maxSeconds = maxShotSeconds(brief);
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots);
 
   // 1. Concepts
   const conceptRes = await runThinkingJson<{
@@ -748,7 +975,8 @@ export async function generateScriptAndCast(
   const dossiers = dossiersFor(castIds);
 
   type ParsedScript = {
-    sceneMap?: unknown;
+    sceneMaps?: unknown;
+    extras?: unknown;
     titleRu?: string;
     titleUz?: string;
     hookRu?: string;
@@ -773,51 +1001,64 @@ export async function generateScriptAndCast(
     return res;
   };
 
+  // Extras get episode-unique ids before the scenes are read.
+  let extras: EpisodeExtra[] = [];
+  const readScript = (p: ParsedScript) => {
+    const ex = normalizeExtras(p.extras, brief.extrasNamespace ?? "EP");
+    const renamed = renameExtraIds({ scenes: p.scenes ?? [], sceneMaps: p.sceneMaps }, ex.idMap);
+    return { extras: ex.extras, scenes: normalizeScenes(renamed.scenes, brief.topic, { maxSeconds }), sceneMaps: renamed.sceneMaps };
+  };
+
   let scriptRes = await writeScript([]);
   let parsed = scriptRes.data;
-  let scenes = normalizeScenes(parsed.scenes ?? [], brief.topic);
+  let read = readScript(parsed);
+  let scenes = read.scenes;
+  extras = read.extras;
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул ни одного кадра.");
   }
 
-  // 3. Critic (+ at most one revision)
+  // 3. Writer and critic work together: the critic checks content and
+  // feasibility shot by shot; the writer revises; at most two rounds.
   let critique: ScriptCritique | undefined;
+  const MAX_ROUNDS = 2;
   try {
-    const critRes = await runThinkingJson<Partial<ScriptCritique>>({
-      role: "critique",
-      sharedContext: bible,
-      system: CRITIC_SYSTEM,
-      prompt: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers),
-      schema: CRITIQUE_SCHEMA,
-      effort: WRITERS_EFFORT,
-      maxTokens: 16000,
-    });
-    usage = addUsage(usage, critRes.usage);
-    critique = toCritique(critRes.data, false);
-    const formatIssues = scriptIssues(resolveFormat(brief).kind, scenes);
-    if (formatIssues.length > 0) {
-      critique.verdict = "revise";
-      critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
-    }
-    if (critique.verdict === "revise" && critique.mustFix.length > 0) {
-      const revisedRes = await writeScript(critique.mustFix);
-      const revisedParsed = revisedRes.data;
-      const revisedScenes = normalizeScenes(revisedParsed.scenes ?? [], brief.topic);
-      if (revisedScenes.length > 0) {
-        scriptRes = revisedRes;
-        parsed = revisedParsed;
-        scenes = revisedScenes;
-        critique.revised = true;
-        // The notes were applied; only problems that remain are shown below.
-        critique.mustFix = [];
+    for (let round = 1; round <= MAX_ROUNDS; round++) {
+      const critRes = await runThinkingJson<Partial<ScriptCritique>>({
+        role: "critique",
+        sharedContext: bible,
+        system: CRITIC_SYSTEM,
+        prompt: buildCritiquePrompt(brief, concept, buildScriptDigest(scenes), dossiers),
+        schema: CRITIQUE_SCHEMA,
+        effort: WRITERS_EFFORT,
+        maxTokens: 16000,
+      });
+      usage = addUsage(usage, critRes.usage);
+      const wasRevised = critique?.revised ?? false;
+      critique = toCritique(critRes.data, wasRevised, round);
+      const formatIssues = issuesOf(scenes);
+      if (formatIssues.length > 0) {
+        critique.verdict = "revise";
+        critique.mustFix = Array.from(new Set([...formatIssues, ...critique.mustFix])).slice(0, 12);
       }
+      if (critique.verdict !== "revise" || critique.mustFix.length === 0 || round === MAX_ROUNDS) break;
+      const revisedRes = await writeScript(critique.mustFix);
+      const revisedRead = readScript(revisedRes.data);
+      if (revisedRead.scenes.length === 0) break;
+      scriptRes = revisedRes;
+      parsed = revisedRes.data;
+      scenes = revisedRead.scenes;
+      extras = revisedRead.extras;
+      read = revisedRead;
+      critique.revised = true;
+      // Applied; the next round reports only what remains.
+      critique.mustFix = [];
     }
   } catch {
     // Critic is advisory: a quota error here must not lose the written script.
-    critique = undefined;
   }
   // Whatever happened above, a remaining format or tone problem is shown to the owner.
-  const remaining = scriptIssues(resolveFormat(brief).kind, scenes);
+  const remaining = issuesOf(scenes);
   if (remaining.length > 0) {
     critique = critique ?? {
       verdict: "revise",
@@ -827,8 +1068,9 @@ export async function generateScriptAndCast(
       checkedAt: new Date().toISOString(),
     };
     critique.verdict = "revise";
-    critique.mustFix = Array.from(new Set([...remaining, ...critique.mustFix])).slice(0, 8);
+    critique.mustFix = Array.from(new Set([...remaining, ...critique.mustFix])).slice(0, 12);
   }
+  const sceneMaps = normalizeSceneMaps(read.sceneMaps, scenes);
 
   const usedIds = Array.from(new Set(scenes.flatMap((s) => [s.characterId, ...s.visibleIds])));
   const firstLine = scenes.find((s) => s.ruNarration)?.ruNarration;
@@ -848,7 +1090,9 @@ export async function generateScriptAndCast(
     scriptCritique: critique,
     scriptModel: modelLabel(scriptRes),
     ambience: normalizeAmbience(parsed.ambience),
-    sceneMap: normalizeSceneMap(parsed.sceneMap, scenes),
+    sceneMap: sceneMaps[0],
+    sceneMaps,
+    extras,
     inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
     outputTokens: usage.outputTokens,
     usage,
@@ -864,6 +1108,8 @@ export interface OwnerRevisionResult {
   hookUz: string;
   ambience: string;
   sceneMap: SceneMap;
+  sceneMaps: SceneMap[];
+  extras: EpisodeExtra[];
   scriptModel: string;
   scriptCritique?: ScriptCritique;
   inputTokens: number;
@@ -887,8 +1133,13 @@ export async function reviseScriptForOwner(params: {
   hookUz: string;
   ambience?: string;
   sceneMap?: SceneMap;
+  sceneMaps?: SceneMap[];
+  extras?: EpisodeExtra[];
   instruction: string;
 }): Promise<OwnerRevisionResult> {
+  registerEpisodeExtras(params.extras);
+  const longShots = hasLongShots(params.brief);
+  const maxSeconds = maxShotSeconds(params.brief);
   const standard = await loadEditorialStandardFull();
   const tone = (await loadToneGuide()).text;
   const castIds = Array.from(
@@ -901,14 +1152,16 @@ export async function reviseScriptForOwner(params: {
     ].filter((x): x is string => Boolean(x)))
   );
   const dossiers = dossiersFor(castIds);
-  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone);
+  const bible = buildStudioBible(standard, buildWriterCastCatalog(STUDIO_CAST), tone, loadDefectLessons());
+  // Extras keep their episode ids in the JSON the writer edits; new ones get ids below.
   const current = {
     titleRu: params.titleRu,
     titleUz: params.titleUz,
     hookRu: params.hookRu,
     hookUz: params.hookUz,
     ambience: params.ambience ?? "none",
-    sceneMap: params.sceneMap ?? normalizeSceneMap(undefined, params.currentScenes),
+    sceneMaps: params.sceneMaps ?? [params.sceneMap ?? normalizeSceneMap(undefined, params.currentScenes)],
+    extras: params.extras ?? [],
     scenes: params.currentScenes.map((s) => ({
       characterId: s.characterId,
       visibleIds: s.visibleIds,
@@ -928,6 +1181,7 @@ export async function reviseScriptForOwner(params: {
       ruSubtitle: s.ruSubtitle,
       uzSubtitle: s.uzSubtitle,
       targetSeconds: s.targetSeconds,
+      cutReason: s.cutReason ?? "",
       shotPlan: s.shotPlan,
     })),
   };
@@ -957,7 +1211,8 @@ ${dossiers}`;
 
   let usage: ThinkingUsage = ZERO_USAGE;
   type Parsed = {
-    sceneMap?: unknown;
+    sceneMaps?: unknown;
+    extras?: unknown;
     titleRu?: string;
     titleUz?: string;
     hookRu?: string;
@@ -982,24 +1237,42 @@ ${dossiers}`;
     usage = addUsage(usage, r.usage);
     return r;
   };
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(params.brief).kind, sc, longShots);
+  // Extras already in the episode keep their ids; new ones get episode ids.
+  const readParsed = (p: Parsed) => {
+    const kept = (Array.isArray(p.extras) ? (p.extras as EpisodeExtra[]) : []).filter((e) => params.extras?.some((x) => x.id === e?.id));
+    const fresh = normalizeExtras(
+      (Array.isArray(p.extras) ? (p.extras as Array<{ id?: string }>) : []).filter((e) => !params.extras?.some((x) => x.id === e?.id)),
+      params.brief.extrasNamespace ?? "EP"
+    );
+    const keptFull = (params.extras ?? []).filter((x) => kept.some((k) => k.id === x.id));
+    registerEpisodeExtras(keptFull);
+    const renamed = renameExtraIds({ scenes: p.scenes ?? [], sceneMaps: p.sceneMaps }, fresh.idMap);
+    return {
+      extras: [...keptFull, ...fresh.extras],
+      scenes: normalizeScenes(renamed.scenes, params.brief.topic, { maxSeconds }),
+      sceneMaps: renamed.sceneMaps,
+    };
+  };
   let res = await callWriter([]);
   let parsed = res.data;
-  let scenes = normalizeScenes(parsed.scenes ?? [], params.brief.topic);
+  let read = readParsed(parsed);
+  let scenes = read.scenes;
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул сценарий после правки.");
   }
   // One automatic pass if the format is broken (too few shots or seconds).
-  const firstIssues = scriptIssues(resolveFormat(params.brief).kind, scenes);
+  const firstIssues = issuesOf(scenes);
   if (firstIssues.length > 0) {
     try {
       const second = await callWriter(firstIssues);
-      const p2 = second.data;
-      const s2 = normalizeScenes(p2.scenes ?? [], params.brief.topic);
-      const secondIssues = scriptIssues(resolveFormat(params.brief).kind, s2);
-      if (s2.length > 0 && secondIssues.length < firstIssues.length) {
+      const r2 = readParsed(second.data);
+      const secondIssues = issuesOf(r2.scenes);
+      if (r2.scenes.length > 0 && secondIssues.length < firstIssues.length) {
         res = second;
-        parsed = p2;
-        scenes = s2;
+        parsed = second.data;
+        read = r2;
+        scenes = r2.scenes;
       }
     } catch {
       // keep the first version; the format issue is reported below
@@ -1022,11 +1295,12 @@ ${dossiers}`;
   } catch {
     critique = undefined;
   }
-  const formatIssues = scriptIssues(resolveFormat(params.brief).kind, scenes);
+  const formatIssues = issuesOf(scenes);
   if (formatIssues.length > 0 && critique) {
     critique.verdict = "revise";
-    critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
+    critique.mustFix = Array.from(new Set([...formatIssues, ...critique.mustFix])).slice(0, 12);
   }
+  const sceneMaps = normalizeSceneMaps(read.sceneMaps ?? params.sceneMaps ?? (params.sceneMap ? [params.sceneMap] : undefined), scenes);
 
   return {
     scenes,
@@ -1035,7 +1309,9 @@ ${dossiers}`;
     hookRu: parsed.hookRu || params.hookRu,
     hookUz: parsed.hookUz || params.hookUz,
     ambience: normalizeAmbience(parsed.ambience ?? params.ambience),
-    sceneMap: normalizeSceneMap(parsed.sceneMap ?? params.sceneMap, scenes),
+    sceneMap: sceneMaps[0],
+    sceneMaps,
+    extras: read.extras,
     scriptModel: modelLabel(res),
     scriptCritique: critique,
     inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,

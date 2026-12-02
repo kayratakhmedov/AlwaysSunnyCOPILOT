@@ -90,6 +90,26 @@ export interface CharacterCard {
   diskFilename: string;
 }
 
+/**
+ * A passer-by, neighbour or customer the story needs besides the 14 studio
+ * heroes. The writers describe as many as the script needs (or none); each
+ * gets a portrait drawn once per episode, so it looks the same in every shot
+ * and the checks do not count it as an extra person.
+ */
+export interface EpisodeExtra {
+  /** Unique per episode, e.g. "EX1_mx4ybf". */
+  id: string;
+  nameRu: string;
+  nameUz: string;
+  gender: "female" | "male";
+  ageYears: number;
+  roleRu: string;
+  /** English: face, hair, build, clothes — enough for a painter. */
+  appearanceEn: string;
+  /** Portrait drawn for this episode (after the first visual step). */
+  portraitPath?: string;
+}
+
 /** One candidate story produced by the writers' room before any scene is written. */
 export interface StoryConcept {
   logline: string;
@@ -119,7 +139,13 @@ export interface ScriptCritique {
     continuity?: number;
     /** Story readable from the lines alone and from the picture alone; actions within the generator's reach. */
     readability?: number;
+    /** Technical axis: every shot can be made by the video model as written (action, props, people, cuts, timing). */
+    feasibility?: number;
   };
+  /** Shot-by-shot findings of the critic on both axes. */
+  shotIssues?: Array<{ shot: number; axis: "content" | "feasibility"; problem: string }>;
+  /** Critic rounds the script went through before reaching the owner. */
+  rounds?: number;
   mustFix: string[];
   revised: boolean;
   checkedAt: string;
@@ -299,12 +325,16 @@ export interface SceneVisualAssets {
  * nobody changes size between shots.
  */
 export interface SceneMap {
+  /** Location this map describes (shotPlan.locationId); one map per place of the episode. */
+  locationId?: string;
   /** English: the room, furniture, door or kitchen, where the camera usually stands. */
   roomLayout: string;
   /** English position of every character of the scene at its start. */
   placements: Array<{ characterId: string; position: string }>;
   /** English: 2–4 objects that matter for the story and where they are. */
   keyProps: string[];
+  /** Who comes in or goes out during this scene, in which shot, and how (through which door). */
+  entrances?: Array<{ characterId: string; shot: number; how: string }>;
 }
 
 export interface EpisodeVisualBible {
@@ -361,6 +391,13 @@ export interface SceneItem {
    * prop. Must match the English technical fields used for the AI models.
    */
   stagingRu?: string;
+  /**
+   * Why the edit cuts to this shot: opening, continue_action (the movement
+   * goes on from the previous shot), reaction (to a line or an action),
+   * reveal (what someone looks at), scene_change (a bridge to another place),
+   * time_jump. A cut without a reason reads as a jump.
+   */
+  cutReason?: string;
   /**
    * Length of the shot in the edit (seconds), fixed at voicing: the voice
    * plus a breath, or the planned length. Models with a duration range make
@@ -515,6 +552,10 @@ export interface VideoOrder {
   scriptModel?: string;
   /** Who is where in the scene (from the writers); the master frame is drawn from it. */
   sceneMap?: SceneMap;
+  /** One map per location of the episode (home, then the street…); sceneMap is the first. */
+  sceneMaps?: SceneMap[];
+  /** Passers-by, neighbours, customers the story needs besides the 14 heroes. */
+  extras?: EpisodeExtra[];
   /** What the sound bed actually contains; warnings go into the final report. */
   soundReport?: {
     usedTags: string[];

@@ -649,13 +649,13 @@ test("actions the video model renders badly are caught before money is spent", a
     scene({ index: 1, shotPlan: plan(["0-2s: steam rises from the plov"]) }),
     scene({ index: 2, shotPlan: plan(["0-1s: a hand enters the frame from the left edge"]) }),
     scene({ index: 3, stagingRu: "Рустам сглатывает, не отрывая глаз от пиалы.", shotPlan: plan(["0-2s: he swallows nervously"]) }),
-    scene({ index: 4, visibleIds: ["P01", "P07", "P08", "P10"], shotPlan: plan(["0-2s: they sit"]) }),
+    scene({ index: 4, visibleIds: ["P01", "P07", "P08", "P10", "P11"], shotPlan: plan(["0-2s: they sit"]) }),
   ]);
   assert.ok(issues.some((x) => /Кадр 1: «(bites|tears off)/.test(x)), issues.join(" | "));
   assert.ok(issues.some((x) => /Кадр 2: «steam»/.test(x)));
   assert.ok(issues.some((x) => /Кадр 3: «hand enters the frame/.test(x)));
   assert.ok(!issues.some((x) => /Кадр 4/.test(x)), "a nervous swallow and «не отрывая глаз» are fine");
-  assert.ok(issues.some((x) => /Кадр 5: в кадре 4 человека/.test(x)));
+  assert.ok(issues.some((x) => /Кадр 5: в кадре 5 человек/.test(x)), "with portraits for everyone the model holds up to four");
 });
 
 test("scene map: writer's places are kept, unknown names never turn into Masha, nobody of the shots is left without a place", async () => {
@@ -905,4 +905,96 @@ test("musician's brief is made safe for background use whoever wrote it", async 
   );
   assert.match(tl, /^0\.0–6\.0 с: Муборак ставит пиалу; Муборак: «Садись с нами\.»/);
   assert.match(tl, /6\.0–11\.0 с: paints; без реплики/);
+});
+
+test("long-shot format: fewer, longer shots; cuts need a reason; a line must fit its shot", async () => {
+  const { resolveFormat, scriptIssues, checkCutsAndTiming, maxShotSeconds } = await import("./writersRoom");
+  const brief = { durationMode: "standard" as const, topic: "t", theses: "", clipRange: [5, 15] as [number, number] };
+  assert.match(resolveFormat(brief).description, /^5–8 кадров, итого 40–60 с/);
+  assert.match(resolveFormat({ ...brief, clipRange: [5, 5] }).description, /^8–11 кадров по 5 секунд/, "fixed 5-s models keep the old format");
+  assert.equal(maxShotSeconds(brief), 12);
+  const plan = (loc: string) => ({
+    participants: ["P07"], locationId: loc, locationDescription: "", timeOfDay: "", lightingDirection: "", patternScaleNote: "",
+    isNewLocation: false, shotSize: "medium" as const, observableAction: "", propStartState: "a", propEndState: "b",
+    cameraMotion: "locked", envMotion: "", recommendedWanMode: "wan_fast" as const,
+  });
+  const shots = [
+    scene({ targetSeconds: 8, ruNarration: "Муборак, садись с нами, плов же остынет.", shotPlan: plan("home"), cutReason: "opening" }),
+    scene({ index: 1, targetSeconds: 5, ruNarration: "Сейчас, только посуду домою и сразу приду к вам, честно.", shotPlan: plan("home"), cutReason: "reaction" }),
+    scene({ index: 2, targetSeconds: 9, ruNarration: "Пошли вместе.", shotPlan: plan("street"), cutReason: "reaction" }),
+    scene({ index: 3, targetSeconds: 9, ruNarration: "", shotPlan: plan("street"), cutReason: "continue_action" }),
+    scene({ index: 4, targetSeconds: 9, ruNarration: "Вот и хорошо, пойдём домой.", shotPlan: plan("street"), cutReason: "reaction" }),
+  ];
+  const cuts = checkCutsAndTiming(shots);
+  assert.ok(cuts.some((x) => /Кадр 2: реплика из 10 слов не помещается в 5 с/.test(x)), cuts.join(" | "));
+  assert.ok(cuts.some((x) => /Кадр 3: смена места \(home → street\) без мостика/.test(x)));
+  assert.ok(!cuts.some((x) => /Кадр 1:/.test(x)));
+  const all = scriptIssues("standard", shots, true);
+  assert.ok(!all.some((x) => /Формат: сейчас/.test(x)), "5 long shots are a valid standard episode");
+  assert.ok(scriptIssues("standard", shots, false).some((x) => /Формат: сейчас 5 кадр/.test(x)), "with 5-s clips 5 shots are too few");
+});
+
+test("extras: unique episode ids, known to every step; unknown people never enter the frame", async () => {
+  const { normalizeExtras, renameExtraIds, normalizeScenes, normalizeSceneMaps } = await import("./writersRoom");
+  const { getCharacterById, isKnownCharacterId } = await import("./cast");
+  const { describeCharacterAppearanceForPrompt } = await import("./visualStyle");
+  const { extras, idMap } = normalizeExtras(
+    [
+      { id: "EX1", nameRu: "Соседка Гуля", nameUz: "Qo‘shni Gulya", gender: "female", ageYears: 60, roleRu: "соседка", appearanceEn: "short grey-haired woman in a blue headscarf and a long brown dress" },
+      { id: "EX2", nameRu: "", appearanceEn: "" },
+      { id: "P07", appearanceEn: "a hero cannot be an extra" },
+    ],
+    "sun_mx4ybfuc_cb1f50"
+  );
+  assert.deepEqual(extras.map((e) => e.id), ["EX1_CB1F50"]);
+  assert.equal(getCharacterById("EX1_CB1F50").nameRu, "Соседка Гуля");
+  assert.equal(getCharacterById("EX1_CB1F50").voiceName, "Kore", "an older woman's voice");
+  assert.match(describeCharacterAppearanceForPrompt("EX1_CB1F50"), /^Соседка Гуля \(соседка\): short grey-haired woman/);
+  const raw = renameExtraIds(
+    {
+      scenes: [
+        { characterId: "P07", visibleIds: ["P07", "EX1", "Stranger"], targetSeconds: 9, shotPlan: { locationId: "home" } },
+        { characterId: "EX1", visibleIds: ["EX1"], targetSeconds: 20, shotPlan: { locationId: "yard" } },
+      ],
+      sceneMaps: [
+        { locationId: "yard", roomLayout: "courtyard", placements: [{ characterId: "EX1", position: "by the gate" }], keyProps: [], entrances: [{ characterId: "EX1", shot: 2, how: "through the gate" }] },
+        { locationId: "home", roomLayout: "living room", placements: [{ characterId: "P07", position: "at the table" }], keyProps: [], entrances: [] },
+      ],
+    },
+    idMap
+  );
+  const scenes = normalizeScenes(raw.scenes as never, "t", { maxSeconds: 12 });
+  assert.deepEqual(scenes[0].visibleIds, ["P07", "EX1_CB1F50"], "the unknown «Stranger» is dropped, not turned into Masha");
+  assert.equal(scenes[1].characterId, "EX1_CB1F50");
+  assert.equal(scenes[1].targetSeconds, 12, "a shot never exceeds the longest clip");
+  assert.equal(scenes[0].cutReason, "opening");
+  assert.equal(scenes[1].cutReason, "reaction", "a missing reason defaults to a reaction cut");
+  const maps = normalizeSceneMaps(raw.sceneMaps, scenes);
+  assert.deepEqual(maps.map((m) => m.locationId), ["home", "yard"], "one map per place, in order of appearance");
+  assert.deepEqual(maps[0].placements.map((p) => p.characterId), ["P07", "EX1_CB1F50"]);
+  assert.deepEqual(maps[1].entrances, [{ characterId: "EX1_CB1F50", shot: 2, how: "through the gate" }]);
+  assert.ok(!isKnownCharacterId("STRANGER"));
+});
+
+test("defect journal: failed checks become lessons in the writers' bible", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-journal-"));
+  const prev = process.env.STUDIO_DATA_DIR;
+  process.env.STUDIO_DATA_DIR = dir;
+  try {
+    const { recordDefect, loadDefectLessons } = await import("./defectJournal");
+    const { buildStudioBible, RELIABLE_ACTIONS } = await import("./writersRoom");
+    await recordDefect({ orderId: "o", stage: "clip", note: "Рука с пиалой прыгает от стола к груди за один кадр" });
+    await recordDefect({ orderId: "o", stage: "storyboard", note: "стык: Рустам исчез со своего места слева" });
+    await recordDefect({ orderId: "o2", stage: "clip", note: "Рука с пиалой прыгает от стола к груди за один кадр" });
+    const lessons = loadDefectLessons();
+    assert.deepEqual(lessons, ["клип: Рука с пиалой прыгает от стола к груди за один кадр", "раскадровка: стык: Рустам исчез со своего места слева"], "newest first, no repeats");
+    const bible = buildStudioBible("STD", "CAT", "TONE", lessons);
+    assert.match(bible, /ОПЫТ ПРОШЛЫХ ВЫПУСКОВ[^]*Рустам исчез/);
+    assert.match(bible, new RegExp(RELIABLE_ACTIONS[0]));
+    assert.doesNotMatch(buildStudioBible("STD", "CAT", "TONE"), /ОПЫТ ПРОШЛЫХ ВЫПУСКОВ/);
+  } finally {
+    if (prev === undefined) delete process.env.STUDIO_DATA_DIR;
+    else process.env.STUDIO_DATA_DIR = prev;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });

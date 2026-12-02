@@ -346,7 +346,9 @@ export interface VideoOrder {
     scores: Record<string, number>;
     mustFix: string[];
     revised: boolean;
+    rounds?: number;
   };
+  extras?: Array<{ id: string; nameRu: string; roleRu: string; appearanceEn: string }>;
   scriptModel?: string;
   episodeVisualBible?: EpisodeVisualBible;
   scenes: SceneItem[];

@@ -37,6 +37,7 @@ const SCORE_RU: Record<string, string> = {
   tone: "тон",
   continuity: "стыки",
   readability: "понятность",
+  feasibility: "исполнимость",
 };
 
 /**
@@ -62,10 +63,11 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
   const concept = order.storyConcepts?.[order.chosenConceptIndex ?? 0];
   const estimate = order.costEstimate;
   const totalSeconds = order.scenes.reduce((acc, s) => acc + (s.targetSeconds || 0), 0);
-  const [minSec, maxSec] = order.durationMode === "pilot" ? [10, 16] : [36, 60];
+  // Long-shot models make a pilot of 2–3 shots of up to ~8 s each.
+  const [minSec, maxSec] = order.durationMode === "pilot" ? [10, 22] : [36, 62];
   const lengthWarning =
     totalSeconds < minSec || totalSeconds > maxSec
-      ? `Длительность ≈ ${totalSeconds} с не попадает в формат ${order.durationMode === "pilot" ? "10–15" : "40–60"} с. Попросите сценаристов дописать или сократить историю.`
+      ? `Длительность ≈ ${totalSeconds} с не попадает в формат ${order.durationMode === "pilot" ? "15–20" : "40–60"} с. Попросите сценаристов дописать или сократить историю.`
       : null;
 
   useEffect(() => {
@@ -129,6 +131,13 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
         </p>
       )}
 
+      {order.extras && order.extras.length > 0 && (
+        <p className="text-xs text-[#4A3E35]">
+          <strong>Эпизодические персонажи:</strong>{" "}
+          {order.extras.map((e) => `${e.nameRu} (${e.roleRu})`).join(", ")} — для каждого будет нарисован портрет, чтобы он выглядел одинаково во всех кадрах.
+        </p>
+      )}
+
       {order.scriptCritique && (
         <div className="space-y-1 text-xs text-[#4A3E35]">
           <div>
@@ -136,7 +145,9 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
             {Object.entries(order.scriptCritique.scores)
               .map(([k, v]) => `${SCORE_RU[k] ?? k} ${v}/5`)
               .join(" · ")}
-            {order.scriptCritique.revised ? " · сценарий уже переписан по его замечаниям" : ""}
+            {order.scriptCritique.revised
+              ? ` · сценарий уже переписан по его замечаниям${order.scriptCritique.rounds && order.scriptCritique.rounds > 1 ? ` (${order.scriptCritique.rounds} круга проверки)` : ""}`
+              : ""}
           </div>
           {order.scriptCritique.mustFix.length > 0 &&
             (!order.scriptCritique.revised || order.scriptCritique.verdict === "revise") && (
