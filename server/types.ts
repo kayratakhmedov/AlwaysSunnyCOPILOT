@@ -337,7 +337,8 @@ export interface SceneMap {
   entrances?: Array<{ characterId: string; shot: number; how: string }>;
 }
 
-export interface EpisodeVisualBible {
+/** Empty plate and master frame of one place of the episode. */
+export interface LocationPlates {
   locationId: string;
   locationDescription: string;
   timeOfDay: string;
@@ -349,6 +350,21 @@ export interface EpisodeVisualBible {
   masterQa?: KeyframeQaReport;
   masterAttempts?: number;
   masterRejectNote?: string;
+}
+
+/**
+ * The episode's look. Its own fields are the plates of the first place
+ * (older episodes have only that one); other places are in `locations`.
+ */
+export interface EpisodeVisualBible extends LocationPlates {
+  /** Plates of every further place of the episode (the street after the home…). */
+  locations?: Record<string, LocationPlates>;
+  /**
+   * Everybody of the episode standing side by side at one scale: the size
+   * reference for every master frame of every place, so nobody grows into a
+   * giant when the scene moves.
+   */
+  lineupAsset?: VisualAssetRecord;
 }
 
 export interface VisualLogEntry {

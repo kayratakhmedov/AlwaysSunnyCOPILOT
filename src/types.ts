@@ -179,6 +179,8 @@ export interface EpisodeVisualBible {
   backdropAsset?: VisualAssetRecord;
   masterAsset?: VisualAssetRecord;
   masterQa?: { passed: boolean; notes: string };
+  locations?: Record<string, { locationId: string; masterAsset?: VisualAssetRecord; masterQa?: { passed: boolean; notes: string } }>;
+  lineupAsset?: VisualAssetRecord;
 }
 
 export interface VisualLogEntry {

@@ -26,7 +26,15 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const report = order.storyboardReview;
-  const master = order.episodeVisualBible?.masterAsset;
+  const vb = order.episodeVisualBible;
+  // Line-up first (one scale for the episode), then the master frame of every place.
+  const references = [
+    ...(vb?.lineupAsset?.previewUrl ? [{ key: "lineup", url: vb.lineupAsset.previewUrl, title: "Лист роста: все герои в одном масштабе", qa: undefined }] : []),
+    ...(vb?.masterAsset?.previewUrl ? [{ key: vb.locationId, url: vb.masterAsset.previewUrl, title: `Мастер-кадр: ${vb.locationId}`, qa: vb.masterQa }] : []),
+    ...Object.values(vb?.locations ?? {})
+      .filter((l) => l.masterAsset?.previewUrl)
+      .map((l) => ({ key: l.locationId, url: l.masterAsset!.previewUrl!, title: `Мастер-кадр: ${l.locationId}`, qa: l.masterQa })),
+  ];
   const junctionFor = (shot: number) => report?.junctions.find((j) => j.shot === shot && !j.ok);
   const shotIssue = (shot: number) => report?.shots.find((s) => s.shot === shot && !s.ok);
   const issueCount = report ? report.junctions.filter((j) => !j.ok).length + report.shots.filter((s) => !s.ok).length : 0;
@@ -114,16 +122,20 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
         </p>
       )}
 
-      {master?.previewUrl && (
-        <div className="grid grid-cols-[96px_1fr] items-start gap-3 rounded-lg border border-[#E6DDD0] bg-white p-3">
-          {frame(master.previewUrl, "Мастер-кадр сцены")}
-          <div className="space-y-1 text-xs text-[#4E4033]">
-            <p className="font-semibold text-[#29231E]">Мастер-кадр: кто где сидит и какого размера</p>
-            <p>Все планы рисуются из него — люди не пропадают со своих мест и не меняют размер.</p>
-            {order.episodeVisualBible?.masterQa && !order.episodeVisualBible.masterQa.passed && (
-              <p className="text-amber-800">Принят с замечанием: {order.episodeVisualBible.masterQa.notes}</p>
-            )}
-          </div>
+      {references.length > 0 && (
+        <div className="space-y-2 rounded-lg border border-[#E6DDD0] bg-white p-3">
+          <p className="text-xs text-[#4E4033]">
+            <span className="font-semibold text-[#29231E]">Опорные кадры.</span> Все планы места рисуются из его мастер-кадра, а размеры людей сверяются с листом роста — никто не пропадает и не становится великаном.
+          </p>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {references.map((r) => (
+              <li key={r.key} className="space-y-1">
+                {frame(r.url, r.title)}
+                <p className="text-[10px] leading-tight text-[#8A7660]">{r.title}</p>
+                {r.qa && !r.qa.passed && <p className="text-[10px] leading-tight text-amber-800">Принят с замечанием: {r.qa.notes}</p>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { getCharacterById } from "./cast.js";
+import { getCharacterById, getEpisodeExtra } from "./cast.js";
 import type {
   SceneMap,
   EpisodeVisualBible,
@@ -165,12 +165,12 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
     [
       "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D sepia-brown ink line art, light paper grain, two-tone cel shading and warm color palette, not its layout.",
       "Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind.",
-      "Do not copy trees, vines, sky or other outdoor elements from Image 1 into an indoor location.",
-      `Paint a 100% empty vertical 9:16 interior environment of: ${bible.locationDescription}.`,
+      "Copy only the drawing style from Image 1, never its objects: draw the place exactly as described (no trees or sky indoors, no furniture of Image 1 outdoors).",
+      `Paint a 100% empty vertical 9:16 environment of: ${bible.locationDescription}.`,
       `Time of day and lighting: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
       CANONICAL_STYLE_PROFILE,
-      "Empty room with zero people, clean wooden workbench/floor surface ready for staging, no borders, no frames, no text, no signatures.",
+      "Empty place with zero people, clear floor or ground ready for staging, no borders, no frames, no text, no signatures.",
     ].join(" ")
   );
 
@@ -316,6 +316,77 @@ export function describeSpeech(scene: Pick<SceneItem, "ruNarration" | "speechTyp
 }
 
 /** Everybody of the scene, in map order (falls back to whoever appears in the shots). */
+/**
+ * Approximate standing height of a character, for the line-up sheet. The
+ * cards have no gender field; an extra has one, a hero's voice tells it
+ * (Kore and Zephyr are the women's voices of the studio).
+ */
+export function heightNoteFor(characterId: string): string {
+  const c = getCharacterById(characterId);
+  const extra = getEpisodeExtra(characterId);
+  const female = extra ? extra.gender === "female" : c.voiceName === "Kore" || c.voiceName === "Zephyr";
+  const age = c.ageYears ?? 30;
+  if (age < 8) return "small child, about 115 cm";
+  if (age < 12) return "child, about 135 cm";
+  if (age < 15) return `young teenage ${female ? "girl" : "boy"}, about ${female ? 152 : 155} cm`;
+  if (age < 18) return `teenage ${female ? "girl" : "boy"}, about ${female ? 160 : 172} cm`;
+  if (age >= 65) return `elderly ${female ? "woman, about 157" : "man, about 168"} cm, slightly stooped`;
+  return `adult ${female ? "woman, about 163" : "man, about 176"} cm`;
+}
+
+/**
+ * The episode's line-up: everybody standing side by side at one scale. Every
+ * master frame of every place gets it, so a person keeps one size for the
+ * whole episode, not only inside one room.
+ */
+export function buildLineupPrompt(params: {
+  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+}): { prompt: string; negativePrompt: string } {
+  const roles = params.referenceRoles;
+  const name = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      ...roles.map((r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`),
+      `Draw ONE character line-up sheet: these ${roles.length} people standing side by side, full body, front view, feet on one floor line, all at the same distance from the camera and at one consistent scale, against a plain warm light wall.`,
+      `Left to right: ${roles.map((r) => `${name(r.characterId)} (${heightNoteFor(r.characterId)})`).join("; ")}.`,
+      "Relative heights and body sizes must be natural and exactly as listed; nobody is enlarged or shrunk.",
+      `Exactly ${roles.length} people, nobody else.`,
+      CANONICAL_STYLE_PROFILE,
+      "No text, no labels, no numbers, no borders.",
+    ].join(" ")
+  );
+  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+}
+
+/** A studio hero close in age to an extra, whose portrait shows the drawing style (not the face). */
+export function stylePortraitIdFor(ageYears: number): string {
+  if (ageYears < 13) return "P11";
+  if (ageYears < 20) return "P01";
+  if (ageYears >= 60) return "P09";
+  return "P05";
+}
+
+/** Portrait of an episode extra, drawn once in the studio style. */
+export function buildExtraPortraitPrompt(extra: {
+  nameRu: string;
+  gender: "female" | "male";
+  ageYears: number;
+  roleRu: string;
+  appearanceEn: string;
+}): { prompt: string; negativePrompt: string } {
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Image 1 shows the drawing style of this studio: copy its 2D line art, shading, palette and proportions, NOT the person in it.",
+      `Draw a NEW person: a ${extra.ageYears}-year-old ${extra.gender === "female" ? "woman" : "man"}${extra.ageYears < 18 ? " (child)" : ""}, ${extra.appearanceEn}.`,
+      "Full body, standing, front three-quarter view, neutral relaxed pose, calm expression, plain warm light background.",
+      "One person only.",
+      CANONICAL_STYLE_PROFILE,
+      "No text, no labels, no borders.",
+    ].join(" ")
+  );
+  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+}
+
 export function sceneCastIds(map: SceneMap | undefined, scenes: SceneItem[]): string[] {
   const ids = (map?.placements ?? []).map((p) => p.characterId);
   for (const s of scenes) for (const id of [s.characterId, ...(s.visibleIds ?? [])]) if (!ids.includes(id)) ids.push(id);
@@ -334,6 +405,8 @@ export function buildMasterFramePrompt(params: {
   /** 1-based index of each character's portrait among the input images (Image 1 is the empty room). */
   referenceRoles: Array<{ imageIndex: number; characterId: string }>;
   rejectNote?: string;
+  /** 1-based index of the episode's line-up sheet among the input images, if sent. */
+  lineupImageIndex?: number;
 }): { prompt: string; negativePrompt: string } {
   const { bible, map, castIds, referenceRoles } = params;
   const name = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
@@ -344,6 +417,9 @@ export function buildMasterFramePrompt(params: {
   const prompt = sanitizePublicVisualPrompt(
     [
       "Image 1 is the empty room of this scene: keep its architecture, furniture, colours and light exactly.",
+      params.lineupImageIndex
+        ? `Image ${params.lineupImageIndex} shows everybody of the episode standing side by side at one scale: keep exactly these relative heights and body sizes.`
+        : "",
       ...referenceRoles.map(
         (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
       ),

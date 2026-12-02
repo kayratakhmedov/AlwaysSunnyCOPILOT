@@ -47,6 +47,7 @@ import type {
   EpisodeVisualBible,
   KeyframeQaReport,
   ResolvedWanMode,
+  LocationPlates,
   SceneItem,
   StoryboardReport,
   VideoOrder,
@@ -70,8 +71,11 @@ import {
   STYLE_PROFILE_VERSION,
   buildDefaultShotPlan,
   buildEndKeyframePrompt,
+  buildExtraPortraitPrompt,
+  buildLineupPrompt,
   buildMasterFramePrompt,
   buildShotFromMasterPrompt,
+  stylePortraitIdFor,
   sceneCastIds,
   buildEpisodeVisualBiblePrompt,
   buildStartKeyframePrompt,
@@ -1384,103 +1388,211 @@ export async function generateWaveSpeedVisuals(
     progressPercent: 68,
   });
 
-  // 1. Empty location plate (people-free style reference).
-  if (!bible.backdropAsset?.localPath || !(await fileExists(bible.backdropAsset.localPath))) {
-    const styleRef = await getPeopleFreeStyleReference(order.scenes[0]?.settingSheet ?? "courtyard");
-    const backdropPath = path.join(visualsDir, `backdrop_${bible.locationId}_${STYLE_REFERENCE_VERSION}.png`);
-    const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(bible);
-    updateOrder(id, { stageMessage: `Рисуем пустую локацию (${bible.locationId})`, progressPercent: 70 });
-    bible.backdropAsset = await service.generateKeyframe({
+  const imageModelSpec = resolveWaveSpeedImageModel(order.imageModel);
+  const locOf = (s: SceneItem) => buildDefaultShotPlan(s, order.topic).locationId;
+  const scenesAt = (loc: string) => order.scenes.filter((s) => locOf(s) === loc);
+  // The bible's own fields are the plates of its first place; every other
+  // place of the episode gets its own plates in bible.locations.
+  const platesOf = (loc: string): LocationPlates => {
+    if (loc === bible.locationId) return bible;
+    bible.locations = bible.locations ?? {};
+    if (!bible.locations[loc]) {
+      const first = scenesAt(loc)[0];
+      const plan = first ? buildDefaultShotPlan(first, order.topic) : undefined;
+      bible.locations[loc] = {
+        locationId: loc,
+        locationDescription: plan?.locationDescription || bible.locationDescription,
+        timeOfDay: plan?.timeOfDay || bible.timeOfDay,
+        lightingDirection: plan?.lightingDirection || bible.lightingDirection,
+        patternScaleNote: plan?.patternScaleNote || bible.patternScaleNote,
+      };
+    }
+    return bible.locations[loc];
+  };
+  const mapOf = (loc: string) =>
+    order.sceneMaps?.find((m) => m.locationId === loc) ?? (loc === bible.locationId ? order.sceneMap : undefined);
+  const castOf = (loc: string) => sceneCastIds(mapOf(loc), scenesAt(loc));
+  const masterOf = async (loc: string) => {
+    const m = platesOf(loc).masterAsset;
+    return m?.localPath && (await fileExists(m.localPath)) ? m : undefined;
+  };
+  const saveBible = () =>
+    updateOrder(id, { episodeVisualBible: { ...bible, ...(bible.locations ? { locations: { ...bible.locations } } : {}) } });
+
+  // 0. Portraits of the episode's extras — only those the script uses, as
+  // many as it uses. Each is drawn once and then used like a hero's card.
+  const usedIds = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
+  const extras = (order.extras ?? []).map((e) => ({ ...e }));
+  let extrasChanged = false;
+  for (const extra of extras) {
+    if (!usedIds.has(extra.id)) continue;
+    if (extra.portraitPath && (await fileExists(extra.portraitPath))) continue;
+    const dest = path.join(visualsDir, `extra_${extra.id}.png`);
+    const { prompt, negativePrompt } = buildExtraPortraitPrompt(extra);
+    updateOrder(id, { stageMessage: `Портрет эпизодического персонажа: ${extra.nameRu}`, progressPercent: 69 });
+    await service.generateKeyframe({
       kind: "backdrop",
       orderId: id,
-      reservationKey: `${id}:backdrop_${STYLE_REFERENCE_VERSION}`,
-      destPath: backdropPath,
-      previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
-      inputImages: [{ path: styleRef.path, caption: "style_only" }],
+      reservationKey: `${id}:extra_${extra.id}`,
+      destPath: dest,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(dest)}`,
+      inputImages: [{ path: getCharacterImageDiskPath(stylePortraitIdFor(extra.ageYears)), caption: "style_only" }],
       prompt,
       negativePrompt,
       onLog: (m, l = "info") => log(m, l),
       imageModelId: order.imageModel,
     });
-    updateOrder(id, { episodeVisualBible: { ...bible } });
+    extra.portraitPath = dest;
+    extrasChanged = true;
+  }
+  if (extrasChanged) {
+    registerEpisodeExtras(extras);
+    updateOrder(id, { extras });
   }
 
-  // 1b. Master frame: everybody of the scene at their place and scale. Every
-  // later shot is drawn from it, so nobody vanishes and nobody grows.
-  const castIds = sceneCastIds(order.sceneMap, order.scenes);
-  const imageModelSpec = resolveWaveSpeedImageModel(order.imageModel);
-  if (!bible.masterAsset?.localPath || !(await fileExists(bible.masterAsset.localPath))) {
-    const inputImages: Array<{ path: string; caption?: string }> = [
-      { path: bible.backdropAsset!.localPath, caption: "empty_room" },
-    ];
-    const roles: Array<{ imageIndex: number; characterId: string }> = [];
-    for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - 1))) {
-      inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
-      roles.push({ imageIndex: inputImages.length, characterId: cid });
-    }
-    const { prompt, negativePrompt } = buildMasterFramePrompt({
-      bible,
-      map: order.sceneMap,
-      castIds,
-      referenceRoles: roles,
-      rejectNote: bible.masterRejectNote,
+  // 0b. Line-up: everybody of the episode side by side at one scale — the
+  // size reference for the master frame of every place.
+  const episodeCast = Array.from(usedIds);
+  if (episodeCast.length >= 2 && (!bible.lineupAsset?.localPath || !(await fileExists(bible.lineupAsset.localPath)))) {
+    const ids = episodeCast.slice(0, imageModelSpec.maxImages);
+    const { prompt, negativePrompt } = buildLineupPrompt({
+      referenceRoles: ids.map((cid, k) => ({ imageIndex: k + 1, characterId: cid })),
     });
-    const masterPath = path.join(visualsDir, `master_${bible.locationId}.png`);
-    updateOrder(id, { stageMessage: "Мастер-кадр сцены: все герои на своих местах", progressPercent: 71 });
-    bible.masterAsset = await service.generateKeyframe({
+    const dest = path.join(visualsDir, "lineup.png");
+    updateOrder(id, { stageMessage: "Лист роста: все герои выпуска в одном масштабе", progressPercent: 69 });
+    bible.lineupAsset = await service.generateKeyframe({
       kind: "backdrop",
       orderId: id,
-      reservationKey: `${id}:master_frame${bible.masterAttempts ? `_r${bible.masterAttempts}` : ""}`,
-      destPath: masterPath,
-      previewUrl: `/api/orders/${id}/visuals/${path.basename(masterPath)}`,
-      inputImages,
+      reservationKey: `${id}:lineup`,
+      destPath: dest,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(dest)}`,
+      inputImages: ids.map((cid) => ({ path: getCharacterImageDiskPath(cid), caption: cid })),
       prompt,
       negativePrompt,
       onLog: (m, l = "info") => log(m, l),
       imageModelId: order.imageModel,
     });
-    bible.masterQa = undefined;
-    updateOrder(id, { episodeVisualBible: { ...bible } });
+    saveBible();
   }
-  if (bible.masterAsset && !bible.masterQa) {
-    let qa: KeyframeQaReport | undefined;
-    try {
-      qa = await inspectMasterFrame({ framePath: bible.masterAsset.localPath, map: order.sceneMap, castIds });
-    } catch (err) {
-      log(`Мастер-кадр: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
-      updateOrder(id, {
-        status: "waiting_visual_review",
-        visualReviewPending: true,
-        visualReviewSceneIndex: 0,
-        stageMessage: "Мастер-кадр: проверка не выполнилась (Claude недоступен). Ничего, кроме кадров, не оплачивалось. «Продолжить» — повторить проверку.",
+
+  // 1. Every place of the episode, in order of appearance: the empty plate,
+  // then the master frame with everybody of that place at their spot and
+  // scale (checked, redrawn once, then a pause). Every shot of the place is
+  // drawn from it, so nobody vanishes and nobody grows.
+  const places = Array.from(new Set([bible.locationId, ...order.scenes.map(locOf)])).filter((loc) => scenesAt(loc).length > 0);
+  for (const loc of places) {
+    const plates = platesOf(loc);
+    const primary = loc === bible.locationId;
+    const where = primary ? "" : ` места «${loc}»`;
+    // Place ids come from the writers: file names and keys use a safe form.
+    const safeLoc = loc.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "place";
+    if (!plates.backdropAsset?.localPath || !(await fileExists(plates.backdropAsset.localPath))) {
+      const styleRef = await getPeopleFreeStyleReference(scenesAt(loc)[0]?.settingSheet ?? order.scenes[0]?.settingSheet ?? "courtyard");
+      const backdropPath = path.join(visualsDir, `backdrop_${safeLoc}_${STYLE_REFERENCE_VERSION}.png`);
+      const { prompt, negativePrompt } = buildEpisodeVisualBiblePrompt(plates as EpisodeVisualBible);
+      updateOrder(id, { stageMessage: `Рисуем пустую локацию (${loc})`, progressPercent: 70 });
+      plates.backdropAsset = await service.generateKeyframe({
+        kind: "backdrop",
+        orderId: id,
+        reservationKey: primary ? `${id}:backdrop_${STYLE_REFERENCE_VERSION}` : `${id}:backdrop_${safeLoc}_${STYLE_REFERENCE_VERSION}`,
+        destPath: backdropPath,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(backdropPath)}`,
+        inputImages: [{ path: styleRef.path, caption: "style_only" }],
+        prompt,
+        negativePrompt,
+        onLog: (m, l = "info") => log(m, l),
+        imageModelId: order.imageModel,
       });
-      return "paused_review";
+      saveBible();
     }
-    if (qa) {
-      addOrderThinkingCost(id, qa.costUsd, qa.model);
-      log(`Мастер-кадр: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
-      if (!qa.passed) void recordDefect({ orderId: id, stage: "master", note: qa.notes });
-      bible.masterQa = qa;
-      updateOrder(id, { episodeVisualBible: { ...bible } });
-      if (!qa.passed && (bible.masterAttempts ?? 0) < 1) {
-        bible.masterAttempts = (bible.masterAttempts ?? 0) + 1;
-        bible.masterRejectNote = qa.notes;
-        const rejected = bible.masterAsset;
-        bible.masterAsset = undefined;
-        bible.masterQa = undefined;
-        updateOrder(id, { episodeVisualBible: { ...bible } });
-        await fs.rename(rejected.localPath, `${rejected.localPath}.rejected_${Date.now()}.png`).catch(() => undefined);
-        log("Мастер-кадр перерисовывается (попытка 2).", "warn", "qa");
-        return generateWaveSpeedVisuals(id, service);
+
+    const castIds = castOf(loc);
+    const map = mapOf(loc);
+    if (!plates.masterAsset?.localPath || !(await fileExists(plates.masterAsset.localPath))) {
+      const inputImages: Array<{ path: string; caption?: string }> = [
+        { path: plates.backdropAsset!.localPath, caption: "empty_room" },
+      ];
+      let lineupImageIndex: number | undefined;
+      if (bible.lineupAsset?.localPath && (await fileExists(bible.lineupAsset.localPath))) {
+        inputImages.push({ path: bible.lineupAsset.localPath, caption: "lineup" });
+        lineupImageIndex = inputImages.length;
       }
-      if (!qa.passed) {
+      const roles: Array<{ imageIndex: number; characterId: string }> = [];
+      for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - inputImages.length))) {
+        inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+        roles.push({ imageIndex: inputImages.length, characterId: cid });
+      }
+      const { prompt, negativePrompt } = buildMasterFramePrompt({
+        bible: plates as EpisodeVisualBible,
+        map,
+        castIds,
+        referenceRoles: roles,
+        rejectNote: plates.masterRejectNote,
+        lineupImageIndex,
+      });
+      const masterPath = path.join(visualsDir, `master_${safeLoc}.png`);
+      const r = plates.masterAttempts ? `_r${plates.masterAttempts}` : "";
+      updateOrder(id, { stageMessage: `Мастер-кадр${where}: все герои на своих местах`, progressPercent: 71 });
+      plates.masterAsset = await service.generateKeyframe({
+        kind: "backdrop",
+        orderId: id,
+        reservationKey: primary ? `${id}:master_frame${r}` : `${id}:master_${safeLoc}${r}`,
+        destPath: masterPath,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(masterPath)}`,
+        inputImages,
+        prompt,
+        negativePrompt,
+        onLog: (m, l = "info") => log(m, l),
+        imageModelId: order.imageModel,
+      });
+      plates.masterQa = undefined;
+      saveBible();
+    }
+    if (plates.masterAsset && !plates.masterQa) {
+      let qa: KeyframeQaReport | undefined;
+      try {
+        qa = await inspectMasterFrame({
+          framePath: plates.masterAsset.localPath,
+          map,
+          castIds,
+          lineupPath: bible.lineupAsset?.localPath,
+        });
+      } catch (err) {
+        log(`Мастер-кадр${where}: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
         updateOrder(id, {
           status: "waiting_visual_review",
           visualReviewPending: true,
           visualReviewSceneIndex: 0,
-          stageMessage: `Мастер-кадр не прошёл проверку и после повтора: ${qa.notes} От него зависят все планы. «Продолжить» — взять его всё равно.`,
+          stageMessage: `Мастер-кадр${where}: проверка не выполнилась (Claude недоступен). Ничего, кроме кадров, не оплачивалось. «Продолжить» — повторить проверку.`,
         });
         return "paused_review";
+      }
+      if (qa) {
+        addOrderThinkingCost(id, qa.costUsd, qa.model);
+        log(`Мастер-кадр${where}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+        if (!qa.passed) void recordDefect({ orderId: id, stage: "master", note: qa.notes });
+        plates.masterQa = qa;
+        saveBible();
+        if (!qa.passed && (plates.masterAttempts ?? 0) < 1) {
+          plates.masterAttempts = (plates.masterAttempts ?? 0) + 1;
+          plates.masterRejectNote = qa.notes;
+          const rejected = plates.masterAsset;
+          plates.masterAsset = undefined;
+          plates.masterQa = undefined;
+          saveBible();
+          await fs.rename(rejected.localPath, `${rejected.localPath}.rejected_${Date.now()}.png`).catch(() => undefined);
+          log(`Мастер-кадр${where} перерисовывается (попытка 2).`, "warn", "qa");
+          return generateWaveSpeedVisuals(id, service);
+        }
+        if (!qa.passed) {
+          updateOrder(id, {
+            status: "waiting_visual_review",
+            visualReviewPending: true,
+            visualReviewSceneIndex: Math.max(0, order.scenes.findIndex((s) => locOf(s) === loc)),
+            stageMessage: `Мастер-кадр${where} не прошёл проверку и после повтора: ${qa.notes} От него зависят все планы. «Продолжить» — взять его всё равно.`,
+          });
+          return "paused_review";
+        }
       }
     }
   }
@@ -1502,8 +1614,8 @@ export async function generateWaveSpeedVisuals(
         scene,
         which,
         startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
-        sceneCastIds: castIds,
-        masterFramePath: bible.masterAsset?.localPath,
+        sceneCastIds: castOf(locOf(scene)),
+        masterFramePath: (await masterOf(locOf(scene)))?.localPath,
       });
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
@@ -1552,9 +1664,6 @@ export async function generateWaveSpeedVisuals(
     return "paused_review" as const;
   };
 
-  // Master frame as it stands now (it may have been drawn above).
-  const master0 =
-    bible.masterAsset?.localPath && (await fileExists(bible.masterAsset.localPath)) ? bible.masterAsset : undefined;
   const updatedScenes: SceneItem[] = [...order.scenes];
   // Frames are cheap: the storyboard always covers every shot.
   const lastIndex = order.visualReviewPending && !framesOnly
@@ -1603,11 +1712,9 @@ export async function generateWaveSpeedVisuals(
         const roles: Array<{ imageIndex: number; characterId: string }> = [];
         let prompt: string;
         let negativePrompt: string;
-        // The master frame shows the episode's one room; a shot elsewhere is drawn the old way.
-        const master =
-          bible.masterAsset?.localPath && scene.shotPlan.locationId === bible.locationId && (await fileExists(bible.masterAsset.localPath))
-            ? bible.masterAsset
-            : undefined;
+        // The master frame of the shot's own place (each place has one).
+        const plates = platesOf(scene.shotPlan.locationId);
+        const master = await masterOf(scene.shotPlan.locationId);
         const prevSameRoom =
           prev && prevEnd?.localPath && buildDefaultShotPlan(prev).locationId === scene.shotPlan.locationId && (await fileExists(prevEnd.localPath))
             ? prevEnd
@@ -1624,7 +1731,7 @@ export async function generateWaveSpeedVisuals(
           }
           ({ prompt, negativePrompt } = buildShotFromMasterPrompt({
             scene,
-            bible,
+            bible: plates as EpisodeVisualBible,
             previousRole: prevSameRoom ? (continuity === "reframe" ? "same_moment" : "moment_before") : undefined,
             referenceRoles: roles,
             rejectNote: assets.startRejectNote,
@@ -1647,10 +1754,10 @@ export async function generateWaveSpeedVisuals(
             inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
             roles.push({ imageIndex: inputImages.length, characterId: cid });
           }
-          inputImages.push({ path: bible.backdropAsset!.localPath, caption: "fixed_location_backdrop" });
+          inputImages.push({ path: (plates.backdropAsset ?? bible.backdropAsset)!.localPath, caption: "fixed_location_backdrop" });
           ({ prompt, negativePrompt } = buildStartKeyframePrompt({
             scene,
-            bible,
+            bible: plates as EpisodeVisualBible,
             hasBackdropImage: true,
             hasStyleSheetImage: false,
             referenceRoles: roles,
@@ -1709,7 +1816,7 @@ export async function generateWaveSpeedVisuals(
       if (!assets.endFrame?.localPath || !(await fileExists(assets.endFrame.localPath))) {
         const { prompt, negativePrompt } = buildEndKeyframePrompt({
           scene,
-          bible,
+          bible: platesOf(scene.shotPlan.locationId) as EpisodeVisualBible,
           hasIdentityReference: true,
           rejectNote: assets.endRejectNote,
         });
@@ -1771,9 +1878,10 @@ export async function generateWaveSpeedVisuals(
       const clipRefs: string[] = [];
       const clipRefPaths: string[] = [];
       if (model.maxReferenceImages) {
-        if (master0 && scene.shotPlan.locationId === bible.locationId) {
+        const clipMaster = await masterOf(scene.shotPlan.locationId);
+        if (clipMaster) {
           clipRefs.push("master");
-          clipRefPaths.push(master0.localPath);
+          clipRefPaths.push(clipMaster.localPath);
         }
         for (const cid of Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))) {
           if (clipRefs.length >= model.maxReferenceImages) break;
@@ -1974,6 +2082,7 @@ async function storyboardGate(
         scenes: latest.scenes,
         coreMessage: latest.coreMessage || latest.topic,
         masterFramePath: bible.masterAsset?.localPath,
+        lineupPath: bible.lineupAsset?.localPath,
         map: latest.sceneMap,
       });
     } catch (err) {
@@ -2674,7 +2783,15 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   }
   const video = resolveWaveSpeedVideoModel(order.videoModel);
   const image = resolveWaveSpeedImageModel(order.imageModel);
-  let images = (order.episodeVisualBible?.backdropAsset ? 0 : 1) + (order.episodeVisualBible?.masterAsset ? 0 : 1);
+  // Per place: empty plate + master frame (unless drawn); one line-up when two
+  // or more people; one portrait per extra the script uses.
+  const vb = order.episodeVisualBible;
+  const places = Array.from(new Set(order.scenes.map((s) => buildDefaultShotPlan(s, order.topic).locationId)));
+  const platesFor = (loc: string, k: number) => (vb && (loc === vb.locationId || (!vb.locations?.[loc] && k === 0)) ? vb : vb?.locations?.[loc]);
+  let images = places.reduce((n, loc, k) => n + (platesFor(loc, k)?.backdropAsset ? 0 : 1) + (platesFor(loc, k)?.masterAsset ? 0 : 1), 0);
+  const people = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
+  if (people.size >= 2 && !vb?.lineupAsset) images += 1;
+  images += (order.extras ?? []).filter((e) => people.has(e.id) && !e.portraitPath).length;
   order.scenes.forEach((scene, i) => {
     if (decideShotContinuity(i > 0 ? order.scenes[i - 1] : undefined, scene) !== "continuous") images += 1;
     if (video.supportsLastImage) images += 1;
@@ -2698,7 +2815,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
   // + master frame check $0.03 + storyboard check $0.10 + musician's brief $0.02
-  const claude = shots * 0.07 + 0.07 + 0.03 + 0.1 + (musicOn ? 0.02 : 0);
+  const claude = shots * 0.07 + 0.07 + 0.03 * Math.max(1, places.length) + 0.1 + (musicOn ? 0.02 : 0);
   // Variable-length models are priced per second and per input image.
   const clips = order.scenes.reduce((sum, scene) => {
     const refs = video.maxReferenceImages

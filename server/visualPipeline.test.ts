@@ -191,12 +191,16 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   assert.equal(result, "paused_storyboard", "frames only: clips wait for the storyboard approval");
 
   const keys = calls.map((c) => c.reservationKey.replace(`${ORDER_ID}:`, ""));
-  assert.equal(calls[0].kind, "backdrop", "empty room first");
-  assert.deepEqual(keys.slice(1, 3), ["master_frame", "master_frame_r1"], "master redrawn once with a new key");
-  assert.match(calls[2].prompt, /rejected for this reason, avoid it: Муборак на переднем плане вдвое больше/);
-  assert.deepEqual(calls[1].captions, ["empty_room", "P08", "P07"], "portraits in the order of the scene map");
-  assert.match(calls[1].prompt, /sits at the head of the low table, left/);
-  assert.match(calls[1].prompt, /Exactly 2 people/);
+  assert.equal(keys[0], "lineup", "the line-up sheet first: one scale for the whole episode");
+  assert.deepEqual(calls[0].captions, ["P07", "P08"]);
+  assert.match(calls[0].prompt, /Left to right: Муборак[^;]*\(adult woman, about 163 cm\); Рустам[^.]*\(adult man, about 176 cm\)/);
+  assert.equal(calls[1].kind, "backdrop", "then the empty room");
+  assert.deepEqual(keys.slice(2, 4), ["master_frame", "master_frame_r1"], "master redrawn once with a new key");
+  assert.match(calls[3].prompt, /rejected for this reason, avoid it: Муборак на переднем плане вдвое больше/);
+  assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "P08", "P07"], "line-up, then portraits in the order of the scene map");
+  assert.match(calls[2].prompt, /Image 2 shows everybody of the episode standing side by side at one scale/);
+  assert.match(calls[2].prompt, /sits at the head of the low table, left/);
+  assert.match(calls[2].prompt, /Exactly 2 people/);
 
   const starts = calls.filter((c) => c.kind === "start_frame");
   assert.equal(starts.length, 2, "shot 3 continues shot 2 and inherits its last frame");
@@ -219,10 +223,11 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   // Every keyframe check of a shot also sees the master frame.
   const keyframeChecks = mock.requests.filter((r) => /Мастер-кадр сцены \(места и размеры\)/.test(JSON.stringify(r.body.messages ?? [])));
   assert.ok(keyframeChecks.length >= 4, `keyframe checks with the master: ${keyframeChecks.length}`);
-  // The storyboard check saw the master and both frames of every shot, with the lines.
+  // The storyboard check saw the master, the line-up and both frames of every shot, with the lines.
   const sb = mock.requests[mock.requests.length - 1].body;
   const sbContent = sb.messages[0].content as Array<Record<string, any>>;
-  assert.equal(sbContent.filter((b) => b.type === "image").length, 1 + 3 * 2);
+  assert.equal(sbContent.filter((b) => b.type === "image").length, 2 + 3 * 2);
+  assert.match(JSON.stringify(sbContent), /Лист роста: все герои выпуска рядом в одном масштабе/);
   assert.match(JSON.stringify(sbContent), /План 3 .*продолжает предыдущий план тем же кадром/);
   assert.deepEqual(sb.output_config.format.schema.required, ["storyReadable", "storyNotes", "junctions", "shots", "notes"]);
   assert.equal(saved.storyboardReview?.passed, true);
@@ -313,7 +318,7 @@ test("a master frame that fails twice stops before any shot is paid", async () =
   const calls: Call[] = [];
   const result = await store.generateWaveSpeedVisuals(id, fakeService(calls) as never);
   assert.equal(result, "paused_review");
-  assert.deepEqual(calls.map((c) => c.kind), ["backdrop", "backdrop", "backdrop"], "empty room + two master attempts, no shots");
+  assert.deepEqual(calls.map((c) => c.kind), ["backdrop", "backdrop", "backdrop", "backdrop"], "line-up, empty room, two master attempts — no shots");
   const paused = store.getOrder(id)!;
   assert.equal(paused.status, "waiting_visual_review");
   assert.match(paused.stageMessage ?? "", /Мастер-кадр не прошёл проверку и после повтора: Рустам снова отсутствует/);
@@ -327,4 +332,67 @@ test("a master frame that fails twice stops before any shot is paid", async () =
   assert.ok(calls.some((c) => c.kind === "start_frame"));
   // The accepted defect is not forgotten: it goes into the final report.
   assert.deepEqual(store.collectQaOverrides(store.getOrder(id)!), ["Мастер-кадр принят несмотря на проверку: Рустам снова отсутствует"]);
+});
+
+test("two places and an extra: a portrait for the extra, one line-up, plates and a master for each place", async () => {
+  const store = await import("./orderStore");
+  const id = "sun_test_two_places";
+  const extra = {
+    id: "EX1_TWOPL",
+    nameRu: "Продавец Бахтиёр",
+    nameUz: "Sotuvchi Baxtiyor",
+    gender: "male" as const,
+    ageYears: 55,
+    roleRu: "продавец лепёшек",
+    appearanceEn: "stocky man with a grey moustache, white apron over a dark blue shirt, black doppi cap",
+  };
+  const scenes = [
+    scene(0, "P07", ["P07", "P08"], { shotSize: "wide", locationId: "home_living_room" }),
+    { ...scene(1, "P07", ["P07", "EX1_TWOPL"], { shotSize: "medium", locationId: "street_bakery", locationDescription: "mahalla street with a tandir bakery stall" }), cutReason: "scene_change" },
+  ];
+  const order = {
+    id,
+    status: "visual_generating",
+    topic: "t",
+    coreMessage: "m",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    visualProvider: "wavespeed",
+    imageModel: "google/nano-banana-2.1/edit",
+    videoModel: "pruna-ai/p-video-2-pro/reference-to-video",
+    scenes,
+    extras: [extra],
+    sceneMaps: [
+      { locationId: "home_living_room", roomLayout: "low table, kitchen door right", placements: [{ characterId: "P08", position: "at the table" }, { characterId: "P07", position: "by the door" }], keyProps: [] },
+      { locationId: "street_bakery", roomLayout: "bakery stall on the left, street to the right", placements: [{ characterId: "EX1_TWOPL", position: "behind the stall" }, { characterId: "P07", position: "in front of the stall" }], keyProps: ["tandir oven"] },
+    ],
+    cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0, modelsUsed: [] },
+    visualLogs: [],
+  } as unknown as VideoOrder;
+  store.__putOrderForTests(order);
+  const calls: Call[] = [];
+  assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(calls) as never), "paused_storyboard");
+  const keys = calls.map((c) => c.reservationKey.replace(`${id}:`, ""));
+  assert.deepEqual(keys.slice(0, 6), ["extra_EX1_TWOPL", "lineup", "backdrop_v2", "master_frame", "backdrop_street_bakery_v2", "master_street_bakery"]);
+  assert.deepEqual(calls[0].captions, ["style_only"], "the extra is drawn in the studio style, not copied from a hero");
+  assert.match(calls[0].prompt, /a 55-year-old man, stocky man with a grey moustache/);
+  assert.deepEqual(calls[1].captions, ["P07", "P08", "EX1_TWOPL"], "the line-up has everybody, the extra too");
+  assert.match(calls[4].prompt, /mahalla street with a tandir bakery stall/, "the street gets its own empty plate");
+  assert.deepEqual(calls[5].captions, ["empty_room", "lineup", "EX1_TWOPL", "P07"], "street master: its plate, the line-up, the people of the street");
+  const starts = calls.filter((c) => c.kind === "start_frame");
+  assert.equal(starts[1].captions[0], "master_shot");
+  const saved = store.getOrder(id)!;
+  assert.match(saved.extras![0].portraitPath!, /extra_EX1_TWOPL\.png$/);
+  assert.match(saved.episodeVisualBible!.locations!.street_bakery.masterAsset!.localPath, /master_street_bakery\.png$/);
+  // The street shot's frame check compares with the street master, not the home one.
+  const streetCheck = mock.requests.filter((r) => /Продавец Бахтиёр/.test(JSON.stringify(r.body.messages ?? [])) && /Мастер-кадр сцены \(места и размеры\)/.test(JSON.stringify(r.body.messages ?? [])));
+  assert.ok(streetCheck.length >= 1);
+
+  store.__putOrderForTests({ ...store.getOrder(id)!, storyboardApproved: true, status: "visual_generating" });
+  const clipCalls: Call[] = [];
+  assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(clipCalls) as never), "ready");
+  const clips = clipCalls.filter((c) => c.kind === "clip");
+  assert.deepEqual(clips[1].refs, ["master_street_bakery.png", "P07.png", "extra_EX1_TWOPL.png"], "the street clip sees the street master and the extra");
+  const est = store.estimateOrderCost({ ...order, episodeVisualBible: undefined, extras: [{ ...extra, portraitPath: undefined }] } as VideoOrder);
+  assert.match(est.note, /2 план/);
 });

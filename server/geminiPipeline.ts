@@ -940,6 +940,8 @@ export async function inspectMasterFrame(params: {
   framePath: string;
   map?: SceneMap;
   castIds: string[];
+  /** The episode's line-up sheet: sizes are compared with it. */
+  lineupPath?: string;
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const names = params.castIds.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
@@ -955,6 +957,7 @@ export async function inspectMasterFrame(params: {
       places ? `Места по карте сцены: ${places}.` : "",
       params.map?.keyProps?.length ? `Ключевые предметы: ${params.map.keyProps.join("; ")}.` : "",
       "Проверь: allPresent — все герои на месте; identityOk — каждого узнать по эталону; positionsOk — места совпадают с картой; scaleOk — размеры людей естественны и согласованы с мебелью и друг другом (никого-великана на переднем плане); extraPeople — есть ли лишние люди. Второстепенное опиши в notes, но не проваливай кадр из-за него.",
+      params.lineupPath ? "Лист роста (последнее изображение) — все герои выпуска рядом в одном масштабе: scaleOk = false, если соотношение их роста в мастер-кадре заметно другое." : "",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -965,6 +968,7 @@ export async function inspectMasterFrame(params: {
         caption: `Эталон ${id} (${getCharacterById(id).nameRu}):`,
         maxSide: 512,
       })),
+      ...(params.lineupPath ? [{ path: params.lineupPath, caption: "Лист роста выпуска:", maxSide: 768 }] : []),
     ],
     schema: MASTER_QA_SCHEMA,
     effort: "medium",
@@ -1004,6 +1008,8 @@ export async function inspectStoryboard(params: {
   scenes: SceneItem[];
   coreMessage: string;
   masterFramePath?: string;
+  /** Everybody of the episode side by side at one scale. */
+  lineupPath?: string;
   map?: SceneMap;
 }): Promise<StoryboardReport | undefined> {
   if (!hasThinkingKey()) return undefined;
@@ -1011,6 +1017,9 @@ export async function inspectStoryboard(params: {
   const images: Array<{ path: string; caption: string; maxSide: number }> = [];
   if (params.masterFramePath) {
     images.push({ path: params.masterFramePath, caption: "Мастер-кадр сцены (места и размеры людей):", maxSide: 640 });
+  }
+  if (params.lineupPath) {
+    images.push({ path: params.lineupPath, caption: "Лист роста: все герои выпуска рядом в одном масштабе (рост в каждом кадре должен с ним сходиться):", maxSide: 640 });
   }
   scenes.forEach((scene, i) => {
     const a = scene.visualAssets;
