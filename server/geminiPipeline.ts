@@ -399,6 +399,22 @@ export async function factCheckTopic(
     }
   }
 
+  // Without a working search the episode does not stop and nothing is
+  // retried: the fact desk answers once, every claim stays «НЕ ПРОВЕРЕНО»,
+  // and the writers build a scene without factual statements.
+  const unverified = (why: string): FactCheckResult => ({
+    facts: [`НЕ ПРОВЕРЕНО: ${why}; сценарий строится как игровая сцена без цифр, дат и названий законов.`],
+    sources: wiki.sources,
+    inputTokens: 0,
+    outputTokens: 0,
+    usage: ZERO_USAGE,
+    model: "без поиска",
+    searchUnavailable: true,
+  });
+  // FACTCHECK_PROVIDER=google: never pay for the fact check.
+  if (process.env.FACTCHECK_PROVIDER === "google") return unverified("поиск Google недоступен, платный поиск отключён");
+  if (!hasThinkingKey()) return unverified("поиск недоступен");
+
   const prompt = [
     `Тема выпуска для канала «В Узбекистане всё солнечно»: ${topic}`,
     coreMessage ? `Мысль, ради которой делается выпуск: ${coreMessage}` : "",
@@ -432,6 +448,10 @@ export async function factCheckTopic(
       timeoutMs: 300_000,
     });
   } catch (err) {
+    // No money or no access on the Claude side: the episode goes on without facts.
+    if (err instanceof ThinkingUnavailableError && (err.kind === "billing" || err.kind === "auth" || err.kind === "no_key")) {
+      return unverified(`поиск недоступен (${err.kind === "billing" ? "на счёте Anthropic нет средств" : "нет доступа к Claude"})`);
+    }
     // Web search can be switched off for an organisation in the Claude Console.
     // Without it every line is marked НЕ ПРОВЕРЕНО instead of failing the order.
     if (!(err instanceof ThinkingUnavailableError) || err.kind !== "bad_request") throw err;

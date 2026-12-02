@@ -133,9 +133,27 @@ test("fact desk: Google Search first and free; Claude's web search only when Goo
     assert.equal(mock.requests.length, before + 1);
     assert.ok((lastBody().tools ?? []).some((t: any) => String(t.type).startsWith("web_search")));
     assert.equal(c.model, "claude-sonnet-5-5");
+
+    // Google unavailable and the Anthropic balance is empty: one answer, no
+    // retries, the episode goes on as a scene without factual claims.
+    mock.queue.push({ status: 402, body: { type: "error", error: { type: "billing_error", message: "Your credit balance is too low." } } });
+    const n = mock.requests.length;
+    const b = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    assert.equal(mock.requests.length, n + 1, "exactly one attempt");
+    assert.equal(b.searchUnavailable, true);
+    assert.match(b.facts[0], /^НЕ ПРОВЕРЕНО: поиск недоступен \(на счёте Anthropic нет средств\)/);
+    assert.equal(b.usage.usd, 0);
+
+    // FACTCHECK_PROVIDER=google: the paid search is never called.
+    process.env.FACTCHECK_PROVIDER = "google";
+    const m = mock.requests.length;
+    const free = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    assert.equal(mock.requests.length, m, "no Claude call");
+    assert.match(free.facts[0], /^НЕ ПРОВЕРЕНО: поиск Google недоступен, платный поиск отключён/);
   } finally {
     setGoogleFactSearchForTests(undefined);
     delete process.env.GEMINI_API_KEY;
+    delete process.env.FACTCHECK_PROVIDER;
   }
 });
 
