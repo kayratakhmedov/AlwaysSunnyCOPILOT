@@ -471,6 +471,10 @@ export interface SceneItem {
   replyCharacterId?: string;
   replyRu?: string;
   replyUz?: string;
+  /** How the line is said, English, a few words ("surprised, half-laughing"): read by the voice model. */
+  deliveryEn?: string;
+  /** How the answer is said. */
+  replyDeliveryEn?: string;
   /** Where the answer starts in the shot's recording, seconds (set by the voicing). */
   replyStartRuSec?: number;
   replyStartUzSec?: number;

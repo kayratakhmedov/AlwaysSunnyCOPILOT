@@ -320,13 +320,15 @@ async function writeVoiceOrSilence(params: {
   targetSeconds: number;
   outPath: string;
   /** The answer by another person in the frame, in their own voice. */
-  reply?: { text: string; speakerId: string };
+  reply?: { text: string; speakerId: string; delivery?: string };
+  /** How the line is said (from the script). */
+  delivery?: string;
 }): Promise<{ chars: number; replyStartSec?: number }> {
   if (!params.text.trim()) {
     await createSilenceWav(params.outPath, params.targetSeconds);
     return { chars: 0 };
   }
-  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language);
+  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery);
   if (!params.reply?.text.trim()) {
     await fs.writeFile(params.outPath, wav);
     return { chars: params.text.length };
@@ -335,7 +337,7 @@ async function writeVoiceOrSilence(params: {
   const firstPath = `${params.outPath}.line.wav`;
   const replyPath = `${params.outPath}.reply.wav`;
   await fs.writeFile(firstPath, wav);
-  await fs.writeFile(replyPath, await synthesizeSceneSpeech(params.reply.text, params.reply.speakerId, params.language));
+  await fs.writeFile(replyPath, await synthesizeSceneSpeech(params.reply.text, params.reply.speakerId, params.language, params.reply.delivery));
   const firstSec = await getAudioDuration(firstPath);
   await execFileAsync("ffmpeg", [
     "-y",
@@ -365,7 +367,8 @@ async function voiceScene(scene: SceneItem, language: "ru" | "uz", outPath: stri
     language,
     targetSeconds: scene.targetSeconds,
     outPath,
-    reply: replyText && scene.replyCharacterId ? { text: replyText, speakerId: scene.replyCharacterId } : undefined,
+    delivery: scene.deliveryEn,
+    reply: replyText && scene.replyCharacterId ? { text: replyText, speakerId: scene.replyCharacterId, delivery: scene.replyDeliveryEn } : undefined,
   });
   if (ru) scene.replyStartRuSec = res.replyStartSec;
   else scene.replyStartUzSec = res.replyStartSec;

@@ -1025,6 +1025,45 @@ async function assetRecord(params: {
   };
 }
 
+/** English for the Wan negative tokens, for models that read the list as text. */
+const NEGATIVE_EN: Record<string, string> = {
+  "色彩暗淡": "dull colours",
+  "灰暗": "grey gloomy picture",
+  "过曝": "overexposed",
+  "静态": "static picture",
+  "细节模糊不清": "blurry details",
+  "字幕": "subtitles",
+  "水印": "watermark",
+  "签名": "signature",
+  "边框": "border",
+  "画框": "picture frame",
+  "多余的手指": "extra fingers",
+  "画得不好的手部": "badly drawn hands",
+  "畸形的脸部": "deformed face",
+  "静止不动的画面": "frozen frame",
+  "杂乱的背景": "cluttered background",
+  "人物变形": "characters changing shape",
+};
+
+/**
+ * Nano Banana and Pruna have no negative-prompt field: the list (dim
+ * colours, extra people, text, lips moving on silent people) was silently
+ * dropped. For such models it becomes the last sentence of the prompt.
+ */
+export function withAvoidList(input: Record<string, unknown>, negative: string | undefined): Record<string, unknown> {
+  if (!negative?.trim() || "negative_prompt" in input || typeof input.prompt !== "string") return input;
+  const items = Array.from(
+    new Set(
+      negative
+        .split(/[,，]/)
+        .map((s) => s.trim())
+        .map((s) => (/[\u4e00-\u9fff]/.test(s) ? NEGATIVE_EN[s] ?? "" : s))
+        .filter(Boolean)
+    )
+  );
+  return items.length ? { ...input, prompt: `${input.prompt}\n\nAvoid: ${items.join(", ")}.` } : input;
+}
+
 function seedFor(reservationKey: string): number {
   const digest = crypto.createHash("sha256").update(reservationKey).digest();
   return digest.readUInt32BE(0) & 0x7fffffff;
@@ -1065,13 +1104,16 @@ export class WaveSpeedVisualService {
           const images = await Promise.all(
             params.inputImages.map((item) => uploadMedia(item.path))
           );
-          input = model.buildInput({
-            prompt: params.prompt,
-            images,
-            seed: seedFor(reservationKey),
-            width,
-            height,
-          });
+          input = withAvoidList(
+            model.buildInput({
+              prompt: params.prompt,
+              images,
+              seed: seedFor(reservationKey),
+              width,
+              height,
+            }),
+            params.negativePrompt
+          );
           params.onLog?.(`WaveSpeed: запрашиваем цену ${model.id} перед отправкой задания.`);
         }
         await obtainResult(
@@ -1138,17 +1180,20 @@ export class WaveSpeedVisualService {
           const image = await uploadMedia(params.startFramePath);
           const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
           const referenceImages = await Promise.all(refPaths.map((p) => uploadMedia(p)));
-          input = model.buildInput({
-            image,
-            lastImage,
-            referenceImages,
-            durationSec: seconds,
-            prompt: params.prompt,
-            negativePrompt: params.negativePrompt,
-            seed: seedFor(reservationKey),
-            cameraFixed: params.cameraFixed,
-            withAudio: params.withAudio,
-          });
+          input = withAvoidList(
+            model.buildInput({
+              image,
+              lastImage,
+              referenceImages,
+              durationSec: seconds,
+              prompt: params.prompt,
+              negativePrompt: params.negativePrompt,
+              seed: seedFor(reservationKey),
+              cameraFixed: params.cameraFixed,
+              withAudio: params.withAudio,
+            }),
+            params.negativePrompt
+          );
           params.onLog?.(
             `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}${refPaths.length ? ` + ${refPaths.length} эталон(ов)` : ""}, ${seconds} с.`
           );

@@ -256,6 +256,31 @@ test("an object the place never had is caught in the script, not in a paid clip"
   assert.ok(!ok.some((x) => /из ниоткуда/.test(x)), ok.join(" | "));
 });
 
+test("what the frame and video models must avoid reaches models without a negative field", async () => {
+  const { withAvoidList } = await import("./waveSpeed");
+  const { NEGATIVE_MOTION_PROMPT, NEGATIVE_KEYFRAME_PROMPT } = await import("./visualStyle");
+  const pruna = withAvoidList({ prompt: "Rustam irons the dress.", duration: 6 }, NEGATIVE_MOTION_PROMPT);
+  assert.match(String(pruna.prompt), /^Rustam irons the dress\.\n\nAvoid: dull colours, grey gloomy picture, .*extra people/);
+  assert.doesNotMatch(String(pruna.prompt), /[\u4e00-\u9fff]/);
+  const banana = withAvoidList({ prompt: "Kitchen.", images: [] }, NEGATIVE_KEYFRAME_PROMPT);
+  assert.match(String(banana.prompt), /Avoid: .*murky/);
+  // A model with its own field keeps it there.
+  const wan = { prompt: "x", negative_prompt: "y" };
+  assert.equal(withAvoidList(wan, "z"), wan);
+});
+
+test("the voice gets a short English direction for each line", async () => {
+  const { cleanDelivery } = await import("./writersRoom");
+  assert.equal(cleanDelivery('"surprised, half-laughing"'), "surprised, half-laughing");
+  assert.equal(cleanDelivery("удивлённо"), "", "Russian directions are not read by the voice model");
+  assert.equal(cleanDelivery("Say: very very very long direction that goes on and on forever"), "Say very very very long direction that goes");
+  const [shot] = normalizeScenes(
+    [{ characterId: "P08", visibleIds: ["P08"], speechType: "on_screen", ruNarration: "Я?", uzNarration: "Menmi?", deliveryEn: "surprised, half-laughing", targetSeconds: 5 }],
+    "платье"
+  );
+  assert.equal(shot.deliveryEn, "surprised, half-laughing");
+});
+
 test("the listener hears voices and wrong sounds in a finished track", async () => {
   const { listenToTrack, setTrackListenerForTests } = await import("./geminiPipeline");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-listen-"));

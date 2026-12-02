@@ -528,6 +528,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - speechType: "on_screen" (говорит в кадре), "off_screen" (говорит за кадром), "narration" (голос ведущей: RU — MASHA, UZ — MADINA; используй редко).
 - Реплику кадра озвучивает голос героя characterId этого кадра (и при on_screen, и при off_screen). Если говорит другой герой, кадр должен быть его (characterId = говорящий), иначе зритель услышит не тот голос. Реплика должна укладываться в длину кадра: до 10–12 слов по-русски.
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
+- deliveryEn / replyDeliveryEn — как произносится реплика и ответ, по-английски, 2–5 слов, из эмоции момента (emotionBefore/After): "surprised, half-laughing", "tired but warm", "quick, teasing", "hurt, quiet". Это ремарка для голоса; без кавычек. Пусто, если реплики нет.
 - replyCharacterId / replyRu / replyUz — ответ другого героя в этом же кадре (он есть в visibleIds), сразу после реплики: короткий, до 6 слов, звучит его голосом. Так разговор идёт без склейки на каждую фразу. Если ответа нет — пустые строки. Реплика и ответ вместе — до 14 слов и должны уложиться в кадр.
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
 - stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
@@ -734,6 +735,8 @@ const SCRIPT_SCHEMA = js.obj({
       replyCharacterId: js.str,
       replyRu: js.str,
       replyUz: js.str,
+      deliveryEn: js.str,
+      replyDeliveryEn: js.str,
       targetSeconds: js.num,
       shotPlan: SHOT_PLAN_SCHEMA,
     })
@@ -854,6 +857,8 @@ interface RawScene {
   replyCharacterId?: string;
   replyRu?: string;
   replyUz?: string;
+  deliveryEn?: string;
+  replyDeliveryEn?: string;
   targetSeconds?: number;
   cutReason?: string;
   shotPlan?: Partial<ShotPlan>;
@@ -897,6 +902,16 @@ export function linkShotContinuity(scenes: SceneItem[]): SceneItem[] {
 /** Converts raw model scenes into SceneItem. Silent shots keep empty lines. */
 export function normalizeScenes(rawScenes: RawScene[], topic: string, opts: { maxSeconds?: number } = {}): SceneItem[] {
   return linkShotContinuity(normalizeScenesRaw(rawScenes, topic, opts.maxSeconds ?? 6));
+}
+
+/** A short English stage direction for the voice, or "" (no quotes, no colons, at most 8 words). */
+export function cleanDelivery(raw: unknown): string {
+  const text = String(raw ?? "")
+    .replace(/["«»:;\n]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text || /[а-яё]/i.test(text)) return "";
+  return text.split(" ").slice(0, 8).join(" ");
 }
 
 export const CUT_REASONS = ["opening", "continue_action", "reaction", "reveal", "scene_change", "time_jump"] as const;
@@ -955,6 +970,9 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
       ruSubtitle: (s.ruSubtitle ?? ruNarration).trim(),
       uzSubtitle: (s.uzSubtitle ?? uzNarration).trim(),
       ...(hasReply ? { replyCharacterId: replyId, replyRu, replyUz } : {}),
+      // The voice model reads the delivery as a stage direction (English, short).
+      ...(ruNarration && cleanDelivery(s.deliveryEn) ? { deliveryEn: cleanDelivery(s.deliveryEn) } : {}),
+      ...(hasReply && cleanDelivery(s.replyDeliveryEn) ? { replyDeliveryEn: cleanDelivery(s.replyDeliveryEn) } : {}),
       // One shot is one generated clip: ~5 s, or up to 12 s with long-clip models.
       targetSeconds: Math.max(2, Math.min(maxSeconds, Math.round(s.targetSeconds || 5))),
       cutReason: idx === 0
@@ -1634,6 +1652,8 @@ export async function reviseScriptForOwner(params: {
       replyCharacterId: s.replyCharacterId ?? "",
       replyRu: s.replyRu ?? "",
       replyUz: s.replyUz ?? "",
+      deliveryEn: s.deliveryEn ?? "",
+      replyDeliveryEn: s.replyDeliveryEn ?? "",
       targetSeconds: s.targetSeconds,
       cutReason: s.cutReason ?? "",
       shotPlan: s.shotPlan,

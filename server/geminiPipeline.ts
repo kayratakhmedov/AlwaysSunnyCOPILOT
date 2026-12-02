@@ -817,15 +817,20 @@ ${currentScenesJson}
 export async function synthesizeSceneSpeech(
   text: string,
   speakerCharacterId: string,
-  language: "ru" | "uz"
+  language: "ru" | "uz",
+  /** How the line is said ("surprised, half-laughing"); every line was read in one flat manner. */
+  delivery?: string
 ): Promise<Buffer> {
   const ai = getTtsClient();
   const hero = getCharacterById(speakerCharacterId);
   const style = language === "ru" ? hero.speechStyleRu : hero.speechStyleUz;
+  const how = process.env.TTS_DELIVERY === "off" ? "" : (delivery ?? "").trim();
   const promptText =
     language === "uz"
-      ? `Read naturally in clear modern Uzbek: ${text}`
-      : text;
+      ? `${how ? `Say it ${how}, in clear modern Uzbek` : "Read naturally in clear modern Uzbek"}: ${text}`
+      : how
+        ? `Say it ${how}: ${text}`
+        : text;
 
   const callTts = (model: string) =>
     withRetry(
