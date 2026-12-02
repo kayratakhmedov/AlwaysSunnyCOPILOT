@@ -271,9 +271,54 @@ export function propHead(phrase: string): string {
 }
 
 /**
+ * Loose objects that a frame model draws as soon as a shot mentions them.
+ * When the action names one that the place and the shot never declared
+ * («the dress on an ironing board»), it appears from nowhere in that shot
+ * and is gone in the next: one redraw or one paid clip.
+ */
+const LOOSE_OBJECTS = new Set([
+  "cup", "piala", "teapot", "kettle", "samovar", "plate", "bowl", "dish", "saucer", "spoon", "fork", "knife", "ladle", "pot", "pan",
+  "tray", "glass", "bottle", "jar", "jug", "bread", "flatbread", "non", "apple", "melon", "watermelon", "grape", "fruit", "cake", "sweet",
+  "bag", "box", "basket", "parcel", "gift", "book", "notebook", "paper", "letter", "envelope", "document", "folder", "pen", "pencil",
+  "phone", "smartphone", "laptop", "tablet", "remote", "iron", "board", "hanger", "umbrella", "key", "wallet", "money", "banknote",
+  "coin", "ticket", "card", "flower", "bouquet", "vase", "toy", "ball", "doll", "broom", "bucket", "rag", "towel", "blanket", "pillow",
+  "brush", "jar", "candle", "lamp", "clock", "mirror", "suitcase", "backpack", "guitar", "dutar", "doira", "newspaper", "magazine",
+]);
+
+/** Loose objects named in a shot's English action fields that neither the shot nor its place declared. */
+export function undeclaredObjects(scene: SceneItem, map: SceneMap | undefined): string[] {
+  const plan = scene.shotPlan;
+  if (!plan) return [];
+  const text = [plan.observableAction, ...(plan.motionBeats ?? []), plan.handsAndProps, plan.propStartState, plan.propEndState]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  const declared = new Set(
+    [...(plan.propsInFrame ?? []), ...(map?.keyProps ?? []), map?.roomLayout ?? "", plan.locationDescription ?? ""]
+      .join(" ")
+      .toLowerCase()
+      .match(/[a-z]+/g)
+      ?.map((w) => propHead(w)) ?? []
+  );
+  const found = new Map<string, string>();
+  const words = text.match(/[a-z]+/g) ?? [];
+  words.forEach((word, k) => {
+    const head = propHead(word);
+    if (!LOOSE_OBJECTS.has(head) || declared.has(head) || found.has(head)) return;
+    // "ironing board", not "board": the word before it when it is not an article or a preposition.
+    const before = words[k - 1] ?? "";
+    const plain =
+      before.length < 3 ||
+      /^(the|on|in|of|with|his|her|their|its|and|to|from|at|by|into|onto|over|under|edge|side|holds?|takes?|puts?|picks?|lifts?|(hold|putt|tak|lift|rais|plac|pick|sett|show|us|open|clos|hand|giv|look)ing)$/.test(before);
+    found.set(head, before && !plain ? `${before} ${word}` : word);
+  });
+  return [...found.values()];
+}
+
+/**
  * Props discipline: each place has at most five key props; a shot shows at
  * most four, all of them key props of its place; what the hands hold is on
- * the shot's list.
+ * the shot's list; the action names no object the place does not have.
  */
 export function checkPropsDiscipline(scenes: SceneItem[], maps: SceneMap[]): string[] {
   const issues: string[] = [];
@@ -291,6 +336,12 @@ export function checkPropsDiscipline(scenes: SceneItem[], maps: SceneMap[]): str
     const listed = new Set(list.map(propHead));
     const held = [...keyHeads].filter((h) => h && new RegExp(`\\b${h}(e?s)?\\b`, "i").test(s.shotPlan?.handsAndProps ?? "") && !listed.has(h));
     if (held.length) issues.push(`Кадр ${i + 1}: руки держат «${held.join("», «")}», но в propsInFrame этого нет — допиши.`);
+    const stray = undeclaredObjects(s, map);
+    if (stray.length) {
+      issues.push(
+        `Кадр ${i + 1}: в действии есть «${stray.join("», «")}», но этого нет ни в propsInFrame, ни в карте места — предмет появится из ниоткуда и пропадёт в следующем кадре. Добавь в keyProps места и в propsInFrame или убери из действия.`
+      );
+    }
   });
   return issues;
 }

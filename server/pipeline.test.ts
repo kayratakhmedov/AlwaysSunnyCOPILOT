@@ -240,6 +240,22 @@ test("people-free style crop removes the band where Masha and Madina are drawn",
   assert.ok(h <= Math.ceil(1672 * 0.15) && h > 200, `height ${h}`);
 });
 
+test("an object the place never had is caught in the script, not in a paid clip", async () => {
+  const { checkPropsDiscipline } = await import("./writersRoom");
+  const plan = (hands: string, props: string[]) => ({
+    ...scene().shotPlan!,
+    locationId: "kitchen",
+    observableAction: "Rustam moves the iron over the dress",
+    handsAndProps: hands,
+    propsInFrame: props,
+  });
+  const map = { locationId: "kitchen", roomLayout: "kitchen with a low table and a shelf", placements: [], keyProps: ["an iron on the shelf", "a blue dress on a hanger"] };
+  const bad = checkPropsDiscipline([scene({ shotPlan: plan("his right hand holds the iron above the dress on an ironing board", ["iron", "dress"]) })], [map]);
+  assert.ok(bad.some((x) => /«ironing board».*появится из ниоткуда/.test(x)), bad.join(" | "));
+  const ok = checkPropsDiscipline([scene({ shotPlan: plan("his right hand holds the iron above the dress on the low table", ["iron", "dress"]) })], [map]);
+  assert.ok(!ok.some((x) => /из ниоткуда/.test(x)), ok.join(" | "));
+});
+
 test("the listener hears voices and wrong sounds in a finished track", async () => {
   const { listenToTrack, setTrackListenerForTests } = await import("./geminiPipeline");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-listen-"));

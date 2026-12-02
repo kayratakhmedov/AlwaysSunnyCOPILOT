@@ -42,8 +42,8 @@ function sample(schema: any, key = ""): unknown {
       if (key === "motionBeats") return ["0-2s: she lifts the piala", "2-4s: she turns it toward him"];
       if (key === "sfxTags" || key === "mustFix" || key === "warnings") return [];
       // Consistent props: the shot shows a key prop of its place.
-      if (key === "keyProps") return ["a white teapot on the low table"];
-      if (key === "propsInFrame") return ["white teapot"];
+      if (key === "keyProps") return ["a white teapot on the low table", "a small piala next to it"];
+      if (key === "propsInFrame") return ["white teapot", "piala"];
       if (key === "changedScenes") return [0];
       const n = key === "scenes" || key === "concepts" || key === "openingOptions" || key === "pitches" || key === "reviews" ? PILOT_SHOT_COUNT : 1;
       return Array.from({ length: n }, (_, i) => {
