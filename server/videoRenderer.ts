@@ -27,6 +27,47 @@ export async function sha256File(filePath: string): Promise<string> {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
+/**
+ * Mean luma and saturation of an image (ffmpeg signalstats, 0–255). The
+ * studio's approved sheets measure ≈ 160 luma (evening sheets ≈ 90–110);
+ * the frames of «Первая пиала» measured ≈ 80 — visibly dull.
+ */
+export async function measureImageTone(filePath: string): Promise<{ luma: number; saturation: number } | undefined> {
+  try {
+    const { stdout } = await execFileAsync("ffprobe", [
+      "-v", "error", "-f", "lavfi", "-i", `movie=${filePath.replace(/([\\:'])/g, "\\$1")},signalstats`,
+      "-show_entries", "frame_tags=lavfi.signalstats.YAVG,lavfi.signalstats.SATAVG", "-of", "csv=p=0",
+    ]);
+    const [luma, saturation] = stdout.trim().split("\n")[0].split(",").map(Number);
+    return Number.isFinite(luma) && Number.isFinite(saturation) ? { luma, saturation } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Below this mean luma a master or shot frame counts as dull and is redrawn. */
+export const MIN_FRAME_LUMA = 95;
+
+/** Adds a «too dark» failure to a check report (or makes one when no check ran). */
+export function applyToneGate(
+  qa: import("./types.js").KeyframeQaReport | undefined,
+  tone: { luma: number; saturation: number } | undefined
+): import("./types.js").KeyframeQaReport | undefined {
+  if (!tone || tone.luma >= MIN_FRAME_LUMA) return qa;
+  const note = `Кадр слишком тёмный и тусклый (средняя яркость ${Math.round(tone.luma)} из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены.`;
+  return {
+    extraPeople: false,
+    identityOk: true,
+    actionReadable: true,
+    model: "яркость (ffmpeg)",
+    checkedAt: new Date().toISOString(),
+    ...(qa ?? {}),
+    // The verdict and the reason come last, so the check's "passed" cannot override them.
+    passed: false,
+    notes: qa?.notes ? `${note} ${qa.notes}` : note,
+  } as import("./types.js").KeyframeQaReport;
+}
+
 export async function probeMedia(filePath: string): Promise<ProbeInfo> {
   const [{ stdout }, stat, sha256] = await Promise.all([
     execFileAsync("ffprobe", [

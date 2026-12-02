@@ -1087,3 +1087,46 @@ test("props discipline in the prompts: plate, master, frames and clip forbid eve
   const old = scene({ characterId: "P07", visibleIds: ["P07"], shotPlan: { ...plan, propsInFrame: undefined } });
   assert.doesNotMatch(v.buildShotFromMasterPrompt({ scene: old, bible, referenceRoles: [] }).prompt, /Loose objects/, "older scripts keep their prompts");
 });
+
+test("brightness gate: a frame much darker than the approved sheets fails and is redrawn with the reason", async () => {
+  const { measureImageTone, applyToneGate, MIN_FRAME_LUMA } = await import("./videoRenderer");
+  const sheet = await measureImageTone("style/family.png");
+  assert.ok(sheet && sheet.luma > 150, `approved sheet is bright: ${JSON.stringify(sheet)}`);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-tone-"));
+  const dark = path.join(dir, "dark.png");
+  // The approved sheet darkened to «Первая пиала» levels (≈ 80).
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", "style/family.png", "-vf", "eq=brightness=-0.33", dark]);
+  const tone = await measureImageTone(dark);
+  assert.ok(tone && tone.luma < MIN_FRAME_LUMA, JSON.stringify(tone));
+  const passed = { passed: true, extraPeople: false, identityOk: true, actionReadable: true, notes: "ok", model: "m", checkedAt: "t" };
+  assert.equal(applyToneGate(passed, sheet), passed, "a bright frame keeps its verdict");
+  const failed = applyToneGate(passed, tone)!;
+  assert.equal(failed.passed, false);
+  assert.match(failed.notes, /^Кадр слишком тёмный и тусклый \(средняя яркость \d+ из 255/);
+  assert.match(failed.notes, /ok$/, "the check's own notes are kept");
+  const noCheck = applyToneGate(undefined, tone)!;
+  assert.equal(noCheck.passed, false, "even without a Claude check a dark frame is caught");
+  assert.equal(applyToneGate(undefined, sheet), undefined);
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test("style prompts: bright and colourful, evening stays bright, the approved sheet is the palette reference", async () => {
+  const v = await import("./visualStyle");
+  assert.doesNotMatch(v.CANONICAL_STYLE_PROFILE, /sepia|amber/);
+  assert.match(v.CANONICAL_STYLE_PROFILE, /bright, clean and colourful/);
+  assert.match(v.NEGATIVE_KEYFRAME_PROMPT, /murky, muddy brown palette/);
+  assert.doesNotMatch(v.NEGATIVE_MOTION_PROMPT, /色调艳丽/, "the video negative prompt no longer forbids vivid colours");
+  assert.match(v.describeLight("evening", "warm lamp from the left"), /keep the frame bright and colourful/);
+  assert.match(v.describeLight("morning", "sun from the window"), /bright, clean daylight colours/);
+  assert.equal(v.paletteSheetFor("bazaar"), "style/bazaar.png");
+  assert.equal(v.paletteSheetFor(undefined), "style/courtyard.png");
+  const p = v.buildMasterFramePrompt({
+    bible: { locationId: "home", locationDescription: "living room", timeOfDay: "evening", lightingDirection: "lamp", patternScaleNote: "" },
+    castIds: ["P07"],
+    referenceRoles: [{ imageIndex: 4, characterId: "P07" }],
+    lineupImageIndex: 2,
+    paletteImageIndex: 3,
+  }).prompt;
+  assert.match(p, /Image 3 is the studio's approved style sheet: match its brightness, colour saturation/);
+  assert.match(p, /never a dim or murky room/);
+});

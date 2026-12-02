@@ -11,14 +11,37 @@ import type {
 
 export const STYLE_PROFILE_VERSION = "sunny-2d-canon-v1";
 
+/**
+ * The studio's look, written from its approved sheets (style/*.png), not from
+ * memory. The earlier wording ("sepia-brown", "evening amber", "paper grain")
+ * produced frames half as bright as the sheets (mean luma ≈ 80 against ≈ 160)
+ * and a muddy brown palette; the sheets are bright, clean and colourful.
+ */
 export const CANONICAL_STYLE_PROFILE =
-  "Modern Uzbekistan 2D hand-drawn animation illustration, natural human proportions, warm dark sepia-brown ink outlines, subtle warm paper grain texture, two-tone cel shading, harmonious warm daylight or evening amber light, grounded contact shadows on table and floor.";
+  "Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome.";
+
+/** Approved sheet that shows the studio's palette and rendering (passed as a reference image). */
+export function paletteSheetFor(settingSheet: string | undefined): string {
+  const id = ["courtyard", "bazaar", "leads", "study", "work", "family"].includes(settingSheet ?? "") ? settingSheet : "courtyard";
+  return `style/${id}.png`;
+}
+
+/**
+ * Evening and night scenes stay bright: the approved evening bazaar sheet has
+ * a deep blue sky, glowing bulbs and saturated colours, not a dark room.
+ */
+export function describeLight(timeOfDay: string, lightingDirection: string): string {
+  const dark = /evening|night|dusk|dark|lamp|candle|вечер|ноч|сумер/i.test(`${timeOfDay} ${lightingDirection}`);
+  return dark
+    ? `Light: ${timeOfDay}, ${lightingDirection} — but keep the frame bright and colourful: several warm light sources, well-lit faces, vivid clothes and textiles, deep blue evening tones in windows; never a dim or murky room.`
+    : `Light: ${timeOfDay}, ${lightingDirection}; bright, clean daylight colours.`;
+}
 
 export const NEGATIVE_KEYFRAME_PROMPT =
-  "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi";
+  "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze";
 
 export const NEGATIVE_MOTION_PROMPT =
-  "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
+  "色彩暗淡, 灰暗, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
 
 export function sanitizePublicVisualPrompt(text: string): string {
   return text
@@ -163,11 +186,11 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
 } {
   const prompt = sanitizePublicVisualPrompt(
     [
-      "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D sepia-brown ink line art, light paper grain, two-tone cel shading and warm color palette, not its layout.",
+      "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D line art, crisp two-tone cel shading and its bright, saturated colour palette, not its layout or objects.",
       "Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind.",
       "Copy only the drawing style from Image 1, never its objects: draw the place exactly as described (no trees or sky indoors, no furniture of Image 1 outdoors).",
       `Paint a 100% empty vertical 9:16 environment of: ${bible.locationDescription}.`,
-      `Time of day and lighting: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      describeLight(bible.timeOfDay, bible.lightingDirection),
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
       CANONICAL_STYLE_PROFILE,
       "Empty place with zero people, clear floor or ground ready for staging, no borders, no frames, no text, no signatures.",
@@ -201,7 +224,7 @@ export function buildStartKeyframePrompt(params: {
   let nextIdx = referenceRoles.length + 1;
   if (hasStyleSheetImage) {
     roleInstructions.push(
-      `Image ${nextIdx} is ONLY a visual style sheet for warm dark outlines, paper grain, and two-tone shadow; do NOT copy any extra people from Image ${nextIdx}.`
+      `Image ${nextIdx} is ONLY a visual style sheet for the outlines, two-tone shading and the bright, saturated palette; do NOT copy any extra people from Image ${nextIdx}.`
     );
     nextIdx++;
   }
@@ -433,6 +456,8 @@ export function buildMasterFramePrompt(params: {
   rejectNote?: string;
   /** 1-based index of the episode's line-up sheet among the input images, if sent. */
   lineupImageIndex?: number;
+  /** 1-based index of the approved style sheet (palette and rendering reference), if sent. */
+  paletteImageIndex?: number;
 }): { prompt: string; negativePrompt: string } {
   const { bible, map, castIds, referenceRoles } = params;
   const name = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
@@ -445,6 +470,9 @@ export function buildMasterFramePrompt(params: {
       "Image 1 is the empty room of this scene: keep its architecture, furniture, colours and light exactly.",
       params.lineupImageIndex
         ? `Image ${params.lineupImageIndex} shows everybody of the episode standing side by side at one scale: keep exactly these relative heights and body sizes.`
+        : "",
+      params.paletteImageIndex
+        ? `Image ${params.paletteImageIndex} is the studio's approved style sheet: match its brightness, colour saturation, line quality and rendering exactly — not its people, objects or layout.`
         : "",
       ...referenceRoles.map(
         (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
@@ -459,7 +487,7 @@ export function buildMasterFramePrompt(params: {
       "Everybody at a natural, consistent scale relative to the furniture and to each other: adults taller than children, seated people lower than standing ones, nobody oversized in the foreground.",
       "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
-      `Light: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      describeLight(bible.timeOfDay, bible.lightingDirection),
       CANONICAL_STYLE_PROFILE,
       "No borders, no split screens, no generated text, no signatures.",
     ]
@@ -508,7 +536,7 @@ export function buildShotFromMasterPrompt(params: {
       describePropsDiscipline(plan),
       plan.reactionNote ? `Second character: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
-      `Light: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      describeLight(bible.timeOfDay, bible.lightingDirection),
       "Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
       CANONICAL_STYLE_PROFILE,
       "No borders, no split screens, no generated text.",
@@ -640,6 +668,7 @@ export function buildWanMotionPrompt(params: {
       ...referenceRoles,
       `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
       refs.length ? "No subtitles, no on-screen text, no music." : "",
+      "Keep the exact colours, brightness and line style of the keyframes for the whole shot: no darkening, no colour grading, no haze.",
     ]
       .filter(Boolean)
       .join(" ")

@@ -257,7 +257,8 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     approxPriceUsd: 0.0396,
     id: "google/nano-banana-2.1/edit",
     label: "Nano Banana 2.1 ($0.04)",
-    maxImages: 6,
+    // Live catalog: up to 14 input images.
+    maxImages: 14,
     buildInput: (p) => ({
       prompt: p.prompt,
       images: p.images,

@@ -66,6 +66,8 @@ import {
   renderMergedLanguageAudio,
   renderSharedVisualTrack,
   sha256File,
+  applyToneGate,
+  measureImageTone,
 } from "./videoRenderer.js";
 import {
   STYLE_PROFILE_VERSION,
@@ -75,6 +77,7 @@ import {
   buildLineupPrompt,
   buildMasterFramePrompt,
   buildShotFromMasterPrompt,
+  paletteSheetFor,
   stylePortraitIdFor,
   sceneCastIds,
   buildEpisodeVisualBiblePrompt,
@@ -1517,6 +1520,13 @@ export async function generateWaveSpeedVisuals(
         inputImages.push({ path: bible.lineupAsset.localPath, caption: "lineup" });
         lineupImageIndex = inputImages.length;
       }
+      // The approved sheet of this kind of place: brightness and palette by example.
+      const paletteSheet = path.resolve(process.cwd(), paletteSheetFor(scenesAt(loc)[0]?.settingSheet));
+      let paletteImageIndex: number | undefined;
+      if (imageModelSpec.maxImages - inputImages.length >= 2 && (await fileExists(paletteSheet))) {
+        inputImages.push({ path: paletteSheet, caption: "style_palette" });
+        paletteImageIndex = inputImages.length;
+      }
       const roles: Array<{ imageIndex: number; characterId: string }> = [];
       for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - inputImages.length))) {
         inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
@@ -1529,6 +1539,7 @@ export async function generateWaveSpeedVisuals(
         referenceRoles: roles,
         rejectNote: plates.masterRejectNote,
         lineupImageIndex,
+        paletteImageIndex,
       });
       const masterPath = path.join(visualsDir, `master_${safeLoc}.png`);
       const r = plates.masterAttempts ? `_r${plates.masterAttempts}` : "";
@@ -1557,6 +1568,10 @@ export async function generateWaveSpeedVisuals(
           castIds,
           lineupPath: bible.lineupAsset?.localPath,
         });
+        // A dull master would make every shot dull: measured, free, redrawn once.
+        const tone = await measureImageTone(plates.masterAsset.localPath);
+        const gated = applyToneGate(qa, tone);
+        qa = gated ? { ...gated, passed: gated.passed && (qa?.passed ?? true) } : qa;
       } catch (err) {
         log(`Мастер-кадр${where}: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
         updateOrder(id, {
@@ -1616,7 +1631,7 @@ export async function generateWaveSpeedVisuals(
         startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
         sceneCastIds: castOf(locOf(scene)),
         masterFramePath: (await masterOf(locOf(scene)))?.localPath,
-      });
+      }).then(async (r) => applyToneGate(r, await measureImageTone(framePath)));
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");

@@ -197,7 +197,8 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   assert.equal(calls[1].kind, "backdrop", "then the empty room");
   assert.deepEqual(keys.slice(2, 4), ["master_frame", "master_frame_r1"], "master redrawn once with a new key");
   assert.match(calls[3].prompt, /rejected for this reason, avoid it: Муборак на переднем плане вдвое больше/);
-  assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "P08", "P07"], "line-up, then portraits in the order of the scene map");
+  assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "style_palette", "P08", "P07"], "line-up, the approved sheet as palette, then portraits in the order of the scene map");
+  assert.match(calls[2].prompt, /Image 3 is the studio's approved style sheet/);
   assert.match(calls[2].prompt, /Image 2 shows everybody of the episode standing side by side at one scale/);
   assert.match(calls[2].prompt, /sits at the head of the low table, left/);
   assert.match(calls[2].prompt, /Exactly 2 people/);
@@ -378,7 +379,7 @@ test("two places and an extra: a portrait for the extra, one line-up, plates and
   assert.match(calls[0].prompt, /a 55-year-old man, stocky man with a grey moustache/);
   assert.deepEqual(calls[1].captions, ["P07", "P08", "EX1_TWOPL"], "the line-up has everybody, the extra too");
   assert.match(calls[4].prompt, /mahalla street with a tandir bakery stall/, "the street gets its own empty plate");
-  assert.deepEqual(calls[5].captions, ["empty_room", "lineup", "EX1_TWOPL", "P07"], "street master: its plate, the line-up, the people of the street");
+  assert.deepEqual(calls[5].captions, ["empty_room", "lineup", "style_palette", "EX1_TWOPL", "P07"], "street master: its plate, the line-up, the palette, the people of the street");
   const starts = calls.filter((c) => c.kind === "start_frame");
   assert.equal(starts[1].captions[0], "master_shot");
   const saved = store.getOrder(id)!;
