@@ -412,13 +412,13 @@ test("cost estimate counts inherited start frames as free and matches the live p
     ambience: "workshop",
     scenes,
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
-  // WaveSpeed part as measured in the live pilot: backdrop + first start +
-  // 3 end frames = 5 images; 3 clips; 12 s foley; ambience = $0.55.
-  // Plus Claude Sonnet 5.5: per shot two keyframe checks and one clip check
-  // ($0.07) + audit ($0.07) = $0.28. No picture-foley by default; the
+  // WaveSpeed part as measured in the live pilot: backdrop + master frame +
+  // first start + 3 end frames = 6 images; 3 clips. Plus Claude Sonnet 5.5:
+  // per shot two keyframe checks and one clip check ($0.07) + audit ($0.07)
+  // + master frame check ($0.03) = $0.31. No picture-foley by default; the
   // workshop ambience is already in sound/library, so it costs nothing.
-  assert.equal(est.baseUsd, 0.78);
-  assert.equal(est.withReserveUsd, 1.01);
+  assert.equal(est.baseUsd, 0.85);
+  assert.equal(est.withReserveUsd, 1.1);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money.
   assert.equal(free.baseUsd, 0.22);
@@ -654,4 +654,99 @@ test("actions the video model renders badly are caught before money is spent", a
   assert.ok(issues.some((x) => /Кадр 3: «hand enters the frame/.test(x)));
   assert.ok(!issues.some((x) => /Кадр 4/.test(x)), "a nervous swallow and «не отрывая глаз» are fine");
   assert.ok(issues.some((x) => /Кадр 5: в кадре 4 человека/.test(x)));
+});
+
+test("scene map: writer's places are kept, unknown names never turn into Masha, nobody of the shots is left without a place", async () => {
+  const { normalizeSceneMap } = await import("./writersRoom");
+  const map = normalizeSceneMap(
+    {
+      roomLayout: "  low table in the middle, kitchen door on the right  ",
+      placements: [
+        { characterId: "P08", position: "sits at the head of the low table, left" },
+        { characterId: "Муборак", position: "stands by the kitchen door, right" },
+        { characterId: "Grandma", position: "somewhere" },
+        { characterId: "P08", position: "duplicate place" },
+        { characterId: "P11", position: "   " },
+      ],
+      keyProps: ["teapot on the table", "", "  bread basket  "],
+    },
+    [
+      scene({ characterId: "P08", visibleIds: ["P08", "P07"] }),
+      scene({ index: 1, characterId: "P11", visibleIds: ["P11"] }),
+    ]
+  );
+  assert.equal(map.roomLayout, "low table in the middle, kitchen door on the right");
+  assert.deepEqual(
+    map.placements.map((p) => p.characterId),
+    ["P08", "P07", "P11"],
+    "names resolve to ids, duplicates and unknown people are dropped, P11 of shot 2 gets a place"
+  );
+  assert.equal(map.placements[0].position, "sits at the head of the low table, left");
+  assert.ok(!map.placements.some((p) => p.characterId === "MASHA"));
+  assert.deepEqual(map.keyProps, ["teapot on the table", "bread basket"]);
+  // No map from the writer at all: everybody of the shots still has a place.
+  const empty = normalizeSceneMap(undefined, [scene({ characterId: "P07", visibleIds: ["P07", "P08"] })]);
+  assert.deepEqual(empty.placements.map((p) => p.characterId), ["P07", "P08"]);
+});
+
+test("master frame prompt puts everybody at their place and scale; shots are cut from the master", async () => {
+  const { buildMasterFramePrompt, buildShotFromMasterPrompt, sceneCastIds } = await import("./visualStyle");
+  const bible = {
+    locationId: "home",
+    locationDescription: "family living room",
+    timeOfDay: "evening",
+    lightingDirection: "warm lamp from the left",
+    patternScaleNote: "",
+  };
+  const map = {
+    roomLayout: "low table in the middle, camera at the doorway",
+    placements: [
+      { characterId: "P08", position: "sits at the head of the table, left" },
+      { characterId: "P07", position: "stands by the kitchen door, right" },
+    ],
+    keyProps: ["teapot on the table"],
+  };
+  const scenes = [scene({ characterId: "P07", visibleIds: ["P07", "P11"] })];
+  const cast = sceneCastIds(map, scenes);
+  assert.deepEqual(cast, ["P08", "P07", "P11"], "map order first, then anybody the shots add");
+  const master = buildMasterFramePrompt({
+    bible,
+    map,
+    castIds: cast,
+    referenceRoles: [
+      { imageIndex: 2, characterId: "P08" },
+      { imageIndex: 3, characterId: "P07" },
+    ],
+    rejectNote: "Rustam was missing",
+  });
+  assert.match(master.prompt, /Image 1 is the empty room/);
+  assert.match(master.prompt, /Image 2 defines the exact face.*Рустам/);
+  assert.match(master.prompt, /sits at the head of the table, left/);
+  assert.match(master.prompt, /Exactly 3 people/);
+  assert.match(master.prompt, /nobody oversized in the foreground/);
+  assert.match(master.prompt, /teapot on the table/);
+  assert.match(master.prompt, /rejected for this reason, avoid it: Rustam was missing/);
+
+  const shot = buildShotFromMasterPrompt({
+    scene: scene({
+      characterId: "P07",
+      visibleIds: ["P07", "P08"],
+      shotPlan: {
+        participants: ["P07", "P08"], locationId: "home", locationDescription: "", timeOfDay: "", lightingDirection: "",
+        patternScaleNote: "", isNewLocation: false, shotSize: "medium_closeup", observableAction: "she sets the teapot down",
+        motionBeats: ["0-2s: she holds the teapot above the table"], propStartState: "teapot in her hands",
+        propEndState: "teapot on the table", cameraMotion: "locked", envMotion: "", recommendedWanMode: "wan_first_last",
+      },
+    }),
+    bible,
+    previousRole: "moment_before",
+    referenceRoles: [{ imageIndex: 3, characterId: "P07" }],
+  });
+  assert.match(shot.prompt, /Image 1 is the master shot/);
+  assert.match(shot.prompt, /Image 2 is the moment just before/);
+  assert.match(shot.prompt, /nobody becomes bigger or smaller relative to the furniture/);
+  assert.match(shot.prompt, /Must be clearly visible: .*Муборак.*Рустам/);
+  assert.match(shot.prompt, /Prop state now: teapot in her hands/);
+  const first = buildShotFromMasterPrompt({ scene: scene({ characterId: "P07", visibleIds: ["P07"] }), bible, referenceRoles: [] });
+  assert.doesNotMatch(first.prompt, /Image 2/, "no previous moment, no Image 2");
 });

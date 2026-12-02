@@ -1,5 +1,6 @@
 import { getCharacterById } from "./cast.js";
 import type {
+  SceneMap,
   EpisodeVisualBible,
   ResolvedWanMode,
   SceneItem,
@@ -312,6 +313,105 @@ export function describeSpeech(scene: Pick<SceneItem, "ruNarration" | "speechTyp
   }
   const name = describeCharacterAppearanceForPrompt(scene.characterId).split(":")[0];
   return `Only ${name} speaks, one short line early in the shot; everyone else keeps their lips closed.`;
+}
+
+/** Everybody of the scene, in map order (falls back to whoever appears in the shots). */
+export function sceneCastIds(map: SceneMap | undefined, scenes: SceneItem[]): string[] {
+  const ids = (map?.placements ?? []).map((p) => p.characterId);
+  for (const s of scenes) for (const id of [s.characterId, ...(s.visibleIds ?? [])]) if (!ids.includes(id)) ids.push(id);
+  return ids;
+}
+
+/**
+ * The master frame of a scene: one wide frame with everybody at their place.
+ * Before it, every shot was drawn from portraits and an empty wide plate, so
+ * people vanished from their seats and close-ups came out as giants.
+ */
+export function buildMasterFramePrompt(params: {
+  bible: EpisodeVisualBible;
+  map?: SceneMap;
+  castIds: string[];
+  /** 1-based index of each character's portrait among the input images (Image 1 is the empty room). */
+  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  rejectNote?: string;
+}): { prompt: string; negativePrompt: string } {
+  const { bible, map, castIds, referenceRoles } = params;
+  const name = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
+  const places = castIds.map((id) => {
+    const p = map?.placements.find((x) => x.characterId === id);
+    return `${name(id)}: ${p?.position || "in a natural place in the room"}`;
+  });
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Image 1 is the empty room of this scene: keep its architecture, furniture, colours and light exactly.",
+      ...referenceRoles.map(
+        (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+      ),
+      "Draw the MASTER SHOT of this scene: a vertical 9:16 wide 2D hand-drawn frame from the usual camera position that shows the whole acting area and every person of the scene at their place.",
+      map?.roomLayout ? `Room layout: ${map.roomLayout}.` : `Location: ${bible.locationDescription}.`,
+      `Places: ${places.join("; ")}.`,
+      map?.keyProps?.length ? `Key objects and where they are: ${map.keyProps.join("; ")}.` : "",
+      `Exactly ${castIds.length} ${castIds.length === 1 ? "person" : "people"}: ${castIds.map(name).join(", ")}. Nobody else, no partial figures at the edges.`,
+      "Everybody at a natural, consistent scale relative to the furniture and to each other: adults taller than children, seated people lower than standing ones, nobody oversized in the foreground.",
+      "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      `Light: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      CANONICAL_STYLE_PROFILE,
+      "No borders, no split screens, no generated text, no signatures.",
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+}
+
+/**
+ * First frame of a shot drawn FROM the master frame (Image 1) and, when there
+ * is one, the previous moment (Image 2): same room, same places, same sizes;
+ * only the framing changes.
+ */
+export function buildShotFromMasterPrompt(params: {
+  scene: SceneItem;
+  bible: EpisodeVisualBible;
+  previousRole?: "same_moment" | "moment_before";
+  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  rejectNote?: string;
+}): { prompt: string; negativePrompt: string } {
+  const { scene, bible, referenceRoles } = params;
+  const plan = buildDefaultShotPlan(scene);
+  const hero = describeCharacterAppearanceForPrompt(scene.characterId).split(":")[0];
+  const visible = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).map(
+    (id) => describeCharacterAppearanceForPrompt(id).split(":")[0]
+  );
+  const prompt = sanitizePublicVisualPrompt(
+    [
+      "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture.",
+      params.previousRole === "same_moment"
+        ? "Image 2 is this very moment seen from the previous camera: keep everything exactly as it is there — poses, objects, what is on the table."
+        : params.previousRole === "moment_before"
+          ? "Image 2 is the moment just before this shot: keep the current state from it — who sits or stands where now and every object on the table."
+          : "",
+      ...referenceRoles.map(
+        (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+      ),
+      `Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame centred on ${hero}.`,
+      describeFraming(plan.shotSize),
+      "A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears.",
+      `Must be clearly visible: ${visible.join(", ")}.`,
+      `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
+      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      plan.reactionNote ? `Second character: ${plan.reactionNote}.` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      `Light: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
+      "Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
+      CANONICAL_STYLE_PROFILE,
+      "No borders, no split screens, no generated text.",
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
 }
 
 export type ShotContinuity = "new" | "continuous" | "reframe";

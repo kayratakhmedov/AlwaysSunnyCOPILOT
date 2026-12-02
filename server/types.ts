@@ -140,6 +140,8 @@ export interface KeyframeQaReport {
   causalityOk?: boolean;
   /** End frame: nothing the shot does not change vanished or appeared compared with the start frame. */
   persistenceOk?: boolean;
+  /** People keep their size relative to the furniture, as in the master frame. */
+  scaleOk?: boolean;
 }
 
 /** Claude's check of a generated clip from frames sampled across it. */
@@ -268,6 +270,20 @@ export interface SceneVisualAssets {
   defectNote?: string;
 }
 
+/**
+ * Where everybody of the scene is. All shots of the scene are drawn from one
+ * master frame built from this map, so nobody vanishes from their seat and
+ * nobody changes size between shots.
+ */
+export interface SceneMap {
+  /** English: the room, furniture, door or kitchen, where the camera usually stands. */
+  roomLayout: string;
+  /** English position of every character of the scene at its start. */
+  placements: Array<{ characterId: string; position: string }>;
+  /** English: 2–4 objects that matter for the story and where they are. */
+  keyProps: string[];
+}
+
 export interface EpisodeVisualBible {
   locationId: string;
   locationDescription: string;
@@ -275,6 +291,11 @@ export interface EpisodeVisualBible {
   lightingDirection: string;
   patternScaleNote: string;
   backdropAsset?: VisualAssetRecord;
+  /** Wide frame with every character of the scene at their place; every shot is drawn from it. */
+  masterAsset?: VisualAssetRecord;
+  masterQa?: KeyframeQaReport;
+  masterAttempts?: number;
+  masterRejectNote?: string;
 }
 
 export interface VisualLogEntry {
@@ -456,6 +477,8 @@ export interface VideoOrder {
   scriptCritique?: ScriptCritique;
   /** Model that actually wrote the script (to expose silent fallbacks). */
   scriptModel?: string;
+  /** Who is where in the scene (from the writers); the master frame is drawn from it. */
+  sceneMap?: SceneMap;
   /** What the sound bed actually contains; warnings go into the final report. */
   soundReport?: { usedTags: string[]; missingTags: string[]; cues: number; foleyFromPicture: boolean; warnings: string[] };
   ambience?: string;

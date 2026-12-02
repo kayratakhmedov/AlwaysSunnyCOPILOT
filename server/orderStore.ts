@@ -11,6 +11,7 @@ import {
   factCheckTopic,
   inspectClip,
   inspectKeyframe,
+  inspectMasterFrame,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
@@ -64,6 +65,9 @@ import {
   STYLE_PROFILE_VERSION,
   buildDefaultShotPlan,
   buildEndKeyframePrompt,
+  buildMasterFramePrompt,
+  buildShotFromMasterPrompt,
+  sceneCastIds,
   buildEpisodeVisualBiblePrompt,
   buildStartKeyframePrompt,
   buildContinuityKeyframePrompt,
@@ -90,7 +94,8 @@ type VisualGenerationService = Pick<
   "generateKeyframe" | "generateMotionClip"
 >;
 
-const DATA_ROOT = path.resolve(process.cwd(), "data");
+// STUDIO_DATA_DIR lets tests run the pipeline in a scratch folder without touching data/.
+const DATA_ROOT = path.resolve(process.env.STUDIO_DATA_DIR?.trim() || path.join(process.cwd(), "data"));
 const ORDERS_FILE = path.join(DATA_ROOT, "orders.json");
 const RENDERS_DIR = path.join(DATA_ROOT, "renders");
 const SETTINGS_FILE = path.join(DATA_ROOT, "studio-settings.json");
@@ -212,6 +217,11 @@ export function listOrders(): VideoOrder[] {
 
 export function getOrder(id: string): VideoOrder | undefined {
   return ordersMap.get(id);
+}
+
+/** Tests only: put an order into the store as is. */
+export function __putOrderForTests(order: VideoOrder): void {
+  ordersMap.set(order.id, order);
 }
 
 export function findOrderByIdempotencyKey(key: string): VideoOrder | undefined {
@@ -1205,7 +1215,7 @@ async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<v
  * start of shot N+1 when the framing continues, so the prop, its pattern and
  * the hands carry over.
  */
-async function generateWaveSpeedVisuals(
+export async function generateWaveSpeedVisuals(
   id: string,
   service: WaveSpeedVisualService = defaultWaveSpeedVisualService
 ): Promise<"ready" | "paused_review"> {
@@ -1248,6 +1258,85 @@ async function generateWaveSpeedVisuals(
     updateOrder(id, { episodeVisualBible: { ...bible } });
   }
 
+  // 1b. Master frame: everybody of the scene at their place and scale. Every
+  // later shot is drawn from it, so nobody vanishes and nobody grows.
+  const castIds = sceneCastIds(order.sceneMap, order.scenes);
+  const imageModelSpec = resolveWaveSpeedImageModel(order.imageModel);
+  if (!bible.masterAsset?.localPath || !(await fileExists(bible.masterAsset.localPath))) {
+    const inputImages: Array<{ path: string; caption?: string }> = [
+      { path: bible.backdropAsset!.localPath, caption: "empty_room" },
+    ];
+    const roles: Array<{ imageIndex: number; characterId: string }> = [];
+    for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - 1))) {
+      inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+      roles.push({ imageIndex: inputImages.length, characterId: cid });
+    }
+    const { prompt, negativePrompt } = buildMasterFramePrompt({
+      bible,
+      map: order.sceneMap,
+      castIds,
+      referenceRoles: roles,
+      rejectNote: bible.masterRejectNote,
+    });
+    const masterPath = path.join(visualsDir, `master_${bible.locationId}.png`);
+    updateOrder(id, { stageMessage: "Мастер-кадр сцены: все герои на своих местах", progressPercent: 71 });
+    bible.masterAsset = await service.generateKeyframe({
+      kind: "backdrop",
+      orderId: id,
+      reservationKey: `${id}:master_frame${bible.masterAttempts ? `_r${bible.masterAttempts}` : ""}`,
+      destPath: masterPath,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(masterPath)}`,
+      inputImages,
+      prompt,
+      negativePrompt,
+      onLog: (m, l = "info") => log(m, l),
+      imageModelId: order.imageModel,
+    });
+    bible.masterQa = undefined;
+    updateOrder(id, { episodeVisualBible: { ...bible } });
+  }
+  if (bible.masterAsset && !bible.masterQa) {
+    let qa: KeyframeQaReport | undefined;
+    try {
+      qa = await inspectMasterFrame({ framePath: bible.masterAsset.localPath, map: order.sceneMap, castIds });
+    } catch (err) {
+      log(`Мастер-кадр: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
+      updateOrder(id, {
+        status: "waiting_visual_review",
+        visualReviewPending: true,
+        visualReviewSceneIndex: 0,
+        stageMessage: "Мастер-кадр: проверка не выполнилась (Claude недоступен). Ничего, кроме кадров, не оплачивалось. «Продолжить» — повторить проверку.",
+      });
+      return "paused_review";
+    }
+    if (qa) {
+      addOrderThinkingCost(id, qa.costUsd, qa.model);
+      log(`Мастер-кадр: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
+      bible.masterQa = qa;
+      updateOrder(id, { episodeVisualBible: { ...bible } });
+      if (!qa.passed && (bible.masterAttempts ?? 0) < 1) {
+        bible.masterAttempts = (bible.masterAttempts ?? 0) + 1;
+        bible.masterRejectNote = qa.notes;
+        const rejected = bible.masterAsset;
+        bible.masterAsset = undefined;
+        bible.masterQa = undefined;
+        updateOrder(id, { episodeVisualBible: { ...bible } });
+        await fs.rename(rejected.localPath, `${rejected.localPath}.rejected_${Date.now()}.png`).catch(() => undefined);
+        log("Мастер-кадр перерисовывается (попытка 2).", "warn", "qa");
+        return generateWaveSpeedVisuals(id, service);
+      }
+      if (!qa.passed) {
+        updateOrder(id, {
+          status: "waiting_visual_review",
+          visualReviewPending: true,
+          visualReviewSceneIndex: 0,
+          stageMessage: `Мастер-кадр не прошёл проверку и после повтора: ${qa.notes} От него зависят все планы. «Продолжить» — взять его всё равно.`,
+        });
+        return "paused_review";
+      }
+    }
+  }
+
   // undefined = no Claude key configured; "unavailable" = the check could not run.
   const runQa = async (
     scene: SceneItem,
@@ -1265,6 +1354,8 @@ async function generateWaveSpeedVisuals(
         scene,
         which,
         startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
+        sceneCastIds: castIds,
+        masterFramePath: bible.masterAsset?.localPath,
       });
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
@@ -1358,7 +1449,33 @@ async function generateWaveSpeedVisuals(
         const roles: Array<{ imageIndex: number; characterId: string }> = [];
         let prompt: string;
         let negativePrompt: string;
-        if (continuity === "reframe" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
+        // The master frame shows the episode's one room; a shot elsewhere is drawn the old way.
+        const master =
+          bible.masterAsset?.localPath && scene.shotPlan.locationId === bible.locationId && (await fileExists(bible.masterAsset.localPath))
+            ? bible.masterAsset
+            : undefined;
+        const prevSameRoom =
+          prev && prevEnd?.localPath && buildDefaultShotPlan(prev).locationId === scene.shotPlan.locationId && (await fileExists(prevEnd.localPath))
+            ? prevEnd
+            : undefined;
+        if (master) {
+          // Same room, same places, same sizes: the master shot, the moment
+          // before (state of people and objects), then the visible heroes.
+          inputImages.push({ path: master.localPath, caption: "master_shot" });
+          if (prevSameRoom) inputImages.push({ path: prevSameRoom.localPath, caption: "previous_moment" });
+          const slots = Math.max(1, Math.min(3, imageModelSpec.maxImages - inputImages.length));
+          for (const cid of charIds.slice(0, slots)) {
+            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+            roles.push({ imageIndex: inputImages.length, characterId: cid });
+          }
+          ({ prompt, negativePrompt } = buildShotFromMasterPrompt({
+            scene,
+            bible,
+            previousRole: prevSameRoom ? (continuity === "reframe" ? "same_moment" : "moment_before") : undefined,
+            referenceRoles: roles,
+            rejectNote: assets.startRejectNote,
+          }));
+        } else if (continuity === "reframe" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
           inputImages.push({ path: prevEnd.localPath, caption: "previous_moment" });
           for (const cid of charIds) {
             inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
@@ -1692,6 +1809,7 @@ export async function runOrderFromCheckpoint(
         scriptCritique: scriptRes.scriptCritique,
         scriptModel: scriptRes.scriptModel,
         ambience: scriptRes.ambience,
+        sceneMap: scriptRes.sceneMap,
         cost: withThinkingCost(afterScript.cost, scriptRes.usage, scriptRes.scriptModel),
       });
     }
@@ -2148,7 +2266,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   }
   const video = resolveWaveSpeedVideoModel(order.videoModel);
   const image = resolveWaveSpeedImageModel(order.imageModel);
-  let images = order.episodeVisualBible?.backdropAsset ? 0 : 1;
+  let images = (order.episodeVisualBible?.backdropAsset ? 0 : 1) + (order.episodeVisualBible?.masterAsset ? 0 : 1);
   order.scenes.forEach((scene, i) => {
     if (decideShotContinuity(i > 0 ? order.scenes[i - 1] : undefined, scene) !== "continuous") images += 1;
     if (video.supportsLastImage) images += 1;
@@ -2162,7 +2280,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
-  const claude = shots * 0.07 + 0.07;
+  const claude = shots * 0.07 + 0.07 + 0.03; // + master frame check
   const base =
     images * image.approxPriceUsd + shots * video.approxPriceUsd + foleySeconds * 0.001 + ambience + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
@@ -2246,6 +2364,7 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
         hookRu: current.hookRu,
         hookUz: current.hookUz,
         ambience: current.ambience,
+        sceneMap: current.sceneMap,
         instruction: text,
       });
       const latest = ordersMap.get(id)!;
@@ -2265,6 +2384,7 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
         hookRu: res.hookRu,
         hookUz: res.hookUz,
         ambience: res.ambience,
+        sceneMap: res.sceneMap,
         scriptModel: res.scriptModel,
         scriptCritique: res.scriptCritique ?? latest.scriptCritique,
         selectedCharacterIds: Array.from(new Set(res.scenes.flatMap((s) => [s.characterId, ...s.visibleIds]))),

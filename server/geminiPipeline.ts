@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { STUDIO_CAST, getCharacterById } from "./cast.js";
+import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +17,7 @@ import {
 import type {
   AuditReport,
   ClipQaReport,
+  SceneMap,
   GroundingSource,
   KeyframeQaReport,
   SceneItem,
@@ -803,6 +804,7 @@ const KEYFRAME_QA_SCHEMA = js.obj({
   expressionOk: js.bool,
   causalityOk: js.bool,
   persistenceOk: js.bool,
+  scaleOk: js.bool,
   notes: js.str,
 });
 
@@ -819,6 +821,10 @@ export async function inspectKeyframe(params: {
   which?: "start" | "end";
   /** For an end frame: the start frame of the same shot, to catch objects that vanish or appear. */
   startFramePath?: string;
+  /** Everybody of the scene: one of them in the background is not an "extra person". */
+  sceneCastIds?: string[];
+  /** Master frame of the scene, to compare the size of people with the furniture. */
+  masterFramePath?: string;
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const { scene } = params;
@@ -830,7 +836,15 @@ export async function inspectKeyframe(params: {
     params.which === "end"
       ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
       : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
-    `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
+    params.sceneCastIds?.length
+      ? `Обязательно видны: ${names}. Допустимы и другие герои этой сцены, если по ракурсу они попадают в кадр: ${params.sceneCastIds
+          .filter((id) => !expected.includes(id))
+          .map((id) => `${id} (${getCharacterById(id).nameRu})`)
+          .join(", ") || "—"}. Лишний — только человек, которого в сцене нет; пропавший с места герой сцены, который должен быть в этом ракурсе, — тоже провал.`
+      : `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
+    params.masterFramePath
+      ? "scaleOk: сравни с мастер-кадром сцены — люди того же размера относительно мебели и друг друга; великан на переднем плане или крошечный человек — провал."
+      : "scaleOk = true, если размеры людей и мебели естественны.",
     plan && carriedInfant(plan)
       ? "Младенец на руках героя, описанный в постановке рук и реквизита, — часть реквизита, а не лишний человек: его отсутствие — ошибка, его присутствие — норма."
       : "",
@@ -870,6 +884,9 @@ export async function inspectKeyframe(params: {
       ...(params.which === "end" && params.startFramePath
         ? [{ path: params.startFramePath, caption: "Начальный кадр этого же плана (для сравнения):", maxSide: 768 }]
         : []),
+      ...(params.masterFramePath
+        ? [{ path: params.masterFramePath, caption: "Мастер-кадр сцены (места и размеры):", maxSide: 768 }]
+        : []),
       ...params.referencePaths.slice(0, 3).map((ref) => ({
         path: ref.path,
         caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
@@ -891,15 +908,77 @@ export async function inspectKeyframe(params: {
       parsed.actionReadable !== false &&
       parsed.expressionOk !== false &&
       parsed.causalityOk !== false &&
-      parsed.persistenceOk !== false,
+      parsed.persistenceOk !== false &&
+      parsed.scaleOk !== false,
     extraPeople: parsed.extraPeople === true,
     identityOk: parsed.identityOk !== false,
     actionReadable: parsed.actionReadable !== false,
     expressionOk: parsed.expressionOk !== false,
     causalityOk: parsed.causalityOk !== false,
     persistenceOk: parsed.persistenceOk !== false,
+    scaleOk: parsed.scaleOk !== false,
     notes: parsed.notes ?? "",
     model,
+    checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
+  };
+}
+
+const MASTER_QA_SCHEMA = js.obj({
+  passed: js.bool,
+  allPresent: js.bool,
+  identityOk: js.bool,
+  positionsOk: js.bool,
+  scaleOk: js.bool,
+  extraPeople: js.bool,
+  notes: js.str,
+});
+
+/** Checks the master frame of a scene: everybody present, recognisable, at their place, at a consistent scale. */
+export async function inspectMasterFrame(params: {
+  framePath: string;
+  map?: SceneMap;
+  castIds: string[];
+}): Promise<KeyframeQaReport | undefined> {
+  if (!hasThinkingKey()) return undefined;
+  const names = params.castIds.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
+  const places = (params.map?.placements ?? []).map((p) => `${p.characterId}: ${p.position}`).join("; ");
+  const res = await runThinkingJson<{
+    passed?: boolean; allPresent?: boolean; identityOk?: boolean; positionsOk?: boolean; scaleOk?: boolean; extraPeople?: boolean; notes?: string;
+  }>({
+    role: "master_qa",
+    system: "Ты художник-постановщик. Мастер-кадр — основа всех планов сцены: если в нём ошибка, она повторится везде.",
+    prompt: [
+      "Первое изображение — мастер-кадр сцены, следующие — эталонные портреты героев.",
+      `В сцене ровно эти герои: ${names}. Больше никого.`,
+      places ? `Места по карте сцены: ${places}.` : "",
+      params.map?.keyProps?.length ? `Ключевые предметы: ${params.map.keyProps.join("; ")}.` : "",
+      "Проверь: allPresent — все герои на месте; identityOk — каждого узнать по эталону; positionsOk — места совпадают с картой; scaleOk — размеры людей естественны и согласованы с мебелью и друг другом (никого-великана на переднем плане); extraPeople — есть ли лишние люди. Второстепенное опиши в notes, но не проваливай кадр из-за него.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    images: [
+      { path: params.framePath, caption: "Мастер-кадр:", maxSide: 1024 },
+      ...params.castIds.slice(0, 5).map((id) => ({
+        path: getCharacterImageDiskPath(id),
+        caption: `Эталон ${id} (${getCharacterById(id).nameRu}):`,
+        maxSide: 512,
+      })),
+    ],
+    schema: MASTER_QA_SCHEMA,
+    effort: "medium",
+    maxTokens: 8000,
+    timeoutMs: 180_000,
+  });
+  const p = res.data;
+  return {
+    passed: p.passed === true && p.allPresent !== false && p.identityOk !== false && p.positionsOk !== false && p.scaleOk !== false && p.extraPeople !== true,
+    extraPeople: p.extraPeople === true,
+    identityOk: p.identityOk !== false,
+    actionReadable: p.positionsOk !== false,
+    scaleOk: p.scaleOk !== false,
+    notes: p.notes ?? "",
+    model: res.model,
     checkedAt: new Date().toISOString(),
     costUsd: res.usage.usd,
   };

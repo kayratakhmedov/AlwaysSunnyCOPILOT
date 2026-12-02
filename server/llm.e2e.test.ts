@@ -77,6 +77,32 @@ test("keyframe QA sends scaled JPEG images with captions and returns a priced re
   assert.match(text, /Пар, дым, жидкость, отражения и свет — не след инструмента/);
 });
 
+test("keyframe QA compares sizes with the master frame and does not call a scene partner an extra person", async () => {
+  const { inspectKeyframe } = await import("./geminiPipeline");
+  const report = await inspectKeyframe({
+    keyframePath: "style/family.png",
+    referencePaths: [{ path: "cast/references/P07.png", characterId: "P07" }],
+    scene: {
+      index: 1,
+      characterId: "P07",
+      visibleIds: ["P07"],
+      action: "ставит чайник",
+      shotPlan: { observableAction: "sets the teapot down", motionBeats: ["0-2s: holds it"], propStartState: "in hands", propEndState: "on table", handsAndProps: "teapot" },
+    } as never,
+    which: "start",
+    sceneCastIds: ["P08", "P07"],
+    masterFramePath: "style/family.png",
+  });
+  assert.equal(report!.passed, true);
+  assert.equal(report!.scaleOk, true);
+  const content = lastBody().messages[0].content as Array<Record<string, any>>;
+  assert.equal(content.filter((b) => b.type === "image").length, 3, "frame + master + portrait");
+  const text = content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
+  assert.match(text, /Мастер-кадр сцены \(места и размеры\)/);
+  assert.match(text, /Допустимы и другие герои этой сцены.*P08 \(Рустам\)/);
+  assert.ok(lastBody().output_config.format.schema.required.includes("scaleOk"));
+});
+
 test("fact desk: only cited pages count as sources", async () => {
   const { factCheckTopic } = await import("./geminiPipeline");
   const res = await factCheckTopic("Роспись пиалы", "", "Ошибку не прячут");
@@ -154,6 +180,37 @@ test("audit sees the frames and passes only with frames", async () => {
   assert.ok((res.usage?.usd ?? 0) > 0);
   const content = lastBody().messages[0].content as Array<Record<string, any>>;
   assert.equal(content.filter((b) => b.type === "image").length, 1);
+});
+
+test("master frame check: portraits of the whole scene cast go along, a giant fails the frame", async () => {
+  const { inspectMasterFrame } = await import("./geminiPipeline");
+  const map = {
+    roomLayout: "low table in the middle",
+    placements: [
+      { characterId: "P08", position: "sits at the head of the table, left" },
+      { characterId: "P07", position: "stands by the kitchen door, right" },
+    ],
+    keyProps: ["teapot on the table"],
+  };
+  const ok = await inspectMasterFrame({ framePath: "style/family.png", map, castIds: ["P08", "P07"] });
+  assert.ok(ok);
+  assert.equal(ok!.passed, true);
+  assert.ok((ok!.costUsd ?? 0) > 0);
+  const content = lastBody().messages[0].content as Array<Record<string, any>>;
+  assert.equal(content.filter((b) => b.type === "image").length, 3, "master + two portraits");
+  const text = content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
+  assert.match(text, /P08: sits at the head of the table, left/);
+  assert.match(text, /Эталон P07/);
+  assert.deepEqual(lastBody().output_config.format.schema.required, [
+    "passed", "allPresent", "identityOk", "positionsOk", "scaleOk", "extraPeople", "notes",
+  ]);
+
+  // The model says "passed" but marks the scale wrong: the frame still fails.
+  mock.queue.push({ json: { passed: true, scaleOk: false, notes: "Муборак на переднем плане вдвое больше Рустама" } });
+  const giant = await inspectMasterFrame({ framePath: "style/family.png", map, castIds: ["P08", "P07"] });
+  assert.equal(giant!.passed, false);
+  assert.equal(giant!.scaleOk, false);
+  assert.match(giant!.notes, /вдвое больше/);
 });
 
 test("billing, auth and refusal stop with clear messages that never contain the key", async () => {

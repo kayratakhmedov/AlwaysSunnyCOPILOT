@@ -17,8 +17,8 @@ export interface MockRequest {
 export interface MockClaude {
   url: string;
   requests: MockRequest[];
-  /** Next responses override the automatic answer: an HTTP error or a stop reason. */
-  queue: Array<{ status: number; body: unknown } | { stopReason: string }>;
+  /** Next responses override the automatic answer: an HTTP error, a stop reason or a fixed JSON answer. */
+  queue: Array<{ status: number; body: unknown } | { stopReason: string } | { json: Record<string, unknown> }>;
   close: () => Promise<void>;
 }
 
@@ -132,7 +132,8 @@ export async function startMockClaude(): Promise<MockClaude> {
           deltas: [{ type: "text_delta", text: "\nНАБЛЮДЕНИЕ: во дворе спорят о пиалах вечером" }],
         });
       } else {
-        const text = format ? JSON.stringify(sample(format.schema)) : "Ташкент";
+        const fixed = forced && "json" in forced ? forced.json : undefined;
+        const text = format ? JSON.stringify(fixed ? { ...(sample(format.schema) as object), ...fixed } : sample(format.schema)) : "Ташкент";
         blocks.push({
           start: { type: "text", text: "" },
           deltas: [

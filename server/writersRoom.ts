@@ -32,6 +32,7 @@ import type {
   DurationMode,
   EditorialMode,
   SceneItem,
+  SceneMap,
   ScriptCritique,
   ShotPlan,
   StoryConcept,
@@ -77,6 +78,7 @@ export interface ScriptGenerationResult {
   scriptCritique?: ScriptCritique;
   scriptModel: string;
   ambience: string;
+  sceneMap: SceneMap;
   inputTokens: number;
   outputTokens: number;
   usage: ThinkingUsage;
@@ -230,6 +232,7 @@ export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под в
 - Эмоция меняется не больше чем на один шаг за кадр и не мгновенно: перемена выражения занимает 1–2 секунды в середине кадра, последнюю секунду герой держит итоговое выражение и позу — это конечный кадр и начало следующего. expressionStart / expressionEnd — по-английски, конкретно и рисуемо: брови, взгляд, рот, наклон головы (например "brows slightly knitted, lips pressed, eyes fixed on the bowl rim"), без слов вроде "happy".
 - Причинность. Предмет меняется только там, где его касается инструмент, и только настолько, насколько рука успевает за кадр: не больше одного короткого мазка или штриха за кадр; готовый узор целиком за один кадр не появляется. toolContact — по-английски, где кончик инструмента касается предмета в последний момент кадра (например "the brush tip touches the outer wall of the piala at the end of the new blue stroke"); пустая строка, если инструмента нет. Долгий процесс показывай монтажом: касание крупно → результат в следующем кадре.
 - Одна локация на пилот, повторяемый мир: только герои из карточек, профессии неизменны.
+- Карта сцены (sceneMap) обязательна: где мебель и дверь, где стоит камера, где сидит или стоит каждый герой сцены, где ключевые предметы. Все кадры рисуются из одного общего кадра по этой карте: герой не исчезает со своего места и не меняет размер. visibleIds — все герои карты, которые попадают в эту крупность с этого ракурса; в общем плане — все, кто в комнате.
 - Звук: ambience — одно значение из списка [${AMBIENCE_VOCABULARY.join(", ")}], для любой сцены в помещении или на улице (без фона сцена звучит как вакуум). sfxCues — до 3 синхронных звуков на кадр из списка [${SFX_VOCABULARY.join(", ")}] с моментом atSec (секунда внутри кадра, 0–5), когда видимое действие рождает звук (пиалу поставили на 2,5 с — ceramic_set_down в 2.5). Каждый кадр с физическим действием получает хотя бы один звук. Звуки голоса (смех, вздох) — только если герой их явно издаёт.`;
 
 function briefBlock(brief: WritersRoomBrief): string {
@@ -320,6 +323,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - targetSeconds — 5 (длина одного клипа видеомодели).
 - shotPlan: locationId (один на выпуск), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–4 фазы с таймингом на 5 секунд, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
+sceneMap (по-английски): roomLayout — комната, мебель, дверь или кухня и откуда смотрит камера; placements — каждый герой сцены и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят.
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
 ${dossiers}`;
@@ -400,7 +404,14 @@ const SHOT_PLAN_SCHEMA = js.obj({
   recommendedWanMode: js.str,
 });
 
+const SCENE_MAP_SCHEMA = js.obj({
+  roomLayout: js.str,
+  placements: js.arr(js.obj({ characterId: js.str, position: js.str })),
+  keyProps: js.arr(js.str),
+});
+
 const SCRIPT_SCHEMA = js.obj({
+  sceneMap: SCENE_MAP_SCHEMA,
   titleRu: js.str,
   titleUz: js.str,
   hookRu: js.str,
@@ -652,6 +663,42 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string): SceneItem[] {
   });
 }
 
+/**
+ * Cleans the writer's scene map: valid cast ids only, one place per person,
+ * and everybody who appears in any shot gets a place.
+ */
+export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
+  const r = (raw ?? {}) as { roomLayout?: unknown; placements?: unknown; keyProps?: unknown };
+  const placements: SceneMap["placements"] = [];
+  const seen = new Set<string>();
+  for (const p of Array.isArray(r.placements) ? (r.placements as Array<{ characterId?: unknown; position?: unknown }>) : []) {
+    // Exact id or name only: the generic lookup falls back to Masha, which
+    // would put a person who is not in the scene into the master frame.
+    const key = String(p?.characterId ?? "").trim().toUpperCase();
+    const card = STUDIO_CAST.find(
+      (c) => c.id.toUpperCase() === key || c.nameRu.toUpperCase() === key || c.nameUz.toUpperCase() === key
+    );
+    const id = card?.id;
+    const position = String(p?.position ?? "").trim();
+    if (!id || seen.has(id) || !position) continue;
+    seen.add(id);
+    placements.push({ characterId: id, position });
+  }
+  for (const s of scenes) {
+    for (const id of [s.characterId, ...(s.visibleIds ?? [])]) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        placements.push({ characterId: id, position: "near the main furniture of the room, in its natural place" });
+      }
+    }
+  }
+  return {
+    roomLayout: String(r.roomLayout ?? "").trim(),
+    placements,
+    keyProps: (Array.isArray(r.keyProps) ? r.keyProps : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 6),
+  };
+}
+
 function dossiersFor(ids: string[]): string {
   const unique = Array.from(new Set(ids.map((id) => getCharacterById(id).id)));
   return unique.map((id) => buildWriterDossier(getCharacterById(id))).join("\n\n");
@@ -701,6 +748,7 @@ export async function generateScriptAndCast(
   const dossiers = dossiersFor(castIds);
 
   type ParsedScript = {
+    sceneMap?: unknown;
     titleRu?: string;
     titleUz?: string;
     hookRu?: string;
@@ -800,6 +848,7 @@ export async function generateScriptAndCast(
     scriptCritique: critique,
     scriptModel: modelLabel(scriptRes),
     ambience: normalizeAmbience(parsed.ambience),
+    sceneMap: normalizeSceneMap(parsed.sceneMap, scenes),
     inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
     outputTokens: usage.outputTokens,
     usage,
@@ -814,6 +863,7 @@ export interface OwnerRevisionResult {
   hookRu: string;
   hookUz: string;
   ambience: string;
+  sceneMap: SceneMap;
   scriptModel: string;
   scriptCritique?: ScriptCritique;
   inputTokens: number;
@@ -836,6 +886,7 @@ export async function reviseScriptForOwner(params: {
   hookRu: string;
   hookUz: string;
   ambience?: string;
+  sceneMap?: SceneMap;
   instruction: string;
 }): Promise<OwnerRevisionResult> {
   const standard = await loadEditorialStandardFull();
@@ -857,6 +908,7 @@ export async function reviseScriptForOwner(params: {
     hookRu: params.hookRu,
     hookUz: params.hookUz,
     ambience: params.ambience ?? "none",
+    sceneMap: params.sceneMap ?? normalizeSceneMap(undefined, params.currentScenes),
     scenes: params.currentScenes.map((s) => ({
       characterId: s.characterId,
       visibleIds: s.visibleIds,
@@ -905,6 +957,7 @@ ${dossiers}`;
 
   let usage: ThinkingUsage = ZERO_USAGE;
   type Parsed = {
+    sceneMap?: unknown;
     titleRu?: string;
     titleUz?: string;
     hookRu?: string;
@@ -982,6 +1035,7 @@ ${dossiers}`;
     hookRu: parsed.hookRu || params.hookRu,
     hookUz: parsed.hookUz || params.hookUz,
     ambience: normalizeAmbience(parsed.ambience ?? params.ambience),
+    sceneMap: normalizeSceneMap(parsed.sceneMap ?? params.sceneMap, scenes),
     scriptModel: modelLabel(res),
     scriptCritique: critique,
     inputTokens: usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
