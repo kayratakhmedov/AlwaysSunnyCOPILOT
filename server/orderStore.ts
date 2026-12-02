@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
+import { episodeVoiceMap, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { diffScenesForPartialEdit } from "./editorialRules.js";
 import {
   applyPartialEdit,
@@ -320,24 +320,40 @@ async function writeVoiceOrSilence(params: {
   targetSeconds: number;
   outPath: string;
   /** The answer by another person in the frame, in their own voice. */
-  reply?: { text: string; speakerId: string; delivery?: string };
+  reply?: { text: string; speakerId: string; delivery?: string; voice?: string };
   /** How the line is said (from the script). */
   delivery?: string;
+  /** The episode's voice for the speaker (episodeVoiceMap). */
+  voice?: string;
+  /** Silence before the line: the action comes first (scene.lineAtSec). */
+  leadSec?: number;
 }): Promise<{ chars: number; replyStartSec?: number }> {
   if (!params.text.trim()) {
     await createSilenceWav(params.outPath, params.targetSeconds);
     return { chars: 0 };
   }
-  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery);
+  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery, params.voice);
+  const leadMs = Math.round(Math.max(0, params.leadSec ?? 0) * 1000);
+  const lead = leadMs > 0 ? `,adelay=${leadMs}:all=1` : "";
   if (!params.reply?.text.trim()) {
-    await fs.writeFile(params.outPath, wav);
+    if (!lead) {
+      await fs.writeFile(params.outPath, wav);
+      return { chars: params.text.length };
+    }
+    const rawPath = `${params.outPath}.line.wav`;
+    await fs.writeFile(rawPath, wav);
+    await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", rawPath, "-af", `aresample=24000,aformat=channel_layouts=mono${lead}`, params.outPath]);
+    await fs.unlink(rawPath).catch(() => undefined);
     return { chars: params.text.length };
   }
   // Line, a short pause, the answer: one recording for the shot.
   const firstPath = `${params.outPath}.line.wav`;
   const replyPath = `${params.outPath}.reply.wav`;
   await fs.writeFile(firstPath, wav);
-  await fs.writeFile(replyPath, await synthesizeSceneSpeech(params.reply.text, params.reply.speakerId, params.language, params.reply.delivery));
+  await fs.writeFile(
+    replyPath,
+    await synthesizeSceneSpeech(params.reply.text, params.reply.speakerId, params.language, params.reply.delivery, params.reply.voice)
+  );
   const firstSec = await getAudioDuration(firstPath);
   await execFileAsync("ffmpeg", [
     "-y",
@@ -348,27 +364,63 @@ async function writeVoiceOrSilence(params: {
     "-i",
     replyPath,
     "-filter_complex",
-    `[0:a]aresample=24000,aformat=channel_layouts=mono,apad=pad_dur=${REPLY_GAP_SEC}[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][b]concat=n=2:v=0:a=1[out]`,
+    `[0:a]aresample=24000,aformat=channel_layouts=mono${lead},apad=pad_dur=${REPLY_GAP_SEC}[a];[1:a]aresample=24000,aformat=channel_layouts=mono[b];[a][b]concat=n=2:v=0:a=1[out]`,
     "-map",
     "[out]",
     params.outPath,
   ]);
   await Promise.allSettled([fs.unlink(firstPath), fs.unlink(replyPath)]);
-  return { chars: params.text.length + params.reply.text.length, replyStartSec: Number((firstSec + REPLY_GAP_SEC).toFixed(2)) };
+  return {
+    chars: params.text.length + params.reply.text.length,
+    replyStartSec: Number((leadMs / 1000 + firstSec + REPLY_GAP_SEC).toFixed(2)),
+  };
+}
+
+/**
+ * The episode's voices in one language. The cast shares five voices, so in
+ * the Uzbek version Muborak, Saodat and the host Madina were one voice and
+ * a dialogue between them sounded like a monologue. Voices given at the
+ * first voicing stay; new speakers get a free one.
+ */
+export function episodeVoicesFor(
+  scenes: SceneItem[],
+  language: "ru" | "uz",
+  fixed: Record<string, string> = {}
+): Record<string, string> {
+  const ru = language === "ru";
+  const lines = new Map<string, number>();
+  for (const s of scenes) {
+    const speaker = ru ? s.speakerRuId : s.speakerUzId;
+    if (speaker && (ru ? s.ruNarration : s.uzNarration)?.trim()) lines.set(speaker, (lines.get(speaker) ?? 0) + 1);
+    if (s.replyCharacterId && (ru ? s.replyRu : s.replyUz)?.trim()) lines.set(s.replyCharacterId, (lines.get(s.replyCharacterId) ?? 0) + 1);
+  }
+  const speakers = [...lines].map(([speakerId, n]) => ({ id: speakerId, lines: n, host: speakerId === "MASHA" || speakerId === "MADINA" }));
+  return Object.fromEntries(episodeVoiceMap(speakers, fixed));
 }
 
 /** Voice one shot in one language (line and answer); remembers where the answer starts. */
-async function voiceScene(scene: SceneItem, language: "ru" | "uz", outPath: string): Promise<number> {
+async function voiceScene(
+  scene: SceneItem,
+  language: "ru" | "uz",
+  outPath: string,
+  voices: Record<string, string> = {}
+): Promise<number> {
   const ru = language === "ru";
   const replyText = (ru ? scene.replyRu : scene.replyUz)?.trim();
+  const speakerId = ru ? scene.speakerRuId : scene.speakerUzId;
   const res = await writeVoiceOrSilence({
     text: ru ? scene.ruNarration : scene.uzNarration,
-    speakerId: ru ? scene.speakerRuId : scene.speakerUzId,
+    speakerId,
     language,
     targetSeconds: scene.targetSeconds,
     outPath,
     delivery: scene.deliveryEn,
-    reply: replyText && scene.replyCharacterId ? { text: replyText, speakerId: scene.replyCharacterId, delivery: scene.replyDeliveryEn } : undefined,
+    voice: voices[speakerId],
+    leadSec: scene.lineAtSec,
+    reply:
+      replyText && scene.replyCharacterId
+        ? { text: replyText, speakerId: scene.replyCharacterId, delivery: scene.replyDeliveryEn, voice: voices[scene.replyCharacterId] }
+        : undefined,
   });
   if (ru) scene.replyStartRuSec = res.replyStartSec;
   else scene.replyStartUzSec = res.replyStartSec;
@@ -2487,6 +2539,11 @@ export async function runOrderFromCheckpoint(
     let ttsCharsRu = 0;
     let ttsCharsUz = 0;
     const scenesCopy = [...current.scenes];
+    const voices = {
+      ru: episodeVoicesFor(scenesCopy, "ru", current.episodeVoices?.ru),
+      uz: episodeVoicesFor(scenesCopy, "uz", current.episodeVoices?.uz),
+    };
+    updateOrder(id, { episodeVoices: voices });
 
     for (let i = 0; i < scenesCopy.length; i++) {
       const scene = { ...scenesCopy[i] };
@@ -2498,7 +2555,7 @@ export async function runOrderFromCheckpoint(
           stageMessage: `Озвучка RU сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameRu})`,
           progressPercent: 52 + Math.round(((i + 0.3) / scenesCopy.length) * 14),
         });
-        ttsCharsRu += await voiceScene(scene, "ru", ruPath);
+        ttsCharsRu += await voiceScene(scene, "ru", ruPath, voices.ru);
         if (scene.ruNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -2507,7 +2564,7 @@ export async function runOrderFromCheckpoint(
           stageMessage: `Озвучка UZ сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameUz})`,
           progressPercent: 52 + Math.round(((i + 0.7) / scenesCopy.length) * 14),
         });
-        ttsCharsUz += await voiceScene(scene, "uz", uzPath);
+        ttsCharsUz += await voiceScene(scene, "uz", uzPath, voices.uz);
         if (scene.uzNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -3351,6 +3408,11 @@ async function runPartialEditPipeline(
     let addedTtsRu = 0;
     let addedTtsUz = 0;
     let reusedAssetsCount = 0;
+    const voices = {
+      ru: episodeVoicesFor(editRes.scenes, "ru", current.episodeVoices?.ru),
+      uz: episodeVoicesFor(editRes.scenes, "uz", current.episodeVoices?.uz),
+    };
+    updateOrder(id, { episodeVoices: voices });
 
     for (let i = 0; i < editRes.scenes.length; i++) {
       const scene = editRes.scenes[i];
@@ -3376,10 +3438,10 @@ async function runPartialEditPipeline(
       }
 
       if (needRuSynth) {
-        addedTtsRu += await voiceScene(scene, "ru", ruPath);
+        addedTtsRu += await voiceScene(scene, "ru", ruPath, voices.ru);
       }
       if (needUzSynth) {
-        addedTtsUz += await voiceScene(scene, "uz", uzPath);
+        addedTtsUz += await voiceScene(scene, "uz", uzPath, voices.uz);
       }
 
       const [ruDur, uzDur] = await Promise.all([

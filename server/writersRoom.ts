@@ -5,6 +5,7 @@ import {
   getCharacterById,
   isKnownCharacterId,
   loadEditorialStandardFull,
+  getEpisodeExtra,
   registerEpisodeExtras,
 } from "./cast.js";
 import { loadDefectLessons } from "./defectJournal.js";
@@ -251,10 +252,14 @@ export function checkCutsAndTiming(scenes: SceneItem[]): string[] {
     }
     const n = words(s.ruNarration || "") + words(s.replyRu || "");
     // Russian speech ~2.6 words per second, plus a breath and the held last
-    // second (and a short pause before an answer).
-    const need = n > 0 ? n / 2.6 + 1.5 + (s.replyRu ? 0.4 : 0) : 0;
+    // second (and a short pause before an answer), after the action that
+    // comes before the line.
+    const lead = n > 0 ? s.lineAtSec ?? 0 : 0;
+    const need = n > 0 ? lead + n / 2.6 + 1.5 + (s.replyRu ? 0.4 : 0) : 0;
     if (need > (s.targetSeconds || 5) + 0.01) {
-      issues.push(`Кадр ${i + 1}: ${s.replyRu ? "реплика с ответом" : "реплика"} из ${n} слов не помещается в ${s.targetSeconds} с — удлини кадр до ${Math.ceil(need)} с или сократи.`);
+      issues.push(
+        `Кадр ${i + 1}: ${s.replyRu ? "реплика с ответом" : "реплика"} из ${n} слов${lead ? ` с ${lead} с` : ""} не помещается в ${s.targetSeconds} с — удлини кадр до ${Math.ceil(need)} с${lead ? ", начни реплику раньше" : ""} или сократи.`
+      );
     }
   });
   return issues;
@@ -264,7 +269,8 @@ export function checkCutsAndTiming(scenes: SceneItem[]): string[] {
 export function propHead(phrase: string): string {
   const first = phrase.toLowerCase().split(/[,;(]|\b(?:on|in|at|near|with|of|under|beside|next|by|from|to|inside|behind|between)\b/)[0];
   const word = (first.match(/[a-z]+/g) ?? []).pop() ?? "";
-  // Plural to singular: "dishes" → "dish", "pialas" → "piala", "glass" stays.
+  // Plural to singular: "dishes" → "dish", "pialas" → "piala", "candies" → "candy", "glass" stays.
+  if (/[^aeiou]ies$/.test(word)) return `${word.slice(0, -3)}y`;
   if (/(ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2);
   if (/[^s]s$/.test(word)) return word.slice(0, -1);
   return word;
@@ -300,6 +306,10 @@ export function undeclaredObjects(scene: SceneItem, map: SceneMap | undefined): 
       .match(/[a-z]+/g)
       ?.map((w) => propHead(w)) ?? []
   );
+  // Extras' own things (the seller's cart) are declared with them.
+  for (const id of scene.visibleIds ?? []) {
+    for (const w of (getEpisodeExtra(id)?.appearanceEn.toLowerCase().match(/[a-z]+/g) ?? [])) declared.add(propHead(w));
+  }
   const found = new Map<string, string>();
   const words = text.match(/[a-z]+/g) ?? [];
   words.forEach((word, k) => {
@@ -316,6 +326,18 @@ export function undeclaredObjects(scene: SceneItem, map: SceneMap | undefined): 
 }
 
 /**
+ * Every noun a prop phrase can be called by: "a stack of flatbread on the
+ * counter" is a stack and flatbread (it was only "stack", so "flatbread" in
+ * the shot was reported as foreign and the writer chased a phantom).
+ */
+export function propHeads(phrase: string): string[] {
+  const heads = [propHead(phrase)];
+  const after = phrase.toLowerCase().split(/\bof\b/)[1];
+  if (after) heads.push(propHead(after));
+  return heads.filter(Boolean);
+}
+
+/**
  * Props discipline: each place has at most five key props; a shot shows at
  * most four, all of them key props of its place; what the hands hold is on
  * the shot's list; the action names no object the place does not have.
@@ -325,13 +347,23 @@ export function checkPropsDiscipline(scenes: SceneItem[], maps: SceneMap[]): str
   for (const m of maps) {
     if (m.keyProps.length > 5) issues.push(`Реквизит: у места ${m.locationId ?? ""} ${m.keyProps.length} ключевых предметов — оставь 2–4, остальное убери.`);
   }
+  // Props seen earlier in the episode: a hero may carry them to the next place
+  // (the flatbread from the shop to the street) — in hand, not lying around.
+  const seenBefore = new Set<string>();
   scenes.forEach((s, i) => {
     const list = s.shotPlan?.propsInFrame;
     if (!list) return;
     const map = maps.find((m) => m.locationId === s.shotPlan?.locationId) ?? maps[0];
-    const keyHeads = new Set((map?.keyProps ?? []).map(propHead).filter(Boolean));
+    const keyHeads = new Set((map?.keyProps ?? []).flatMap(propHeads));
+    // Furniture of the room (the counter, the bench) is part of the place, not a loose prop.
+    const roomWords = new Set((`${map?.roomLayout ?? ""} ${s.shotPlan?.locationDescription ?? ""}`.toLowerCase().match(/[a-z]+/g) ?? []).map(propHead));
+    const hands = (s.shotPlan?.handsAndProps ?? "").toLowerCase();
+    const carried = (h: string) => seenBefore.has(h) && new RegExp(`\\b${h}(e?s)?\\b`).test(hands);
     if (list.length > 4) issues.push(`Кадр ${i + 1}: в кадре ${list.length} предметов — не больше четырёх.`);
-    const foreign = list.filter((p) => keyHeads.size > 0 && !keyHeads.has(propHead(p)));
+    const foreign = list.filter(
+      (p) => keyHeads.size > 0 && !propHeads(p).some((h) => keyHeads.has(h) || roomWords.has(h) || carried(h))
+    );
+    for (const p of [...list, ...(map?.keyProps ?? [])]) for (const h of propHeads(p)) seenBefore.add(h);
     if (foreign.length) issues.push(`Кадр ${i + 1}: «${foreign.join("», «")}» нет среди ключевых предметов места — добавь в keyProps или убери из кадра.`);
     const listed = new Set(list.map(propHead));
     const held = [...keyHeads].filter((h) => h && new RegExp(`\\b${h}(e?s)?\\b`, "i").test(s.shotPlan?.handsAndProps ?? "") && !listed.has(h));
@@ -346,6 +378,37 @@ export function checkPropsDiscipline(scenes: SceneItem[], maps: SceneMap[]): str
   return issues;
 }
 
+/**
+ * Words against picture: «Вечером об этом знала вся махалля» was voiced
+ * over a sunny shot. The time a line names must be the shot's time of day.
+ */
+export function checkTimeOfDayWords(scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  const said: Array<[RegExp, RegExp, string]> = [
+    // \b does not see Cyrillic letters: explicit look-arounds.
+    [/(?<![а-яё])(вечер|стемнел|ноч[ьиюн]|закат)/i, /evening|night|dusk|sunset|twilight|lamp/i, "вечер/ночь"],
+    [/(?<![а-яё])(утро|утром|утра|рассвет)(?![а-яё])/i, /morning|dawn|sunrise/i, "утро"],
+  ];
+  // The host's voice-over tells the picture; in a dialogue only a greeting
+  // names the present time («Приходи вечером» said by day is fine).
+  const greeting = /(добр(ый|ое) (вечер|утро)|спокойной ночи)[^.!?]*/gi;
+  scenes.forEach((s, i) => {
+    const dialogue = `${s.ruNarration ?? ""} ${s.replyRu ?? ""}`;
+    const text = s.speechType === "narration" ? s.ruNarration ?? "" : (dialogue.match(greeting) ?? []).join(" ");
+    const tod = `${s.shotPlan?.timeOfDay ?? ""} ${s.shotPlan?.lightingDirection ?? ""}`;
+    if (!s.shotPlan || !text.trim()) return;
+    for (const [words, light, name] of said) {
+      if (words.test(text) && !light.test(tod)) {
+        issues.push(
+          `Кадр ${i + 1}: в реплике «${name}», а кадр снят как «${s.shotPlan.timeOfDay || "день"}» — зритель видит одно, слышит другое. Поставь timeOfDay и свет под реплику или убери время из текста.`
+        );
+        break;
+      }
+    }
+  });
+  return issues;
+}
+
 /** Every deterministic check of a script: format, tone, dialogue, filmability, cuts, props. */
 export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false, maps?: SceneMap[]): string[] {
   return [
@@ -354,6 +417,7 @@ export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longS
     ...checkDialogueDensity(kind, scenes),
     ...detectUnfilmableActions(scenes),
     ...(longShots ? checkCutsAndTiming(scenes) : []),
+    ...checkTimeOfDayWords(scenes),
     ...(maps ? checkPropsDiscipline(scenes, maps) : []),
   ];
 }
@@ -528,6 +592,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - speechType: "on_screen" (говорит в кадре), "off_screen" (говорит за кадром), "narration" (голос ведущей: RU — MASHA, UZ — MADINA; используй редко).
 - Реплику кадра озвучивает голос героя characterId этого кадра (и при on_screen, и при off_screen). Если говорит другой герой, кадр должен быть его (characterId = говорящий), иначе зритель услышит не тот голос. Реплика должна укладываться в длину кадра: до 10–12 слов по-русски.
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
+- lineAtSec — на какой секунде плана начинается реплика: 0 — сразу; 1–3, если сначала действие, к которому реплика относится (наливает чай → «Пей, остынет»; входит → «Я дома»). Действие до реплики — в motionBeats первым. Учитывай в длине плана.
 - deliveryEn / replyDeliveryEn — как произносится реплика и ответ, по-английски, 2–5 слов, из эмоции момента (emotionBefore/After): "surprised, half-laughing", "tired but warm", "quick, teasing", "hurt, quiet". Это ремарка для голоса; без кавычек. Пусто, если реплики нет.
 - replyCharacterId / replyRu / replyUz — ответ другого героя в этом же кадре (он есть в visibleIds), сразу после реплики: короткий, до 6 слов, звучит его голосом. Так разговор идёт без склейки на каждую фразу. Если ответа нет — пустые строки. Реплика и ответ вместе — до 14 слов и должны уложиться в кадр.
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
@@ -737,6 +802,7 @@ const SCRIPT_SCHEMA = js.obj({
       replyUz: js.str,
       deliveryEn: js.str,
       replyDeliveryEn: js.str,
+      lineAtSec: js.num,
       targetSeconds: js.num,
       shotPlan: SHOT_PLAN_SCHEMA,
     })
@@ -859,6 +925,7 @@ interface RawScene {
   replyUz?: string;
   deliveryEn?: string;
   replyDeliveryEn?: string;
+  lineAtSec?: number;
   targetSeconds?: number;
   cutReason?: string;
   shotPlan?: Partial<ShotPlan>;
@@ -902,6 +969,14 @@ export function linkShotContinuity(scenes: SceneItem[]): SceneItem[] {
 /** Converts raw model scenes into SceneItem. Silent shots keep empty lines. */
 export function normalizeScenes(rawScenes: RawScene[], topic: string, opts: { maxSeconds?: number } = {}): SceneItem[] {
   return linkShotContinuity(normalizeScenesRaw(rawScenes, topic, opts.maxSeconds ?? 6));
+}
+
+/** When the line starts in a shot: half seconds, at least 2 s of the shot left for it, at most 4 s of lead. */
+export function lineAtFor(raw: unknown, targetSeconds: number): { lineAtSec?: number } {
+  const v = Math.round(Number(raw) * 2) / 2;
+  if (!Number.isFinite(v) || v <= 0) return {};
+  const at = Math.min(v, 4, Math.max(0, targetSeconds - 2));
+  return at > 0 ? { lineAtSec: at } : {};
 }
 
 /** A short English stage direction for the voice, or "" (no quotes, no colons, at most 8 words). */
@@ -973,6 +1048,7 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
       // The voice model reads the delivery as a stage direction (English, short).
       ...(ruNarration && cleanDelivery(s.deliveryEn) ? { deliveryEn: cleanDelivery(s.deliveryEn) } : {}),
       ...(hasReply && cleanDelivery(s.replyDeliveryEn) ? { replyDeliveryEn: cleanDelivery(s.replyDeliveryEn) } : {}),
+      ...(ruNarration ? lineAtFor(s.lineAtSec, Math.max(2, Math.min(maxSeconds, Math.round(s.targetSeconds || 5)))) : {}),
       // One shot is one generated clip: ~5 s, or up to 12 s with long-clip models.
       targetSeconds: Math.max(2, Math.min(maxSeconds, Math.round(s.targetSeconds || 5))),
       cutReason: idx === 0
@@ -1654,6 +1730,7 @@ export async function reviseScriptForOwner(params: {
       replyUz: s.replyUz ?? "",
       deliveryEn: s.deliveryEn ?? "",
       replyDeliveryEn: s.replyDeliveryEn ?? "",
+      lineAtSec: s.lineAtSec ?? 0,
       targetSeconds: s.targetSeconds,
       cutReason: s.cutReason ?? "",
       shotPlan: s.shotPlan,

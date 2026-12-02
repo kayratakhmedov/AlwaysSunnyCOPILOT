@@ -1307,3 +1307,81 @@ test("style prompts: bright and colourful, evening stays bright, the approved sh
   assert.match(p, /Image 3 is the studio's approved style sheet: match its brightness, colour saturation/);
   assert.match(p, /never a dim or murky room/);
 });
+
+test("episode voices: no two speakers share a voice; hosts and heroes keep theirs; extras get a spare; fixed voices stay", async () => {
+  const { episodeVoiceMap, registerEpisodeExtras, FEMALE_VOICES } = await import("./cast");
+  const { episodeVoicesFor } = await import("./orderStore");
+  registerEpisodeExtras([
+    { id: "EXV_seller", nameRu: "Продавец", nameUz: "Sotuvchi", gender: "male", ageYears: 50, roleRu: "продавец", appearanceEn: "a man with a cart" },
+  ]);
+  // Madina (Kore) hosts the Uzbek version; Saodat and Muborak are Kore too.
+  const uz = episodeVoiceMap([
+    { id: "P09", lines: 2 },
+    { id: "P07", lines: 3 },
+    { id: "MADINA", lines: 1, host: true },
+    { id: "EXV_SELLER", lines: 2 },
+    { id: "P10", lines: 1 },
+  ]);
+  assert.equal(uz.get("MADINA"), getCharacterById("MADINA").voiceName, "the host keeps her voice");
+  assert.equal(uz.get("P10"), getCharacterById("P10").voiceName, "a hero keeps his voice before an extra");
+  assert.notEqual(uz.get("EXV_SELLER"), uz.get("P10"));
+  assert.equal(new Set(uz.values()).size, uz.size, "every speaker has a voice of their own");
+  for (const id of ["P07", "P09"]) assert.ok(FEMALE_VOICES.has(uz.get(id)!), `${id} keeps a woman's voice`);
+  const fixed = episodeVoiceMap([{ id: "P07", lines: 9 }, { id: "MADINA", lines: 1, host: true }], { P07: "Sulafat" });
+  assert.equal(fixed.get("P07"), "Sulafat", "a re-voiced shot keeps the episode's voice");
+  const scenes = [
+    { speakerRuId: "MASHA", ruNarration: "Вечер.", speakerUzId: "MADINA", uzNarration: "Kech.", replyCharacterId: "" },
+    { speakerRuId: "P07", ruNarration: "Держи.", speakerUzId: "P07", uzNarration: "Ol.", replyCharacterId: "P09", replyRu: "Спасибо.", replyUz: "Rahmat." },
+  ] as unknown as SceneItem[];
+  const v = episodeVoicesFor(scenes, "uz");
+  assert.deepEqual(Object.keys(v).sort(), ["MADINA", "P07", "P09"]);
+  assert.equal(new Set(Object.values(v)).size, 3);
+});
+
+test("props: «a stack of flatbread» is flatbread, candies are candy, furniture and carried props are not foreign", async () => {
+  const { propHeads, propHead, checkPropsDiscipline } = await import("./writersRoom");
+  assert.deepEqual(propHeads("a stack of flatbread on the counter"), ["stack", "flatbread"]);
+  assert.equal(propHead("candies"), "candy");
+  const maps = [
+    { locationId: "shop", keyProps: ["a stack of flatbread on the counter", "a jar of candies"], roomLayout: "a wooden counter left, shelves right" },
+    { locationId: "street", keyProps: ["the bench under the mulberry tree"], roomLayout: "" },
+  ] as any;
+  const shot = (loc: string, props: string[], hands: string) =>
+    ({ shotPlan: { locationId: loc, propsInFrame: props, handsAndProps: hands, observableAction: "", motionBeats: [] } }) as any;
+  const issues = checkPropsDiscipline(
+    [
+      shot("shop", ["flatbread", "candies", "counter"], "Muborak hands Aziz the flatbread"),
+      shot("street", ["bench", "flatbread"], "Aziz holds the flatbread"),
+      shot("street", ["bench", "candies"], "Saodat's hands rest on her knees"),
+    ],
+    maps
+  );
+  assert.deepEqual(
+    issues.filter((x) => /нет среди ключевых/.test(x)),
+    ["Кадр 3: «candies» нет среди ключевых предметов места — добавь в keyProps или убери из кадра."],
+    "the flatbread carried in hand is fine; candies lying in the street are not"
+  );
+});
+
+test("line timing: the line starts after the action, mouths and captions follow it; time words match the picture", async () => {
+  const { lineAtFor, checkCutsAndTiming, checkTimeOfDayWords } = await import("./writersRoom");
+  const { describeSpeech } = await import("./visualStyle");
+  assert.deepEqual(lineAtFor(1.3, 7), { lineAtSec: 1.5 });
+  assert.deepEqual(lineAtFor(6, 7), { lineAtSec: 4 }, "at most 4 s of lead");
+  assert.deepEqual(lineAtFor(1, 2), {}, "a 2 s shot has no room for a lead");
+  const s = { ruNarration: "Вы мне лишнее дали, вот.", replyRu: "Ох, а я и не заметила!", targetSeconds: 7 } as SceneItem;
+  assert.equal(checkCutsAndTiming([s]).length, 0);
+  assert.match(checkCutsAndTiming([{ ...s, lineAtSec: 2 }])[0], /с 2 с не помещается в 7 с/);
+  const said = describeSpeech({ ruNarration: "М-м, горячая!", speechType: "on_screen", characterId: "P12", lineAtSec: 1, actualRuSeconds: 2, actualUzSeconds: 2 });
+  assert.match(said, /from about 1 s \(closed lips before that/);
+  const mk = (ru: string, tod: string, speechType = "on_screen") => ({ ruNarration: ru, speechType, shotPlan: { timeOfDay: tod, lightingDirection: "" } }) as unknown as SceneItem;
+  const tod = checkTimeOfDayWords([
+    mk("Вечером об этом знала вся махалля.", "day", "narration"),
+    mk("Приходи вечером.", "day"),
+    mk("Добрый вечер, соседи!", "bright day"),
+    mk("Доброе утро!", "early morning sun"),
+  ]);
+  assert.equal(tod.length, 2);
+  assert.match(tod[0], /^Кадр 1: в реплике «вечер\/ночь»/);
+  assert.match(tod[1], /^Кадр 3:/);
+});

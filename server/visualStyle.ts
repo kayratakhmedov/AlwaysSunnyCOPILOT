@@ -1,4 +1,4 @@
-import { getCharacterById, getEpisodeExtra } from "./cast.js";
+import { FEMALE_VOICES, getCharacterById, getEpisodeExtra } from "./cast.js";
 import type {
   SceneMap,
   EpisodeVisualBible,
@@ -355,7 +355,7 @@ export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expr
 export function describeSpeech(
   scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId"> &
     Partial<
-      Pick<SceneItem, "actualRuSeconds" | "actualUzSeconds" | "replyCharacterId" | "replyRu" | "replyStartRuSec" | "replyStartUzSec">
+      Pick<SceneItem, "actualRuSeconds" | "actualUzSeconds" | "replyCharacterId" | "replyRu" | "replyStartRuSec" | "replyStartUzSec" | "lineAtSec">
     >
 ): string {
   const hasLine = Boolean(scene.ruNarration?.trim());
@@ -371,11 +371,14 @@ export function describeSpeech(
   const nameOf = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
   const answerAt = scene.replyRu?.trim() && scene.replyCharacterId ? avg([scene.replyStartRuSec, scene.replyStartUzSec]) : undefined;
   const endAt = avg([scene.actualRuSeconds, scene.actualUzSeconds]);
+  // The action before the line: mouths stay closed until then.
+  const lead = scene.lineAtSec && scene.lineAtSec > 0 ? scene.lineAtSec : 0;
+  const from = lead ? `from about ${lead} s (closed lips before that, while the action happens)` : "from the first moment";
   if (answerAt && scene.replyCharacterId) {
     const first =
       scene.speechType === "off_screen"
         ? `First a voice is heard from off screen while everyone in the frame keeps their lips closed`
-        : `First ${nameOf(scene.characterId)} speaks, from the first moment until about ${Math.max(0.5, answerAt - 0.5)} s`;
+        : `First ${nameOf(scene.characterId)} speaks, ${from} until about ${Math.max(0.5, answerAt - 0.5)} s`;
     return `${first}; then ${nameOf(scene.replyCharacterId)} answers, from about ${answerAt} s${endAt ? ` until about ${endAt} s` : ""}, turning slightly towards the other. Only one mouth moves at a time; after the answer both keep their mouths closed, and everyone else keeps their lips closed the whole time.`;
   }
   if (scene.speechType === "off_screen") {
@@ -386,7 +389,7 @@ export function describeSpeech(
   const spoken = [scene.actualRuSeconds, scene.actualUzSeconds].filter((x): x is number => typeof x === "number" && x > 0);
   if (spoken.length > 0) {
     const until = Math.max(1, Math.round((spoken.reduce((a, b) => a + b, 0) / spoken.length) * 2) / 2);
-    return `Only ${name} speaks, from the first moment of the shot until about ${until} s, then closes the mouth and keeps it closed to the end of the shot; everyone else keeps their lips closed the whole time.`;
+    return `Only ${name} speaks, ${lead ? from : "from the first moment of the shot"} until about ${until} s, then closes the mouth and keeps it closed to the end of the shot; everyone else keeps their lips closed the whole time.`;
   }
   return `Only ${name} speaks, one short line early in the shot; everyone else keeps their lips closed.`;
 }
@@ -400,7 +403,7 @@ export function describeSpeech(
 export function heightNoteFor(characterId: string): string {
   const c = getCharacterById(characterId);
   const extra = getEpisodeExtra(characterId);
-  const female = extra ? extra.gender === "female" : c.voiceName === "Kore" || c.voiceName === "Zephyr";
+  const female = extra ? extra.gender === "female" : FEMALE_VOICES.has(c.voiceName);
   const age = c.ageYears ?? 30;
   if (age < 8) return "small child, about 115 cm";
   if (age < 12) return "child, about 135 cm";

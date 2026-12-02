@@ -512,7 +512,9 @@ export async function renderMergedLanguageAudio(params: {
       "-i",
       wavPaths[i],
       "-af",
-      `${level}apad=whole_dur=${dur.toFixed(3)}`,
+      // Exactly the shot's length: a longer line would shift every later
+      // line off its picture for the rest of the episode.
+      `${level}apad=whole_dur=${dur.toFixed(3)},atrim=0:${dur.toFixed(3)}`,
       "-ar",
       "24000",
       "-ac",
@@ -656,8 +658,10 @@ export async function muxLanguageVideoWithSubtitles(params: {
     const replyText = (language === "ru" ? scene.replyRu : scene.replyUz)?.trim() ?? "";
     const replyStart = language === "ru" ? scene.replyStartRuSec : scene.replyStartUzSec;
     const replyAt = replyText && replyStart && start + replyStart < speechEnd - 0.3 ? start + replyStart : undefined;
+    // The caption appears with the voice, not over the action before it.
+    const lineFrom = Math.min(start + (rawSub.trim() ? scene.lineAtSec ?? 0 : 0), (replyAt ?? speechEnd) - 0.6);
     const pieces: Array<{ text: string; from: number; to: number }> = [
-      { text: rawSub, from: start, to: replyAt ? replyAt - 0.05 : speechEnd },
+      { text: rawSub, from: Math.max(start, lineFrom), to: replyAt ? replyAt - 0.05 : speechEnd },
       ...(replyAt ? [{ text: replyText, from: replyAt, to: speechEnd }] : []),
     ];
 

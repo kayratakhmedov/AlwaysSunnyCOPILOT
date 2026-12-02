@@ -195,6 +195,60 @@ export const STUDIO_BACKDROP_ASSET = STUDIO_STYLE_SHEETS[0];
  */
 const EPISODE_EXTRAS = new Map<string, { card: CharacterCard; extra: EpisodeExtra }>();
 
+/** Gemini TTS voices that sound female (the rest of the 30 sound male). */
+export const FEMALE_VOICES = new Set([
+  "Zephyr", "Kore", "Leda", "Aoede", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat",
+]);
+
+/** Spare voices by gender and age, for a speaker who would otherwise sound like another one. */
+const SPARE_VOICES: Record<"female" | "male", Record<"child" | "young" | "adult" | "elder", string[]>> = {
+  female: { child: ["Leda", "Laomedeia", "Autonoe"], young: ["Aoede", "Despina", "Erinome", "Callirrhoe"], adult: ["Sulafat", "Achernar", "Pulcherrima"], elder: ["Gacrux", "Vindemiatrix", "Sulafat"] },
+  male: { child: ["Sadachbia", "Achird", "Umbriel"], young: ["Zubenelgenubi", "Iapetus", "Enceladus"], adult: ["Orus", "Alnilam", "Algieba"], elder: ["Algenib", "Schedar", "Rasalgethi", "Sadaltager"] },
+};
+
+export function isFemaleCharacter(id: string): boolean {
+  const extra = getEpisodeExtra(id);
+  return extra ? extra.gender === "female" : FEMALE_VOICES.has(getCharacterById(id).voiceName);
+}
+
+/**
+ * Voices of one episode in one language. The 16 heroes share five voices:
+ * Malika (9), Zilola (16) and the host Masha all sounded like Zephyr;
+ * Muborak, Saodat and the host Madina all like Kore. When two speakers of
+ * an episode share a voice, the one with fewer lines gets a spare voice of
+ * the same gender and age; hosts and the main speaker keep theirs.
+ */
+export function episodeVoiceMap(
+  speakers: Array<{ id: string; lines: number; host?: boolean }>,
+  /** Voices already given (a re-voiced shot keeps the voices of the episode). */
+  fixed: Record<string, string> = {}
+): Map<string, string> {
+  // Hosts first, then heroes (their voice is known from other episodes; the
+  // melon seller took Anvar's Charon), then by number of lines.
+  const hero = (id: string) => Number(!getEpisodeExtra(id));
+  const order = [...speakers].sort(
+    (a, b) => Number(Boolean(b.host)) - Number(Boolean(a.host)) || hero(b.id) - hero(a.id) || b.lines - a.lines
+  );
+  const map = new Map<string, string>(Object.entries(fixed));
+  const used = new Set<string>(map.values());
+  for (const s of order) {
+    if (map.has(s.id)) continue;
+    const own = getCharacterById(s.id).voiceName;
+    if (!used.has(own)) {
+      map.set(s.id, own);
+      used.add(own);
+      continue;
+    }
+    const age = getCharacterById(s.id).ageYears ?? 35;
+    const band = age < 13 ? "child" : age < 25 ? "young" : age < 55 ? "adult" : "elder";
+    const pool = SPARE_VOICES[isFemaleCharacter(s.id) ? "female" : "male"];
+    const spare = [...pool[band], ...Object.values(pool).flat()].find((v) => !used.has(v)) ?? own;
+    map.set(s.id, spare);
+    used.add(spare);
+  }
+  return map;
+}
+
 function extraVoice(e: Pick<EpisodeExtra, "gender" | "ageYears">): CharacterCard["voiceName"] {
   if (e.gender === "female") return e.ageYears >= 45 ? "Kore" : "Zephyr";
   return e.ageYears >= 45 ? "Charon" : e.ageYears < 18 ? "Puck" : "Fenrir";

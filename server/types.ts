@@ -475,6 +475,12 @@ export interface SceneItem {
   deliveryEn?: string;
   /** How the answer is said. */
   replyDeliveryEn?: string;
+  /**
+   * Second of the shot when the line starts: 0 at once; 1–3 when the
+   * action comes first (she pours, then speaks). Every line started on the
+   * first frame, over the action that was meant to lead to it.
+   */
+  lineAtSec?: number;
   /** Where the answer starts in the shot's recording, seconds (set by the voicing). */
   replyStartRuSec?: number;
   replyStartUzSec?: number;
@@ -545,6 +551,8 @@ export interface EditHistoryEntry {
 
 export interface VideoOrder {
   id: string;
+  /** Voice of each speaker per language, fixed at the first voicing (no two speakers share one). */
+  episodeVoices?: { ru?: Record<string, string>; uz?: Record<string, string> };
   idempotencyKey?: string;
   topic: string;
   theses: string;

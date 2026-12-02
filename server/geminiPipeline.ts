@@ -788,8 +788,11 @@ ${currentScenesJson}
             replyUz: prev.replyUz,
             replyStartRuSec: prev.replyStartRuSec,
             replyStartUzSec: prev.replyStartUzSec,
+            replyDeliveryEn: prev.replyDeliveryEn,
           }
         : {}),
+      deliveryEn: prev?.deliveryEn,
+      lineAtSec: prev?.lineAtSec,
       shotPlan: prev?.shotPlan,
       visualMode: prev?.visualMode,
       visualAssets: prev?.visualAssets,
@@ -819,10 +822,13 @@ export async function synthesizeSceneSpeech(
   speakerCharacterId: string,
   language: "ru" | "uz",
   /** How the line is said ("surprised, half-laughing"); every line was read in one flat manner. */
-  delivery?: string
+  delivery?: string,
+  /** The episode's voice for this speaker when it differs from the card (see episodeVoiceMap). */
+  voiceOverride?: string
 ): Promise<Buffer> {
   const ai = getTtsClient();
   const hero = getCharacterById(speakerCharacterId);
+  const voiceName = voiceOverride || hero.voiceName;
   const style = language === "ru" ? hero.speechStyleRu : hero.speechStyleUz;
   const how = process.env.TTS_DELIVERY === "off" ? "" : (delivery ?? "").trim();
   const promptText =
@@ -855,7 +861,7 @@ export async function synthesizeSceneSpeech(
               responseModalities: ["AUDIO"],
               speechConfig: {
                 voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: hero.voiceName },
+                  prebuiltVoiceConfig: { voiceName },
                 },
               },
             },
@@ -879,6 +885,9 @@ export async function synthesizeSceneSpeech(
       msg.includes("high demand")
     ) {
       response = await callTts(TTS_FALLBACK_MODEL);
+    } else if (voiceOverride && voiceOverride !== hero.voiceName) {
+      // A spare voice the model does not know: the card's voice rather than no line.
+      return synthesizeSceneSpeech(text, speakerCharacterId, language, delivery);
     } else {
       throw err;
     }
