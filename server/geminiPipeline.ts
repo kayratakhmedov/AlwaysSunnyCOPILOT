@@ -8,6 +8,7 @@ import {
   THINKING_MODEL,
   THINKING_MODEL_LABEL,
   ThinkingUnavailableError,
+  ZERO_USAGE,
   hasThinkingKey,
   js,
   runThinking,
@@ -276,6 +277,82 @@ export function groundFactLines(
   return { facts, sources: Array.from(used.values()) };
 }
 
+/** Grounding data of a Gemini answer with Google Search (subset of the SDK type). */
+export interface GoogleGrounding {
+  webSearchQueries?: string[];
+  groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+  groundingSupports?: Array<{ segment?: { text?: string }; groundingChunkIndices?: number[] }>;
+}
+
+/**
+ * A «ФАКТ» line of a Gemini answer counts only when Google marked that very
+ * text as supported by pages it found (groundingSupports); the model's own
+ * «ИСТОЧНИК» words are dropped. Anything else becomes «НЕ ПРОВЕРЕНО».
+ */
+export function groundGeminiFactLines(
+  rawText: string,
+  grounding: GoogleGrounding | undefined,
+  checkedAt: string
+): { facts: string[]; sources: GroundingSource[] } {
+  const chunks = grounding?.groundingChunks ?? [];
+  const supports = (grounding?.groundingSupports ?? [])
+    .map((sp) => ({ text: (sp.segment?.text ?? "").replace(/\s+/g, " ").trim(), idx: sp.groundingChunkIndices ?? [] }))
+    .filter((sp) => sp.text.length >= 8 && sp.idx.length > 0);
+  const used = new Map<string, GroundingSource>();
+  const facts = rawText
+    .split(/\n+/)
+    .map((line) => line.replace(/^[\s\-*•\d.)]+/, "").replace(/\s+/g, " ").trim())
+    .filter((line) => line.length > 12)
+    .slice(0, 8)
+    .map((line) => {
+      const at = line.search(/[—–-]*\s*\(?\s*ИСТОЧНИК:/i);
+      const text = (at >= 0 ? line.slice(0, at) : line).replace(/[\s—–(-]+$/, "").trim();
+      if (/^(НАБЛЮДЕНИЕ|ЖИТЕЙСКАЯ СИТУАЦИЯ|НЕ ПРОВЕРЕНО)/i.test(text)) return text;
+      const body = text.replace(/^ФАКТ:\s*/i, "");
+      const hits = supports.filter((sp) => line.includes(sp.text) || sp.text.includes(body) || line.includes(sp.text.slice(0, 60)));
+      const found = hits
+        .flatMap((sp) => sp.idx)
+        .map((k) => chunks[k]?.web)
+        .filter((w): w is { uri: string; title?: string } => Boolean(w?.uri));
+      if (/^ФАКТ/i.test(text) && found.length > 0) {
+        for (const w of found) used.set(w.uri, { title: w.title?.trim() || w.uri, uri: w.uri, checkedAt });
+        return text;
+      }
+      return `НЕ ПРОВЕРЕНО: ${body}`;
+    });
+  return { facts, sources: Array.from(used.values()) };
+}
+
+/** Gemini models for the fact desk with Google Search, in order. */
+const FACT_GEMINI_MODELS = [process.env.GEMINI_FACT_MODEL?.trim() || "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+
+type GoogleFactSearch = (prompt: string, system: string) => Promise<{ text: string; grounding?: GoogleGrounding; model: string }>;
+
+/** Gemini + Google Search: free within the Google project's allowance for grounded requests. */
+const defaultGoogleFactSearch: GoogleFactSearch = async (prompt, system) => {
+  const ai = getTtsClient();
+  let lastError: unknown;
+  for (const model of FACT_GEMINI_MODELS) {
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { systemInstruction: system, tools: [{ googleSearch: {} }] },
+      });
+      return { text: (res.text ?? "").trim(), grounding: res.candidates?.[0]?.groundingMetadata as GoogleGrounding | undefined, model };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? new Error(extractSanitizedMessage(lastError)) : new Error("Google Search недоступен");
+};
+let googleFactSearch: GoogleFactSearch = defaultGoogleFactSearch;
+
+/** Tests only: replace the Google search call (undefined restores the real one). */
+export function setGoogleFactSearchForTests(fn: GoogleFactSearch | undefined): void {
+  googleFactSearch = fn ?? defaultGoogleFactSearch;
+}
+
 export async function factCheckTopic(
   topic: string,
   theses: string,
@@ -283,6 +360,44 @@ export async function factCheckTopic(
 ): Promise<FactCheckResult> {
   const wiki = await fetchWikipediaContext(topic);
   const checkedAt = new Date().toISOString().slice(0, 10);
+  const system =
+    "Ты фактчекер редакции «В Узбекистане всё солнечно». Достоверность важнее красоты: зритель должен доверять каналу годами. Разделяй проверенный факт и житейское наблюдение.";
+  const mergeSources = (...lists: GroundingSource[][]) => {
+    const seen = new Set<string>();
+    return lists.flat().filter((s) => (seen.has(s.uri) ? false : (seen.add(s.uri), true)));
+  };
+  const noFacts = `НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`;
+
+  // 1. Google Search through Gemini — free within the project's grounded
+  // allowance. A fact counts only if Google supports that very line.
+  if (process.env.GEMINI_API_KEY?.trim() && process.env.FACTCHECK_PROVIDER !== "claude") {
+    const googlePrompt = [
+      `Тема выпуска для канала «В Узбекистане всё солнечно»: ${topic}`,
+      coreMessage ? `Мысль, ради которой делается выпуск: ${coreMessage}` : "",
+      theses ? `Тезисы и факты владельца: ${theses}` : "",
+      wiki.excerpts.length > 0 ? `Справка из Википедии (вторичный источник):\n${wiki.excerpts.map((e) => `- ${e}`).join("\n")}` : "",
+      "Проверь поиском Google по первоисточникам: сайты госорганов Узбекистана (gov.uz, lex.uz, профильные министерства), крупные СМИ (kun.uz, gazeta.uz, daryo.uz, uza.uz), международные организации. Составь до 6 строк, по одной на строку, без маркдауна и без вступления. «ФАКТ: …» — только то, что подтверждают найденные страницы (точные условия, сроки, для кого, с какой даты). «НАБЛЮДЕНИЕ: …» — житейская ситуация без источника. Не придумывай цифры и даты; не найдено — «НЕ ПРОВЕРЕНО: …».",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    try {
+      const g = await googleFactSearch(googlePrompt, system);
+      const searched = (g.grounding?.webSearchQueries?.length ?? 0) > 0 || (g.grounding?.groundingChunks?.length ?? 0) > 0;
+      if (searched) {
+        const grounded = groundGeminiFactLines(g.text, g.grounding, checkedAt);
+        return {
+          facts: grounded.facts.length > 0 ? grounded.facts : [noFacts],
+          sources: mergeSources(grounded.sources, wiki.sources),
+          inputTokens: 0,
+          outputTokens: 0,
+          usage: ZERO_USAGE,
+          model: `${g.model} + Google Search`,
+        };
+      }
+    } catch {
+      // No grounded allowance or Gemini unavailable: Claude's web search below.
+    }
+  }
 
   const prompt = [
     `Тема выпуска для канала «В Узбекистане всё солнечно»: ${topic}`,
@@ -302,9 +417,7 @@ export async function factCheckTopic(
     .filter(Boolean)
     .join("\n\n");
 
-  const system =
-    "Ты фактчекер редакции «В Узбекистане всё солнечно». Достоверность важнее красоты: зритель должен доверять каналу годами. Разделяй проверенный факт и житейское наблюдение.";
-
+  // 2. Claude with web search (≈ $0.10) when Google Search is not available.
   let res;
   let searchUnavailable = false;
   try {
@@ -336,20 +449,10 @@ export async function factCheckTopic(
   const grounded = groundFactLines(res.text, [...res.citedSources, ...res.searchedSources]);
   const facts = grounded.facts;
 
-  const seenUris = new Set<string>();
-  const sources: GroundingSource[] = [];
-  for (const s of [...grounded.sources, ...res.citedSources, ...wiki.sources]) {
-    if (!seenUris.has(s.uri)) {
-      seenUris.add(s.uri);
-      sources.push(s);
-    }
-  }
+  const sources = mergeSources(grounded.sources, res.citedSources, wiki.sources);
 
   return {
-    facts:
-      facts.length > 0
-        ? facts
-        : [`НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`],
+    facts: facts.length > 0 ? facts : [noFacts],
     sources,
     inputTokens: res.usage.inputTokens + res.usage.cacheReadTokens + res.usage.cacheWriteTokens,
     outputTokens: res.usage.outputTokens,

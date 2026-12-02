@@ -998,3 +998,30 @@ test("defect journal: failed checks become lessons in the writers' bible", async
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("Google fact desk: a fact counts only when Google supports that very line", async () => {
+  const { groundGeminiFactLines } = await import("./geminiPipeline");
+  const text = [
+    "ФАКТ: Закон «О гарантиях равных прав и возможностей для женщин и мужчин» подписан 2 сентября 2019 года. — ИСТОЧНИК: Lex.uz",
+    "ФАКТ: В 2025 году 80% отцов взяли отпуск по уходу за ребёнком.",
+    "НАБЛЮДЕНИЕ: за дастарханом мама часто садится последней.",
+  ].join("\n");
+  const res = groundGeminiFactLines(
+    text,
+    {
+      webSearchQueries: ["закон о гарантиях равных прав 2019"],
+      groundingChunks: [{ web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", title: "lex.uz" } }],
+      groundingSupports: [
+        { segment: { text: "Закон «О гарантиях равных прав и возможностей для женщин и мужчин» подписан 2 сентября 2019 года." }, groundingChunkIndices: [0] },
+      ],
+    },
+    "2026-12-02"
+  );
+  assert.deepEqual(res.facts, [
+    "ФАКТ: Закон «О гарантиях равных прав и возможностей для женщин и мужчин» подписан 2 сентября 2019 года.",
+    "НЕ ПРОВЕРЕНО: В 2025 году 80% отцов взяли отпуск по уходу за ребёнком.",
+    "НАБЛЮДЕНИЕ: за дастарханом мама часто садится последней.",
+  ], "the model's own «ИСТОЧНИК» words are dropped; an unsupported number is not a fact");
+  assert.deepEqual(res.sources, [{ title: "lex.uz", uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", checkedAt: "2026-12-02" }]);
+  assert.deepEqual(groundGeminiFactLines("ФАКТ: что-то важное случилось вчера.", undefined, "d").facts, ["НЕ ПРОВЕРЕНО: что-то важное случилось вчера."]);
+});

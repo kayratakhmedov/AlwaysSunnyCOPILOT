@@ -103,6 +103,42 @@ test("keyframe QA compares sizes with the master frame and does not call a scene
   assert.ok(lastBody().output_config.format.schema.required.includes("scaleOk"));
 });
 
+test("fact desk: Google Search first and free; Claude's web search only when Google is unavailable", async () => {
+  const { factCheckTopic, setGoogleFactSearchForTests } = await import("./geminiPipeline");
+  process.env.GEMINI_API_KEY = "proxy-injected";
+  try {
+    // Google answers with a grounded line: no Claude call at all.
+    setGoogleFactSearchForTests(async () => ({
+      model: "gemini-3.5-flash",
+      text: "ФАКТ: закон подписан 2 сентября 2019 года.\nФАКТ: льготу получили все отцы.",
+      grounding: {
+        webSearchQueries: ["закон 2019"],
+        groundingChunks: [{ web: { uri: "https://vertexaisearch.cloud.google.com/r/1", title: "lex.uz" } }],
+        groundingSupports: [{ segment: { text: "закон подписан 2 сентября 2019 года." }, groundingChunkIndices: [0] }],
+      },
+    }));
+    const before = mock.requests.length;
+    const g = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    assert.equal(mock.requests.length, before, "Claude is not called");
+    assert.equal(g.model, "gemini-3.5-flash + Google Search");
+    assert.equal(g.usage.usd, 0);
+    assert.deepEqual(g.facts, ["ФАКТ: закон подписан 2 сентября 2019 года.", "НЕ ПРОВЕРЕНО: льготу получили все отцы."]);
+    assert.equal(g.sources[0].title, "lex.uz");
+
+    // Google has no grounded allowance (429): Claude's web search takes over.
+    setGoogleFactSearchForTests(async () => {
+      throw new Error("429 You exceeded your current quota");
+    });
+    const c = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    assert.equal(mock.requests.length, before + 1);
+    assert.ok((lastBody().tools ?? []).some((t: any) => String(t.type).startsWith("web_search")));
+    assert.equal(c.model, "claude-sonnet-5-5");
+  } finally {
+    setGoogleFactSearchForTests(undefined);
+    delete process.env.GEMINI_API_KEY;
+  }
+});
+
 test("fact desk: only cited pages count as sources", async () => {
   const { factCheckTopic } = await import("./geminiPipeline");
   const res = await factCheckTopic("Роспись пиалы", "", "Ошибку не прячут");
