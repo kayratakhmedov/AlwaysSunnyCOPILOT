@@ -170,6 +170,8 @@ export interface KeyframeQaReport {
   persistenceOk?: boolean;
   /** People keep their size relative to the furniture, as in the master frame. */
   scaleOk?: boolean;
+  /** Only the shot's listed props: no prominent extra object, no copy of a prop. */
+  propsOk?: boolean;
 }
 
 /** Claude's check of a generated clip from frames sampled across it. */
@@ -257,6 +259,12 @@ export interface ShotPlan {
    */
   expressionStart?: string;
   expressionEnd?: string;
+  /**
+   * Props discipline: the only loose objects visible in this shot (English),
+   * all from the place's key props, at most four. Anything else on tables or
+   * in hands is clutter the video model makes appear, vanish and jump.
+   */
+  propsInFrame?: string[];
   /** Where the tool touches the prop at the last moment (English), so a new mark ends under it. */
   toolContact?: string;
   cameraMotion: string;

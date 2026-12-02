@@ -1027,3 +1027,63 @@ test("Google fact desk: a fact counts only when Google supports that very line",
   assert.deepEqual(res.sources, [{ title: "lex.uz", uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", checkedAt: "2026-12-02" }]);
   assert.deepEqual(groundGeminiFactLines("ФАКТ: что-то важное случилось вчера.", undefined, "d").facts, ["НЕ ПРОВЕРЕНО: что-то важное случилось вчера."]);
 });
+
+test("props discipline: only key props of the place, at most four per shot, what the hands hold is listed", async () => {
+  const { checkPropsDiscipline, propHead, normalizeScenes } = await import("./writersRoom");
+  assert.deepEqual(
+    ["a small white teapot on the tray", "two pialas", "dishes", "glass", "a stack of flatbreads"].map(propHead),
+    ["teapot", "piala", "dish", "glass", "stack"]
+  );
+  const raw = (props: string[] | undefined, hands = "") => ({
+    characterId: "P07",
+    visibleIds: ["P07"],
+    targetSeconds: 6,
+    shotPlan: { locationId: "home", handsAndProps: hands, ...(props ? { propsInFrame: props } : {}) },
+  });
+  const scenes = normalizeScenes(
+    [
+      raw(["white teapot", "piala"], "teapot in her right hand"),
+      raw(["teapot", "backpack"]),
+      raw(["piala"], "she lifts the teapot with both hands"),
+      raw(["teapot", "piala", "tray", "bread", "phone"]),
+      raw(undefined, "anything"),
+    ] as never,
+    "t",
+    { maxSeconds: 12 }
+  );
+  assert.deepEqual(scenes[0].shotPlan?.propsInFrame, ["white teapot", "piala"]);
+  assert.equal(scenes[4].shotPlan?.propsInFrame, undefined, "an older script without the list is not checked");
+  const issues = checkPropsDiscipline(scenes, [
+    { locationId: "home", roomLayout: "", placements: [], keyProps: ["a white teapot on the low table", "two pialas by the teapot", "a bread basket"] },
+  ]);
+  assert.ok(!issues.some((x) => /^Кадр 1:/.test(x)), issues.join(" | "));
+  assert.ok(issues.some((x) => /Кадр 2: «backpack» нет среди ключевых предметов места/.test(x)));
+  assert.ok(issues.some((x) => /Кадр 3: руки держат «teapot», но в propsInFrame этого нет/.test(x)));
+  assert.ok(issues.some((x) => /Кадр 4: в кадре 5 предметов — не больше четырёх/.test(x)));
+  assert.ok(checkPropsDiscipline([], [{ roomLayout: "", placements: [], keyProps: ["a", "b", "c", "d", "e", "f"] }]).some((x) => /6 ключевых предметов/.test(x)));
+});
+
+test("props discipline in the prompts: plate, master, frames and clip forbid everything else", async () => {
+  const v = await import("./visualStyle");
+  const plan = {
+    participants: ["P07"], locationId: "home", locationDescription: "living room", timeOfDay: "evening", lightingDirection: "lamp",
+    patternScaleNote: "", isNewLocation: false, shotSize: "medium" as const, observableAction: "she pours tea",
+    motionBeats: ["0-2s: lifts the teapot", "2-5s: pours"], handsAndProps: "teapot in her right hand",
+    propStartState: "piala empty", propEndState: "piala full", cameraMotion: "locked", envMotion: "",
+    recommendedWanMode: "wan_first_last" as const, propsInFrame: ["white teapot", "piala"],
+  };
+  const s = scene({ characterId: "P07", visibleIds: ["P07"], shotPlan: plan });
+  const bible = { locationId: "home", locationDescription: "living room", timeOfDay: "evening", lightingDirection: "lamp", patternScaleNote: "" };
+  const rule = /Loose objects in this frame — ONLY these: white teapot; piala\. Nothing else on tables/;
+  assert.match(v.buildShotFromMasterPrompt({ scene: s, bible, referenceRoles: [] }).prompt, rule);
+  assert.match(v.buildStartKeyframePrompt({ scene: s, bible, hasBackdropImage: true, hasStyleSheetImage: false, referenceRoles: [] }).prompt, rule);
+  assert.match(v.buildEndKeyframePrompt({ scene: s, bible, hasIdentityReference: true }).prompt, rule);
+  assert.match(v.buildWanMotionPrompt({ scene: s, mode: "wan_first_last" }).prompt, /The only loose objects in the shot are: white teapot; piala\. None of them appears, disappears, duplicates/);
+  assert.match(v.buildEpisodeVisualBiblePrompt(bible).prompt, /tabletops, shelves and the floor clear of small loose objects/);
+  assert.match(
+    v.buildMasterFramePrompt({ bible, map: { roomLayout: "r", placements: [], keyProps: ["a white teapot on the low table"] }, castIds: ["P07"], referenceRoles: [] }).prompt,
+    /These are the only loose objects in the place/
+  );
+  const old = scene({ characterId: "P07", visibleIds: ["P07"], shotPlan: { ...plan, propsInFrame: undefined } });
+  assert.doesNotMatch(v.buildShotFromMasterPrompt({ scene: old, bible, referenceRoles: [] }).prompt, /Loose objects/, "older scripts keep their prompts");
+});

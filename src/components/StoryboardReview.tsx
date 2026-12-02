@@ -184,6 +184,11 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
               <p className="text-xs leading-snug text-[#4E4033]">
                 {scene.ruNarration?.trim() ? `«${scene.ruNarration.trim()}»` : <span className="italic text-[#8A7660]">без реплики</span>}
               </p>
+              {scene.shotPlan?.propsInFrame && (
+                <p className="text-[11px] leading-snug text-[#8A7660]">
+                  Предметы в кадре: {scene.shotPlan.propsInFrame.join(", ") || "ничего, кроме того, что в руках"}
+                </p>
+              )}
               {issue && (
                 <p className="rounded-md bg-amber-100 px-2 py-1 text-[11px] leading-snug text-amber-950">{issue.problem}</p>
               )}

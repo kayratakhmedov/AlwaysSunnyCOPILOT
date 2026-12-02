@@ -171,6 +171,7 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
       CANONICAL_STYLE_PROFILE,
       "Empty place with zero people, clear floor or ground ready for staging, no borders, no frames, no text, no signatures.",
+      "Furniture and architecture only: tabletops, shelves and the floor clear of small loose objects (no dishes, cups, bags, papers or food) — the story's objects are placed later.",
     ].join(" ")
   );
 
@@ -229,6 +230,7 @@ export function buildStartKeyframePrompt(params: {
         : `First frame of the shot. Pose: ${firstBeat ?? plan.observableAction}. Prop state: ${plan.propStartState}.`,
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      describePropsDiscipline(plan),
       plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
@@ -259,6 +261,7 @@ export function buildEndKeyframePrompt(params: {
     [
       "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions.",
       "Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action.",
+      describePropsDiscipline(plan),
       params.hasIdentityReference
         ? "Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it."
         : "",
@@ -289,6 +292,29 @@ export function buildEndKeyframePrompt(params: {
  * Expression arc of one shot. The change is placed in the middle and then held:
  * snapping to the end expression in the last frames read as a jump in the edit.
  */
+/**
+ * Props discipline for a still frame: the only loose objects of the shot.
+ * In «Первая пиала» every clip redo came from table clutter — a tray copy,
+ * a backpack strap, extra pialas, a teapot — that the model made appear,
+ * vanish and jump. Undefined for older scripts without the list.
+ */
+export function describePropsDiscipline(plan: Pick<ShotPlan, "propsInFrame">): string {
+  if (!plan.propsInFrame) return "";
+  const list = plan.propsInFrame.map((p) => p.trim()).filter(Boolean);
+  return list.length
+    ? `Loose objects in this frame — ONLY these: ${list.join("; ")}. Nothing else on tables, shelves, the floor or in hands: no extra cups, bowls, plates, trays, food, bags, phones, papers or clutter, and never a second copy of any of these objects.`
+    : "No loose objects in this frame apart from what the hands hold as described: tabletops, shelves and the floor are clear.";
+}
+
+/** Props discipline for a clip: the listed objects only, and none moves by itself. */
+export function describePropsInMotion(plan: Pick<ShotPlan, "propsInFrame">): string {
+  if (!plan.propsInFrame) return "";
+  const list = plan.propsInFrame.map((p) => p.trim()).filter(Boolean);
+  return list.length
+    ? `The only loose objects in the shot are: ${list.join("; ")}. None of them appears, disappears, duplicates or changes place unless a hand visibly moves it; no other object appears.`
+    : "No loose object appears during the shot; nothing moves unless a hand visibly moves it.";
+}
+
 export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expressionEnd">): string {
   const start = plan.expressionStart?.trim();
   const end = plan.expressionEnd?.trim();
@@ -426,7 +452,9 @@ export function buildMasterFramePrompt(params: {
       "Draw the MASTER SHOT of this scene: a vertical 9:16 wide 2D hand-drawn frame from the usual camera position that shows the whole acting area and every person of the scene at their place.",
       map?.roomLayout ? `Room layout: ${map.roomLayout}.` : `Location: ${bible.locationDescription}.`,
       `Places: ${places.join("; ")}.`,
-      map?.keyProps?.length ? `Key objects and where they are: ${map.keyProps.join("; ")}.` : "",
+      map?.keyProps?.length
+        ? `Key objects and where they are: ${map.keyProps.join("; ")}. These are the only loose objects in the place: tabletops and shelves otherwise clear — no extra cups, plates, trays, food, bags or clutter.`
+        : "",
       `Exactly ${castIds.length} ${castIds.length === 1 ? "person" : "people"}: ${castIds.map(name).join(", ")}. Nobody else, no partial figures at the edges.`,
       "Everybody at a natural, consistent scale relative to the furniture and to each other: adults taller than children, seated people lower than standing ones, nobody oversized in the foreground.",
       "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
@@ -477,6 +505,7 @@ export function buildShotFromMasterPrompt(params: {
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      describePropsDiscipline(plan),
       plan.reactionNote ? `Second character: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       `Light: ${bible.timeOfDay}, ${bible.lightingDirection}.`,
@@ -536,6 +565,7 @@ export function buildContinuityKeyframePrompt(params: {
       `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
       plan.expressionStart ? `Facial expression, unchanged from Image 1: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      describePropsDiscipline(plan),
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
@@ -593,6 +623,7 @@ export function buildWanMotionPrompt(params: {
       "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen.",
       `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
       plan.handsAndProps ? `Staging: ${plan.handsAndProps}` : "",
+      describePropsInMotion(plan),
       plan.reactionNote ? `Reaction: ${plan.reactionNote}.` : "",
       describeFacialArc(plan),
       plan.toolContact

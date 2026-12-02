@@ -112,6 +112,7 @@ export interface ShotPlan {
   expressionStart?: string;
   expressionEnd?: string;
   toolContact?: string;
+  propsInFrame?: string[];
   cameraMotion: string;
   envMotion: string;
   recommendedWanMode: "wan_fast" | "wan_first_last";

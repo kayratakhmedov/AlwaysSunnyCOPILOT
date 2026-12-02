@@ -246,14 +246,50 @@ export function checkCutsAndTiming(scenes: SceneItem[]): string[] {
   return issues;
 }
 
-/** Every deterministic check of a script: format, tone, dialogue, filmability, cuts. */
-export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false): string[] {
+/** Head noun of an English prop phrase: "a small white teapot on the tray" → "teapot". */
+export function propHead(phrase: string): string {
+  const first = phrase.toLowerCase().split(/[,;(]|\b(?:on|in|at|near|with|of|under|beside|next|by|from|to|inside|behind|between)\b/)[0];
+  const word = (first.match(/[a-z]+/g) ?? []).pop() ?? "";
+  // Plural to singular: "dishes" → "dish", "pialas" → "piala", "glass" stays.
+  if (/(ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2);
+  if (/[^s]s$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+/**
+ * Props discipline: each place has at most five key props; a shot shows at
+ * most four, all of them key props of its place; what the hands hold is on
+ * the shot's list.
+ */
+export function checkPropsDiscipline(scenes: SceneItem[], maps: SceneMap[]): string[] {
+  const issues: string[] = [];
+  for (const m of maps) {
+    if (m.keyProps.length > 5) issues.push(`Реквизит: у места ${m.locationId ?? ""} ${m.keyProps.length} ключевых предметов — оставь 2–4, остальное убери.`);
+  }
+  scenes.forEach((s, i) => {
+    const list = s.shotPlan?.propsInFrame;
+    if (!list) return;
+    const map = maps.find((m) => m.locationId === s.shotPlan?.locationId) ?? maps[0];
+    const keyHeads = new Set((map?.keyProps ?? []).map(propHead).filter(Boolean));
+    if (list.length > 4) issues.push(`Кадр ${i + 1}: в кадре ${list.length} предметов — не больше четырёх.`);
+    const foreign = list.filter((p) => keyHeads.size > 0 && !keyHeads.has(propHead(p)));
+    if (foreign.length) issues.push(`Кадр ${i + 1}: «${foreign.join("», «")}» нет среди ключевых предметов места — добавь в keyProps или убери из кадра.`);
+    const listed = new Set(list.map(propHead));
+    const held = [...keyHeads].filter((h) => h && new RegExp(`\\b${h}(e?s)?\\b`, "i").test(s.shotPlan?.handsAndProps ?? "") && !listed.has(h));
+    if (held.length) issues.push(`Кадр ${i + 1}: руки держат «${held.join("», «")}», но в propsInFrame этого нет — допиши.`);
+  });
+  return issues;
+}
+
+/** Every deterministic check of a script: format, tone, dialogue, filmability, cuts, props. */
+export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false, maps?: SceneMap[]): string[] {
   return [
     ...checkScriptFormat(kind, scenes, longShots),
     ...detectToneViolations(scenes),
     ...checkDialogueDensity(kind, scenes),
     ...detectUnfilmableActions(scenes),
     ...(longShots ? checkCutsAndTiming(scenes) : []),
+    ...(maps ? checkPropsDiscipline(scenes, maps) : []),
   ];
 }
 
@@ -313,7 +349,12 @@ export const GENERATOR_LIMITS = `ЧТО ВИДЕОМОДЕЛЬ ДЕЛАЕТ НА
 ${RELIABLE_ACTIONS.map((a) => `- ${a}`).join("\n")}
 Всё, чего нет в словаре, — только если без этого нельзя рассказать историю, и тогда крупно, медленно, одним движением; критик проверит такие места отдельно.
 Известные провалы прошлых выпусков (не повторяй): еда и укусы, мелкая работа пальцами, письмо и надписи, рука или человек из-за края кадра, пар и дым как часть действия, мелкий предмет как ключ к смыслу, быстрые движения, больше четырёх людей в кадре.
-Все, кто находится в сцене, остаются на своих местах; уйти или прийти можно только отдельной фазой через видимую дверь.`;
+Все, кто находится в сцене, остаются на своих местах; уйти или прийти можно только отдельной фазой через видимую дверь.
+
+ДИСЦИПЛИНА РЕКВИЗИТА (главная причина переделок в прошлых выпусках — лишние предметы на столе появлялись, исчезали и прыгали):
+- У каждого места 2–4 ключевых предмета (keyProps на карте сцены) — единственные свободные предметы этого места. Мебель — не реквизит. Никакой «живой» мелочи: лишней посуды, еды, подносов, сумок, телефонов, бумаг.
+- В каждом кадре propsInFrame — какие из этих предметов видны (не больше четырёх). Ничего другого в кадре нет, ни на столе, ни в руках.
+- Предмет появляется в кадре только видимым действием (его приносят, достают) и исчезает только так же. Два одинаковых предмета (две пиалы) — только если это важно истории, и тогда каждый назван отдельно со своим местом.`;
 
 export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под возможности видеомодели):
 - Один кадр = один сгенерированный клип; его длина — в формате выпуска. В кадре одно главное действие из словаря, разложенное на 2–5 фаз с таймингом по секундам этого кадра (motionBeats, по-английски, например "0-2s: she lifts the teapot", "2-5s: she pours tea into his piala", "5-7s: she sets the teapot down and looks at him"); последняя фаза — около секунды удержания итоговой позы.
@@ -423,9 +464,10 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - soundEvent — звук по-русски; sfxCues — [{tag, atSec}] из словаря, секунда совпадает с фазой действия в motionBeats.
 - targetSeconds — длина кадра в секундах по формату выпуска: реплика (≈ 2,6 слова в секунду) + действие + около секунды удержания.
 - cutReason — почему монтаж переходит к этому кадру: opening, continue_action, reaction, reveal, scene_change, time_jump (см. «Монтаж»).
+- shotPlan.propsInFrame — какие ключевые предметы места видны в этом кадре (по-английски, теми же словами, что в keyProps; не больше четырёх; пустой список — ничего, кроме того, что держат руки).
 - shotPlan: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
-sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят; entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь).
+sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь).
 extras — эпизодические люди, если история без них не работает (иначе пустой список): id ("EX1"…), nameRu, nameUz, gender ("female"/"male"), ageYears, roleRu (кто это), appearanceEn (лицо, волосы, телосложение, одежда — по-английски, конкретно).
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
@@ -442,6 +484,7 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
 Фазы: ${(s.shotPlan?.motionBeats ?? []).join(" | ") || "—"}
 Реакция: ${s.shotPlan?.reactionNote || "—"}
 Предмет: ${s.shotPlan?.propStartState ?? "—"} → ${s.shotPlan?.propEndState ?? "—"}
+Реквизит в кадре: ${s.shotPlan?.propsInFrame ? s.shotPlan.propsInFrame.join("; ") || "ничего" : "—"}
 Лицо: ${s.shotPlan?.expressionStart || "—"} → ${s.shotPlan?.expressionEnd || "—"}
 Касание инструмента в конце: ${s.shotPlan?.toolContact || "—"}
 RU: ${s.ruNarration || "— без слов —"}
@@ -474,7 +517,7 @@ ${dossiers}
 
 Проверь сценарий по двум осям — СОДЕРЖАНИЕ и ИСПОЛНИМОСТЬ — и пройди каждый кадр.
 
-ИСПОЛНИМОСТЬ (каждый кадр отдельно): одно главное действие из словаря надёжных действий (или оправданное исключение — крупно, медленно, одним движением); предметы крупные и названы точно; кто в кадре и где — совпадает с картой сцены, никто не исчезает и не появляется без входа через дверь; есть причина склейки (cutReason) и она верна; реплика помещается в длину кадра; фазы motionBeats укладываются в секунды кадра; при смене места есть мостик; эпизодические люди описаны в extras и одинаковы во всех кадрах.
+ИСПОЛНИМОСТЬ (каждый кадр отдельно): одно главное действие из словаря надёжных действий (или оправданное исключение — крупно, медленно, одним движением); предметы крупные и названы точно; кто в кадре и где — совпадает с картой сцены, никто не исчезает и не появляется без входа через дверь; есть причина склейки (cutReason) и она верна; реплика помещается в длину кадра; фазы motionBeats укладываются в секунды кадра; при смене места есть мостик; эпизодические люди описаны в extras и одинаковы во всех кадрах; реквизит: в кадре только предметы из propsInFrame, все они из keyProps места, не больше четырёх, нет лишней посуды, еды и мелочи, предмет появляется и исчезает только видимым действием.
 
 Оцени по шкале 1–5:
 - story: есть ли желание, препятствие, выбор с ценой и развязка; цепляет ли первые 2 секунды;
@@ -507,6 +550,7 @@ const SHOT_PLAN_SCHEMA = js.obj({
   expressionStart: js.str,
   expressionEnd: js.str,
   toolContact: js.str,
+  propsInFrame: js.arr(js.str),
   cameraMotion: js.str,
   envMotion: js.str,
   recommendedWanMode: js.str,
@@ -806,6 +850,9 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
       expressionStart: rawPlan?.expressionStart?.trim() || undefined,
       expressionEnd: rawPlan?.expressionEnd?.trim() || undefined,
       toolContact: rawPlan?.toolContact?.trim() || undefined,
+      propsInFrame: Array.isArray(rawPlan?.propsInFrame)
+        ? Array.from(new Set(rawPlan!.propsInFrame.map((p) => String(p).trim()).filter(Boolean))).slice(0, 6)
+        : undefined,
       cameraMotion: rawPlan?.cameraMotion?.trim() || fallbackPlan.cameraMotion,
       envMotion: rawPlan?.envMotion?.trim() || fallbackPlan.envMotion,
       recommendedWanMode:
@@ -941,7 +988,9 @@ export async function generateScriptAndCast(
   let usage: ThinkingUsage = ZERO_USAGE;
   const longShots = hasLongShots(brief);
   const maxSeconds = maxShotSeconds(brief);
-  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots);
+  // Props are checked against the maps of the script being checked (set below).
+  let mapsRaw: unknown;
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc));
 
   // 1. Concepts
   const conceptRes = await runThinkingJson<{
@@ -1018,6 +1067,7 @@ export async function generateScriptAndCast(
   let read = readScript(parsed);
   let scenes = read.scenes;
   extras = read.extras;
+  mapsRaw = read.sceneMaps;
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул ни одного кадра.");
   }
@@ -1054,6 +1104,7 @@ export async function generateScriptAndCast(
       scenes = revisedRead.scenes;
       extras = revisedRead.extras;
       read = revisedRead;
+      mapsRaw = revisedRead.sceneMaps;
       critique.revised = true;
       // Applied; the next round reports only what remains.
       critique.mustFix = [];
@@ -1241,7 +1292,8 @@ ${dossiers}`;
     usage = addUsage(usage, r.usage);
     return r;
   };
-  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(params.brief).kind, sc, longShots);
+  let mapsRaw: unknown = params.sceneMaps ?? (params.sceneMap ? [params.sceneMap] : undefined);
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(params.brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc));
   // Extras already in the episode keep their ids; new ones get episode ids.
   const readParsed = (p: Parsed) => {
     const kept = (Array.isArray(p.extras) ? (p.extras as EpisodeExtra[]) : []).filter((e) => params.extras?.some((x) => x.id === e?.id));
@@ -1265,6 +1317,7 @@ ${dossiers}`;
   if (scenes.length === 0) {
     throw new Error("Сценарист не вернул сценарий после правки.");
   }
+  mapsRaw = read.sceneMaps ?? mapsRaw;
   // One automatic pass if the format is broken (too few shots or seconds).
   const firstIssues = issuesOf(scenes);
   if (firstIssues.length > 0) {
@@ -1277,6 +1330,7 @@ ${dossiers}`;
         parsed = second.data;
         read = r2;
         scenes = r2.scenes;
+        mapsRaw = r2.sceneMaps ?? mapsRaw;
       }
     } catch {
       // keep the first version; the format issue is reported below

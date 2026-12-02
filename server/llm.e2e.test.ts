@@ -87,7 +87,7 @@ test("keyframe QA compares sizes with the master frame and does not call a scene
       characterId: "P07",
       visibleIds: ["P07"],
       action: "ставит чайник",
-      shotPlan: { observableAction: "sets the teapot down", motionBeats: ["0-2s: holds it"], propStartState: "in hands", propEndState: "on table", handsAndProps: "teapot" },
+      shotPlan: { observableAction: "sets the teapot down", motionBeats: ["0-2s: holds it"], propStartState: "in hands", propEndState: "on table", handsAndProps: "teapot", propsInFrame: ["white teapot", "piala"] },
     } as never,
     which: "start",
     sceneCastIds: ["P08", "P07"],
@@ -101,6 +101,9 @@ test("keyframe QA compares sizes with the master frame and does not call a scene
   assert.match(text, /Мастер-кадр сцены \(места и размеры\)/);
   assert.match(text, /Допустимы и другие герои этой сцены.*P08 \(Рустам\)/);
   assert.ok(lastBody().output_config.format.schema.required.includes("scaleOk"));
+  assert.ok(lastBody().output_config.format.schema.required.includes("propsOk"));
+  assert.match(text, /propsOk — дисциплина реквизита\. Свободные предметы этого кадра — только: white teapot; piala/);
+  assert.equal(report!.propsOk, true);
 });
 
 test("fact desk: Google Search first and free; Claude's web search only when Google is unavailable", async () => {

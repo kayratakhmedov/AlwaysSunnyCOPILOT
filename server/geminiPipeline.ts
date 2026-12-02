@@ -929,6 +929,7 @@ const KEYFRAME_QA_SCHEMA = js.obj({
   causalityOk: js.bool,
   persistenceOk: js.bool,
   scaleOk: js.bool,
+  propsOk: js.bool,
   notes: js.str,
 });
 
@@ -983,6 +984,9 @@ export async function inspectKeyframe(params: {
           plan ? `Состояние предмета в начале: ${plan.propStartState}.` : "",
         ].join("\n"),
     plan?.handsAndProps ? `Постановка рук и реквизита: ${plan.handsAndProps}` : "",
+    plan?.propsInFrame
+      ? `propsOk — дисциплина реквизита. Свободные предметы этого кадра — только: ${plan.propsInFrame.join("; ") || "ничего, кроме того, что держат руки"}. Провал (propsOk=false): заметный лишний предмет на столе или в руках (вторая пиала, поднос, сумка, тарелка с едой), копия предмета из списка или предмет из списка пропал. Мебель и мелочь фона, которая не бросается в глаза, — не провал.`
+      : "propsOk = true (список реквизита не задан).",
     (params.which === "end" ? plan?.expressionEnd : plan?.expressionStart)
       ? `Выражение лица в этот момент (expressionOk): ${params.which === "end" ? plan?.expressionEnd : plan?.expressionStart}. Это стык с соседним планом: другое выражение даст скачок эмоции в монтаже.`
       : "Выражение лица не задано: expressionOk = true, если лицо естественно для действия.",
@@ -1033,7 +1037,8 @@ export async function inspectKeyframe(params: {
       parsed.expressionOk !== false &&
       parsed.causalityOk !== false &&
       parsed.persistenceOk !== false &&
-      parsed.scaleOk !== false,
+      parsed.scaleOk !== false &&
+      parsed.propsOk !== false,
     extraPeople: parsed.extraPeople === true,
     identityOk: parsed.identityOk !== false,
     actionReadable: parsed.actionReadable !== false,
@@ -1041,6 +1046,7 @@ export async function inspectKeyframe(params: {
     causalityOk: parsed.causalityOk !== false,
     persistenceOk: parsed.persistenceOk !== false,
     scaleOk: parsed.scaleOk !== false,
+    propsOk: parsed.propsOk !== false,
     notes: parsed.notes ?? "",
     model,
     checkedAt: new Date().toISOString(),
@@ -1151,7 +1157,8 @@ export async function inspectStoryboard(params: {
       .join(", ");
     const line = scene.ruNarration?.trim() ? `реплика (${getCharacterById(scene.speakerRuId || scene.characterId).nameRu}): «${scene.ruNarration.trim()}»` : "без реплики";
     const what = scene.stagingRu?.trim() || scene.shotPlan?.observableAction || scene.action;
-    const head = `План ${i + 1} (${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what})`;
+    const props = scene.shotPlan?.propsInFrame ? `; реквизит — только: ${scene.shotPlan.propsInFrame.join(", ") || "ничего"}` : "";
+    const head = `План ${i + 1} (${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what}${props})`;
     if (a?.startFrame?.localPath) {
       const inherited = a.startFrame.operation?.startsWith("inherit:") ? " — продолжает предыдущий план тем же кадром" : "";
       images.push({ path: a.startFrame.localPath, caption: `${head} — НАЧАЛО${inherited}:`, maxSide: 512 });
@@ -1241,6 +1248,9 @@ export async function inspectClip(params: {
     `Задуманное действие: ${plan?.observableAction ?? scene.action}.`,
     plan?.motionBeats?.length ? `Фазы: ${plan.motionBeats.join(" | ")}.` : "",
     plan ? `Предмет: ${plan.propStartState} → ${plan.propEndState}.` : "",
+    plan?.propsInFrame
+      ? `Свободные предметы плана — только: ${plan.propsInFrame.join("; ") || "ничего, кроме того, что в руках"}. Предмет, которого нет в списке и который возник по ходу клипа, копия предмета или предмет, пропавший без руки, — это noTeleport = false.`
+      : "",
     plan?.expressionStart || plan?.expressionEnd
       ? `Лицо: ${plan?.expressionStart || "—"} → ${plan?.expressionEnd || "—"}; смена должна идти постепенно в середине клипа, в конце — удержание.`
       : "",
