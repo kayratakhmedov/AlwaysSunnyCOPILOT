@@ -15,11 +15,30 @@ export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
 export const WAVESPEED_WAN_MODEL = "wavespeed-ai/wan-2.2/i2v-5b-720p";
 export const WAVESPEED_FOLEY_MODEL = "wavespeed-ai/mmaudio-v2";
 export const WAVESPEED_AMBIENCE_MODEL = "elevenlabs/sound-effects-v3";
+/** Sound effects generated from the edited picture: they land where the action is. */
+export const WAVESPEED_VIDEO_SFX_MODEL = "sonilo/v1/video-to-sfx";
+/** Splits a recording into voices and everything else: the guard against invented speech. */
+export const WAVESPEED_SEPARATE_MODEL = "bytedance/seed-audio-1.5/audio-separate";
+/** Background music from a text brief: ACE-Step first ($0.0003/s), Sonilo as the fallback. */
+export const WAVESPEED_MUSIC_MODEL = "wavespeed-ai/ace-step-1.5";
+export const WAVESPEED_MUSIC_FALLBACK_MODEL = "sonilo/text-to-music";
+const AUDIO_MODEL_IDS = new Set([
+  WAVESPEED_FOLEY_MODEL,
+  WAVESPEED_AMBIENCE_MODEL,
+  WAVESPEED_VIDEO_SFX_MODEL,
+  WAVESPEED_SEPARATE_MODEL,
+  WAVESPEED_MUSIC_MODEL,
+  WAVESPEED_MUSIC_FALLBACK_MODEL,
+]);
 export const WAVESPEED_BUDGET_MICROS = 230_000;
 
 export interface VideoModelInputParams {
   image: string;
   lastImage?: string;
+  /** Uploaded reference images (portraits, master frame) for models that take them. */
+  referenceImages?: string[];
+  /** Clip length in seconds, for models with a duration range. */
+  durationSec?: number;
   prompt: string;
   negativePrompt?: string;
   seed: number;
@@ -38,8 +57,34 @@ export interface WaveSpeedVideoModel {
   clipSeconds: number;
   /** Quote for one 5-second clip on 2026-12-01 (estimate only; live price is asked before each job). */
   approxPriceUsd: number;
+  /** Shortest and longest clip the model makes; the clip then lasts as long as the shot. */
+  durationRange?: [number, number];
+  /** Reference images (portraits, master frame) accepted besides the first and last frame. */
+  maxReferenceImages?: number;
+  /** Per-second and per-reference price, for estimates of variable-length clips. */
+  pricePerSecondUsd?: number;
+  pricePerReferenceUsd?: number;
   buildInput(p: VideoModelInputParams): Record<string, unknown>;
 }
+
+/** Clip length to ask for: the shot's length rounded up, within the model's range. */
+export function clipSecondsFor(model: WaveSpeedVideoModel, desiredSec?: number): number {
+  if (!model.durationRange) return model.clipSeconds;
+  const [min, max] = model.durationRange;
+  const want = Math.ceil((desiredSec ?? model.clipSeconds) - 0.05);
+  return Math.max(min, Math.min(max, want));
+}
+
+/** Estimated price of one clip of the given length with the given number of references. */
+export function estimateClipPriceUsd(model: WaveSpeedVideoModel, seconds: number, references = 0): number {
+  if (model.pricePerSecondUsd === undefined) return model.approxPriceUsd;
+  return model.pricePerSecondUsd * seconds + (model.pricePerReferenceUsd ?? 0) * references;
+}
+
+// Pruna's two modes differ only in queue priority and price (docs: "speed"
+// for faster generation, "cost" for lower price); the studio runs in the
+// background, so cost is the default.
+const PRUNA_MODE = process.env.WAVESPEED_PRUNA_MODE === "speed" ? "speed" : "cost";
 
 /**
  * Video models checked against the live WaveSpeed catalog (GET /api/v3/models,
@@ -47,6 +92,32 @@ export interface WaveSpeedVideoModel {
  * the code still asks for the live price before every job.
  */
 export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
+  "pruna-ai/p-video-2-pro/reference-to-video": {
+    // 2026-12-02 quote: $0.16 for 5 s at 768p in cost mode with the first and
+    // last frame and five portraits ($0.025/s + $0.005 per image).
+    approxPriceUsd: 0.16,
+    id: "pruna-ai/p-video-2-pro/reference-to-video",
+    label: "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    durationRange: [5, 15],
+    // image, last_image and images share one limit of 9.
+    maxReferenceImages: 7,
+    pricePerSecondUsd: PRUNA_MODE === "speed" ? 0.035 : 0.025,
+    pricePerReferenceUsd: PRUNA_MODE === "speed" ? 0.01 : 0.005,
+    buildInput: (p) => ({
+      prompt: p.prompt,
+      image: p.image,
+      ...(p.lastImage ? { last_image: p.lastImage } : {}),
+      ...(p.referenceImages?.length ? { images: p.referenceImages.slice(0, p.lastImage ? 7 : 8) } : {}),
+      duration: Math.max(5, Math.min(15, Math.round(p.durationSec ?? 5))),
+      resolution: "768p",
+      aspect_ratio: "9:16",
+      mode: PRUNA_MODE,
+      prompt_upsampler: "off",
+      seed: p.seed,
+    }),
+  },
   "wavespeed-ai/wan-2.2/i2v-5b-720p": {
     approxPriceUsd: 0.05,
     id: "wavespeed-ai/wan-2.2/i2v-5b-720p",
@@ -151,7 +222,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
   },
 };
 
-export const DEFAULT_WAVESPEED_VIDEO_MODEL = "bytedance/seedance-v1.5-pro/image-to-video-fast";
+export const DEFAULT_WAVESPEED_VIDEO_MODEL = "pruna-ai/p-video-2-pro/reference-to-video";
 
 export interface WaveSpeedImageModel {
   id: string;
@@ -263,7 +334,7 @@ type CallClass = "image" | "video" | "audio";
 
 function callClassOf(modelId: string): CallClass {
   if (modelId === WAVESPEED_QWEN_MODEL || WAVESPEED_IMAGE_MODELS[modelId]) return "image";
-  if (modelId === WAVESPEED_FOLEY_MODEL || modelId === WAVESPEED_AMBIENCE_MODEL) return "audio";
+  if (AUDIO_MODEL_IDS.has(modelId)) return "audio";
   return "video";
 }
 
@@ -639,11 +710,27 @@ async function findUnknownTask(
   );
 }
 
+/** URL of one task output: a plain string, or an object with a url (or any https link). */
+export function outputUrlOf(output: unknown): string {
+  if (typeof output === "string") return output;
+  if (!output || typeof output !== "object") return "";
+  const o = output as Record<string, unknown>;
+  for (const k of ["url", "audio_url", "file_url", "download_url", "audio", "file"]) {
+    if (typeof o[k] === "string" && /^https:\/\//.test(o[k] as string)) return o[k] as string;
+  }
+  const any = Object.values(o).find((v) => typeof v === "string" && /^https:\/\//.test(v));
+  return typeof any === "string" ? any : "";
+}
+
+/** Picks which of a task's outputs to save; the first by default. */
+export type OutputPicker = (outputs: unknown[]) => unknown;
+
 async function pollAndSave(
   reservation: WaveSpeedReservation,
   destPath: string,
   pollIntervalMs = 2_000,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = LEDGER_PATH,
+  pickOutput?: OutputPicker
 ): Promise<void> {
   if (!reservation.taskId) {
     throw new WaveSpeedError(
@@ -711,13 +798,8 @@ async function pollAndSave(
       );
     }
     if (status === "completed") {
-      const output = payload.data.outputs?.[0];
-      const outputUrl =
-        typeof output === "string"
-          ? output
-          : output && typeof output === "object" && "url" in output
-            ? String((output as { url: unknown }).url)
-            : "";
+      const output = pickOutput ? pickOutput(payload.data.outputs ?? []) : payload.data.outputs?.[0];
+      const outputUrl = outputUrlOf(output);
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(outputUrl);
@@ -762,7 +844,8 @@ async function obtainResult(
   input: Record<string, unknown>,
   destPath: string,
   pollIntervalMs = 2_000,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = LEDGER_PATH,
+  pickOutput?: OutputPicker
 ): Promise<void> {
   const ledger = await readLedger(ledgerPath);
   let reservation = ledger.reservations.find((item) => item.key === reservationKey);
@@ -794,7 +877,7 @@ async function obtainResult(
       }
     }
     if (reservation.taskId) {
-      await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath);
+      await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath, pickOutput);
       return;
     }
   } else {
@@ -870,7 +953,7 @@ async function obtainResult(
     status: "submitted",
     lastError: undefined,
   }, ledgerPath);
-  await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath);
+  await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath, pickOutput);
 }
 
 async function assetRecord(params: {
@@ -1027,9 +1110,13 @@ export class WaveSpeedVisualService {
       videoModelId?: string;
       cameraFixed?: boolean;
       withAudio?: boolean;
+      /** Portraits and the master frame, for models that take reference images. */
+      referenceImagePaths?: string[];
     }
   ): Promise<VisualAssetRecord> {
     const model = resolveWaveSpeedVideoModel(params.videoModelId);
+    const refPaths = (params.referenceImagePaths ?? []).slice(0, model.maxReferenceImages ?? 0);
+    const seconds = clipSecondsFor(model, params.durationSeconds);
     const useLast = model.supportsLastImage && Boolean(params.endFramePath);
     if (model.requiresLastImage && !params.endFramePath) {
       throw new WaveSpeedError(
@@ -1047,9 +1134,12 @@ export class WaveSpeedVisualService {
         if (!existing) {
           const image = await uploadMedia(params.startFramePath);
           const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
+          const referenceImages = await Promise.all(refPaths.map((p) => uploadMedia(p)));
           input = model.buildInput({
             image,
             lastImage,
+            referenceImages,
+            durationSec: seconds,
             prompt: params.prompt,
             negativePrompt: params.negativePrompt,
             seed: seedFor(reservationKey),
@@ -1057,7 +1147,7 @@ export class WaveSpeedVisualService {
             withAudio: params.withAudio,
           });
           params.onLog?.(
-            `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}.`
+            `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}${refPaths.length ? ` + ${refPaths.length} эталон(ов)` : ""}, ${seconds} с.`
           );
         }
         await obtainResult(
@@ -1140,6 +1230,129 @@ export class WaveSpeedVisualService {
           (item) => item.key === params.reservationKey
         )?.amountMicros ?? 0;
       return { path: params.destPath, priceMicros };
+    });
+  }
+
+  /**
+   * Sound effects for the whole edited (silent) picture: the model sees the
+   * action and puts each sound where it happens, so nothing is planned by
+   * hand. Sonilo video-to-sfx, $0.009/s (≈ $0.45 for 50 s) on 2026-12-02.
+   */
+  async generateVideoSfx(params: {
+    orderId: string;
+    reservationKey: string;
+    videoPath: string;
+    destPath: string;
+    prompt: string;
+  }): Promise<{ path: string; priceMicros: number }> {
+    return this.runAudioJob(params.reservationKey, params.orderId, "video_sfx", WAVESPEED_VIDEO_SFX_MODEL, params.destPath, async () => ({
+      video: await uploadMedia(params.videoPath),
+      prompt: params.prompt,
+      audio_format: "wav",
+    }));
+  }
+
+  /**
+   * Keeps only the non-vocal part of a generated effects track. A model that
+   * hears no dialogue can still invent murmur when mouths move (MMAudio did);
+   * the separation removes any voice before the track reaches the mix.
+   * Seed Audio 1.5 separate, $0.006/s.
+   */
+  async removeVoices(params: {
+    orderId: string;
+    reservationKey: string;
+    audioPath: string;
+    destPath: string;
+  }): Promise<{ path: string; priceMicros: number }> {
+    return this.runAudioJob(
+      params.reservationKey,
+      params.orderId,
+      "voice_guard",
+      WAVESPEED_SEPARATE_MODEL,
+      params.destPath,
+      async () => ({
+        audio: await uploadMedia(params.audioPath),
+        prompt:
+          "Split into exactly two tracks. Track 1, named \"voices\": every human voice — speech, talking, whispering, murmur, singing, laughter, breathing. Track 2, named \"effects\": everything else — sound effects, foley, room tone and ambience.",
+        output_format: "wav",
+        sample_rate: 24000,
+      }),
+      pickEffectsTrack
+    );
+  }
+
+  /**
+   * Instrumental background music for the episode from the musician's brief.
+   * ACE-Step 1.5 first ($0.015 for 50 s); if it fails, Sonilo text-to-music
+   * ($0.125 for 50 s). Each model has its own reservation key, so a failed
+   * first attempt is never re-bought.
+   */
+  async generateMusic(params: {
+    orderId: string;
+    reservationKey: string;
+    destPath: string;
+    durationSec: number;
+    tags: string;
+    prompt: string;
+    onLog?: (msg: string, level?: "info" | "warn" | "error") => void;
+  }): Promise<{ path: string; priceMicros: number; model: string }> {
+    const seconds = Math.max(5, Math.min(240, Math.ceil(params.durationSec)));
+    // The fallback writes its own file, so a later call knows which model played.
+    const fallbackPath = params.destPath.replace(/(\.wav)?$/, "_sonilo.wav");
+    if (await fs.stat(fallbackPath).then(() => true).catch(() => false)) {
+      return { path: fallbackPath, priceMicros: 0, model: WAVESPEED_MUSIC_FALLBACK_MODEL };
+    }
+    try {
+      const res = await this.runAudioJob(params.reservationKey, params.orderId, "music", WAVESPEED_MUSIC_MODEL, params.destPath, async () => ({
+        tags: params.tags,
+        lyrics: "[instrumental]",
+        duration: seconds,
+        seed: seedFor(params.reservationKey),
+      }));
+      return { ...res, model: WAVESPEED_MUSIC_MODEL };
+    } catch (err) {
+      params.onLog?.(`Музыка: ACE-Step не справился (${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}), пробуем Sonilo.`, "warn");
+      const res = await this.runAudioJob(`${params.reservationKey}:sonilo`, params.orderId, "music", WAVESPEED_MUSIC_FALLBACK_MODEL, fallbackPath, async () => ({
+        prompt: params.prompt,
+        duration: seconds,
+      }));
+      return { ...res, model: WAVESPEED_MUSIC_FALLBACK_MODEL };
+    }
+  }
+
+  /** One paid audio job with a reservation; the result is converted to 24 kHz mono WAV. */
+  private async runAudioJob(
+    reservationKey: string,
+    orderId: string,
+    stage: string,
+    modelId: string,
+    destPath: string,
+    buildInput: () => Promise<Record<string, unknown>>,
+    pickOutput?: OutputPicker
+  ): Promise<{ path: string; priceMicros: number }> {
+    return withWaveSpeedLock(async () => {
+      const ledger = await readLedger(this.options.ledgerPath);
+      const existing = ledger.reservations.find((item) => item.key === reservationKey);
+      const rawPath = `${destPath}.raw`;
+      if (!(await fs.stat(destPath).then(() => true).catch(() => false))) {
+        const input = existing ? {} : await buildInput();
+        await obtainResult(
+          reservationKey,
+          orderId,
+          stage,
+          (existing?.modelId as string | undefined) ?? modelId,
+          input,
+          rawPath,
+          this.options.pollIntervalMs,
+          this.options.ledgerPath,
+          pickOutput
+        );
+        await extractAudioToWav(rawPath, destPath);
+      }
+      const priceMicros =
+        (await readLedger(this.options.ledgerPath)).reservations.find((item) => item.key === reservationKey)
+          ?.amountMicros ?? 0;
+      return { path: destPath, priceMicros };
     });
   }
 
@@ -1245,6 +1458,24 @@ async function extractAudioToWav(inputPath: string, outPath: string): Promise<vo
     outPath,
   ]);
   await fs.rm(inputPath, { force: true });
+}
+
+/**
+ * The "effects" track of a separation: by its name or description when the
+ * model labels tracks, otherwise the second output (the prompt asks for
+ * voices first, effects second).
+ */
+export function pickEffectsTrack(outputs: unknown[]): unknown {
+  const label = (o: unknown) =>
+    o && typeof o === "object"
+      ? Object.entries(o as Record<string, unknown>)
+          .filter(([k]) => /name|label|title|description|track|stem/i.test(k))
+          .map(([, v]) => String(v))
+          .join(" ")
+      : "";
+  const named = outputs.find((o) => /effect|sfx|foley|ambien|background|non.?vocal|other/i.test(label(o)) && !/^\s*voice/i.test(label(o)));
+  if (named) return named;
+  return outputs.length >= 2 ? outputs[1] : outputs[0];
 }
 
 export const defaultWaveSpeedVisualService = new WaveSpeedVisualService();

@@ -17,6 +17,7 @@ import {
 } from "./geminiPipeline.js";
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import type { ThinkingUsage } from "./llm.js";
+import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -62,6 +63,7 @@ import {
   probeMedia,
   renderMergedLanguageAudio,
   renderSharedVisualTrack,
+  sha256File,
 } from "./videoRenderer.js";
 import {
   STYLE_PROFILE_VERSION,
@@ -86,6 +88,8 @@ import {
   DEFAULT_ORDER_IMAGE_MODEL,
   resolveWaveSpeedImageModel,
   resolveWaveSpeedVideoModel,
+  clipSecondsFor,
+  estimateClipPriceUsd,
   toWaveSpeedCostUsd,
 } from "./waveSpeed.js";
 
@@ -1076,6 +1080,127 @@ async function generateVisualsForOrder(
  * Synchronised foley for the whole edited picture via MMAudio (max 30 s per
  * call, so longer episodes are split). Returns a WAV aligned to the timeline.
  */
+/**
+ * Effects for the edited picture (Sonilo video-to-sfx), then the voice guard
+ * (Seed Audio separation keeps only the non-vocal track). The files carry
+ * the picture's hash: a re-edited picture gets new effects, an unchanged one
+ * reuses them. Returns undefined on any failure — the mix then falls back to
+ * library sounds; a track that could not be cleaned of voices is never used.
+ */
+async function generateEpisodeSfx(params: {
+  id: string;
+  orderDir: string;
+  visualPath: string;
+  scenes: SceneItem[];
+  locationDescription: string;
+}): Promise<string | undefined> {
+  const { id, orderDir, visualPath, scenes } = params;
+  try {
+    const hash = (await sha256File(visualPath)).slice(0, 10);
+    const clean = path.join(orderDir, `sfx_picture_${hash}.wav`);
+    if (await fileExists(clean)) return clean;
+    const small = path.join(orderDir, `sfx_src_${hash}.mp4`);
+    if (!(await fileExists(small))) {
+      await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", visualPath, "-an", "-vf", "scale=540:-2", "-c:v", "libx264", "-preset", "veryfast", small]);
+    }
+    const actions = Array.from(
+      new Set(scenes.map((s) => s.shotPlan?.observableAction).filter((x): x is string => Boolean(x)))
+    ).slice(0, 12);
+    const cueHints = Array.from(
+      new Set(
+        scenes.flatMap((s) =>
+          normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? []).map((c) => c.tag.replace(/_/g, " "))
+        )
+      )
+    ).slice(0, 10);
+    const prompt = [
+      `Natural, close foley for a hand-drawn cartoon in ${params.locationDescription || "a family home"}.`,
+      actions.length ? `On screen: ${actions.join("; ")}.` : "",
+      cueHints.length ? `Key sounds: ${cueHints.join(", ")}.` : "",
+      "Each sound exactly when it happens on screen; soft room tone between them. No speech, no voices, no music.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const raw = await defaultWaveSpeedVisualService.generateVideoSfx({
+      orderId: id,
+      reservationKey: `${id}:sfx_picture_${hash}`,
+      videoPath: small,
+      destPath: path.join(orderDir, `sfx_raw_${hash}.wav`),
+      prompt,
+    });
+    const guarded = await defaultWaveSpeedVisualService.removeVoices({
+      orderId: id,
+      reservationKey: `${id}:sfx_voice_guard_${hash}`,
+      audioPath: raw.path,
+      destPath: clean,
+    });
+    appendVisualLog(id, {
+      level: "info",
+      category: "sound",
+      source: "wavespeed",
+      message: `Звук: шумы по видеоряду ($${toWaveSpeedCostUsd(raw.priceMicros).toFixed(3)}) и очистка от голосов ($${toWaveSpeedCostUsd(guarded.priceMicros).toFixed(3)}).`,
+    });
+    return guarded.path;
+  } catch (err) {
+    appendVisualLog(id, {
+      level: "warn",
+      category: "sound",
+      source: "wavespeed",
+      message: `Звук: шумы по видеоряду не получены (${err instanceof Error ? err.message.slice(0, 200) : "ошибка"}); берём звуки библиотеки по сценарию.`,
+    });
+    return undefined;
+  }
+}
+
+/**
+ * Background music: the musician writes the brief from the script and the
+ * real timing of the edit, ACE-Step (or Sonilo) plays it. Kept per brief and
+ * length, so a re-render does not buy it again.
+ */
+async function generateEpisodeMusic(params: {
+  id: string;
+  orderDir: string;
+  order: VideoOrder;
+  sceneDurations: number[];
+}): Promise<{ path: string; brief: MusicBrief; model: string } | undefined> {
+  const { id, orderDir, order, sceneDurations } = params;
+  try {
+    const total = sceneDurations.reduce((a, b) => a + b, 0);
+    const brief = await composeMusicBrief({
+      title: order.titleRu,
+      coreMessage: order.coreMessage || order.topic,
+      scenes: order.scenes,
+      sceneDurations,
+    });
+    if (brief.costUsd) addOrderThinkingCost(id, brief.costUsd, brief.author);
+    const key = crypto.createHash("sha256").update(`${brief.tags}|${Math.ceil(total)}`).digest("hex").slice(0, 10);
+    const res = await defaultWaveSpeedVisualService.generateMusic({
+      orderId: id,
+      reservationKey: `${id}:music_${key}`,
+      destPath: path.join(orderDir, `music_${key}.wav`),
+      durationSec: total + 1,
+      tags: brief.tags,
+      prompt: brief.prompt,
+      onLog: (m, l = "info") => appendVisualLog(id, { level: l, category: "sound", source: "wavespeed", message: m }),
+    });
+    appendVisualLog(id, {
+      level: "info",
+      category: "sound",
+      source: "wavespeed",
+      message: `Музыка (${res.model}, $${toWaveSpeedCostUsd(res.priceMicros).toFixed(3)}): ${brief.moodRu} Запрос: ${brief.tags}.`,
+    });
+    return { path: res.path, brief, model: res.model };
+  } catch (err) {
+    appendVisualLog(id, {
+      level: "warn",
+      category: "sound",
+      source: "wavespeed",
+      message: `Музыка не получена (${err instanceof Error ? err.message.slice(0, 200) : "ошибка"}); выпуск без музыки.`,
+    });
+    return undefined;
+  }
+}
+
 async function generateEpisodeFoley(params: {
   id: string;
   orderDir: string;
@@ -1411,6 +1536,9 @@ export async function generateWaveSpeedVisuals(
     return "paused_review" as const;
   };
 
+  // Master frame as it stands now (it may have been drawn above).
+  const master0 =
+    bible.masterAsset?.localPath && (await fileExists(bible.masterAsset.localPath)) ? bible.masterAsset : undefined;
   const updatedScenes: SceneItem[] = [...order.scenes];
   // Frames are cheap: the storyboard always covers every shot.
   const lastIndex = order.visualReviewPending && !framesOnly
@@ -1622,7 +1750,27 @@ export async function generateWaveSpeedVisuals(
     const clipPath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}.mp4`);
     if (!assets.clip?.localPath || assets.clip.model !== model.id || !(await fileExists(assets.clip.localPath))) {
       const mode = model.supportsLastImage && assets.endFrame ? "wan_first_last" : "wan_fast";
-      const { prompt, negativePrompt } = buildWanMotionPrompt({ scene, mode, rejectNote: assets.clipRejectNote });
+      // Reference images for models that take them: the master shot of the
+      // room first (places and sizes), then every visible hero's portrait.
+      const clipRefs: string[] = [];
+      const clipRefPaths: string[] = [];
+      if (model.maxReferenceImages) {
+        if (master0 && scene.shotPlan.locationId === bible.locationId) {
+          clipRefs.push("master");
+          clipRefPaths.push(master0.localPath);
+        }
+        for (const cid of Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))) {
+          if (clipRefs.length >= model.maxReferenceImages) break;
+          clipRefs.push(cid);
+          clipRefPaths.push(getCharacterImageDiskPath(cid));
+        }
+      }
+      const { prompt, negativePrompt } = buildWanMotionPrompt({
+        scene,
+        mode,
+        rejectNote: assets.clipRejectNote,
+        references: clipRefs,
+      });
       updateOrder(id, { stageMessage: `${label}: анимация (${model.label})`, progressPercent: pct(0.7) });
       assets.clipQa = undefined;
       assets.clip = await service.generateMotionClip({
@@ -1635,7 +1783,8 @@ export async function generateWaveSpeedVisuals(
         endFramePath: assets.endFrame?.localPath,
         prompt,
         negativePrompt,
-        durationSeconds: model.clipSeconds,
+        durationSeconds: clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds),
+        referenceImagePaths: clipRefPaths,
         videoModelId: model.id,
         cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
         withAudio: false,
@@ -2078,7 +2227,7 @@ export async function runOrderFromCheckpoint(
         getAudioDuration(uzPath),
       ]);
 
-      const sharedDur = computeSharedShotDuration({
+      let sharedDur = computeSharedShotDuration({
         ruSeconds: ruDur,
         uzSeconds: uzDur,
         targetSeconds: scene.targetSeconds,
@@ -2086,9 +2235,18 @@ export async function runOrderFromCheckpoint(
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
         minSeconds:
           (current.visualProvider ?? "gradio") === "wavespeed"
-            ? resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
+            ? resolveWaveSpeedVideoModel(current.videoModel).durationRange?.[0] ??
+              resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
             : 0,
       });
+      // A model with a duration range makes the clip as long as the shot
+      // (whole seconds): the slot takes the clip's length, so the motion is
+      // neither cut nor frozen.
+      const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange) {
+        sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
+      }
+      scene.shotSeconds = sharedDur;
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
       scenesCopy[i] = scene;
@@ -2154,9 +2312,28 @@ export async function runOrderFromCheckpoint(
     });
 
     let foleyPath: string | undefined;
+    let pictureSfxPath: string | undefined;
+    let music: { path: string; brief: MusicBrief; model: string } | undefined;
     if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
+      // Effects from the edited picture: the model sees each action and puts
+      // its sound there, so nothing depends on planned seconds. Voices are
+      // removed before the track reaches the mix.
+      if (process.env.WAVESPEED_SFX !== "library") {
+        updateOrder(id, { stageMessage: "Звук: шумы по готовому видеоряду", progressPercent: 85 });
+        pictureSfxPath = await generateEpisodeSfx({
+          id,
+          orderDir,
+          visualPath: sharedVisual.visualPath,
+          scenes: readyOrder.scenes,
+          locationDescription: readyOrder.episodeVisualBible?.locationDescription ?? "",
+        });
+      }
+      if (process.env.WAVESPEED_MUSIC !== "off") {
+        updateOrder(id, { stageMessage: "Звук: фоновая музыка под монтаж", progressPercent: 86 });
+        music = await generateEpisodeMusic({ id, orderDir, order: readyOrder, sceneDurations: sharedDurations });
+      }
       try {
-        updateOrder(id, { stageMessage: "Звук: фон локации и синхронные звуки по сценарию", progressPercent: 86 });
+        updateOrder(id, { stageMessage: "Звук: фон локации", progressPercent: 86 });
         // MMAudio (sound from the picture) invents speech whenever a mouth
         // moves on screen: in «Первая пиала» it laid babble louder than the
         // dialogue. Off unless explicitly enabled for scenes without faces.
@@ -2171,7 +2348,8 @@ export async function runOrderFromCheckpoint(
           });
         }
         await ensureAmbienceInLibrary(id, readyOrder.ambience);
-        await ensureSfxInLibrary(id, readyOrder.scenes);
+        // Library sounds at planned seconds only when the picture gave none.
+        if (!pictureSfxPath) await ensureSfxInLibrary(id, readyOrder.scenes);
       } catch (err) {
         appendVisualLog(id, {
           level: "warn",
@@ -2188,6 +2366,8 @@ export async function runOrderFromCheckpoint(
       sceneDurations: sharedDurations,
       ambience: readyOrder.ambience,
       foleyPath,
+      sfxPath: pictureSfxPath,
+      musicPath: music?.path,
     }).catch((err) => {
       appendVisualLog(id, {
         level: "warn",
@@ -2217,13 +2397,21 @@ export async function runOrderFromCheckpoint(
       (n, s) => n + normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? []).length,
       0
     );
-    if (expectedCues === 0) soundWarnings.push("Звук: в сценарии нет ни одного синхронного звука.");
+    if (expectedCues === 0 && !pictureSfxPath) soundWarnings.push("Звук: в сценарии нет ни одного синхронного звука.");
+    if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
+      if (process.env.WAVESPEED_SFX !== "library" && !pictureSfxPath) {
+        soundWarnings.push("Звук: шумы по видеоряду не получены — использованы звуки библиотеки по сценарию.");
+      }
+      if (process.env.WAVESPEED_MUSIC !== "off" && !music) soundWarnings.push("Звук: фоновая музыка не получена.");
+    }
     updateOrder(id, {
       soundReport: {
         usedTags: soundBed.usedTags,
         missingTags: soundBed.missingTags,
         cues: soundBed.cueCount ?? 0,
         foleyFromPicture: Boolean(foleyPath),
+        sfxFromPicture: Boolean(pictureSfxPath),
+        music: music ? { model: music.model, moodRu: music.brief.moodRu, tags: music.brief.tags, author: music.brief.author } : undefined,
         warnings: soundWarnings,
       },
     });
@@ -2469,17 +2657,34 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     if (video.supportsLastImage) images += 1;
   });
   const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
-  // Sounds missing from sound/library are generated once: ambience $0.04, a sync sound ~$0.004.
-  const missingSounds = missingLibraryTagsSync(requiredSoundTags(order.scenes, order.ambience));
+  const soundOn = process.env.WAVESPEED_SOUND !== "off";
+  // Effects from the picture: Sonilo video-to-sfx $0.009/s + voice guard
+  // (separation) $0.006/s. Music: ACE-Step $0.0003/s.
+  const pictureSfx = soundOn && process.env.WAVESPEED_SFX !== "library";
+  const musicOn = soundOn && process.env.WAVESPEED_MUSIC !== "off";
+  const soundUsd = (pictureSfx ? seconds * 0.015 : 0) + (musicOn ? seconds * 0.0003 : 0);
+  // Sounds missing from sound/library are generated once: ambience $0.04, a
+  // sync sound ~$0.004 (sync sounds only when they do not come from the picture).
+  const missingSounds = missingLibraryTagsSync(requiredSoundTags(order.scenes, order.ambience)).filter(
+    (tag) => !pictureSfx || tag.startsWith("ambience_")
+  );
   const ambience = missingSounds.reduce((sum, tag) => sum + (tag.startsWith("ambience_") ? 0.04 : 0.004), 0);
   const foleySeconds = process.env.WAVESPEED_FOLEY === "on" ? seconds : 0;
   // Claude Sonnet 5.5 ($2 / $10 per 1M tokens): two keyframe checks per shot
   // (~3.5K input incl. three scaled images, ~2K output with thinking: ~$0.025
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
-  const claude = shots * 0.07 + 0.07 + 0.03 + 0.1; // + master frame check + storyboard check
-  const base =
-    images * image.approxPriceUsd + shots * video.approxPriceUsd + foleySeconds * 0.001 + ambience + claude;
+  // + master frame check $0.03 + storyboard check $0.10 + musician's brief $0.02
+  const claude = shots * 0.07 + 0.07 + 0.03 + 0.1 + (musicOn ? 0.02 : 0);
+  // Variable-length models are priced per second and per input image.
+  const clips = order.scenes.reduce((sum, scene) => {
+    const refs = video.maxReferenceImages
+      ? Math.min(video.maxReferenceImages, 1 + new Set([scene.characterId, ...(scene.visibleIds ?? [])]).size)
+      : 0;
+    const frames = video.pricePerReferenceUsd ? (video.supportsLastImage ? 2 : 1) : 0;
+    return sum + estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames);
+  }, 0);
+  const base = images * image.approxPriceUsd + clips + foleySeconds * 0.001 + ambience + soundUsd + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
   return {
     baseUsd: round(base),
@@ -2488,7 +2693,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}, проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 
@@ -2827,7 +3032,7 @@ async function runPartialEditPipeline(
         getAudioDuration(ruPath),
         getAudioDuration(uzPath),
       ]);
-      const sharedDur = computeSharedShotDuration({
+      let sharedDur = computeSharedShotDuration({
         ruSeconds: ruDur,
         uzSeconds: uzDur,
         targetSeconds: scene.targetSeconds,
@@ -2835,9 +3040,18 @@ async function runPartialEditPipeline(
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
         minSeconds:
           (current.visualProvider ?? "gradio") === "wavespeed"
-            ? resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
+            ? resolveWaveSpeedVideoModel(current.videoModel).durationRange?.[0] ??
+              resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
             : 0,
       });
+      // A model with a duration range makes the clip as long as the shot
+      // (whole seconds): the slot takes the clip's length, so the motion is
+      // neither cut nor frozen.
+      const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange) {
+        sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
+      }
+      scene.shotSeconds = sharedDur;
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
 

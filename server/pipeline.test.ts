@@ -364,7 +364,7 @@ test("video model registry builds first-last-frame inputs matching the live sche
   assert.equal(vidu.buildInput(p).bgm, false);
   const wan5b = WAVESPEED_VIDEO_MODELS["wavespeed-ai/wan-2.2/i2v-5b-720p"].buildInput(p);
   assert.equal("last_image" in wan5b, false);
-  assert.equal(resolveWaveSpeedVideoModel("unknown/model").id, "bytedance/seedance-v1.5-pro/image-to-video-fast");
+  assert.equal(resolveWaveSpeedVideoModel("unknown/model").id, "pruna-ai/p-video-2-pro/reference-to-video");
 });
 
 test("sound bed mixes picture-driven foley with the library", async () => {
@@ -415,11 +415,12 @@ test("cost estimate counts inherited start frames as free and matches the live p
   // WaveSpeed part as measured in the live pilot: backdrop + master frame +
   // first start + 3 end frames = 6 images; 3 clips. Plus Claude Sonnet 5.5:
   // per shot two keyframe checks and one clip check ($0.07) + audit ($0.07)
-  // + master frame check ($0.03) + storyboard check ($0.10) = $0.41. No
-  // picture-foley by default; the workshop ambience is already in
-  // sound/library, so it costs nothing.
-  assert.equal(est.baseUsd, 0.95);
-  assert.equal(est.withReserveUsd, 1.23);
+  // + master frame check ($0.03) + storyboard check ($0.10) + musician's
+  // brief ($0.02) = $0.43. Sound for 12 s: effects from the picture with the
+  // voice guard ($0.015/s = $0.18) and music ($0.0003/s); the workshop
+  // ambience is already in sound/library, so it costs nothing.
+  assert.equal(est.baseUsd, 1.15);
+  assert.equal(est.withReserveUsd, 1.5);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money.
   assert.equal(free.baseUsd, 0.22);
@@ -811,4 +812,97 @@ test("accepted defects are listed for the final report, a clean episode lists no
     "Раскадровка утверждена, хотя история по ней не читалась: непонятно, почему мать встаёт",
   ]);
   assert.deepEqual(collectQaOverrides({ scenes: [scene()] } as never), []);
+});
+
+test("Pruna: the clip lasts as long as the shot, gets up to 7 references next to the two frames, cost mode", async () => {
+  const { WAVESPEED_VIDEO_MODELS, clipSecondsFor, estimateClipPriceUsd, resolveWaveSpeedVideoModel } = await import("./waveSpeed");
+  const pruna = WAVESPEED_VIDEO_MODELS["pruna-ai/p-video-2-pro/reference-to-video"];
+  assert.equal(resolveWaveSpeedVideoModel().id, pruna.id, "Pruna is the default video model");
+  assert.deepEqual([3.2, 5, 7.0, 7.3, 20].map((d) => clipSecondsFor(pruna, d)), [5, 5, 7, 8, 15]);
+  const seedance = WAVESPEED_VIDEO_MODELS["bytedance/seedance-v1.5-pro/image-to-video-fast"];
+  assert.equal(clipSecondsFor(seedance, 9), 5, "fixed-length models keep their length");
+  const input = pruna.buildInput({
+    image: "s.png",
+    lastImage: "e.png",
+    referenceImages: ["m", "a", "b", "c", "d", "e", "f", "g", "h"],
+    durationSec: 8,
+    prompt: "p",
+    seed: 7,
+  });
+  assert.equal((input.images as string[]).length, 7, "image + last_image + images share one limit of 9");
+  assert.equal(input.duration, 8);
+  assert.equal(input.aspect_ratio, "9:16");
+  assert.equal(input.resolution, "768p");
+  assert.equal(input.mode, "cost");
+  assert.equal(input.last_image, "e.png");
+  // Live quote 2026-12-02: 5 s, cost mode, 7 images in all = $0.16.
+  assert.equal(Number(estimateClipPriceUsd(pruna, 5, 7).toFixed(3)), 0.16);
+});
+
+test("motion prompt gives every reference image an explicit role", async () => {
+  const { buildWanMotionPrompt } = await import("./visualStyle");
+  const s = scene({ characterId: "P07", visibleIds: ["P07", "P08"] });
+  const { prompt } = buildWanMotionPrompt({ scene: s, mode: "wan_first_last", references: ["master", "P07", "P08"] });
+  assert.match(prompt, /opening keyframe is the first frame/);
+  assert.match(prompt, /1 — the master shot of this room/);
+  assert.match(prompt, /2 — Муборак[^;]*keep this exact face/);
+  assert.match(prompt, /3 — Рустам/);
+  assert.match(prompt, /Nobody appears, disappears or changes size/);
+  const plain = buildWanMotionPrompt({ scene: s, mode: "wan_first_last" }).prompt;
+  assert.doesNotMatch(plain, /Reference images in order/);
+});
+
+test("sound bed: effects from the picture replace the planned library cues; music stays a quiet background", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-bed-music-"));
+  const lib = path.join(dir, "lib");
+  await fs.mkdir(lib);
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=1200:duration=0.15", path.join(lib, "ceramic_set_down.wav")]);
+  // ffmpeg's sine source peaks at -18 dBFS: a loud music file (about -6 dB)
+  // and a quiet effects track with one hit (about -38 dB).
+  const musicPath = path.join(dir, "music.wav");
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=12", "-af", "volume=12dB", musicPath]);
+  const sfxPath = path.join(dir, "sfx.wav");
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=900:duration=0.2", "-af", "volume=-20dB,apad=whole_dur=10", sfxPath]);
+  const scenes = [scene({ targetSeconds: 5, sfxCues: [{ tag: "ceramic_set_down", atSec: 3 }] }), scene({ index: 1, targetSeconds: 5 })];
+
+  const withPicture = await renderSoundBed({ orderDir: dir, scenes, sceneDurations: [5, 5], ambience: "none", libraryDir: lib, sfxPath });
+  assert.equal(withPicture.cueCount, 0, "no second copy of the sound at the planned second");
+  assert.deepEqual(withPicture.usedTags, ["sfx_from_picture"]);
+  const sfxLevels = await measureLevels(withPicture.path!);
+  assert.ok(sfxLevels && sfxLevels.peak > -11 && sfxLevels.peak < -9, `effects brought to -10 dB peak: ${JSON.stringify(sfxLevels)}`);
+
+  const musicOnly = await renderSoundBed({ orderDir: dir, scenes, sceneDurations: [5, 5], ambience: "none", libraryDir: lib, musicPath, sfxPath: path.join(dir, "missing.wav") });
+  assert.ok(musicOnly.usedTags.includes("music"));
+  assert.equal(musicOnly.cueCount, 1, "without effects from the picture the library cue is used");
+  const music = await measureLevels(path.join(dir, "music.wav"));
+  assert.ok(music && music.mean > -10, "fixture music is loud");
+  // Measure the music layer alone: render again with no cues.
+  const quiet = await renderSoundBed({ orderDir: dir, scenes: scenes.map((s) => ({ ...s, sfxCues: [] })), sceneDurations: [5, 5], ambience: "none", libraryDir: lib, musicPath });
+  const lv = await measureLevels(quiet.path!);
+  assert.ok(lv && lv.mean < -30 && lv.mean > -36, `music sits about 12 dB under the voices: ${JSON.stringify(lv)}`);
+  assert.ok(lv && lv.peak <= -15.5, `music never peaks above -16 dB: ${JSON.stringify(lv)}`);
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test("musician's brief is made safe for background use whoever wrote it", async () => {
+  const { normalizeMusicBrief, defaultMusicBrief, describeTimeline } = await import("./musicDirector");
+  const b = normalizeMusicBrief(
+    { tags: "epic orchestral, female vocals, choir, piano, 140 bpm, emotional", prompt: "Big emotional song", tempoBpm: 180, moodRu: "" },
+    "m"
+  );
+  assert.doesNotMatch(b.tags, /female vocals|choir|epic|140 bpm/);
+  assert.match(b.tags, /^instrumental, no vocals, background underscore/);
+  assert.match(b.tags, /dutar/, "a Central Asian instrument is always there");
+  assert.match(b.tags, /120 bpm$/, "tempo is clamped to 60–120");
+  assert.match(b.prompt, /Instrumental only, no vocals.*no sudden loud hits/);
+  const kept = normalizeMusicBrief({ tags: "uzbek folk, tanbur, nay flute, tender", tempoBpm: 72 }, "m");
+  assert.doesNotMatch(kept.tags, /dutar, soft doira/, "an instrument already chosen is kept");
+  assert.match(kept.tags, /tanbur/);
+  assert.equal(defaultMusicBrief().author, "default");
+  const tl = describeTimeline(
+    [scene({ characterId: "P07", speakerRuId: "P07", ruNarration: "Садись с нами.", stagingRu: "Муборак ставит пиалу" }), scene({ index: 1 })],
+    [6, 5]
+  );
+  assert.match(tl, /^0\.0–6\.0 с: Муборак ставит пиалу; Муборак: «Садись с нами\.»/);
+  assert.match(tl, /6\.0–11\.0 с: paints; без реплики/);
 });

@@ -201,12 +201,28 @@ export function normalizeSfxCues(
 /** Loudness targets of the bed under the voice (TTS speech averages about -19 dB). */
 export const AMBIENCE_TARGET_MEAN_DB = -34;
 export const SFX_TARGET_PEAK_DB = -8;
+/** Effects generated from the picture: one track, peaks a little under the library sounds. */
+export const PICTURE_SFX_TARGET_PEAK_DB = -10;
+/**
+ * Background music: about 12 dB under the voices (which sit near -20 dB
+ * mean) and never peaking above -16 dB; the voice mix ducks it further while
+ * someone speaks.
+ */
+export const MUSIC_TARGET_MEAN_DB = -32;
+export const MUSIC_MAX_PEAK_DB = -16;
 
 const levelCache = new Map<string, { mean: number; peak: number }>();
 
-/** Mean and peak level of a file (ffmpeg volumedetect), cached per path. */
+/**
+ * Mean and peak level of a file (ffmpeg volumedetect), cached per file
+ * version: a file rewritten at the same path (a re-rendered bed, a
+ * regenerated sound) is measured again.
+ */
 export async function measureLevels(file: string): Promise<{ mean: number; peak: number } | undefined> {
-  const cached = levelCache.get(file);
+  const st = await fs.stat(file).catch(() => undefined);
+  if (!st) return undefined;
+  const cacheKey = `${file}:${st.size}:${st.mtimeMs}`;
+  const cached = levelCache.get(cacheKey);
   if (cached) return cached;
   try {
     const { stderr } = await execFileAsync("ffmpeg", ["-hide_banner", "-i", file, "-af", "volumedetect", "-f", "null", "-"]);
@@ -214,7 +230,7 @@ export async function measureLevels(file: string): Promise<{ mean: number; peak:
     const peak = Number(stderr.match(/max_volume:\s*(-?[\d.]+) dB/)?.[1]);
     if (!Number.isFinite(mean) || !Number.isFinite(peak)) return undefined;
     const levels = { mean, peak };
-    levelCache.set(file, levels);
+    levelCache.set(cacheKey, levels);
     return levels;
   } catch {
     return undefined;
@@ -284,6 +300,14 @@ export async function renderSoundBed(params: {
   libraryDir?: string;
   /** Synchronised foley generated from the edited picture (MMAudio). */
   foleyPath?: string;
+  /**
+   * Effects generated from the edited picture with voices removed. When
+   * present they replace the library cues: the sounds are already where the
+   * action is, and a second copy at the planned second would double them.
+   */
+  sfxPath?: string;
+  /** Background music for the whole episode. */
+  musicPath?: string;
 }): Promise<SoundBedResult> {
   const { orderDir, scenes, sceneDurations } = params;
   const libraryDir = params.libraryDir ?? LIBRARY_DIR;
@@ -332,9 +356,35 @@ export async function renderSoundBed(params: {
     }
   }
 
+  const usable = async (p?: string) => Boolean(p) && (await fs.stat(p!).then((st) => st.size > 256).catch(() => false));
+  const pictureSfx = await usable(params.sfxPath);
+  if (pictureSfx) {
+    inputs.push("-i", params.sfxPath!);
+    const idx = inputs.filter((x) => x === "-i").length - 1;
+    const lv = await measureLevels(params.sfxPath!);
+    const gain = lv ? gainToTarget(lv.peak, PICTURE_SFX_TARGET_PEAK_DB) : 0;
+    filters.push(
+      `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${total.toFixed(3)},volume=${gain}dB[psfx]`
+    );
+    mixLabels.push("[psfx]");
+    usedTags.push("sfx_from_picture");
+  }
+  if (await usable(params.musicPath)) {
+    inputs.push("-i", params.musicPath!);
+    const idx = inputs.filter((x) => x === "-i").length - 1;
+    const lv = await measureLevels(params.musicPath!);
+    const gain = lv ? Math.min(gainToTarget(lv.mean, MUSIC_TARGET_MEAN_DB), MUSIC_MAX_PEAK_DB - lv.peak) : -18;
+    const fadeOutAt = Math.max(0, total - 2);
+    filters.push(
+      `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${total.toFixed(3)},volume=${gain}dB,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutAt.toFixed(3)}:d=2[music]`
+    );
+    mixLabels.push("[music]");
+    usedTags.push("music");
+  }
+
   let cursor = 0;
   let cueCount = 0;
-  for (let i = 0; i < scenes.length; i++) {
+  for (let i = 0; !pictureSfx && i < scenes.length; i++) {
     const scene = scenes[i];
     const cues = normalizeSfxCues(scene.sfxCues, scene.sfxTags, scene.shotPlan?.motionBeats ?? []);
     // The clip is stretched to the slot, so the cue moves with it.

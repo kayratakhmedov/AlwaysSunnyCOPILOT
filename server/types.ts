@@ -361,6 +361,12 @@ export interface SceneItem {
    * prop. Must match the English technical fields used for the AI models.
    */
   stagingRu?: string;
+  /**
+   * Length of the shot in the edit (seconds), fixed at voicing: the voice
+   * plus a breath, or the planned length. Models with a duration range make
+   * the clip exactly this long, so nothing is cut and nothing is frozen.
+   */
+  shotSeconds?: number;
   /** Tags from SFX_VOCABULARY; resolved to files in sound/library by the mixer. */
   sfxTags?: string[];
   /** Sync sounds with the second inside the shot when the action makes them. */
@@ -510,7 +516,16 @@ export interface VideoOrder {
   /** Who is where in the scene (from the writers); the master frame is drawn from it. */
   sceneMap?: SceneMap;
   /** What the sound bed actually contains; warnings go into the final report. */
-  soundReport?: { usedTags: string[]; missingTags: string[]; cues: number; foleyFromPicture: boolean; warnings: string[] };
+  soundReport?: {
+    usedTags: string[];
+    missingTags: string[];
+    cues: number;
+    foleyFromPicture: boolean;
+    /** Effects generated from the edited picture (voices removed). */
+    sfxFromPicture?: boolean;
+    music?: { model: string; moodRu: string; tags: string; author: string };
+    warnings: string[];
+  };
   ambience?: string;
   episodeVisualBible?: EpisodeVisualBible;
   scenes: SceneItem[];

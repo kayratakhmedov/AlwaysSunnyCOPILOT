@@ -213,6 +213,30 @@ test("master frame check: portraits of the whole scene cast go along, a giant fa
   assert.match(giant!.notes, /вдвое больше/);
 });
 
+test("musician: Claude writes the brief from the real timing; it comes back safe for background use", async () => {
+  const { composeMusicBrief } = await import("./musicDirector");
+  mock.queue.push({ json: { tags: "uzbek folk, gijjak, tender, rising hope", prompt: "Soft gijjak over a doira pulse, opening up at 30 s.", tempoBpm: 76, moodRu: "Нежность, к концу — надежда." } });
+  const brief = await composeMusicBrief({
+    title: "Первая пиала",
+    coreMessage: "Забота — общее дело",
+    scenes: [
+      { index: 0, characterId: "P07", speakerRuId: "P07", ruNarration: "Садись с нами.", action: "ставит пиалу", targetSeconds: 6 },
+      { index: 1, characterId: "P08", speakerRuId: "P08", ruNarration: "", action: "встаёт", targetSeconds: 5 },
+    ] as never,
+    sceneDurations: [6, 5],
+  });
+  assert.equal(brief.author, "claude-sonnet-5-5");
+  assert.ok((brief.costUsd ?? 0) > 0);
+  assert.match(brief.tags, /^instrumental, no vocals/);
+  assert.match(brief.tags, /gijjak/);
+  assert.match(brief.tags, /76 bpm$/);
+  assert.match(brief.prompt, /^Soft gijjak.*Instrumental only/);
+  const text = JSON.stringify(lastBody().messages);
+  assert.match(text, /0\.0–6\.0 с: ставит пиалу; Муборак: «Садись с нами\.»/);
+  assert.match(text, /dutar, doira, nay flute/);
+  assert.equal(lastBody().output_config.effort, "low");
+});
+
 test("billing, auth and refusal stop with clear messages that never contain the key", async () => {
   const { runThinking, ThinkingUnavailableError } = await import("./llm");
   const cases: Array<[MockClaude["queue"][number], string]> = [

@@ -90,7 +90,7 @@ function scene(index: number, characterId: string, visibleIds: string[], shot: P
   };
 }
 
-type Call = { kind: string; reservationKey: string; captions: string[]; prompt: string };
+type Call = { kind: string; reservationKey: string; captions: string[]; prompt: string; seconds?: number; refs?: string[] };
 
 function fakeService(calls: Call[]) {
   const record = async (
@@ -128,8 +128,21 @@ function fakeService(calls: Call[]) {
       });
       return record(p.kind, p.destPath, "style/family.png");
     },
-    async generateMotionClip(p: { reservationKey?: string; destPath: string; prompt: string }) {
-      calls.push({ kind: "clip", reservationKey: p.reservationKey ?? "", captions: [], prompt: p.prompt });
+    async generateMotionClip(p: {
+      reservationKey?: string;
+      destPath: string;
+      prompt: string;
+      durationSeconds?: number;
+      referenceImagePaths?: string[];
+    }) {
+      calls.push({
+        kind: "clip",
+        reservationKey: p.reservationKey ?? "",
+        captions: [],
+        prompt: p.prompt,
+        seconds: p.durationSeconds,
+        refs: (p.referenceImagePaths ?? []).map((x) => path.basename(x)),
+      });
       return record("clip", p.destPath, sampleClip);
     },
   };
@@ -252,6 +265,31 @@ test("after approval only the clips are made — no frame is drawn again", async
   const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
   assert.equal(result, "ready");
   assert.deepEqual(calls.map((c) => c.kind), ["clip", "clip", "clip"]);
+  assert.deepEqual(calls[0].refs, [], "Seedance takes no reference images");
+});
+
+test("Pruna clips last as long as the shot and see the master frame and every visible hero", async () => {
+  const store = await import("./orderStore");
+  const before = store.getOrder(ORDER_ID)!;
+  store.__putOrderForTests({
+    ...before,
+    videoModel: "pruna-ai/p-video-2-pro/reference-to-video",
+    status: "visual_generating",
+    // Shot lengths fixed at voicing: a long line, a short one, a silent one.
+    scenes: before.scenes.map((s, i) => ({ ...s, shotSeconds: [8, 5, 6][i] })),
+  });
+  const calls: Call[] = [];
+  const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
+  assert.equal(result, "ready");
+  const clips = calls.filter((c) => c.kind === "clip");
+  assert.equal(clips.length, 3, "a new model means new clips; frames are kept");
+  assert.equal(calls.filter((c) => c.kind !== "clip").length, 0);
+  assert.deepEqual(clips.map((c) => c.seconds), [8, 5, 6]);
+  assert.deepEqual(clips[0].refs, ["master_home_living_room.png", "P07.png", "P08.png"]);
+  assert.deepEqual(clips[1].refs, ["master_home_living_room.png", "P07.png"]);
+  assert.match(clips[0].prompt, /1 — the master shot of this room/);
+  assert.match(clips[0].prompt, /Only these people: .*Муборак.*Рустам/);
+  assert.match(clips[0].reservationKey, /pruna-ai\/p-video-2-pro/);
 });
 
 test("a master frame that fails twice stops before any shot is paid", async () => {

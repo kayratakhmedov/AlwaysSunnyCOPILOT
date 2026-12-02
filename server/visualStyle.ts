@@ -475,9 +475,32 @@ export function buildWanMotionPrompt(params: {
   mode: "wan_fast" | "wan_first_last";
   /** Why the previous clip of this shot was rejected by the clip check. */
   rejectNote?: string;
+  /**
+   * Reference images sent with the clip, in order (models such as Pruna
+   * P-Video-2 Pro): "master" is the master shot of the room, anything else is
+   * a character id. Each reference gets an explicit role, as the model's
+   * documentation asks.
+   */
+  references?: string[];
 }): { prompt: string; negativePrompt: string } {
   const { scene, mode } = params;
   const plan = buildDefaultShotPlan(scene);
+  const refs = params.references ?? [];
+  const referenceRoles = refs.length
+    ? [
+        "The opening keyframe is the first frame of the shot and the ending keyframe is its last frame; animate the motion between them.",
+        `Reference images in order: ${refs
+          .map((r, k) =>
+            r === "master"
+              ? `${k + 1} — the master shot of this room: everybody keeps the place and the size relative to the furniture shown there`
+              : `${k + 1} — ${describeCharacterAppearanceForPrompt(r).split(":")[0]}: keep this exact face, hair, outfit and body proportions`
+          )
+          .join("; ")}.`,
+        `Only these people: ${Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
+          .map((id) => describeCharacterAppearanceForPrompt(id).split(":")[0])
+          .join(", ")}. Nobody appears, disappears or changes size during the shot.`,
+      ]
+    : [];
   const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
   const heroName = heroDesc.split(":")[0];
 
@@ -507,7 +530,9 @@ export function buildWanMotionPrompt(params: {
       params.rejectNote ? `A previous version of this shot was rejected, avoid it: ${params.rejectNote}` : "",
       "Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears.",
       `Camera: ${plan.cameraMotion}. Background motion: ${plan.envMotion}.`,
+      ...referenceRoles,
       `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
+      refs.length ? "No subtitles, no on-screen text, no music." : "",
     ]
       .filter(Boolean)
       .join(" ")
