@@ -52,7 +52,8 @@ export type GenerationSourceKind =
   | "live_space"
   | "wavespeed"
   | "mock_test"
-  | "animatic";
+  | "animatic"
+  | "gemini";
 
 export interface CharacterCard {
   id: string;

@@ -1,8 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { carriedInfant } from "./visualStyle.js";
 import {
   THINKING_MODEL,
@@ -33,6 +35,8 @@ import type {
  * writers' room, critic, editors, keyframe check, auditor — runs on Claude
  * (see llm.ts).
  */
+const execFileAsync = promisify(execFile);
+
 const TTS_MODEL = "gemini-3.8-flash-lite-tts";
 const TTS_FALLBACK_MODEL = "gemini-3.8-flash-tts";
 
@@ -321,6 +325,92 @@ export function groundGeminiFactLines(
       return `НЕ ПРОВЕРЕНО: ${body}`;
     });
   return { facts, sources: Array.from(used.values()) };
+}
+
+/** What the listener heard in a finished track. */
+export interface ListeningReport {
+  /** Speech, whisper, murmur, singing or laughter anywhere in the track. */
+  voices: boolean;
+  /** Sounds that do not belong at that moment (a whistle where a cup is set down). */
+  wrongSounds: Array<{ atSec: number; heard: string; expected: string }>;
+  notes: string;
+  model: string;
+}
+
+type TrackListener = (audioPath: string, prompt: string) => Promise<{ text: string; model: string }>;
+
+/** Gemini hears audio; plain generation is free within the key's allowance. */
+const defaultTrackListener: TrackListener = async (audioPath, prompt) => {
+  const ai = getTtsClient();
+  // 16 kHz mono MP3: a minute is under half a megabyte, inline is enough.
+  const small = `${audioPath}.listen.mp3`;
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", audioPath, "-ac", "1", "-ar", "16000", "-b:a", "48k", small]);
+  const data = (await fs.readFile(small)).toString("base64");
+  await fs.unlink(small).catch(() => undefined);
+  let lastError: unknown;
+  for (const model of [process.env.GEMINI_LISTEN_MODEL?.trim() || FACT_GEMINI_MODELS[0], ...FACT_GEMINI_MODELS.slice(1)]) {
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/mp3", data } }, { text: prompt }] }],
+        config: { responseMimeType: "application/json" },
+      });
+      return { text: (res.text ?? "").trim(), model };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? new Error(extractSanitizedMessage(lastError)) : new Error("Gemini не прослушал дорожку");
+};
+let trackListener: TrackListener = defaultTrackListener;
+
+/** Tests only: replace the listening call (undefined restores the real one). */
+export function setTrackListenerForTests(fn: TrackListener | undefined): void {
+  trackListener = fn ?? defaultTrackListener;
+}
+
+/**
+ * Listens to a finished effects or music track before it reaches the mix:
+ * voices that survived the separation, a whistle where a cup is set down,
+ * singing in the background music. Undefined when there is no Gemini key or
+ * the check failed (the track is then used as before).
+ */
+export async function listenToTrack(params: {
+  audioPath: string;
+  kind: "effects" | "music";
+  /** Effects: what must sound and when (seconds on the episode timeline). */
+  expected?: Array<{ atSec: number; what: string }>;
+  /** Music: the mood it should have. */
+  moodRu?: string;
+}): Promise<ListeningReport | undefined> {
+  if (!process.env.GEMINI_API_KEY?.trim() || process.env.SOUND_LISTEN === "off") return undefined;
+  const prompt =
+    params.kind === "effects"
+      ? [
+          "Это шумовая дорожка рисованного мультфильма (без голосов и без музыки). Послушай её целиком.",
+          params.expected?.length
+            ? `Что должно звучать и когда (секунды от начала):\n${params.expected.map((e) => `- ${e.atSec.toFixed(1)} с: ${e.what}`).join("\n")}`
+            : "",
+          "Ответь JSON: voices — true, если слышна человеческая речь, шёпот, бормотание, пение или смех (хоть на секунду); wrongSounds — список {atSec, heard, expected} для звуков, которые явно не подходят моменту: свист, писк, электронный тон, музыкальная нота, скрежет вместо стука посуды, шагов, ткани; звук громкий не к месту. Мелкие различия тембра не считай. notes — одна фраза по-русски.",
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : `Это фоновая музыка для мультфильма${params.moodRu ? ` (настроение: ${params.moodRu})` : ""}. Послушай её. Ответь JSON: voices — true, если есть вокал, пение, слова, хор или вокализ; wrongSounds — список {atSec, heard, expected} для резких звуков, искажений, щелчков, обрывов; notes — одна фраза по-русски о том, подходит ли музыка настроению.`;
+  try {
+    const res = await trackListener(params.audioPath, prompt);
+    const parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as Partial<ListeningReport>;
+    return {
+      voices: parsed.voices === true,
+      wrongSounds: (Array.isArray(parsed.wrongSounds) ? parsed.wrongSounds : [])
+        .map((w) => ({ atSec: Number(w?.atSec), heard: String(w?.heard ?? "").slice(0, 80), expected: String(w?.expected ?? "").slice(0, 80) }))
+        .filter((w) => Number.isFinite(w.atSec) && w.atSec >= 0)
+        .slice(0, 12),
+      notes: String(parsed.notes ?? "").slice(0, 300),
+      model: res.model,
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Gemini models for the fact desk with Google Search, in order. */

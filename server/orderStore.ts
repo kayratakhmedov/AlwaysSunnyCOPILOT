@@ -13,6 +13,7 @@ import {
   inspectKeyframe,
   inspectMasterFrame,
   inspectStoryboard,
+  listenToTrack,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
@@ -1168,6 +1169,8 @@ async function generateEpisodeSfx(params: {
   visualPath: string;
   scenes: SceneItem[];
   locationDescription: string;
+  /** Real shot lengths of the edit (for the listening check). */
+  sceneDurations?: number[];
 }): Promise<string | undefined> {
   const { id, orderDir, visualPath, scenes } = params;
   try {
@@ -1215,6 +1218,41 @@ async function generateEpisodeSfx(params: {
       source: "wavespeed",
       message: `Звук: шумы по видеоряду ($${toWaveSpeedCostUsd(raw.priceMicros).toFixed(3)}) и очистка от голосов ($${toWaveSpeedCostUsd(guarded.priceMicros).toFixed(3)}).`,
     });
+    // Listen before it reaches the mix: voices that survived the separation
+    // reject the track; a sound that does not belong is muted at its moment.
+    const expected: Array<{ atSec: number; what: string }> = [];
+    let t = 0;
+    scenes.forEach((s, i) => {
+      for (const c of normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? [])) {
+        expected.push({ atSec: t + c.atSec, what: `${c.tag.replace(/_/g, " ")} (${s.shotPlan?.observableAction ?? s.action})` });
+      }
+      t += params.sceneDurations?.[i] ?? s.shotSeconds ?? s.targetSeconds;
+    });
+    const heard = await listenToTrack({ audioPath: guarded.path, kind: "effects", expected });
+    if (heard) {
+      if (heard.voices || heard.wrongSounds.length > 3) {
+        appendVisualLog(id, {
+          level: "warn",
+          category: "sound",
+          source: "gemini",
+          message: `Звук: в шумах по видеоряду ${heard.voices ? "слышны голоса" : `${heard.wrongSounds.length} чужих звуков`} (${heard.notes}); берём звуки библиотеки по сценарию.`,
+        });
+        await fs.rename(guarded.path, path.join(orderDir, `sfx_rejected_${hash}.wav`)).catch(() => undefined);
+        return undefined;
+      }
+      if (heard.wrongSounds.length > 0) {
+        const muted = path.join(orderDir, `sfx_picture_${hash}.muted.wav`);
+        const windows = heard.wrongSounds.map((w) => `between(t,${Math.max(0, w.atSec - 0.6).toFixed(2)},${(w.atSec + 0.6).toFixed(2)})`).join("+");
+        await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", guarded.path, "-af", `volume=enable='${windows}':volume=0`, muted]);
+        await fs.rename(muted, guarded.path);
+        appendVisualLog(id, {
+          level: "warn",
+          category: "sound",
+          source: "gemini",
+          message: `Звук: приглушены чужие звуки — ${heard.wrongSounds.map((w) => `${w.atSec.toFixed(1)} с: «${w.heard}» вместо «${w.expected}»`).join("; ")}.`,
+        });
+      }
+    }
     return guarded.path;
   } catch (err) {
     appendVisualLog(id, {
@@ -1264,6 +1302,17 @@ async function generateEpisodeMusic(params: {
       source: "wavespeed",
       message: `Музыка (${res.model}, $${toWaveSpeedCostUsd(res.priceMicros).toFixed(3)}): ${brief.moodRu} Запрос: ${brief.tags}.`,
     });
+    // Music with singing or words would fight the dialogue: an episode goes without it.
+    const heard = await listenToTrack({ audioPath: res.path, kind: "music", moodRu: brief.moodRu });
+    if (heard?.voices) {
+      appendVisualLog(id, {
+        level: "warn",
+        category: "sound",
+        source: "gemini",
+        message: `Музыка: слышен вокал (${heard.notes}); выпуск без музыки.`,
+      });
+      return undefined;
+    }
     return { path: res.path, brief, model: res.model };
   } catch (err) {
     appendVisualLog(id, {
@@ -1380,6 +1429,14 @@ async function ensureSfxInLibrary(id: string, scenes: SceneItem[]): Promise<stri
     }
   }
   return failed;
+}
+
+/** Ambience of every shot: its place's (scene map), else the episode's. */
+export function ambienceByShotOf(order: Pick<VideoOrder, "scenes" | "sceneMaps" | "ambience">): string[] {
+  return order.scenes.map((s) => {
+    const own = order.sceneMaps?.find((m) => m.locationId && m.locationId === s.shotPlan?.locationId)?.ambience;
+    return normalizeAmbience(own || order.ambience);
+  });
 }
 
 /** Generates a loopable ambience for the location once and keeps it in sound/library. */
@@ -2554,7 +2611,11 @@ export async function runOrderFromCheckpoint(
           orderDir,
           visualPath: sharedVisual.visualPath,
           scenes: readyOrder.scenes,
-          locationDescription: readyOrder.episodeVisualBible?.locationDescription ?? "",
+          // Every place of the episode, not only the first one.
+          locationDescription:
+            Array.from(new Set(readyOrder.scenes.map((s) => s.shotPlan?.locationDescription).filter((x): x is string => Boolean(x)))).join("; then ") ||
+            (readyOrder.episodeVisualBible?.locationDescription ?? ""),
+          sceneDurations: sharedDurations,
         });
       }
       if (process.env.WAVESPEED_MUSIC !== "off") {
@@ -2576,7 +2637,7 @@ export async function runOrderFromCheckpoint(
             totalSec: sharedDurations.reduce((acc, d) => acc + d, 0),
           });
         }
-        await ensureAmbienceInLibrary(id, readyOrder.ambience);
+        for (const tag of new Set(ambienceByShotOf(readyOrder))) await ensureAmbienceInLibrary(id, tag);
         // Library sounds at planned seconds only when the picture gave none.
         if (!pictureSfxPath) await ensureSfxInLibrary(id, readyOrder.scenes);
       } catch (err) {
@@ -2594,6 +2655,7 @@ export async function runOrderFromCheckpoint(
       scenes: readyOrder.scenes,
       sceneDurations: sharedDurations,
       ambience: readyOrder.ambience,
+      ambienceByShot: ambienceByShotOf(readyOrder),
       foleyPath,
       sfxPath: pictureSfxPath,
       musicPath: music?.path,
@@ -2619,8 +2681,8 @@ export async function runOrderFromCheckpoint(
     if (soundBed.missingTags.length > 0) {
       soundWarnings.push(`Звук: не прозвучали ${soundBed.missingTags.join(", ")} — их нет в библиотеке.`);
     }
-    if (normalizeAmbience(readyOrder.ambience) === "none") {
-      soundWarnings.push("Звук: у выпуска нет фона локации — сцена будет звучать как вакуум.");
+    if (ambienceByShotOf(readyOrder).some((t) => t === "none")) {
+      soundWarnings.push("Звук: у места выпуска нет фона — эти кадры будут звучать как вакуум.");
     }
     const expectedCues = readyOrder.scenes.reduce(
       (n, s) => n + normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? []).length,
@@ -2904,7 +2966,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const soundUsd = (pictureSfx ? seconds * 0.015 : 0) + (musicOn ? seconds * 0.0003 : 0);
   // Sounds missing from sound/library are generated once: ambience $0.04, a
   // sync sound ~$0.004 (sync sounds only when they do not come from the picture).
-  const missingSounds = missingLibraryTagsSync(requiredSoundTags(order.scenes, order.ambience)).filter(
+  const missingSounds = missingLibraryTagsSync(requiredSoundTags(order.scenes, ambienceByShotOf(order))).filter(
     (tag) => !pictureSfx || tag.startsWith("ambience_")
   );
   const ambience = missingSounds.reduce((sum, tag) => sum + (tag.startsWith("ambience_") ? 0.04 : 0.004), 0);

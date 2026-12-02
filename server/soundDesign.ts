@@ -297,6 +297,11 @@ export async function renderSoundBed(params: {
   scenes: SceneItem[];
   sceneDurations: number[];
   ambience?: string;
+  /**
+   * Ambience of every shot (its place's): each run of shots in one place
+   * gets its own loop, crossfaded at the change of place.
+   */
+  ambienceByShot?: string[];
   libraryDir?: string;
   /** Synchronised foley generated from the edited picture (MMAudio). */
   foleyPath?: string;
@@ -319,7 +324,38 @@ export async function renderSoundBed(params: {
   const filters: string[] = [];
   const mixLabels: string[] = [];
 
-  const ambienceTag = normalizeAmbience(params.ambience);
+  // Runs of shots with the same ambience: [tag, from, to] on the timeline.
+  const runs: Array<{ tag: AmbienceTag; from: number; to: number }> = [];
+  if (params.ambienceByShot?.length === sceneDurations.length) {
+    let t = 0;
+    sceneDurations.forEach((d, i) => {
+      const tag = normalizeAmbience(params.ambienceByShot![i]);
+      const last = runs[runs.length - 1];
+      if (last && last.tag === tag) last.to = t + d;
+      else runs.push({ tag, from: t, to: t + d });
+      t += d;
+    });
+  }
+  const ambienceTag = runs.length > 1 ? "none" : runs.length === 1 ? runs[0].tag : normalizeAmbience(params.ambience);
+  for (const [k, run] of (runs.length > 1 ? runs : []).entries()) {
+    if (run.tag === "none") continue;
+    const file = await resolveSoundFile(`ambience_${run.tag}`, libraryDir);
+    if (!file) {
+      missingTags.push(`ambience_${run.tag}`);
+      continue;
+    }
+    inputs.push("-stream_loop", "-1", "-i", file);
+    const idx = inputs.filter((x) => x === "-i").length - 1;
+    const lv = await measureLevels(file);
+    const gain = lv ? Math.min(gainToTarget(lv.mean, AMBIENCE_TARGET_MEAN_DB), -12 - lv.peak) : 0;
+    const len = run.to - run.from;
+    const fade = Math.min(0.5, len / 4);
+    filters.push(
+      `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${len.toFixed(3)},volume=${gain}dB,afade=t=in:st=0:d=${fade.toFixed(2)},afade=t=out:st=${(len - fade).toFixed(3)}:d=${fade.toFixed(2)},adelay=${Math.round(run.from * 1000)}:all=1[amb${k}]`
+    );
+    mixLabels.push(`[amb${k}]`);
+    usedTags.push(`ambience_${run.tag}`);
+  }
   if (ambienceTag !== "none") {
     const file = await resolveSoundFile(`ambience_${ambienceTag}`, libraryDir);
     if (file) {
@@ -446,8 +482,10 @@ export async function renderSoundBed(params: {
 /** Sound tags an episode needs from the library (ambience + every cue). */
 export function requiredSoundTags(scenes: SceneItem[], ambience: unknown): string[] {
   const tags = new Set<string>();
-  const amb = normalizeAmbience(ambience);
-  if (amb !== "none") tags.add(`ambience_${amb}`);
+  for (const a of Array.isArray(ambience) ? ambience : [ambience]) {
+    const amb = normalizeAmbience(a);
+    if (amb !== "none") tags.add(`ambience_${amb}`);
+  }
   for (const s of scenes) {
     for (const c of normalizeSfxCues(s.sfxCues, s.sfxTags, s.shotPlan?.motionBeats ?? [])) tags.add(c.tag);
   }

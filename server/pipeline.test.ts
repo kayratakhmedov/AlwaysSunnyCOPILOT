@@ -240,6 +240,68 @@ test("people-free style crop removes the band where Masha and Madina are drawn",
   assert.ok(h <= Math.ceil(1672 * 0.15) && h > 200, `height ${h}`);
 });
 
+test("the listener hears voices and wrong sounds in a finished track", async () => {
+  const { listenToTrack, setTrackListenerForTests } = await import("./geminiPipeline");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-listen-"));
+  const wav = path.join(dir, "sfx.wav");
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=900:duration=2", wav]);
+  const prev = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test";
+  let asked = "";
+  setTrackListenerForTests(async (_p, prompt) => {
+    asked = prompt;
+    return { text: '```json\n{"voices": false, "wrongSounds": [{"atSec": 2.5, "heard": "свист", "expected": "стук пиалы"}, {"atSec": "x"}], "notes": "свист вместо пиалы"}\n```', model: "fake" };
+  });
+  try {
+    const r = await listenToTrack({ audioPath: wav, kind: "effects", expected: [{ atSec: 2.5, what: "ceramic set down" }] });
+    assert.match(asked, /2\.5 с: ceramic set down/);
+    assert.equal(r?.voices, false);
+    assert.deepEqual(r?.wrongSounds, [{ atSec: 2.5, heard: "свист", expected: "стук пиалы" }]);
+    // A failed or unreadable answer never blocks the episode.
+    setTrackListenerForTests(async () => ({ text: "not json", model: "fake" }));
+    assert.equal(await listenToTrack({ audioPath: wav, kind: "music" }), undefined);
+  } finally {
+    setTrackListenerForTests(undefined);
+    if (prev === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prev;
+  }
+});
+
+test("each place sounds like itself: the ambience changes with the place", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-amb-"));
+  const lib = path.join(dir, "lib");
+  await fs.mkdir(lib);
+  // Kitchen: a low hum; yard: a high whistle — the second half must be the yard.
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=200:duration=2", "-af", "volume=-30dB", path.join(lib, "ambience_home.wav")]);
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=3000:duration=2", "-af", "volume=-30dB", path.join(lib, "ambience_courtyard.wav")]);
+  const res = await renderSoundBed({
+    orderDir: dir,
+    scenes: [scene({ targetSeconds: 4 }), scene({ index: 1, targetSeconds: 4 })],
+    sceneDurations: [4, 4],
+    ambience: "home",
+    ambienceByShot: ["home", "courtyard"],
+    libraryDir: lib,
+  });
+  assert.deepEqual(res.usedTags.sort(), ["ambience_courtyard", "ambience_home"]);
+  const band = async (from: number, filter: string) => {
+    const part = path.join(dir, `part_${from}_${filter.slice(0, 8)}.wav`);
+    await execFileAsync("ffmpeg", ["-y", "-v", "error", "-ss", String(from), "-t", "2", "-i", res.path!, "-af", filter, part]);
+    return (await measureLevels(part))!.mean;
+  };
+  // Kitchen hum in the first shot, not in the second; the whistle the other way round.
+  assert.ok((await band(1, "lowpass=f=400")) > (await band(5, "lowpass=f=400")) + 15);
+  assert.ok((await band(5, "highpass=f=2000")) > (await band(1, "highpass=f=2000")) + 15);
+  const { ambienceByShotOf } = await import("./orderStore");
+  assert.deepEqual(
+    ambienceByShotOf({
+      ambience: "home",
+      sceneMaps: [{ locationId: "kitchen", roomLayout: "", placements: [], keyProps: [] }, { locationId: "yard", roomLayout: "", placements: [], keyProps: [], ambience: "courtyard" }],
+      scenes: [scene({ shotPlan: { ...scene().shotPlan!, locationId: "kitchen" } }), scene({ shotPlan: { ...scene().shotPlan!, locationId: "yard" } })],
+    }),
+    ["home", "courtyard"]
+  );
+});
+
 test("sound bed places cues at the action second, normalises levels and reports missing sounds", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunny-cues-"));
   const lib = path.join(dir, "lib");

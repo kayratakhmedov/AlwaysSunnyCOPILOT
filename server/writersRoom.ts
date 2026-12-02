@@ -486,7 +486,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - shotPlan.propsInFrame — какие ключевые предметы места видны в этом кадре (по-английски, теми же словами, что в keyProps; не больше четырёх; пустой список — ничего, кроме того, что держат руки).
 - shotPlan: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
-sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь).
+sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь); ambience — фон этого места из того же списка, что ambience выпуска (кухня — home, школьный двор — courtyard или street).
 extras — эпизодические люди, если история без них не работает (иначе пустой список): id ("EX1"…), nameRu, nameUz, gender ("female"/"male"), ageYears, roleRu (кто это), appearanceEn (лицо, волосы, телосложение, одежда — по-английски, конкретно).
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
@@ -638,6 +638,7 @@ const SCENE_MAP_SCHEMA = js.obj({
   placements: js.arr(js.obj({ characterId: js.str, position: js.str })),
   keyProps: js.arr(js.str),
   entrances: js.arr(js.obj({ characterId: js.str, shot: js.int, how: js.str })),
+  ambience: js.str,
 });
 
 const EXTRA_SCHEMA = js.obj({
@@ -978,7 +979,7 @@ function knownIdOf(raw: unknown): string | undefined {
 }
 
 export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
-  const r = (raw ?? {}) as { roomLayout?: unknown; placements?: unknown; keyProps?: unknown; locationId?: unknown; entrances?: unknown };
+  const r = (raw ?? {}) as { roomLayout?: unknown; placements?: unknown; keyProps?: unknown; locationId?: unknown; entrances?: unknown; ambience?: unknown };
   const placements: SceneMap["placements"] = [];
   const seen = new Set<string>();
   for (const p of Array.isArray(r.placements) ? (r.placements as Array<{ characterId?: unknown; position?: unknown }>) : []) {
@@ -1006,6 +1007,8 @@ export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
     placements,
     keyProps: (Array.isArray(r.keyProps) ? r.keyProps : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 6),
     ...(entrances.length ? { entrances } : {}),
+    // Each place sounds like itself: the kitchen loop no longer ran under the school yard.
+    ...(String(r.ambience ?? "").trim() ? { ambience: normalizeAmbience(r.ambience) } : {}),
   };
 }
 

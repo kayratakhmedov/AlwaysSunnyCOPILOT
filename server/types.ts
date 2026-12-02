@@ -54,7 +54,8 @@ export type GenerationSourceKind =
   | "live_space"
   | "wavespeed"
   | "mock_test"
-  | "animatic";
+  | "animatic"
+  | "gemini";
 
 export interface CharacterCard {
   id: string;
@@ -368,6 +369,8 @@ export interface SceneMap {
   keyProps: string[];
   /** Who comes in or goes out during this scene, in which shot, and how (through which door). */
   entrances?: Array<{ characterId: string; shot: number; how: string }>;
+  /** Background sound of this place (ambience vocabulary); the episode's ambience when empty. */
+  ambience?: string;
 }
 
 /** Empty plate and master frame of one place of the episode. */
