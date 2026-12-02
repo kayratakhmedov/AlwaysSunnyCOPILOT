@@ -19,6 +19,11 @@ export interface MockClaude {
   requests: MockRequest[];
   /** Next responses override the automatic answer: an HTTP error, a stop reason or a fixed JSON answer. */
   queue: Array<{ status: number; body: unknown } | { stopReason: string } | { json: Record<string, unknown> }>;
+  /**
+   * Answers by request content (checked when the queue is empty): the first
+   * responder that returns an object supplies the JSON answer of that call.
+   */
+  responders: Array<(body: Record<string, any>) => Record<string, unknown> | undefined>;
   close: () => Promise<void>;
 }
 
@@ -72,6 +77,7 @@ function sse(res: http.ServerResponse, event: Record<string, unknown>) {
 export async function startMockClaude(): Promise<MockClaude> {
   const requests: MockRequest[] = [];
   const queue: MockClaude["queue"] = [];
+  const responders: MockClaude["responders"] = [];
 
   const server = http.createServer((req, res) => {
     // Decode the body once: per-chunk decoding split multi-byte Cyrillic letters.
@@ -135,7 +141,8 @@ export async function startMockClaude(): Promise<MockClaude> {
           deltas: [{ type: "text_delta", text: "\nНАБЛЮДЕНИЕ: во дворе спорят о пиалах вечером" }],
         });
       } else {
-        const fixed = forced && "json" in forced ? forced.json : undefined;
+        const fixed =
+          forced && "json" in forced ? forced.json : forced ? undefined : responders.map((r) => r(body)).find(Boolean);
         const text = format ? JSON.stringify(fixed ? { ...(sample(format.schema) as object), ...fixed } : sample(format.schema)) : "Ташкент";
         blocks.push({
           start: { type: "text", text: "" },
@@ -195,6 +202,7 @@ export async function startMockClaude(): Promise<MockClaude> {
     url: `http://127.0.0.1:${port}`,
     requests,
     queue,
+    responders,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

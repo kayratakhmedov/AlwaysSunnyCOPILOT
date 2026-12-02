@@ -308,7 +308,9 @@ export function resolveWaveSpeedVideoModel(requested?: string): WaveSpeedVideoMo
   return WAVESPEED_VIDEO_MODELS[DEFAULT_WAVESPEED_VIDEO_MODEL];
 }
 
-const LEDGER_PATH = path.resolve(process.cwd(), "data/wavespeed-ledger.json");
+// Same data folder as the orders (STUDIO_DATA_DIR in tests and simulations),
+// so a scratch run never writes reservations into the real ledger.
+const LEDGER_PATH = path.resolve(process.env.STUDIO_DATA_DIR?.trim() || path.join(process.cwd(), "data"), "wavespeed-ledger.json");
 const API_ROOT = "https://api.wavespeed.ai/api/v3";
 const DEFAULT_MAX_QWEN_CALLS = 4;
 const DEFAULT_MAX_WAN_CALLS = 3;
