@@ -102,13 +102,13 @@ export function resolveFormat(brief: Pick<WritersRoomBrief, "durationMode" | "to
     return {
       kind: "pilot",
       description:
-        "ровно 3 кадра по 5 секунд (итого 15 с; 5 с — длина одного клипа видеомодели): один узнаваемый герой (второй персонаж допустим только как реакция), одна живая локация, три связанных физических действия: завязка → действие → результат или реакция. Не больше двух реплик на весь пилот; кадр без слов — норма.",
+        "ровно 3 кадра по 5 секунд (итого 15 с; 5 с — длина одного клипа видеомодели): один узнаваемый герой (второй персонаж допустим только как реакция), одна живая локация, три связанных физических действия: завязка → действие → результат или реакция. 2–3 короткие реплики, которые двигают историю; кадр без слов допустим, но не два подряд.",
     };
   }
   return {
     kind: "standard",
     description:
-      "8–11 кадров по 5 секунд (итого 40–55 с; 5 с — длина одного клипа видеомодели). Не больше одной реплики на кадр (до 12 слов по-русски). Минимум два кадра без слов: реакция, пауза, деталь.",
+      "8–11 кадров по 5 секунд (итого 40–55 с; 5 с — длина одного клипа видеомодели). Не больше одной реплики на кадр (до 12 слов по-русски); реплика, которая двигает историю, хотя бы в каждом втором кадре; кадр без слов (реакция, пауза) допустим, но не больше двух подряд.",
   };
 }
 
@@ -122,6 +122,66 @@ export const FORMAT_LIMITS: Record<EpisodeFormatKind, { minShots: number; maxSho
   pilot: { minShots: 3, maxShots: 3, minSec: 10, maxSec: 16 },
   standard: { minShots: 8, maxShots: 12, minSec: 36, maxSec: 60 },
 };
+
+/**
+ * Dialogue carries the story: «Первая пиала» had four lines in 50 s («Сейчас.»,
+ * «Остынет.») and nobody understood the idea. Lines of three words or more
+ * count; long silent runs are flagged.
+ */
+export function checkDialogueDensity(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+  const substantive = scenes.filter((s) => words(s.ruNarration || "") >= 3).length;
+  const need = kind === "single" ? 1 : kind === "pilot" ? 2 : Math.ceil(scenes.length / 2);
+  if (substantive < need) {
+    issues.push(
+      `Диалог: реплик, которые двигают историю (от трёх слов), ${substantive}, нужно не меньше ${need}. Зритель должен понять историю и по словам.`
+    );
+  }
+  let run = 0;
+  for (let i = 0; i < scenes.length; i++) {
+    run = scenes[i].ruNarration?.trim() ? 0 : run + 1;
+    if (run === 3) {
+      issues.push(`Диалог: кадры ${i - 1}–${i + 1} идут без слов; больше двух немых кадров подряд нельзя.`);
+    }
+  }
+  return issues;
+}
+
+const UNFILMABLE: Array<{ en: RegExp; ru: RegExp; why: string }> = [
+  { en: /\b(eat|eats|eating|bite|bites|biting|chew|chews|chewing)\b/i, ru: /(\bест\b|кусает|откусыва|жу[её]т)/i, why: "еду и укусы модель рисует неестественно (кусок «пирожком»)" },
+  { en: /\b(tears? (off|a|the)|tearing|rips?|ripping|ties|tying|laces?|knots?)\b/i, ru: /(рв[её]т\b|отрывает\s+(кусок|угол|край)|завязыва|шнурк)/i, why: "мелкую работу пальцами модель путает" },
+  { en: /\b(writes|writing|scribbles?|types|typing)\b|text on|screen (shows|reads)|reads the (note|screen)/i, ru: /(пишет|печата|надпис|на экране)/i, why: "текст и мелкое письмо не читаются и искажаются" },
+  { en: /\b(hand|arm|person|someone)\b[^.;]{0,40}\b(enters?|appears?|comes?)\b[^.;]{0,20}\b(frame|edge)\b/i, ru: /(входит в кадр|появляется в кадре|рука[^.]{0,30}из-за края)/i, why: "человек или рука, входящие из-за края, появляются из ниоткуда" },
+  { en: /\b(steam|smoke)\b/i, ru: /(\bпар\b|\bпара\b|\bдым)/i, why: "пар и дым модель отрывает от источника и пускает облаками" },
+];
+
+/** Actions the current video models render badly (from the failures of past episodes). */
+export function detectUnfilmableActions(scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  scenes.forEach((s, i) => {
+    const en = [s.shotPlan?.observableAction, ...(s.shotPlan?.motionBeats ?? []), s.shotPlan?.handsAndProps].join(" ");
+    const ru = [s.action, s.stagingRu].join(" ");
+    for (const rule of UNFILMABLE) {
+      const m = en.match(rule.en) ?? ru.match(rule.ru);
+      if (m) issues.push(`Кадр ${i + 1}: «${m[0].trim()}» — ${rule.why}; замени действием из списка надёжных.`);
+    }
+    if ((s.visibleIds ?? []).length > 3) {
+      issues.push(`Кадр ${i + 1}: в кадре ${(s.visibleIds ?? []).length} человека — больше трёх модель не удерживает.`);
+    }
+  });
+  return Array.from(new Set(issues)).slice(0, 8);
+}
+
+/** Every deterministic check of a script: format, tone, dialogue, filmability. */
+export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
+  return [
+    ...checkScriptFormat(kind, scenes),
+    ...detectToneViolations(scenes),
+    ...checkDialogueDensity(kind, scenes),
+    ...detectUnfilmableActions(scenes),
+  ];
+}
 
 export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
   const lim = FORMAT_LIMITS[kind];
@@ -141,12 +201,24 @@ export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[]):
 export const CRAFT_RULES = `ПРАВИЛА РЕМЕСЛА (обязательны):
 - Мысль выпуска не произносит вслух ни герой, ни ведущая. Зритель приходит к ней сам по поступку героя и его цене.
 - У героя есть конкретное желание прямо сейчас, препятствие (внешнее или его собственное слепое пятно из карточки) и выбор, который ему чего-то стоит: неловкость, гордость, время, деньги, отношения.
-- Поворот виден без звука: предмет, жест, реакция второго персонажа.
+- Поворот виден без звука (жест, реакция второго персонажа) и слышен в словах (реплика, которая называет ситуацию или выбор, но не мораль).
 - Запрещено: финальная мораль; «вот видишь», «важно помнить», «давайте вместе»; герой-учитель, объясняющий урок; пересказ госпрограммы словами пресс-релиза; счастливый финал без цены; герой, который сразу всё делает правильно.
 - Желательно: юмор, неловкость, спор, тревога, неоднозначность, герой ошибается и сам исправляет. Острая история допустима, если в ней нет унижения и шока ради шока.
 - Реплики короткие, разговорные, в манере речи героя из его карточки; у каждого свой голос. Подтекст важнее текста.
 - Если тема касается льготы, реформы или госрешения: точно что изменилось, для кого, на каких условиях — только из строк «ФАКТ». Строки «НЕ ПРОВЕРЕНО» нельзя подавать как факт.
 - Узбекская реплика — не перевод, а то, как сказал бы это сам герой по-узбекски: современная разговорная латиница.`;
+
+export const DIALOGUE_RULES = `ДИАЛОГ (обязателен — без него зритель не понял прошлый выпуск):
+- История понятна двумя способами: если выключить звук — по действиям и лицам; если отвернуться от экрана — по репликам. Тонкий жест без слов (куда поставили пиалу, кто где сел) сам по себе смысл не несёт.
+- Первая реплика в первые 3 секунды называет ситуацию: кто, что происходит, чего хотят.
+- Каждая реплика двигает историю: просьба, отказ, спор, решение, реакция. Реплика-заполнитель вне контекста («Сейчас.», «Остынет.») не считается.
+- Реплик, которые двигают историю (от трёх слов), — не меньше половины числа кадров; больше двух кадров подряд без слов нельзя.
+- Мысль выпуска по-прежнему не произносится вслух: герои говорят о деле, а не о морали.`;
+
+export const GENERATOR_LIMITS = `ЧТО ВИДЕОМОДЕЛЬ УМЕЕТ И ЧЕГО НЕТ (по опыту прошлых выпусков):
+- Надёжно: сидеть, встать, сесть, сделать 1–3 шага, повернуться, посмотреть, кивнуть, пожать плечами, протянуть или взять крупный предмет, поставить крупный предмет на стол, налить чай из чайника, выражения лица.
+- Плохо — не используй: есть, кусать, жевать, рвать, резать, завязывать шнурки, писать или рисовать мелко, печатать, надписи на экранах и бумагах, рука или человек входит в кадр из-за края посреди плана (появляется из ниоткуда), мелкий предмет как ключ к смыслу (кольцо, монета), пар и дым как часть действия (их рисует отдельными облаками), отражения, быстрые движения, больше трёх людей в одном кадре.
+- Все, кто находится в сцене, остаются на своих местах; уйти или прийти можно только отдельной фазой через видимую дверь.`;
 
 export const FILMABILITY_RULES = `ПРАВИЛА ПОСТАНОВКИ (под возможности видеомодели):
 - Один кадр = один сгенерированный клип не длиннее 5 секунд. В кадре одно физическое действие, разложенное на 2–4 фазы с таймингом (motionBeats, по-английски, например "0-1s: she re-grips the brush", "1-3s: the brush tip touches the rim and draws one blue arc", "3-5s: she turns the bowl toward him").
@@ -192,6 +264,10 @@ export function buildStudioBible(
 ${tone}
 
 ${CRAFT_RULES}
+
+${DIALOGUE_RULES}
+
+${GENERATOR_LIMITS}
 
 ${FILMABILITY_RULES}
 
@@ -296,6 +372,7 @@ ${dossiers}
 - dialogue: живые ли реплики, у каждого ли свой голос, естествен ли узбекский (если не уверен — скажи, что нужен носитель);
 - filmability: можно ли каждый кадр сделать клипом ≤5 с, видно ли действие и предмет, нет ли синхрона губ на крупном плане;
 - facts: нет ли утверждений сверх строк «ФАКТ»;
+- readability: поймёт ли зритель историю только по репликам и только по картинке; нет ли реплик-заполнителей; укладываются ли действия в список того, что видеомодель умеет;
 - continuity: стыки — начинается ли каждый кадр с той позы, выражения и состояния предмета, которыми закончился предыдущий; меняется ли эмоция плавно (не больше шага за кадр, с удержанием в конце); появляется ли изменение на предмете только там, где его касается инструмент, и не больше одного мазка за кадр;
 - tone: досмотрит ли и перешлёт ли это 20-летний: нет ли лекции и оценки поступков вслух, сюсюканья, плоского юмора (кривляния, каламбуры ради каламбуров), канцелярита; звучат ли реплики как живые люди сейчас.
 mustFix — конкретные правки с номером кадра (не больше 6). verdict = "revise", если любая оценка ≤ 3, иначе "approve".`;
@@ -366,6 +443,7 @@ const CRITIQUE_SCHEMA = js.obj({
     facts: js.int,
     tone: js.int,
     continuity: js.int,
+    readability: js.int,
   }),
   mustFix: js.arr(js.str),
 });
@@ -406,6 +484,7 @@ function toCritique(c: Partial<ScriptCritique>, revised: boolean): ScriptCritiqu
     facts: c.scores?.facts ?? 3,
     tone: c.scores?.tone ?? 3,
     continuity: c.scores?.continuity ?? 3,
+    readability: c.scores?.readability ?? 3,
   };
   const anyLow = Object.values(scores).some((v) => v <= 3);
   return {
@@ -667,10 +746,7 @@ export async function generateScriptAndCast(
     });
     usage = addUsage(usage, critRes.usage);
     critique = toCritique(critRes.data, false);
-    const formatIssues = [
-      ...checkScriptFormat(resolveFormat(brief).kind, scenes),
-      ...detectToneViolations(scenes),
-    ];
+    const formatIssues = scriptIssues(resolveFormat(brief).kind, scenes);
     if (formatIssues.length > 0) {
       critique.verdict = "revise";
       critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);
@@ -693,11 +769,11 @@ export async function generateScriptAndCast(
     critique = undefined;
   }
   // Whatever happened above, a remaining format or tone problem is shown to the owner.
-  const remaining = [...checkScriptFormat(resolveFormat(brief).kind, scenes), ...detectToneViolations(scenes)];
+  const remaining = scriptIssues(resolveFormat(brief).kind, scenes);
   if (remaining.length > 0) {
     critique = critique ?? {
       verdict: "revise",
-      scores: { story: 3, messageWithoutMoral: 3, characterTruth: 3, dialogue: 3, filmability: 3, facts: 3, tone: 3 },
+      scores: { story: 3, messageWithoutMoral: 3, characterTruth: 3, dialogue: 3, filmability: 3, facts: 3, tone: 3, continuity: 3, readability: 3 },
       mustFix: [],
       revised: false,
       checkedAt: new Date().toISOString(),
@@ -860,16 +936,13 @@ ${dossiers}`;
     throw new Error("Сценарист не вернул сценарий после правки.");
   }
   // One automatic pass if the format is broken (too few shots or seconds).
-  const firstIssues = [
-    ...checkScriptFormat(resolveFormat(params.brief).kind, scenes),
-    ...detectToneViolations(scenes),
-  ];
+  const firstIssues = scriptIssues(resolveFormat(params.brief).kind, scenes);
   if (firstIssues.length > 0) {
     try {
       const second = await callWriter(firstIssues);
       const p2 = second.data;
       const s2 = normalizeScenes(p2.scenes ?? [], params.brief.topic);
-      const secondIssues = [...checkScriptFormat(resolveFormat(params.brief).kind, s2), ...detectToneViolations(s2)];
+      const secondIssues = scriptIssues(resolveFormat(params.brief).kind, s2);
       if (s2.length > 0 && secondIssues.length < firstIssues.length) {
         res = second;
         parsed = p2;
@@ -896,7 +969,7 @@ ${dossiers}`;
   } catch {
     critique = undefined;
   }
-  const formatIssues = [...checkScriptFormat(resolveFormat(params.brief).kind, scenes), ...detectToneViolations(scenes)];
+  const formatIssues = scriptIssues(resolveFormat(params.brief).kind, scenes);
   if (formatIssues.length > 0 && critique) {
     critique.verdict = "revise";
     critique.mustFix = [...formatIssues, ...critique.mustFix].slice(0, 8);

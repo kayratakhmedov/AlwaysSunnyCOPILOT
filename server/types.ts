@@ -115,6 +115,8 @@ export interface ScriptCritique {
     tone?: number;
     /** Junctions: pose, expression and prop carry over; marks appear only under the tool. */
     continuity?: number;
+    /** Story readable from the lines alone and from the picture alone; actions within the generator's reach. */
+    readability?: number;
   };
   mustFix: string[];
   revised: boolean;

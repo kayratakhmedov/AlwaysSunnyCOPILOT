@@ -55,8 +55,8 @@ function sample(schema: any, key = ""): unknown {
       if (key === "speechType") return "on_screen";
       if (key === "settingSheet") return "courtyard";
       if (key === "verdict") return "approve";
-      if (key === "ruNarration" || key === "ruSubtitle") return "Ну и?";
-      if (key === "uzNarration" || key === "uzSubtitle") return "Xo‘sh?";
+      if (key === "ruNarration" || key === "ruSubtitle") return "Мам, садись с нами за стол.";
+      if (key === "uzNarration" || key === "uzSubtitle") return "Oyi, biz bilan dasturxonga o‘tiring.";
       if (key === "stagingRu") return "Средний план. Она держит пиалу двумя руками и поворачивает её к собеседнику.";
       return `mock ${key}`;
   }
@@ -71,9 +71,11 @@ export async function startMockClaude(): Promise<MockClaude> {
   const queue: MockClaude["queue"] = [];
 
   const server = http.createServer((req, res) => {
-    let raw = "";
-    req.on("data", (c) => (raw += c));
+    // Decode the body once: per-chunk decoding split multi-byte Cyrillic letters.
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
       const body = raw ? JSON.parse(raw) : {};
       requests.push({ path: req.url ?? "", headers: req.headers, body });
       if (!req.url?.startsWith("/v1/messages")) {

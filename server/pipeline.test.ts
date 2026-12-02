@@ -619,3 +619,39 @@ test("the end frame keeps every object the shot does not change", async () => {
   }).prompt;
   assert.match(p, /Every object the shot does not change stays exactly where it is in Image 1/);
 });
+
+
+test("dialogue carries the story: few lines and long silences are flagged", async () => {
+  const { checkDialogueDensity } = await import("./writersRoom");
+  const lines = ["Зилола, налей Анвару-ака чаю.", "", "", "Сейчас.", "", "", "", "Остынет.", "", ""];
+  const issues = checkDialogueDensity("standard", lines.map((l, i) => scene({ index: i, ruNarration: l })));
+  assert.ok(issues.some((x) => /реплик.*1.*не меньше 5/.test(x)), issues.join(" | "));
+  assert.ok(issues.some((x) => /немых кадров подряд/.test(x)));
+  const ok = checkDialogueDensity("pilot", [
+    scene({ ruNarration: "Пап, мама опять ест стоя." }),
+    scene({ index: 1, ruNarration: "" }),
+    scene({ index: 2, ruNarration: "Садись с нами, Муборак." }),
+  ]);
+  assert.deepEqual(ok, []);
+});
+
+test("actions the video model renders badly are caught before money is spent", async () => {
+  const { detectUnfilmableActions } = await import("./writersRoom");
+  const plan = (beats: string[], hands = "") => ({
+    participants: ["P07"], locationId: "home", locationDescription: "", timeOfDay: "", lightingDirection: "", patternScaleNote: "",
+    isNewLocation: false, shotSize: "medium" as const, observableAction: "", motionBeats: beats, handsAndProps: hands,
+    propStartState: "a", propEndState: "b", cameraMotion: "locked", envMotion: "", recommendedWanMode: "wan_fast" as const,
+  });
+  const issues = detectUnfilmableActions([
+    scene({ shotPlan: plan(["0-2s: she tears off a corner of the flatbread", "2-4s: she bites the piece and chews"]) }),
+    scene({ index: 1, shotPlan: plan(["0-2s: steam rises from the plov"]) }),
+    scene({ index: 2, shotPlan: plan(["0-1s: a hand enters the frame from the left edge"]) }),
+    scene({ index: 3, stagingRu: "Рустам сглатывает, не отрывая глаз от пиалы.", shotPlan: plan(["0-2s: he swallows nervously"]) }),
+    scene({ index: 4, visibleIds: ["P01", "P07", "P08", "P10"], shotPlan: plan(["0-2s: they sit"]) }),
+  ]);
+  assert.ok(issues.some((x) => /Кадр 1: «(bites|tears off)/.test(x)), issues.join(" | "));
+  assert.ok(issues.some((x) => /Кадр 2: «steam»/.test(x)));
+  assert.ok(issues.some((x) => /Кадр 3: «hand enters the frame/.test(x)));
+  assert.ok(!issues.some((x) => /Кадр 4/.test(x)), "a nervous swallow and «не отрывая глаз» are fine");
+  assert.ok(issues.some((x) => /Кадр 5: в кадре 4 человека/.test(x)));
+});

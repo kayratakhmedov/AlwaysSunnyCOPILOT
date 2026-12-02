@@ -36,6 +36,7 @@ const SCORE_RU: Record<string, string> = {
   facts: "факты",
   tone: "тон",
   continuity: "стыки",
+  readability: "понятность",
 };
 
 /**
