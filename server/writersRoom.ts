@@ -602,7 +602,11 @@ const CONCEPTS_SCHEMA = js.obj({
   choiceReason: js.str,
 });
 
-/** Every writers' room call runs at the same effort: a change would invalidate the cached bible. */
+/**
+ * Every writers' room call runs at the same effort, or the cached bible would
+ * be invalidated. The studio sets it for all roles in llm.ts (high); this
+ * value is kept for the record only.
+ */
 const WRITERS_EFFORT = "high" as const;
 const SCRIPT_SYSTEM =
   "Ты сценарист и режиссёр-постановщик рисованной анимации. Рассказываешь через действие, мимику, паузы и реакцию второго персонажа. Строго используешь только героев из карточек.";

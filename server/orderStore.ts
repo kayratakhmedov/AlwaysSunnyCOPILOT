@@ -16,7 +16,7 @@ import {
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
 import { generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
-import type { ThinkingUsage } from "./llm.js";
+import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import {
@@ -2772,13 +2772,15 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const provider = order.visualProvider ?? "gradio";
   const shots = order.scenes.length;
   if (provider !== "wavespeed") {
-    const qa = Math.round((shots * 0.05 + 0.07) * 100) / 100; // no clip check on the free path
+    // No clip check on the free path; Sonnet-measured costs scaled to the studio model.
+    const qaUsd = (shots * 0.05 + 0.07) * THINKING_COST_FACTOR;
+    const qa = Math.round(qaUsd * 100) / 100;
     return {
       baseUsd: qa,
       withReserveUsd: Math.round(qa * 1.3 * 100) / 100,
       provider,
       shots,
-      note: `Кадры и анимация — бесплатная квота Hugging Face ZeroGPU (возможны паузы). Проверки кадров и аудит Claude ≈ $${(shots * 0.05 + 0.07).toFixed(2)}.`,
+      note: `Кадры и анимация — бесплатная квота Hugging Face ZeroGPU (возможны паузы). Проверки кадров и аудит ${THINKING_MODEL_LABEL} ≈ $${qaUsd.toFixed(2)}.`,
     };
   }
   const video = resolveWaveSpeedVideoModel(order.videoModel);
@@ -2815,7 +2817,9 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   // each), one clip check per shot (8 small frames, ~$0.02) and one audit
   // with three small frames per shot (~$0.07).
   // + master frame check $0.03 + storyboard check $0.10 + musician's brief $0.02
-  const claude = shots * 0.07 + 0.07 + 0.03 * Math.max(1, places.length) + 0.1 + (musicOn ? 0.02 : 0);
+  // Measured on Sonnet 5.5; scaled to the studio model (Haiku 5.5 at high effort ≈ 0.075×).
+  const claude =
+    (shots * 0.07 + 0.07 + 0.03 * Math.max(1, places.length) + 0.1 + (musicOn ? 0.02 : 0)) * THINKING_COST_FACTOR;
   // Variable-length models are priced per second and per input image.
   const clips = order.scenes.reduce((sum, scene) => {
     const refs = video.maxReferenceImages
@@ -2833,7 +2837,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит Claude ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 

@@ -283,7 +283,7 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
           className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#0D7377] px-4 text-sm font-medium text-[#0D7377] disabled:opacity-50"
         >
           <Wand2 className="h-4 w-4" />
-          {revising ? "Переписываем…" : "Переписать сценарий (Claude ≈ $0.3–0.5)"}
+          {revising ? "Переписываем…" : "Переписать сценарий (Claude, несколько центов)"}
         </button>
       </div>
 

@@ -413,17 +413,19 @@ test("cost estimate counts inherited start frames as free and matches the live p
     scenes,
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // WaveSpeed part as measured in the live pilot: backdrop + master frame +
-  // first start + 3 end frames = 6 images; 3 clips. Plus Claude Sonnet 5.5:
-  // per shot two keyframe checks and one clip check ($0.07) + audit ($0.07)
-  // + master frame check ($0.03) + storyboard check ($0.10) + musician's
-  // brief ($0.02) = $0.43. Sound for 12 s: effects from the picture with the
-  // voice guard ($0.015/s = $0.18) and music ($0.0003/s); the workshop
-  // ambience is already in sound/library, so it costs nothing.
-  assert.equal(est.baseUsd, 1.15);
-  assert.equal(est.withReserveUsd, 1.5);
+  // first start + 3 end frames = 6 images ($0.24); 3 clips ($0.30). Claude
+  // checks measured on Sonnet 5.5 — per shot two keyframe checks and one clip
+  // check ($0.07) + audit ($0.07) + master frame check ($0.03) + storyboard
+  // check ($0.10) + musician's brief ($0.02) = $0.43 — now run on Haiku 5.5 at
+  // high effort: × 0.075 ≈ $0.03. Sound for 12 s: effects from the picture
+  // with the voice guard ($0.015/s = $0.18) and music ($0.0003/s); the
+  // workshop ambience is already in sound/library, so it costs nothing.
+  assert.equal(est.baseUsd, 0.75);
+  assert.equal(est.withReserveUsd, 0.98);
+  assert.match(est.note, /Claude Haiku 5\.5 ≈ \$0\.03/);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
-  // Gradio frames are free; only the Claude checks and audit cost money.
-  assert.equal(free.baseUsd, 0.22);
+  // Gradio frames are free; only the Claude checks and audit cost money ($0.22 on Sonnet → $0.02 on Haiku).
+  assert.equal(free.baseUsd, 0.02);
 });
 
 test("format check flags a 4-shot script for a 40–60 s episode", async () => {

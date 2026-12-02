@@ -61,7 +61,7 @@ test("schema helper makes every property required and closes objects", () => {
   assert.deepEqual(inner.required, ["c"]);
 });
 
-test("Sonnet 5.5 call: cached studio context first, JSON schema, effort, cost", async () => {
+test("Haiku 5.5 call: cached studio context first, JSON schema, effort high, Haiku prices, no fallback", async () => {
   const fake = fakeClient([
     message([
       { type: "thinking", thinking: "" },
@@ -77,11 +77,11 @@ test("Sonnet 5.5 call: cached studio context first, JSON schema, effort, cost", 
       system: "ROLE",
       prompt: "PROMPT",
       schema: js.obj({ passed: js.bool, notes: js.str }),
-      effort: "high",
+      effort: "low",
     });
     assert.deepEqual(res.data, { passed: true, notes: "ok" });
     const p = fake.calls[0];
-    assert.equal(p.model, "claude-sonnet-5-5");
+    assert.equal(p.model, "claude-haiku-5-5");
     assert.equal("thinking" in p, false, "adaptive thinking is the default; never send disabled");
     assert.equal("temperature" in p, false);
     const system = p.system as Array<Record<string, unknown>>;
@@ -90,14 +90,40 @@ test("Sonnet 5.5 call: cached studio context first, JSON schema, effort, cost", 
     assert.equal(system[1].text, "ROLE");
     assert.equal("cache_control" in system[1], false);
     const oc = p.output_config as Record<string, any>;
-    assert.equal(oc.effort, "high");
+    assert.equal(oc.effort, "high", "the studio runs every role at high effort, whatever the call asked");
     assert.equal(oc.format.type, "json_schema");
-    assert.deepEqual(p.betas, ["server-side-fallback-2026-07-01"]);
-    assert.equal(p.fallbacks, "default");
-    // 1000 in x $2 + 2000 out x $10 + 10000 cache reads x $0.10 (per 1M)
+    assert.ok((p.max_tokens as number) >= 32000, "high effort gets room to think");
+    assert.equal("betas" in p, false, "Haiku 5.5 has no server-side fallback");
+    assert.equal("fallbacks" in p, false);
+    // 1000 in x $0.10 + 2000 out x $0.50 + 10000 cache reads x $0.01 (per 1M)
     assert.equal(res.usage.usd, priceUsage({ inputTokens: 1000, outputTokens: 2000, cacheReadTokens: 10000, cacheWriteTokens: 0, webSearches: 0 }));
-    assert.equal(res.usage.usd, 0.023);
+    assert.equal(res.usage.usd, 0.0012);
   } finally {
+    setThinkingClientForTests(null);
+  }
+});
+
+test("one role can go back to Sonnet 5.5 (with its refusal fallback and prices); a long prompt costs more on Haiku", async () => {
+  process.env.CLAUDE_THINKING_MODEL_SCRIPT = "claude-sonnet-5-5";
+  process.env.CLAUDE_THINKING_EFFORT_SCRIPT = "xhigh";
+  const fake = fakeClient([message([{ type: "text", text: "ok" }]), message([{ type: "text", text: "ok" }], {
+    usage: { input_tokens: 120000, output_tokens: 2000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 0 } },
+  })]);
+  setThinkingClientForTests(fake.client);
+  try {
+    const sonnet = await runThinking({ role: "script", system: "S", prompt: "P" });
+    assert.equal(fake.calls[0].model, "claude-sonnet-5-5");
+    assert.equal((fake.calls[0].output_config as Record<string, unknown>).effort, "xhigh");
+    assert.deepEqual(fake.calls[0].betas, ["server-side-fallback-2026-07-01"]);
+    // 1000 x $2 + 2000 x $10 + 10000 x $0.10
+    assert.equal(sonnet.usage.usd, 0.023);
+    const long = await runThinking({ role: "critique", system: "S", prompt: "P" });
+    assert.equal(fake.calls[1].model, "claude-haiku-5-5");
+    // Prompt above 100K tokens: $0.50 in / $2.50 out.
+    assert.equal(long.usage.usd, 0.065);
+  } finally {
+    delete process.env.CLAUDE_THINKING_MODEL_SCRIPT;
+    delete process.env.CLAUDE_THINKING_EFFORT_SCRIPT;
     setThinkingClientForTests(null);
   }
 });
@@ -177,7 +203,7 @@ test("refusal, truncation and billing errors stop with a clear message, no weake
   }
 });
 
-test("refusal fallback beta is dropped once if the account rejects it", async () => {
+test("refusal fallback beta is dropped once if the account rejects it (Sonnet role)", async () => {
   const rejected = new Anthropic.BadRequestError(
     400,
     { type: "error", error: { type: "invalid_request_error", message: "fallbacks: unsupported for this organization" } },
@@ -186,12 +212,14 @@ test("refusal fallback beta is dropped once if the account rejects it", async ()
   );
   const fake = fakeClient([rejected, message([{ type: "text", text: "ok" }])]);
   setThinkingClientForTests(fake.client);
+  process.env.CLAUDE_THINKING_MODEL_PROBE = "claude-sonnet-5-5";
   try {
     const res = await runThinking({ role: "probe", system: "S", prompt: "P" });
     assert.equal(res.text, "ok");
     assert.equal(fake.calls.length, 2);
     assert.equal("fallbacks" in fake.calls[1], false);
   } finally {
+    delete process.env.CLAUDE_THINKING_MODEL_PROBE;
     setThinkingClientForTests(null);
   }
 });

@@ -25,22 +25,22 @@ after(async () => {
 
 const lastBody = () => mock.requests[mock.requests.length - 1].body;
 
-test("probe goes through the SDK stream with the studio key, fallback beta and no thinking switch", async () => {
+test("probe goes through the SDK stream with the studio key on Haiku 5.5, effort high, no thinking switch", async () => {
   const { runThinking, thinkingKeySource } = await import("./llm");
   assert.equal(thinkingKeySource(), "STUDIO_ANTHROPIC_API_KEY");
   const res = await runThinking({ role: "probe", system: "Отвечай одним словом.", prompt: "Столица?", effort: "low", maxTokens: 400 });
   assert.equal(res.text, "Ташкент");
-  assert.equal(res.model, "claude-sonnet-5-5");
+  assert.equal(res.model, "claude-haiku-5-5");
   const req = mock.requests[mock.requests.length - 1];
   assert.match(req.path, /^\/v1\/messages/);
   const auth = String(req.headers["x-api-key"] ?? req.headers.authorization ?? "");
   assert.ok(auth.includes(FAKE_KEY), "studio key is sent");
-  assert.match(String(req.headers["anthropic-beta"]), /server-side-fallback-2026-07-01/);
+  assert.doesNotMatch(String(req.headers["anthropic-beta"] ?? ""), /server-side-fallback/, "Haiku 5.5 has no server-side fallback");
   assert.equal(req.body.stream, true);
-  assert.equal(req.body.fallbacks, "default");
+  assert.equal(req.body.fallbacks, undefined);
   assert.equal(req.body.thinking, undefined);
   assert.equal(req.body.temperature, undefined);
-  assert.deepEqual(req.body.output_config, { effort: "low" });
+  assert.deepEqual(req.body.output_config, { effort: "high" }, "owner's choice: high effort for every role");
   assert.ok(res.usage.usd > 0);
 });
 
@@ -71,7 +71,7 @@ test("keyframe QA sends scaled JPEG images with captions and returns a priced re
   assert.equal(content[0].type, "text");
   assert.equal(content[content.length - 1].type, "text", "instructions come after the images");
   assert.equal(lastBody().output_config.format.type, "json_schema");
-  assert.equal(lastBody().output_config.effort, "medium");
+  assert.equal(lastBody().output_config.effort, "high");
   const text = content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
   assert.match(text, /Шкала строгости/);
   assert.match(text, /Пар, дым, жидкость, отражения и свет — не след инструмента/);
@@ -132,7 +132,7 @@ test("fact desk: Google Search first and free; Claude's web search only when Goo
     const c = await factCheckTopic("Равные права", "", "Забота — общее дело");
     assert.equal(mock.requests.length, before + 1);
     assert.ok((lastBody().tools ?? []).some((t: any) => String(t.type).startsWith("web_search")));
-    assert.equal(c.model, "claude-sonnet-5-5");
+    assert.equal(c.model, "claude-haiku-5-5");
 
     // Google unavailable and the Anthropic balance is empty: one answer, no
     // retries, the episode goes on as a scene without factual claims.
@@ -185,7 +185,7 @@ test("writers' room: concept, script and critic share one cached studio bible", 
   assert.equal(res.scenes.length, 3);
   assert.equal(res.scenes[0].characterId, "P03");
   assert.equal(res.scriptCritique?.verdict, "approve");
-  assert.equal(res.scriptModel, "claude-sonnet-5-5");
+  assert.equal(res.scriptModel, "claude-haiku-5-5");
   const calls = mock.requests.slice(from);
   assert.equal(calls.length, 3);
   const bibles = calls.map((c) => JSON.stringify(c.body.system[0]));
@@ -322,7 +322,7 @@ test("musician: Claude writes the brief from the real timing; it comes back safe
     ] as never,
     sceneDurations: [6, 5],
   });
-  assert.equal(brief.author, "claude-sonnet-5-5");
+  assert.equal(brief.author, "claude-haiku-5-5");
   assert.ok((brief.costUsd ?? 0) > 0);
   assert.match(brief.tags, /^instrumental, no vocals/);
   assert.match(brief.tags, /gijjak/);
@@ -331,7 +331,7 @@ test("musician: Claude writes the brief from the real timing; it comes back safe
   const text = JSON.stringify(lastBody().messages);
   assert.match(text, /0\.0–6\.0 с: ставит пиалу; Муборак: «Садись с нами\.»/);
   assert.match(text, /dutar, doira, nay flute/);
-  assert.equal(lastBody().output_config.effort, "low");
+  assert.equal(lastBody().output_config.effort, "high");
 });
 
 test("billing, auth and refusal stop with clear messages that never contain the key", async () => {

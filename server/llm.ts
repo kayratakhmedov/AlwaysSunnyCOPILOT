@@ -8,24 +8,98 @@ import type { GroundingSource } from "./types.js";
 
 const execFileAsync = promisify(execFile);
 
+/** USD per 1M tokens. Thinking is billed as output. */
+export interface ThinkingPrice {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
+export interface ThinkingModelSpec {
+  id: string;
+  label: string;
+  price: ThinkingPrice;
+  /** Prices for a request whose prompt is above `threshold` tokens. */
+  longPrompt?: { threshold: number; price: ThinkingPrice };
+  /** Server-side refusal fallback ("fallbacks": "default") is available. */
+  serverFallback: boolean;
+}
+
+/**
+ * Models the studio can think with (Claude API list prices, model table of
+ * 2026-11; capabilities checked through the Models API on 2026-12-02: both
+ * take images, structured outputs, effort and web search).
+ */
+export const THINKING_MODELS: Record<string, ThinkingModelSpec> = {
+  "claude-haiku-5-5": {
+    id: "claude-haiku-5-5",
+    label: "Claude Haiku 5.5",
+    // Cache prices follow the usual ratios (read 0.1×, write 1.25× of input).
+    price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+    longPrompt: { threshold: 100_000, price: { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 } },
+    // Haiku 5.5 has no server-side refusal fallback.
+    serverFallback: false,
+  },
+  "claude-sonnet-5-5": {
+    id: "claude-sonnet-5-5",
+    label: "Claude Sonnet 5.5",
+    price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    serverFallback: true,
+  },
+};
+
 /**
  * Every thinking role of the studio — fact desk, writers' room, critic, owner
- * revisions, point edits, art-director keyframe check and the final auditor —
- * runs on one model chosen by the owner (2026-12-01): Claude Sonnet 5.5.
- * Voices stay on Gemini TTS. There is no silent downgrade to a weaker model:
- * on overload the SDK retries the same model, then the order pauses with a
- * clear message.
+ * revisions, musician, frame / clip / master / storyboard checks and the final
+ * auditor — runs on the model chosen by the owner: Claude Haiku 5.5 since
+ * 2026-12-02 (Sonnet 5.5 before; about 20× cheaper per token, same API).
+ * CLAUDE_THINKING_MODEL changes the model of every role;
+ * CLAUDE_THINKING_MODEL_<ROLE> (e.g. CLAUDE_THINKING_MODEL_SCRIPT) changes one
+ * role. There is no silent downgrade: on overload the SDK retries the same
+ * model, then the order pauses with a clear message. Voices stay on Gemini TTS.
  */
-export const THINKING_MODEL = process.env.CLAUDE_THINKING_MODEL?.trim() || "claude-sonnet-5-5";
-export const THINKING_MODEL_LABEL = "Claude Sonnet 5.5";
+export const THINKING_MODEL = process.env.CLAUDE_THINKING_MODEL?.trim() || "claude-haiku-5-5";
 
-/** USD per 1M tokens (Claude API list prices, December 2026). Thinking is billed as output. */
-export const THINKING_PRICE_PER_M = {
-  input: Number(process.env.CLAUDE_PRICE_INPUT_PER_M) || 2,
-  output: Number(process.env.CLAUDE_PRICE_OUTPUT_PER_M) || 10,
-  cacheRead: Number(process.env.CLAUDE_PRICE_CACHE_READ_PER_M) || 0.1,
-  cacheWrite: Number(process.env.CLAUDE_PRICE_CACHE_WRITE_PER_M) || 2.5,
-};
+function specOf(id: string): ThinkingModelSpec {
+  return (
+    THINKING_MODELS[id] ?? {
+      // An unknown model id from the environment: Sonnet prices, no fallback assumptions.
+      ...THINKING_MODELS["claude-sonnet-5-5"],
+      id,
+      label: id,
+      serverFallback: false,
+    }
+  );
+}
+
+/** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else the studio model. */
+export function modelForRole(role: string): ThinkingModelSpec {
+  const key = `CLAUDE_THINKING_MODEL_${role.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+  return specOf(process.env[key]?.trim() || THINKING_MODEL);
+}
+
+export const THINKING_MODEL_LABEL = specOf(THINKING_MODEL).label;
+
+/** Prices of the studio model (for estimates). */
+export const THINKING_PRICE_PER_M: ThinkingPrice = specOf(THINKING_MODEL).price;
+
+/**
+ * Effort of every role: high (owner's choice, 2026-12-02). CLAUDE_THINKING_EFFORT
+ * changes it for every role, CLAUDE_THINKING_EFFORT_<ROLE> for one.
+ */
+export function effortForRole(role: string): Effort {
+  const key = `CLAUDE_THINKING_EFFORT_${role.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+  const v = (process.env[key] ?? process.env.CLAUDE_THINKING_EFFORT ?? "high").trim();
+  return (["low", "medium", "high", "xhigh", "max"].includes(v) ? v : "high") as Effort;
+}
+
+/**
+ * Factor for the cost estimates, which were measured on Sonnet 5.5 at mixed
+ * efforts: the studio model's output price relative to Sonnet's, times 1.5
+ * for high effort everywhere (more thinking tokens).
+ */
+export const THINKING_COST_FACTOR = (specOf(THINKING_MODEL).price.output / 10) * 1.5;
 /** Claude web search: $10 per 1,000 searches. */
 export const WEB_SEARCH_PRICE_USD = 0.01;
 /**
@@ -77,12 +151,12 @@ export function addUsage(a: ThinkingUsage, b: ThinkingUsage): ThinkingUsage {
   };
 }
 
-export function priceUsage(u: Omit<ThinkingUsage, "usd">): number {
+export function priceUsage(u: Omit<ThinkingUsage, "usd">, price: ThinkingPrice = THINKING_PRICE_PER_M): number {
   const usd =
-    (u.inputTokens * THINKING_PRICE_PER_M.input +
-      u.outputTokens * THINKING_PRICE_PER_M.output +
-      u.cacheReadTokens * THINKING_PRICE_PER_M.cacheRead +
-      u.cacheWriteTokens * THINKING_PRICE_PER_M.cacheWrite) /
+    (u.inputTokens * price.input +
+      u.outputTokens * price.output +
+      u.cacheReadTokens * price.cacheRead +
+      u.cacheWriteTokens * price.cacheWrite) /
       1_000_000 +
     u.webSearches * WEB_SEARCH_PRICE_USD;
   return Math.round(usd * 1e6) / 1e6;
@@ -341,7 +415,9 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
   content.push({ type: "text", text: req.prompt });
 
   const messages: Array<Record<string, unknown>> = [{ role: "user", content }];
-  const outputConfig: Record<string, unknown> = { effort: req.effort ?? "high" };
+  const spec = modelForRole(req.role);
+  // Effort is set per studio (high), not per call; req.effort is ignored.
+  const outputConfig: Record<string, unknown> = { effort: effortForRole(req.role) };
   if (req.schema) outputConfig.format = { type: "json_schema", schema: req.schema };
 
   const usage: Omit<ThinkingUsage, "usd"> = {
@@ -355,14 +431,16 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
   const cited = new Map<string, GroundingSource>();
   const searched = new Map<string, GroundingSource>();
   const checkedAt = new Date().toISOString().slice(0, 10);
-  let model = THINKING_MODEL;
+  let model = spec.id;
   let usedFallback = false;
+  let usd = 0;
 
   // A web-search turn can pause; the paused content is sent back to continue it.
   for (let round = 0; round < 4; round++) {
     const params: Record<string, unknown> = {
-      model: THINKING_MODEL,
-      max_tokens: req.maxTokens ?? 16000,
+      model: spec.id,
+      // High effort thinks longer: never less than 32K, so a check is not cut off.
+      max_tokens: Math.max(req.maxTokens ?? 16000, 32000),
       system,
       messages,
       output_config: outputConfig,
@@ -384,9 +462,9 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
     let message: RawMessage;
     try {
       try {
-        message = await send(fallbacksEnabled);
+        message = await send(fallbacksEnabled && spec.serverFallback);
       } catch (err) {
-        if (fallbacksEnabled && isFallbackRejection(err)) {
+        if (fallbacksEnabled && spec.serverFallback && isFallbackRejection(err)) {
           fallbacksEnabled = false;
           message = await send(false);
         } else {
@@ -398,6 +476,19 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
     }
 
     model = message.model || model;
+    // Price per request: a prompt above the long-prompt threshold is billed at the higher rate.
+    const prompt = (message.usage.input_tokens ?? 0) + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
+    const price = spec.longPrompt && prompt > spec.longPrompt.threshold ? spec.longPrompt.price : spec.price;
+    usd += priceUsage(
+      {
+        inputTokens: message.usage.input_tokens ?? 0,
+        outputTokens: message.usage.output_tokens ?? 0,
+        cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+        webSearches: message.usage.server_tool_use?.web_search_requests ?? 0,
+      },
+      price
+    );
     usage.inputTokens += message.usage.input_tokens ?? 0;
     usage.outputTokens += message.usage.output_tokens ?? 0;
     usage.cacheReadTokens += message.usage.cache_read_input_tokens ?? 0;
@@ -435,13 +526,13 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
     }
     if (message.stop_reason === "refusal") {
       throw new ThinkingUnavailableError(
-        `${THINKING_MODEL_LABEL} отказался выполнять шаг «${req.role}». Переформулируйте тему или правку и попробуйте снова.`,
+        `${spec.label} отказался выполнять шаг «${req.role}». Переформулируйте тему или правку и попробуйте снова.`,
         "refusal"
       );
     }
     if (message.stop_reason === "max_tokens") {
       throw new ThinkingUnavailableError(
-        `Ответ ${THINKING_MODEL_LABEL} на шаге «${req.role}» обрезан по длине. Нажмите «Продолжить» ещё раз; если повторится — сократите задание.`,
+        `Ответ ${spec.label} на шаге «${req.role}» обрезан по длине. Нажмите «Продолжить» ещё раз; если повторится — сократите задание.`,
         "truncated"
       );
     }
@@ -452,7 +543,7 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
     text: textParts.join("").trim(),
     model,
     usedFallback,
-    usage: { ...usage, usd: priceUsage(usage) },
+    usage: { ...usage, usd: Math.round(usd * 1e6) / 1e6 },
     citedSources: Array.from(cited.values()),
     searchedSources: Array.from(searched.values()),
   };
