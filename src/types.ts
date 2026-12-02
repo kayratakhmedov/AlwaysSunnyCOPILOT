@@ -224,6 +224,16 @@ export interface SceneItem {
   uzNarration: string;
   ruSubtitle: string;
   uzSubtitle: string;
+  /**
+   * Answer in the same shot by another person in the frame (empty when
+   * none): a conversation without spending a 5-second clip on every line.
+   */
+  replyCharacterId?: string;
+  replyRu?: string;
+  replyUz?: string;
+  /** Where the answer starts in the shot's recording, seconds (set by the voicing). */
+  replyStartRuSec?: number;
+  replyStartUzSec?: number;
   targetSeconds: number;
   actualRuSeconds?: number;
   actualUzSeconds?: number;

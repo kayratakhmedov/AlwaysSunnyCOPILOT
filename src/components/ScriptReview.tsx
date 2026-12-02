@@ -233,9 +233,15 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
                     </span>{" "}
                     {scene.ruNarration || <span className="text-[#9A8B7A]">без слов</span>}
                   </div>
+                  {scene.replyRu && scene.replyCharacterId && (
+                    <div>
+                      <span className="text-xs text-[#985E36]">↳ отвечает {nameOf(scene.replyCharacterId)}:</span> {scene.replyRu}
+                    </div>
+                  )}
                   <div>
                     <span className="text-xs text-[#985E36]">UZ:</span>{" "}
                     {scene.uzNarration || <span className="text-[#9A8B7A]">so‘zsiz</span>}
+                    {scene.replyUz ? <span className="text-[#655240]"> — {scene.replyUz}</span> : null}
                   </div>
                   {!revising && (
                     <button

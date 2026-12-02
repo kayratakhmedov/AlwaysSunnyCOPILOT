@@ -659,6 +659,58 @@ test("dialogue carries the story: few lines and long silences are flagged", asyn
     scene({ index: 2, ruNarration: "Садись с нами, Муборак." }),
   ]);
   assert.deepEqual(ok, []);
+  // A standard episode where words sound a third of the time is mostly silence.
+  const quiet = checkDialogueDensity(
+    "standard",
+    ["Пап, сегодня концерт!", "А платье кто гладить будет?", "Утюг на полке, я покажу.", "Сорок лет двери строгаю.", "Пап, ты лучший!", "А косы научишь?"].map((l, i) =>
+      scene({ index: i, ruNarration: l, targetSeconds: 7 })
+    )
+  );
+  assert.ok(quiet.some((x) => /слова звучат \d+ с из 42 с/.test(x)), quiet.join(" | "));
+  // Answers in the same shots fill the silence.
+  const talky = checkDialogueDensity(
+    "standard",
+    ["Пап, сегодня концерт, мама занята!", "А платье кто гладить будет, дочка?", "Утюг на полке, я тебе покажу.", "Сорок лет двери строгаю, а тут платье.", "Пап, ты у меня самый лучший!", "А косы ты меня научишь плести?"].map((l, i) =>
+      scene({ index: i, ruNarration: l, targetSeconds: 7, replyCharacterId: "P08", replyRu: "Ну давай, показывай, как надо." })
+    )
+  );
+  assert.ok(!talky.some((x) => /слова звучат/.test(x)), talky.join(" | "));
+});
+
+test("an answer in the same shot: only by someone in the frame, voiced, timed and captioned", async () => {
+  const { describeSpeech } = await import("./visualStyle");
+  const [kept, dropped] = normalizeScenes(
+    [
+      {
+        characterId: "P11",
+        visibleIds: ["P11", "P08"],
+        speechType: "on_screen",
+        ruNarration: "Утюг на полке, пап.",
+        uzNarration: "Dazmol tokchada, dada.",
+        replyCharacterId: "p08",
+        replyRu: "Ну, показывай.",
+        replyUz: "Qani, ko‘rsat.",
+        targetSeconds: 6,
+      },
+      {
+        characterId: "P11",
+        visibleIds: ["P11"],
+        speechType: "on_screen",
+        ruNarration: "Пап, ты где?",
+        uzNarration: "Dada, qayerdasiz?",
+        replyCharacterId: "P08",
+        replyRu: "Тут я.",
+        replyUz: "Shu yerdaman.",
+        targetSeconds: 6,
+      },
+    ],
+    "платье"
+  );
+  assert.equal(kept.replyCharacterId, "P08");
+  assert.equal(kept.replyUz, "Qani, ko‘rsat.");
+  assert.equal(dropped.replyRu, undefined, "the answering person must be in the frame");
+  const speech = describeSpeech({ ...kept, actualRuSeconds: 3.4, actualUzSeconds: 3.6, replyStartRuSec: 1.9, replyStartUzSec: 2.1 });
+  assert.match(speech, /First .+ speaks, from the first moment until about 1\.5 s; then .+ answers, from about 2 s until about 3\.5 s/);
 });
 
 test("actions the video model renders badly are caught before money is spent", async () => {

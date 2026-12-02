@@ -184,11 +184,21 @@ export function maxShotSeconds(brief: Pick<WritersRoomBrief, "clipRange">): numb
 export function checkDialogueDensity(kind: EpisodeFormatKind, scenes: SceneItem[]): string[] {
   const issues: string[] = [];
   const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
-  const substantive = scenes.filter((s) => words(s.ruNarration || "") >= 3).length;
+  const substantive =
+    scenes.filter((s) => words(s.ruNarration || "") >= 3).length + scenes.filter((s) => words(s.replyRu || "") >= 3).length;
   const need = kind === "single" ? 1 : kind === "pilot" ? 2 : Math.ceil(scenes.length / 2);
   if (substantive < need) {
     issues.push(
       `Диалог: реплик, которые двигают историю (от трёх слов), ${substantive}, нужно не меньше ${need}. Зритель должен понять историю и по словам.`
+    );
+  }
+  // «Папа и платье» (simulation): 15 s of words in 38 s, every line followed
+  // by 4 s of nothing. Words should sound at least 40% of the time.
+  const total = scenes.reduce((a, s) => a + (s.targetSeconds || 5), 0);
+  const spoken = scenes.reduce((a, s) => a + (words(s.ruNarration || "") + words(s.replyRu || "")) / 2.6, 0);
+  if (kind === "standard" && total > 0 && spoken / total < 0.4) {
+    issues.push(
+      `Диалог: слова звучат ${Math.round(spoken)} с из ${Math.round(total)} с (${Math.round((spoken / total) * 100)}%), нужно не меньше 40%. Добавь ответы в тех же кадрах (reply) или сократи кадры, где после реплики ничего не происходит.`
     );
   }
   let run = 0;
@@ -239,11 +249,12 @@ export function checkCutsAndTiming(scenes: SceneItem[]): string[] {
     if (prev && prev.shotPlan?.locationId && s.shotPlan?.locationId && prev.shotPlan.locationId !== s.shotPlan.locationId && s.cutReason !== "scene_change") {
       issues.push(`Кадр ${i + 1}: смена места (${prev.shotPlan.locationId} → ${s.shotPlan.locationId}) без мостика — нужен cutReason "scene_change" и видимый переход (герои выходят в дверь в конце кадра ${i}, входят в начале кадра ${i + 1}).`);
     }
-    const n = words(s.ruNarration || "");
-    // Russian speech ~2.6 words per second, plus a breath and the held last second.
-    const need = n > 0 ? n / 2.6 + 1.5 : 0;
+    const n = words(s.ruNarration || "") + words(s.replyRu || "");
+    // Russian speech ~2.6 words per second, plus a breath and the held last
+    // second (and a short pause before an answer).
+    const need = n > 0 ? n / 2.6 + 1.5 + (s.replyRu ? 0.4 : 0) : 0;
     if (need > (s.targetSeconds || 5) + 0.01) {
-      issues.push(`Кадр ${i + 1}: реплика из ${n} слов не помещается в ${s.targetSeconds} с — удлини кадр до ${Math.ceil(need)} с или сократи реплику.`);
+      issues.push(`Кадр ${i + 1}: ${s.replyRu ? "реплика с ответом" : "реплика"} из ${n} слов не помещается в ${s.targetSeconds} с — удлини кадр до ${Math.ceil(need)} с или сократи.`);
     }
   });
   return issues;
@@ -328,6 +339,8 @@ export const DIALOGUE_RULES = `ДИАЛОГ (обязателен — без н�
 - Первая реплика в первые 3 секунды называет ситуацию: кто, что происходит, чего хотят.
 - Каждая реплика двигает историю: просьба, отказ, спор, решение, реакция. Реплика-заполнитель вне контекста («Сейчас.», «Остынет.») не считается.
 - Реплик, которые двигают историю (от трёх слов), — не меньше половины числа кадров; больше двух кадров подряд без слов нельзя.
+- Разговор — обмен репликами: если второй герой в кадре, он может ответить в том же кадре (reply). Не трать кадр на одну короткую фразу и 4 секунды тишины; длинная пауза допустима только там, где идёт видимое действие или реакция, которую надо рассмотреть.
+- В обычном выпуске слова звучат не меньше 40% времени; остальное — действие и реакции.
 - Мысль выпуска по-прежнему не произносится вслух: герои говорят о деле, а не о морали.`;
 
 /**
@@ -464,6 +477,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - speechType: "on_screen" (говорит в кадре), "off_screen" (говорит за кадром), "narration" (голос ведущей: RU — MASHA, UZ — MADINA; используй редко).
 - Реплику кадра озвучивает голос героя characterId этого кадра (и при on_screen, и при off_screen). Если говорит другой герой, кадр должен быть его (characterId = говорящий), иначе зритель услышит не тот голос. Реплика должна укладываться в длину кадра: до 10–12 слов по-русски.
 - ruNarration / uzNarration — реплика или пустая строка, если кадр без слов. ruSubtitle / uzSubtitle — то же для субтитров.
+- replyCharacterId / replyRu / replyUz — ответ другого героя в этом же кадре (он есть в visibleIds), сразу после реплики: короткий, до 6 слов, звучит его голосом. Так разговор идёт без склейки на каждую фразу. Если ответа нет — пустые строки. Реплика и ответ вместе — до 14 слов и должны уложиться в кадр.
 - action — что делает герой (по-русски), visualDirection — крупность и композиция, emotionBefore/emotionAfter — по-русски, одним-двумя словами.
 - stagingRu — подробно по-русски для владельца студии, 3–5 предложений: крупность и что в кадре; кто где стоит; что держит каждая рука; как развивается действие по секундам; реакция; что в итоге изменилось в предмете. Это то же самое, что motionBeats и handsAndProps, только понятным человеку языком — они не должны расходиться.
 - soundEvent — звук по-русски; sfxCues — [{tag, atSec}] из словаря, секунда совпадает с фазой действия в motionBeats.
@@ -492,8 +506,8 @@ export function buildScriptDigest(scenes: SceneItem[]): string {
 Реквизит в кадре: ${s.shotPlan?.propsInFrame ? s.shotPlan.propsInFrame.join("; ") || "ничего" : "—"}
 Лицо: ${s.shotPlan?.expressionStart || "—"} → ${s.shotPlan?.expressionEnd || "—"}
 Касание инструмента в конце: ${s.shotPlan?.toolContact || "—"}
-RU: ${s.ruNarration || "— без слов —"}
-UZ: ${s.uzNarration || "— so‘zsiz —"}
+RU: ${s.ruNarration || "— без слов —"}${s.replyRu ? `\nОтвет (${s.replyCharacterId}): ${s.replyRu}` : ""}
+UZ: ${s.uzNarration || "— so‘zsiz —"}${s.replyUz ? `\nJavob (${s.replyCharacterId}): ${s.replyUz}` : ""}
 Звук: ${s.soundEvent} ${s.sfxCues?.length ? `[${s.sfxCues.map((c) => `${c.tag}@${c.atSec}с`).join(", ")}]` : s.sfxTags?.length ? `[${s.sfxTags.join(", ")}]` : ""}`
     )
     .join("\n\n")
@@ -518,8 +532,9 @@ export function buildDialogueChain(scenes: SceneItem[]): string {
     if (silence > 0) out.push(`   … ${silence} с без слов …`);
     const who = s.speechType === "narration" ? "Ведущая" : getCharacterById(s.characterId).nameRu;
     out.push(`${i + 1}. ${who}${s.speechType === "off_screen" ? " (за кадром)" : ""}: «${line}»`);
+    if (s.replyRu && s.replyCharacterId) out.push(`${i + 1}. ${getCharacterById(s.replyCharacterId).nameRu} (отвечает): «${s.replyRu}»`);
     // About 2.6 words a second; the rest of the shot is silence before the next line.
-    const spoken = line.split(/\s+/).filter(Boolean).length / 2.6;
+    const spoken = `${line} ${s.replyRu ?? ""}`.split(/\s+/).filter(Boolean).length / 2.6;
     silence = Math.max(0, Math.round(sec - spoken));
   });
   if (silence > 0) out.push(`   … ${silence} с без слов до конца …`);
@@ -664,6 +679,9 @@ const SCRIPT_SCHEMA = js.obj({
       uzNarration: js.str,
       ruSubtitle: js.str,
       uzSubtitle: js.str,
+      replyCharacterId: js.str,
+      replyRu: js.str,
+      replyUz: js.str,
       targetSeconds: js.num,
       shotPlan: SHOT_PLAN_SCHEMA,
     })
@@ -781,6 +799,9 @@ interface RawScene {
   uzNarration?: string;
   ruSubtitle?: string;
   uzSubtitle?: string;
+  replyCharacterId?: string;
+  replyRu?: string;
+  replyUz?: string;
   targetSeconds?: number;
   cutReason?: string;
   shotPlan?: Partial<ShotPlan>;
@@ -847,6 +868,16 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
     const settingSheet = normalizeSettingSheet(s.settingSheet, [hero.id, ...visibleIds], topic);
     const ruNarration = (s.ruNarration ?? "").trim();
     const uzNarration = (s.uzNarration ?? "").trim();
+    // An answer in the same shot: someone else who is in the frame, after a
+    // spoken line, in both languages (otherwise the versions would differ).
+    const replyId = isKnownCharacterId(String(s.replyCharacterId ?? "")) ? getCharacterById(String(s.replyCharacterId)).id : "";
+    const replyRu = (s.replyRu ?? "").trim();
+    const replyUz = (s.replyUz ?? "").trim();
+    const hasReply =
+      Boolean(replyId && replyRu && replyUz && ruNarration && uzNarration) &&
+      replyId !== hero.id &&
+      visibleIds.includes(replyId) &&
+      speechType !== "narration";
 
     const baseScene: SceneItem = {
       index: idx,
@@ -871,6 +902,7 @@ function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: nu
       uzNarration,
       ruSubtitle: (s.ruSubtitle ?? ruNarration).trim(),
       uzSubtitle: (s.uzSubtitle ?? uzNarration).trim(),
+      ...(hasReply ? { replyCharacterId: replyId, replyRu, replyUz } : {}),
       // One shot is one generated clip: ~5 s, or up to 12 s with long-clip models.
       targetSeconds: Math.max(2, Math.min(maxSeconds, Math.round(s.targetSeconds || 5))),
       cutReason: idx === 0
@@ -1545,6 +1577,9 @@ export async function reviseScriptForOwner(params: {
       uzNarration: s.uzNarration,
       ruSubtitle: s.ruSubtitle,
       uzSubtitle: s.uzSubtitle,
+      replyCharacterId: s.replyCharacterId ?? "",
+      replyRu: s.replyRu ?? "",
+      replyUz: s.replyUz ?? "",
       targetSeconds: s.targetSeconds,
       cutReason: s.cutReason ?? "",
       shotPlan: s.shotPlan,

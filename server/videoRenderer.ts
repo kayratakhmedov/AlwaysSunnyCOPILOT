@@ -652,35 +652,45 @@ export async function muxLanguageVideoWithSubtitles(params: {
       language === "ru"
         ? scene.ruSubtitle || scene.ruNarration
         : scene.uzSubtitle || scene.uzNarration;
+    // An answer in the same shot is its own caption from the moment it is heard.
+    const replyText = (language === "ru" ? scene.replyRu : scene.replyUz)?.trim() ?? "";
+    const replyStart = language === "ru" ? scene.replyStartRuSec : scene.replyStartUzSec;
+    const replyAt = replyText && replyStart && start + replyStart < speechEnd - 0.3 ? start + replyStart : undefined;
+    const pieces: Array<{ text: string; from: number; to: number }> = [
+      { text: rawSub, from: start, to: replyAt ? replyAt - 0.05 : speechEnd },
+      ...(replyAt ? [{ text: replyText, from: replyAt, to: speechEnd }] : []),
+    ];
 
-    const words = rawSub.trim().split(/\s+/).filter(Boolean);
-    if (words.length > 9) {
-      const midWord = Math.ceil(words.length / 2);
-      const part1 = wrapSubtitleLines(words.slice(0, midWord).join(" "), 28);
-      const part2 = wrapSubtitleLines(words.slice(midWord).join(" "), 28);
-      const midTime = start + (speechEnd - start) * 0.5;
+    for (const piece of pieces) {
+      const words = piece.text.trim().split(/\s+/).filter(Boolean);
+      if (words.length > 9) {
+        const midWord = Math.ceil(words.length / 2);
+        const part1 = wrapSubtitleLines(words.slice(0, midWord).join(" "), 28);
+        const part2 = wrapSubtitleLines(words.slice(midWord).join(" "), 28);
+        const midTime = piece.from + (piece.to - piece.from) * 0.5;
 
-      assLines.push(
-        `Dialogue: 0,${formatAssTime(start)},${formatAssTime(midTime)},Caption,,0,0,0,,${escapeAssText(part1)}`
-      );
-      assLines.push(
-        `Dialogue: 0,${formatAssTime(midTime)},${formatAssTime(speechEnd)},Caption,,0,0,0,,${escapeAssText(part2)}`
-      );
+        assLines.push(
+          `Dialogue: 0,${formatAssTime(piece.from)},${formatAssTime(midTime)},Caption,,0,0,0,,${escapeAssText(part1)}`
+        );
+        assLines.push(
+          `Dialogue: 0,${formatAssTime(midTime)},${formatAssTime(piece.to)},Caption,,0,0,0,,${escapeAssText(part2)}`
+        );
 
-      srtBlocks.push(
-        `${srtIndex++}\n${formatSrtTime(start)} --> ${formatSrtTime(midTime)}\n${part1}\n`
-      );
-      srtBlocks.push(
-        `${srtIndex++}\n${formatSrtTime(midTime)} --> ${formatSrtTime(speechEnd)}\n${part2}\n`
-      );
-    } else if (words.length > 0) {
-      const wrapped = wrapSubtitleLines(rawSub, 28);
-      assLines.push(
-        `Dialogue: 0,${formatAssTime(start)},${formatAssTime(speechEnd)},Caption,,0,0,0,,${escapeAssText(wrapped)}`
-      );
-      srtBlocks.push(
-        `${srtIndex++}\n${formatSrtTime(start)} --> ${formatSrtTime(speechEnd)}\n${wrapped}\n`
-      );
+        srtBlocks.push(
+          `${srtIndex++}\n${formatSrtTime(piece.from)} --> ${formatSrtTime(midTime)}\n${part1}\n`
+        );
+        srtBlocks.push(
+          `${srtIndex++}\n${formatSrtTime(midTime)} --> ${formatSrtTime(piece.to)}\n${part2}\n`
+        );
+      } else if (words.length > 0) {
+        const wrapped = wrapSubtitleLines(piece.text, 28);
+        assLines.push(
+          `Dialogue: 0,${formatAssTime(piece.from)},${formatAssTime(piece.to)},Caption,,0,0,0,,${escapeAssText(wrapped)}`
+        );
+        srtBlocks.push(
+          `${srtIndex++}\n${formatSrtTime(piece.from)} --> ${formatSrtTime(piece.to)}\n${wrapped}\n`
+        );
+      }
     }
   }
 

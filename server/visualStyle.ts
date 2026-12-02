@@ -353,18 +353,36 @@ export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expr
  * talking, and the sound-from-picture model turned them into invented speech.
  */
 export function describeSpeech(
-  scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId"> & Partial<Pick<SceneItem, "actualRuSeconds" | "actualUzSeconds">>
+  scene: Pick<SceneItem, "ruNarration" | "speechType" | "characterId"> &
+    Partial<
+      Pick<SceneItem, "actualRuSeconds" | "actualUzSeconds" | "replyCharacterId" | "replyRu" | "replyStartRuSec" | "replyStartUzSec">
+    >
 ): string {
   const hasLine = Boolean(scene.ruNarration?.trim());
   if (!hasLine || scene.speechType === "narration") {
     return "Nobody speaks in this shot: everyone's lips stay closed; no talking, no mouthing words.";
   }
+  // One picture serves both languages: times are the average of the two
+  // recordings, to the half second.
+  const avg = (xs: Array<number | undefined>) => {
+    const v = xs.filter((x): x is number => typeof x === "number" && x > 0);
+    return v.length ? Math.max(0.5, Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 2) / 2) : undefined;
+  };
+  const nameOf = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
+  const answerAt = scene.replyRu?.trim() && scene.replyCharacterId ? avg([scene.replyStartRuSec, scene.replyStartUzSec]) : undefined;
+  const endAt = avg([scene.actualRuSeconds, scene.actualUzSeconds]);
+  if (answerAt && scene.replyCharacterId) {
+    const first =
+      scene.speechType === "off_screen"
+        ? `First a voice is heard from off screen while everyone in the frame keeps their lips closed`
+        : `First ${nameOf(scene.characterId)} speaks, from the first moment until about ${Math.max(0.5, answerAt - 0.5)} s`;
+    return `${first}; then ${nameOf(scene.replyCharacterId)} answers, from about ${answerAt} s${endAt ? ` until about ${endAt} s` : ""}, turning slightly towards the other. Only one mouth moves at a time; after the answer both keep their mouths closed, and everyone else keeps their lips closed the whole time.`;
+  }
   if (scene.speechType === "off_screen") {
     return "The line is heard from off screen: the people in the frame keep their lips closed.";
   }
-  const name = describeCharacterAppearanceForPrompt(scene.characterId).split(":")[0];
-  // The voice starts with the shot; one picture serves both languages, so the
-  // mouth moves for the average of the two recordings (to the half second).
+  const name = nameOf(scene.characterId);
+  // The voice starts with the shot.
   const spoken = [scene.actualRuSeconds, scene.actualUzSeconds].filter((x): x is number => typeof x === "number" && x > 0);
   if (spoken.length > 0) {
     const until = Math.max(1, Math.round((spoken.reduce((a, b) => a + b, 0) / spoken.length) * 2) / 2);

@@ -685,6 +685,21 @@ ${currentScenesJson}
       targetSeconds: Math.max(2, Math.min(14, Math.round(s.targetSeconds || 8))),
       actualRuSeconds: prev?.actualRuSeconds,
       actualUzSeconds: prev?.actualUzSeconds,
+      // Fields this edit does not touch stay as the writer left them.
+      stagingRu: prev?.stagingRu,
+      cutReason: prev?.cutReason,
+      sfxTags: prev?.sfxTags,
+      sfxCues: prev?.sfxCues,
+      shotSeconds: prev?.shotSeconds,
+      ...(prev?.replyRu
+        ? {
+            replyCharacterId: prev.replyCharacterId,
+            replyRu: prev.replyRu,
+            replyUz: prev.replyUz,
+            replyStartRuSec: prev.replyStartRuSec,
+            replyStartUzSec: prev.replyStartUzSec,
+          }
+        : {}),
       shotPlan: prev?.shotPlan,
       visualMode: prev?.visualMode,
       visualAssets: prev?.visualAssets,
@@ -838,7 +853,7 @@ export async function auditEpisode(
   const scriptDigest = order.scenes
     .map(
       (s, i) =>
-        `Кадр ${i + 1} [${s.characterId} ${s.characterNameRu} · ${s.speechType}]:\nДолжно быть видно: ${s.action}\nRU (${s.speakerRuId}): ${s.ruNarration || "— без слов —"}\nUZ (${s.speakerUzId}): ${s.uzNarration || "— so‘zsiz —"}`
+        `Кадр ${i + 1} [${s.characterId} ${s.characterNameRu} · ${s.speechType}]:\nДолжно быть видно: ${s.action}\nRU (${s.speakerRuId}): ${s.ruNarration || "— без слов —"}${s.replyRu ? ` — ответ (${s.replyCharacterId}): ${s.replyRu}` : ""}\nUZ (${s.speakerUzId}): ${s.uzNarration || "— so‘zsiz —"}${s.replyUz ? ` — javob (${s.replyCharacterId}): ${s.replyUz}` : ""}`
     )
     .join("\n\n");
 
@@ -1155,7 +1170,11 @@ export async function inspectStoryboard(params: {
     const who = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
       .map((id) => getCharacterById(id).nameRu)
       .join(", ");
-    const line = scene.ruNarration?.trim() ? `реплика (${getCharacterById(scene.speakerRuId || scene.characterId).nameRu}): «${scene.ruNarration.trim()}»` : "без реплики";
+    const line = scene.ruNarration?.trim()
+      ? `реплика (${getCharacterById(scene.speakerRuId || scene.characterId).nameRu}): «${scene.ruNarration.trim()}»${
+          scene.replyRu && scene.replyCharacterId ? `, ответ (${getCharacterById(scene.replyCharacterId).nameRu}): «${scene.replyRu}»` : ""
+        }`
+      : "без реплики";
     const what = scene.stagingRu?.trim() || scene.shotPlan?.observableAction || scene.action;
     const props = scene.shotPlan?.propsInFrame ? `; реквизит — только: ${scene.shotPlan.propsInFrame.join(", ") || "ничего"}` : "";
     const head = `План ${i + 1} (${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what}${props})`;
