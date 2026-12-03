@@ -2105,7 +2105,7 @@ export async function generateWaveSpeedVisuals(
         references: clipRefs,
       });
       const clipSeconds = clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds);
-      // Lips from the real line when people speak on camera (PRUNA_VOICE_REF=off turns it off).
+      // Lips from the real line (PRUNA_VOICE_REF=on) when people speak on camera.
       const voiceAudioPath =
         voiceReferenceEnabled() && model.supportsVoiceAudio && speaksOnCamera(scene)
           ? await writeVoiceReference(path.join(path.dirname(visualsDir), `voice_ru_${i}.wav`), clipSeconds, path.join(visualsDir, `scene_${i}_voice_ref.wav`))

@@ -1410,9 +1410,9 @@ test("lips from the voice: Pruna gets the recording as its soundtrack, only when
   assert.equal("audios" in plain, false);
   assert.equal("keep_audio" in plain, false);
   delete process.env.PRUNA_VOICE_REF;
-  assert.equal(ws.voiceReferenceEnabled(), true, "on after the live check of 2026-12-03");
-  process.env.PRUNA_VOICE_REF = "off";
-  assert.equal(ws.voiceReferenceEnabled(), false);
+  assert.equal(ws.voiceReferenceEnabled(), false, "off until a fair live check");
+  process.env.PRUNA_VOICE_REF = "on";
+  assert.equal(ws.voiceReferenceEnabled(), true);
   delete process.env.PRUNA_VOICE_REF;
   assert.equal(speaksOnCamera({ speechType: "on_screen", ruNarration: "Остынет." }), true);
   assert.equal(speaksOnCamera({ speechType: "narration", ruNarration: "Вечером…" }), false, "the host's voice-over moves no lips");

@@ -87,19 +87,18 @@ export function estimateClipPriceUsd(model: WaveSpeedVideoModel, seconds: number
 }
 
 /**
- * Lips from the voice (on unless PRUNA_VOICE_REF=off): the shot's recorded
- * line goes to Pruna as its soundtrack (keep_audio). One picture serves both
- * languages, so the recording is the Russian one. +$0.0075 a speaking shot.
+ * Lips from the voice (PRUNA_VOICE_REF=on): the shot's recorded line goes to
+ * Pruna as its soundtrack (keep_audio). One picture serves both languages, so
+ * the recording is the Russian one. +$0.0075 a speaking shot.
  *
- * Live check of 2026-12-03 (shot 8 of «Первая пиала», «Остынет.» at 3 s, same
- * seed): with the recording the voice sat exactly at 3.0–3.8 s and the face
- * stayed calm, the lips barely moving in a medium shot; without it Pruna
- * opened the mouth wide at 3.9–4.4 s, after the line, and voiced its own
- * babble there. A late open mouth is the visible error, so the recording is
- * the default.
+ * Off until a fair live check. The check of 2026-12-03 was not one: the shot
+ * was written as an off-screen line ("lips pressed" in its facial acting) and
+ * only switched to on-screen speech for the test, so the prompt asked for
+ * pressed lips and speech at the same moment. With the recording nobody's
+ * lips moved; without it the mouth opened after the line.
  */
 export function voiceReferenceEnabled(): boolean {
-  return process.env.PRUNA_VOICE_REF !== "off";
+  return process.env.PRUNA_VOICE_REF === "on";
 }
 
 // Pruna's two modes differ only in queue priority and price (docs: "speed"
