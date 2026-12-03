@@ -1102,11 +1102,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 1: анимация, дубль 1 из 3 (Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с))",
-    "progressPercent": 74,
+    "status": "waiting_visual_review",
+    "stageMessage": "План 3: ни один из 3 дублей не прошёл проверку: Ни один дубль не годен: во всех трёх в кадре лишний старик на скамье, у которого появляется кепка, и есть скачки между кадрами. Дубль 1 выбран по score: самый чёткий взмах из руки и устойчивое вращение волчка у ног, отрезок 2,2–5,0 с берётся после основного скачка, но старик в нём всё равно виден. Дубль 1: 0,0–5,0 с: в кадре лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: резкий скачок композиции и смещение старика; 2,25–5,05 с: у старика появляется кепка «Продолжить» — взять дубль 1 всё равно; или перерисуйте кадры плана.",
+    "progressPercent": 79,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T17:10:30.828Z",
+    "updatedAt": "2026-12-03T17:17:27.486Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -1233,8 +1233,160 @@
             "text": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze.",
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:22:57.436Z"
+          },
+          "clipTakes": [
+            {
+              "take": 1,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video.mp4",
+                "sha256": "d9d0545e6b916336399f9b4931f5350ca92a66f6c52a0b390f23e4907bfe38bf",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 12.25,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.320000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:11:13.121Z"
+              },
+              "usable": true,
+              "score": 5,
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": true
+              }
+            },
+            {
+              "take": 2,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_t2.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_t2.mp4",
+                "sha256": "67a84b01111ff4060b52289a6070bb756df778ef5ea16a06b5a0398780c0e055",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 12.25,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.320000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:12:02.139Z"
+              },
+              "usable": false,
+              "score": 3,
+              "defects": "0,0–12,1 с: в руках у Анвара появляется газета, которой нет в плане",
+              "checks": {
+                "body": true,
+                "hands": false,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": true
+              }
+            },
+            {
+              "take": 3,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_t3.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_t3.mp4",
+                "sha256": "64506df0eca90ffe894ef4c40f8d1de2fa3ebefdddfdf444358fb240c92e64a5",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 12.25,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.320000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:12:44.359Z"
+              },
+              "usable": false,
+              "score": 3,
+              "defects": "0,0–12,1 с: в руках у Анвара появляется газета, которой нет в плане",
+              "checks": {
+                "body": true,
+                "hands": false,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": true
+              }
+            }
+          ],
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_fast",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video.mp4",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video.mp4",
+            "sha256": "d9d0545e6b916336399f9b4931f5350ca92a66f6c52a0b390f23e4907bfe38bf",
+            "width": 768,
+            "height": 1344,
+            "originalWidth": 768,
+            "originalHeight": 1344,
+            "durationSec": 12.25,
+            "model": "pruna-ai/p-video-2-pro/reference-to-video",
+            "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+            "prompt": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+            "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.320000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:11:13.121Z"
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "bodyOk": true,
+            "facesOk": true,
+            "speakerOk": true,
+            "styleOk": true,
+            "notes": "Дубль 1 единственный без лишнего предмета: руки Анвара свободны, лицо и поза стабильны, Азиз держит волчок и молчит. Резкого щелчка запястьем в кадрах почти не видно, поэтому оценка средняя, но дефектов, заметных зрителю, нет.",
+            "framesChecked": 36,
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:13:08.536Z",
+            "costUsd": 0.001741,
+            "bestTake": 1,
+            "takesChecked": 3
+          },
+          "clipSegment": {
+            "startSec": 0.5,
+            "endSec": 11.72
           }
-        }
+        },
+        "visualMode": "wan_fast"
       },
       {
         "index": 1,
@@ -1342,8 +1494,160 @@
           "startAttempts": 2,
           "endAttempts": 2,
           "clipAttempts": 0,
-          "clipGeneration": 2
-        }
+          "clipGeneration": 2,
+          "clipTakes": [
+            {
+              "take": 1,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2.mp4",
+                "sha256": "78cf82909769d6b7e24081b9922c6709132e79772dd5de51565958672cdf8526",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 9.417,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the schoolboy holding the top at left-center, looks down at his free left hand and starts speaking at about 0.5 seconds, mouth moving naturally with his words. Around 1.5 seconds he flicks his left wrist once, his right hand holding the wound cord steady. By about 4 seconds he lifts his eyes up and left toward his grandfather off-frame, eyebrows rising, face softening into a hopeful question. Near 6.5 seconds his mouth closes. Camera locked; grape leaves sway gently. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.240000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:13:45.398Z"
+              },
+              "usable": true,
+              "score": 6,
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": true
+              }
+            },
+            {
+              "take": 2,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2_t2.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2_t2.mp4",
+                "sha256": "e897ef2d3c1e5cc4fac48f4e55596683239d718b880e2f77e5180ac9da833439",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 9.417,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the schoolboy holding the top at left-center, looks down at his free left hand and starts speaking at about 0.5 seconds, mouth moving naturally with his words. Around 1.5 seconds he flicks his left wrist once, his right hand holding the wound cord steady. By about 4 seconds he lifts his eyes up and left toward his grandfather off-frame, eyebrows rising, face softening into a hopeful question. Near 6.5 seconds his mouth closes. Camera locked; grape leaves sway gently. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.240000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:14:22.245Z"
+              },
+              "usable": false,
+              "score": 4,
+              "defects": "4,24–7,61 с: выражение лица прыгает между широкой улыбкой, удивлением и спокойствием за 0,8 с",
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": false
+              }
+            },
+            {
+              "take": 3,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2_t3.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2_t3.mp4",
+                "sha256": "98eb2fe5b2f66641951661723054db6ada6a1be03fc77c061acec6822533df6f",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 9.417,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the schoolboy holding the top at left-center, looks down at his free left hand and starts speaking at about 0.5 seconds, mouth moving naturally with his words. Around 1.5 seconds he flicks his left wrist once, his right hand holding the wound cord steady. By about 4 seconds he lifts his eyes up and left toward his grandfather off-frame, eyebrows rising, face softening into a hopeful question. Near 6.5 seconds his mouth closes. Camera locked; grape leaves sway gently. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.240000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:14:59.308Z"
+              },
+              "usable": false,
+              "score": 3,
+              "defects": "3,39–4,24 с: волчок на время отрывается от руки и висит справа от ладони",
+              "checks": {
+                "body": true,
+                "hands": false,
+                "faces": true,
+                "speaker": true,
+                "identity": true,
+                "style": true,
+                "smooth": true
+              }
+            }
+          ],
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_fast",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2.mp4",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_1_pruna_ai_p_video_2_pro_reference_to_video_g2.mp4",
+            "sha256": "78cf82909769d6b7e24081b9922c6709132e79772dd5de51565958672cdf8526",
+            "width": 768,
+            "height": 1344,
+            "originalWidth": 768,
+            "originalHeight": 1344,
+            "durationSec": 9.417,
+            "model": "pruna-ai/p-video-2-pro/reference-to-video",
+            "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+            "prompt": "Aziz, the schoolboy holding the top at left-center, looks down at his free left hand and starts speaking at about 0.5 seconds, mouth moving naturally with his words. Around 1.5 seconds he flicks his left wrist once, his right hand holding the wound cord steady. By about 4 seconds he lifts his eyes up and left toward his grandfather off-frame, eyebrows rising, face softening into a hopeful question. Near 6.5 seconds his mouth closes. Camera locked; grape leaves sway gently. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+            "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.240000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:13:45.398Z"
+          },
+          "clipQa": {
+            "passed": true,
+            "expressionSmooth": true,
+            "noTeleport": true,
+            "causalityOk": true,
+            "extraPeople": false,
+            "bodyOk": true,
+            "facesOk": true,
+            "speakerOk": true,
+            "styleOk": true,
+            "notes": "Дубль 1 единственный без механических и лицевых браков: тело, руки с волчком и речь Азиза стабильны, идентичность сохранена. Минус: взгляд влево к деду не читается и движение запястья видно слабо, поэтому оценка средняя; мимика местами меняется резковато, но это не заметно на телефоне в целом.",
+            "framesChecked": 36,
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:15:21.365Z",
+            "costUsd": 0.001877,
+            "bestTake": 1,
+            "takesChecked": 3
+          },
+          "clipSegment": {
+            "startSec": 0,
+            "endSec": 8.38
+          }
+        },
+        "visualMode": "wan_fast"
       },
       {
         "index": 2,
@@ -1449,8 +1753,162 @@
           "startAttempts": 1,
           "endAttempts": 1,
           "clipAttempts": 0,
-          "clipGeneration": 1
-        }
+          "clipGeneration": 1,
+          "clipTakes": [
+            {
+              "take": 1,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+                "sha256": "67b4a978fbad9bc92e40be19a142c4bff2b4d182b5d74d3e07f307860ae81a56",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 5.167,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.140000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:15:51.070Z"
+              },
+              "usable": false,
+              "score": 6,
+              "defects": "0,0–5,0 с: в кадре лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: резкий скачок композиции и смещение старика; 2,25–5,05 с: у старика появляется кепка",
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": false,
+                "style": true,
+                "smooth": false
+              }
+            },
+            {
+              "take": 2,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1_t2.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1_t2.mp4",
+                "sha256": "c093f4661e51306b0394f594ff5fde5e1339d3c9a9f5b634eccf6459691f83b0",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 5.167,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.140000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:16:20.764Z"
+              },
+              "usable": false,
+              "score": 5,
+              "defects": "0,0–5,0 с: лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: волчок скачком переходит от поднятой руки на землю; 2,25–5,05 с: у старика появляется кепка",
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": false,
+                "style": true,
+                "smooth": false
+              }
+            },
+            {
+              "take": 3,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1_t3.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1_t3.mp4",
+                "sha256": "4117058ae9b46d061cb668e623630f90489ffa56bb380d8cda1feeb11b954e82",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 5.167,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.140000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T17:16:52.752Z"
+              },
+              "usable": false,
+              "score": 5,
+              "defects": "0,0–5,0 с: лишний старик на скамье (по плану только Азиз); 2,25–2,81 с: волчок резко переходит из-над головы на землю; 2,81–5,05 с: у старика появляется кепка",
+              "checks": {
+                "body": true,
+                "hands": true,
+                "faces": true,
+                "speaker": true,
+                "identity": false,
+                "style": true,
+                "smooth": false
+              }
+            }
+          ],
+          "clip": {
+            "kind": "clip",
+            "mode": "wan_fast",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+            "sha256": "67b4a978fbad9bc92e40be19a142c4bff2b4d182b5d74d3e07f307860ae81a56",
+            "width": 768,
+            "height": 1344,
+            "originalWidth": 768,
+            "originalHeight": 1344,
+            "durationSec": 5.167,
+            "model": "pruna-ai/p-video-2-pro/reference-to-video",
+            "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+            "prompt": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Aziz.",
+            "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+            "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+            "costNote": "WaveSpeed · резерв $0.140000",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:15:51.070Z"
+          },
+          "clipQa": {
+            "passed": false,
+            "expressionSmooth": false,
+            "noTeleport": false,
+            "causalityOk": true,
+            "extraPeople": true,
+            "bodyOk": true,
+            "facesOk": true,
+            "speakerOk": true,
+            "styleOk": true,
+            "notes": "Ни один дубль не годен: во всех трёх в кадре лишний старик на скамье, у которого появляется кепка, и есть скачки между кадрами. Дубль 1 выбран по score: самый чёткий взмах из руки и устойчивое вращение волчка у ног, отрезок 2,2–5,0 с берётся после основного скачка, но старик в нём всё равно виден. Дубль 1: 0,0–5,0 с: в кадре лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: резкий скачок композиции и смещение старика; 2,25–5,05 с: у старика появляется кепка",
+            "fixEn": "Frame only the boy Aziz in an empty sunlit courtyard, with no other person visible. He lifts the painted wooden top to chest height, flicks his wrist sharply down so it lands on packed earth and spins upright at his feet, with a smooth shift from hopeful to delighted surprise.",
+            "framesChecked": 30,
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:17:27.479Z",
+            "costUsd": 0.003675,
+            "bestTake": 1,
+            "takesChecked": 3
+          },
+          "clipSegment": {
+            "startSec": 2.17,
+            "endSec": 5.17
+          }
+        },
+        "visualMode": "wan_fast"
       },
       {
         "index": 3,
@@ -1936,11 +2394,151 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 12 с.",
         "timestamp": "2026-12-03T17:10:30.828Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (12.25 с), резерв $0.320000.",
+        "timestamp": "2026-12-03T17:11:13.121Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 12 с.",
+        "timestamp": "2026-12-03T17:11:15.832Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (12.25 с), резерв $0.320000.",
+        "timestamp": "2026-12-03T17:12:02.139Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 12 с.",
+        "timestamp": "2026-12-03T17:12:05.054Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (12.25 с), резерв $0.320000.",
+        "timestamp": "2026-12-03T17:12:44.359Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1: годных дублей 1 из 3; в монтаж — дубль 1, 0.5–11.7 с (claude-haiku-5-5). Дубль 1 единственный без лишнего предмета: руки Анвара свободны, лицо и поза стабильны, Азиз держит волчок и молчит. Резкого щелчка запястьем в кадрах почти не видно, поэтому оценка средняя, но дефектов, заметных зрителю, нет.",
+        "timestamp": "2026-12-03T17:13:08.536Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 9 с.",
+        "timestamp": "2026-12-03T17:13:10.131Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (9.42 с), резерв $0.240000.",
+        "timestamp": "2026-12-03T17:13:45.398Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 9 с.",
+        "timestamp": "2026-12-03T17:13:46.887Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (9.42 с), резерв $0.240000.",
+        "timestamp": "2026-12-03T17:14:22.245Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 9 с.",
+        "timestamp": "2026-12-03T17:14:24.078Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (9.42 с), резерв $0.240000.",
+        "timestamp": "2026-12-03T17:14:59.308Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: годных дублей 1 из 3; в монтаж — дубль 1, 0.0–8.4 с (claude-haiku-5-5). Дубль 1 единственный без механических и лицевых браков: тело, руки с волчком и речь Азиза стабильны, идентичность сохранена. Минус: взгляд влево к деду не читается и движение запястья видно слабо, поэтому оценка средняя; мимика местами меняется резковато, но это не заметно на телефоне в целом.",
+        "timestamp": "2026-12-03T17:15:21.365Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T17:15:22.749Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (5.17 с), резерв $0.140000.",
+        "timestamp": "2026-12-03T17:15:51.070Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T17:15:52.380Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (5.17 с), резерв $0.140000.",
+        "timestamp": "2026-12-03T17:16:20.764Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 2 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T17:16:22.549Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (5.17 с), резерв $0.140000.",
+        "timestamp": "2026-12-03T17:16:52.752Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: годных дублей 0 из 3; в монтаж — дубль 1, 2.2–5.2 с (claude-haiku-5-5). Ни один дубль не годен: во всех трёх в кадре лишний старик на скамье, у которого появляется кепка, и есть скачки между кадрами. Дубль 1 выбран по score: самый чёткий взмах из руки и устойчивое вращение волчка у ног, отрезок 2,2–5,0 с берётся после основного скачка, но старик в нём всё равно виден. Дубль 1: 0,0–5,0 с: в кадре лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: резкий скачок композиции и смещение старика; 2,25–5,05 с: у старика появляется кепка",
+        "timestamp": "2026-12-03T17:17:27.479Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.566254,
+      "totalUsd": 2.673547,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -1953,8 +2551,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "visualGenerationUsd": 0.5202,
-      "thinkingUsd": 0.046054
+      "visualGenerationUsd": 2.6202,
+      "thinkingUsd": 0.053347
     },
     "outputs": {},
     "editHistory": [],
@@ -2022,7 +2620,7 @@
         "P12": "Puck"
       }
     },
-    "visualReviewPending": false,
+    "visualReviewPending": true,
     "episodeVisualBible": {
       "locationId": "courtyard",
       "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
@@ -2159,7 +2757,8 @@
       "checkedAt": "2026-12-03T16:55:18.121Z",
       "costUsd": 0.006491
     },
-    "storyboardApproved": true
+    "storyboardApproved": true,
+    "visualReviewSceneIndex": 2
   },
   {
     "id": "sun_mx4ybfuc_cb1f50",
