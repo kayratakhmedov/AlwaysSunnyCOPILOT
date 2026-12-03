@@ -4,7 +4,10 @@
 //
 //   npx tsx tools/style_duel.mts quote                           free: the plan and the price of each step
 //   npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9    paid: both storyboards, no clips
-//   npx tsx tools/style_duel.mts video --confirm-usd 3.8         paid: clips, both releases, side by side
+//   npx tsx tools/style_duel.mts video --confirm-usd 3.6         paid: clips, both releases, side by side
+//
+// In a cloud session: NODE_USE_ENV_PROXY=1 npx tsx tools/style_duel.mts <step> ... --proxy-keys
+// (a paid step first checks Gemini, WaveSpeed and Claude with free requests).
 //   npx tsx tools/style_duel.mts status                          free: the report of the last duel
 //
 // Options: --duel <id> (continue that duel), --takes <1–4> (storyboard step,
@@ -37,6 +40,37 @@ if (flag("proxy-keys")) {
       proxied.push(n);
     }
   }
+}
+
+/**
+ * Free reachability check before a paid step: listing and balance requests
+ * only, status codes printed, keys never. A cloud session needs
+ * NODE_USE_ENV_PROXY=1: without it Node bypasses the session proxy, Gemini
+ * gets the placeholder instead of the key and WaveSpeed's host is not found
+ * (the first live start of the duel stopped at the voices that way, $0 spent).
+ */
+async function probeServices(): Promise<string[]> {
+  const problems: string[] = [];
+  const probe = async (name: string, url: string, headers: Record<string, string>) => {
+    try {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+      console.log(`  ${name}: HTTP ${r.status}`);
+      if (r.status !== 200) problems.push(`${name}: HTTP ${r.status}`);
+    } catch (err) {
+      const cause = (err as { cause?: { code?: string } })?.cause?.code ?? (err instanceof Error ? err.message : String(err));
+      console.log(`  ${name}: нет связи (${cause})`);
+      problems.push(`${name}: нет связи (${cause})`);
+    }
+  };
+  console.log("\nСвязь со службами (бесплатные запросы):");
+  await probe("Gemini (озвучка)", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" });
+  await probe("WaveSpeed (баланс)", "https://api.wavespeed.ai/api/v3/balance", { Authorization: `Bearer ${process.env.WAVESPEED_API_KEY ?? ""}` });
+  const claudeKey = process.env.STUDIO_ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim() || "";
+  await probe("Claude (список моделей)", "https://api.anthropic.com/v1/models?limit=1", { "x-api-key": claudeKey, "anthropic-version": "2023-06-01" });
+  if (problems.length && proxied.length && process.env.NODE_USE_ENV_PROXY !== "1") {
+    problems.push("в облачной сессии запускайте с NODE_USE_ENV_PROXY=1 (иначе Node идёт мимо прокси сессии)");
+  }
+  return problems;
 }
 
 function keys(): string[] {
@@ -84,6 +118,11 @@ if (step !== "storyboard" && step !== "video") {
 
 const confirm = Number(opt("confirm-usd"));
 for (const l of keys()) console.log(l);
+const problems = await probeServices();
+if (problems.length) {
+  console.error(`\nСвязь не проверена: ${problems.join("; ")}. Ничего не запущено и не оплачено.`);
+  process.exit(2);
+}
 const plan = await printPlan(step);
 try {
   const armed = await duel.armDuelLimits(plan, confirm);

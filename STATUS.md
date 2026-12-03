@@ -276,8 +276,10 @@
 Команды (сервер студии на время дуэли остановить):
 
     npx tsx tools/style_duel.mts quote                                   # бесплатно: смета
-    npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9 --proxy-keys
-    npx tsx tools/style_duel.mts video --confirm-usd 3.6 --proxy-keys
+    NODE_USE_ENV_PROXY=1 npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9 --proxy-keys
+    NODE_USE_ENV_PROXY=1 npx tsx tools/style_duel.mts video --confirm-usd 3.6 --proxy-keys
+
+В облачной сессии `NODE_USE_ENV_PROXY=1` обязателен: без него Node ходит мимо прокси сессии, Gemini получает заглушку вместо ключа, а адрес WaveSpeed не находится. Первый живой запуск остановился на озвучке именно так ($0). Теперь платный шаг сначала проверяет Gemini, WaveSpeed и Claude бесплатными запросами и без трёх ответов 200 ничего не запускает.
     npx tsx tools/style_duel.mts status
 
 Смета (цены из кода студии): раскадровка ≈ $0.67 (17 изображений, видео запрещено), видео ≈ $3.34 (24 клипа Pruna по 5 с + музыка ×2 + фон двора один раз; изображения запрещены). Claude и Gemini — центы, учитываются в отчёте.
