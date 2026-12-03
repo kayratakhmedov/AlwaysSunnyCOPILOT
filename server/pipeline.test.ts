@@ -541,6 +541,8 @@ test("cost estimate counts inherited start frames as free and matches the live p
     videoModel: "bytedance/seedance-v1.5-pro/image-to-video-fast",
     imageModel: "google/nano-banana-2.1/edit",
     ambience: "workshop",
+    // The live pilot made one take per shot.
+    clipTakes: 1,
     scenes,
   } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // WaveSpeed part as measured in the live pilot: backdrop + master frame +
@@ -554,6 +556,16 @@ test("cost estimate counts inherited start frames as free and matches the live p
   assert.equal(est.baseUsd, 0.75);
   assert.equal(est.withReserveUsd, 0.98);
   assert.match(est.note, /Claude Haiku 5\.5 ≈ \$0\.03/);
+  // Best of three (the default): the clips cost three times as much, nothing else changes.
+  const best3 = estimateOrderCost({
+    visualProvider: "wavespeed",
+    videoModel: "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    imageModel: "google/nano-banana-2.1/edit",
+    ambience: "workshop",
+    scenes,
+  } as unknown as Parameters<typeof estimateOrderCost>[0]);
+  assert.equal(best3.baseUsd, 1.35);
+  assert.match(best3.note, /9 дубл\(ей\), лучший выбирает Claude/);
   const free = estimateOrderCost({ visualProvider: "gradio", scenes } as unknown as Parameters<typeof estimateOrderCost>[0]);
   // Gradio frames are free; only the Claude checks and audit cost money ($0.22 on Sonnet → $0.02 on Haiku).
   assert.equal(free.baseUsd, 0.02);

@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { getStyleSheetAsset } from "./cast.js";
+import { currentLook, fileReady, placeSample3dPath } from "./look.js";
 import type { SettingSheetId } from "./types.js";
 
 const execFileAsync = promisify(execFile);
@@ -54,6 +55,12 @@ export async function getPeopleFreeStyleReference(
   settingSheet: SettingSheetId
 ): Promise<{ path: string; cropped: boolean; sourceSheet: string }> {
   const env = environmentSheetFor(settingSheet);
+  if (currentLook() === "3d") {
+    // The 3D twin of the people-free crop (look.ts), made once per kind of place.
+    const sample = placeSample3dPath(env);
+    if (!fileReady(sample)) throw new Error(`3D-образец места «${env}» ещё не сделан.`);
+    return { path: sample, cropped: true, sourceSheet: env };
+  }
   const source = getStyleSheetAsset(env).diskPath;
   const crop = PEOPLE_FREE_CROPS[env];
   const out = path.join(CACHE_DIR, `${env}_people_free_${STYLE_REFERENCE_VERSION}.png`);

@@ -3,14 +3,26 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { episodeVoiceMap, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
+import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
+import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
+import {
+  buildPlaceSample3dPrompt,
+  buildPortrait3dPrompt,
+  currentLook,
+  fileReady,
+  placeSample3dPath,
+  portrait3dPath,
+  soundMedium,
+  withLook,
+} from "./look.js";
 import { diffScenesForPartialEdit } from "./editorialRules.js";
 import {
   applyPartialEdit,
   auditEpisode,
   factCheckTopic,
-  inspectClip,
+  clampSegment,
   inspectKeyframe,
+  judgeTakes,
   inspectMasterFrame,
   inspectStoryboard,
   listenToTrack,
@@ -30,7 +42,7 @@ import {
   missingLibraryTagsSync,
   resolveSoundFile,
 } from "./soundDesign.js";
-import { STYLE_REFERENCE_VERSION, getPeopleFreeStyleReference } from "./styleReference.js";
+import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -41,7 +53,7 @@ import {
 } from "./gradioSpaces.js";
 import type {
   AudienceType,
-  ClipQaReport,
+  ClipTake,
   CostBreakdown,
   DurationMode,
   EditorialMode,
@@ -89,6 +101,7 @@ import {
   decideShotContinuity,
   pickStyleSheetForBackdrop,
   midSentence,
+  needsEndFrame,
 } from "./visualStyle.js";
 import {
   WaveSpeedVisualService,
@@ -314,6 +327,30 @@ export function computeSharedShotDuration(params: {
 
 /** Pause between a line and the answer in the same shot. */
 const REPLY_GAP_SEC = 0.35;
+
+/**
+ * Paid takes of one shot (best of N, the judge keeps the best). Action and
+ * speech shots get N (order.clipTakes, else WAVESPEED_TAKES, else 3); a shot
+ * where nobody speaks and the plan only holds a pose gets one.
+ */
+export function takesFor(scene: SceneItem, order: Pick<VideoOrder, "clipTakes">): number {
+  const env = Number(process.env.WAVESPEED_TAKES);
+  const n = Math.max(1, Math.min(4, Math.round(order.clipTakes ?? (Number.isFinite(env) && env > 0 ? env : 3))));
+  const plan = scene.shotPlan ?? buildDefaultShotPlan(scene);
+  const still = /\b(holds?|stays?|remains?|keeps?)\b[^.,;]{0,24}\b(still|pose|motionless)\b|\b(stands|sits) still\b|\bmotionless\b/i.test(plan.observableAction ?? "");
+  return still && !speaksOnCamera(scene) ? 1 : n;
+}
+
+/**
+ * Shortest slot of a shot. A shot that ends on a drawn end frame is at least
+ * one clip long, so the motion reaches that frame on screen; any other shot
+ * may be shorter than the clip (its best part goes on screen).
+ */
+export function slotMinSeconds(order: Pick<VideoOrder, "visualProvider" | "videoModel">, scene: SceneItem): number {
+  if ((order.visualProvider ?? "gradio") !== "wavespeed" || !needsEndFrame(scene)) return 0;
+  const m = resolveWaveSpeedVideoModel(order.videoModel);
+  return m.durationRange?.[0] ?? m.clipSeconds;
+}
 
 /** A shot whose people speak on camera: its recording can drive the lips. */
 export function speaksOnCamera(scene: Pick<SceneItem, "speechType" | "ruNarration">): boolean {
@@ -1273,7 +1310,7 @@ async function generateEpisodeSfx(params: {
       )
     ).slice(0, 10);
     const prompt = [
-      `Natural, close foley for a hand-drawn cartoon in ${midSentence(params.locationDescription) || "a family home"}.`,
+      `Natural, close foley for ${soundMedium()} in ${midSentence(params.locationDescription) || "a family home"}.`,
       actions.length ? `On screen: ${actions.join("; ")}.` : "",
       cueHints.length ? `Key sounds: ${cueHints.join(", ")}.` : "",
       "Each sound exactly when it happens on screen; soft room tone between them. No speech, no voices, no music.",
@@ -1421,7 +1458,7 @@ async function generateEpisodeFoley(params: {
     .map((s) => s.shotPlan?.observableAction)
     .filter(Boolean)
     .join("; ");
-  const prompt = `Natural foley for a hand-drawn cartoon in ${params.locationDescription || "a room"}: ${actions}. Close, realistic sounds of hands, objects and footsteps that match the picture, quiet room tone. No speech, no music.`;
+  const prompt = `Natural foley for ${soundMedium()} in ${params.locationDescription || "a room"}: ${actions}. Close, realistic sounds of hands, objects and footsteps that match the picture, quiet room tone. No speech, no music.`;
   const chunkSec = 30;
   const chunks = Math.max(1, Math.ceil(totalSec / chunkSec));
   const parts: string[] = [];
@@ -1561,6 +1598,14 @@ export async function generateWaveSpeedVisuals(
   id: string,
   service: WaveSpeedVisualService = defaultWaveSpeedVisualService
 ): Promise<"ready" | "paused_review" | "paused_storyboard"> {
+  // Every prompt and reference of this order follows its look (look.ts).
+  return withLook(ordersMap.get(id)?.look, () => generateWaveSpeedVisualsInLook(id, service));
+}
+
+async function generateWaveSpeedVisualsInLook(
+  id: string,
+  service: WaveSpeedVisualService
+): Promise<"ready" | "paused_review" | "paused_storyboard"> {
   const order = ordersMap.get(id);
   if (!order) return "ready";
   // Storyboard gate: every frame is drawn and checked first, then Claude
@@ -1619,6 +1664,57 @@ export async function generateWaveSpeedVisuals(
   // many as it uses. Each is drawn once and then used like a hero's card.
   const usedIds = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
   const extras = (order.extras ?? []).map((e) => ({ ...e }));
+
+  // 0a. 3D look: the 3D twins of the approved portraits and place sheets the
+  // episode needs. Made once from the 2D ones and kept for every later order.
+  if (currentLook() === "3d") {
+    const heroes = new Set<string>();
+    for (const cid of usedIds) if (!extras.some((e) => e.id === cid)) heroes.add(cid);
+    for (const e of extras) if (usedIds.has(e.id) && !e.portraitPath) heroes.add(stylePortraitIdFor(e.ageYears));
+    for (const cid of heroes) {
+      const dest = portrait3dPath(cid);
+      if (fileReady(dest)) continue;
+      const card = getCharacterById(cid);
+      const tmp = path.join(visualsDir, `look3d_portrait_${card.id}.png`);
+      updateOrder(id, { stageMessage: `3D-портрет: ${card.nameRu} (один раз для всех выпусков)`, progressPercent: 68 });
+      await service.generateKeyframe({
+        kind: "backdrop",
+        orderId: id,
+        reservationKey: `look3d:portrait:${card.id}:v1`,
+        destPath: tmp,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
+        inputImages: [{ path: getCharacter2dPortraitPath(card.id), caption: card.id }],
+        ...buildPortrait3dPrompt(card.nameUz),
+        onLog: (m, l = "info") => log(m, l),
+        imageModelId: order.imageModel,
+      });
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.copyFile(tmp, dest);
+      log(`3D-портрет ${card.nameRu} готов: ${path.relative(process.cwd(), dest)}.`);
+    }
+    const sheets = new Set(order.scenes.map((s) => environmentSheetFor(s.settingSheet)));
+    for (const sheet of sheets) {
+      const dest = placeSample3dPath(sheet);
+      if (fileReady(dest)) continue;
+      const crop = await withLook("2d", () => getPeopleFreeStyleReference(sheet));
+      const tmp = path.join(visualsDir, `look3d_place_${sheet}.png`);
+      updateOrder(id, { stageMessage: `3D-образец места: ${sheet} (один раз для всех выпусков)`, progressPercent: 68 });
+      await service.generateKeyframe({
+        kind: "backdrop",
+        orderId: id,
+        reservationKey: `look3d:place:${sheet}:v1`,
+        destPath: tmp,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
+        inputImages: [{ path: crop.path, caption: "style_only" }],
+        ...buildPlaceSample3dPrompt(),
+        onLog: (m, l = "info") => log(m, l),
+        imageModelId: order.imageModel,
+      });
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.copyFile(tmp, dest);
+      log(`3D-образец места «${sheet}» готов: ${path.relative(process.cwd(), dest)}.`);
+    }
+  }
   let extrasChanged = false;
   for (const extra of extras) {
     if (!usedIds.has(extra.id)) continue;
@@ -1836,32 +1932,6 @@ export async function generateWaveSpeedVisuals(
       return "unavailable";
     }
   };
-  // undefined = no Claude key configured; "unavailable" = the check could not run.
-  const runClipQa = async (
-    scene: SceneItem,
-    clipPath: string,
-    label: string,
-    index: number
-  ): Promise<ClipQaReport | "unavailable" | undefined> => {
-    try {
-      const frames = await extractClipFrames({
-        clipPath,
-        outDir: path.join(path.dirname(clipPath), `qa_clip_${index}`),
-        count: 12,
-      });
-      if (frames.length < 3) return "unavailable";
-      const qa = await inspectClip({ frames, scene });
-      if (qa) {
-        addOrderThinkingCost(id, qa.costUsd, qa.model);
-        log(`${label}: проверка клипа ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
-        if (!qa.passed) void recordDefect({ orderId: id, stage: "clip", note: qa.notes });
-      }
-      return qa;
-    } catch (err) {
-      log(`${label}: проверка клипа не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
-      return "unavailable";
-    }
-  };
   const pauseQaUnavailable = (i: number, label: string) => {
     updateOrder(id, {
       status: "waiting_visual_review",
@@ -2019,8 +2089,9 @@ export async function generateWaveSpeedVisuals(
       }
     }
 
-    // 3. End frame (edited from the start frame)
-    if (model.supportsLastImage) {
+    // 3. End frame (edited from the start frame) — only where the plan needs
+    // a pose or a prop state at the end; elsewhere the model moves freely.
+    if (model.supportsLastImage && needsEndFrame(scene)) {
       const endPath = path.join(visualsDir, `scene_${i}_end.png`);
       if (!assets.endFrame?.localPath || !(await fileExists(assets.endFrame.localPath))) {
         const { prompt, negativePrompt } = buildEndKeyframePrompt({
@@ -2077,10 +2148,50 @@ export async function generateWaveSpeedVisuals(
       }
     }
 
-    // 4. Clip between the two frames — only once the storyboard is approved.
+    // 4a. The animation director (Claude) writes the motion task from the
+    // drawn frames — already for the storyboard, so the owner sees it there.
+    const onScreenSec = scene.shotSeconds ?? scene.targetSeconds;
+    const clipSeconds = clipSecondsFor(model, onScreenSec);
+    if (assets.startFrame && (!assets.motionPrompt || (assets.clipRejectNote && assets.motionPrompt.rejectNote !== assets.clipRejectNote))) {
+      updateOrder(id, { stageMessage: `${label}: режиссёр анимации пишет задание`, progressPercent: pct(0.6) });
+      try {
+        const d = await directMotion({
+          scene,
+          startFramePath: assets.startFrame.localPath,
+          endFramePath: assets.endFrame?.localPath,
+          clipSeconds,
+          onScreenSeconds: onScreenSec,
+          rejectNote: assets.clipRejectNote,
+        });
+        if (d) {
+          addOrderThinkingCost(id, d.costUsd, d.model);
+          assets.motionPrompt = {
+            text: d.prompt,
+            model: d.model,
+            createdAt: d.createdAt,
+            ...(d.warnings.length ? { warnings: d.warnings } : {}),
+            ...(assets.clipRejectNote ? { rejectNote: assets.clipRejectNote } : {}),
+          };
+          log(`${label}: задание режиссёра анимации (${d.model}): ${d.prompt}`, "info", "qa");
+          if (d.warnings.length) log(`${label}: замечания к заданию: ${d.warnings.join("; ")}`, "warn", "qa");
+          save();
+        }
+      } catch (err) {
+        log(`${label}: режиссёр анимации не сработал (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}); задание по шаблону студии.`, "warn", "qa");
+      }
+    }
+
+    // 4. Clips — only once the storyboard is approved. An action or speech
+    // shot gets several takes; Claude keeps the best one and its best part.
     if (framesOnly) continue;
-    const clipPath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}.mp4`);
-    if (!assets.clip?.localPath || assets.clip.model !== model.id || !(await fileExists(assets.clip.localPath))) {
+    const wholeClip = Boolean(assets.endFrame);
+    // The clip is current when it is one of this model's takes (or, for older
+    // orders, its record names this model) and is still on disk.
+    const clipOfModel =
+      assets.clip?.model === model.id ||
+      Boolean(assets.clipTakes?.some((t) => t.videoModel === model.id && t.clip.localPath === assets.clip?.localPath));
+    const clipValid = Boolean(assets.clip?.localPath && clipOfModel && (await fileExists(assets.clip.localPath)));
+    if (!clipValid) {
       const mode = model.supportsLastImage && assets.endFrame ? "wan_first_last" : "wan_fast";
       // Reference images for models that take them: the master shot of the
       // room first (places and sizes), then every visible hero's portrait.
@@ -2098,77 +2209,181 @@ export async function generateWaveSpeedVisuals(
           clipRefPaths.push(getCharacterImageDiskPath(cid));
         }
       }
-      const { prompt, negativePrompt } = buildWanMotionPrompt({
+      // A continuous shot starts from the real frame where the part of the
+      // previous clip that went on screen ends, not from a drawn guess.
+      let startFramePath = assets.startFrame!.localPath;
+      const prevClip = prev?.visualAssets?.clip;
+      if (continuity === "continuous" && prevClip?.localPath && (await fileExists(prevClip.localPath))) {
+        const prevSeg = prev?.visualAssets?.clipSegment;
+        const tag = `real:${path.basename(prevClip.localPath)}@${prevSeg?.endSec ?? "end"}`;
+        const realPath = path.join(visualsDir, `scene_${i}_start_real.png`);
+        if (assets.realStartFrame?.operation !== tag || !(await fileExists(realPath))) {
+          const prevDur = (await probeMedia(prevClip.localPath)).durationSec;
+          const at = Math.max(0.05, Math.min(prevDur, prevSeg?.endSec ?? prevDur));
+          // The last frame shown: decode the last 0.4 s before the cut and
+          // keep overwriting one picture (a seek to the very end finds none).
+          const from = Math.max(0, at - 0.4);
+          await fs.rm(realPath, { force: true });
+          await execFileAsync("ffmpeg", [
+            "-y", "-v", "error", "-ss", from.toFixed(3), "-i", prevClip.localPath, "-t", (at - from).toFixed(3), "-update", "1", realPath,
+          ]).catch(() => undefined);
+        }
+        if (assets.realStartFrame?.operation !== tag && (await fileExists(realPath))) {
+          const info = await probeMedia(realPath);
+          assets.realStartFrame = {
+            kind: "start_frame",
+            localPath: realPath,
+            previewUrl: `/api/orders/${id}/visuals/${path.basename(realPath)}`,
+            sha256: info.sha256,
+            width: info.width,
+            height: info.height,
+            model: prevClip.model,
+            operation: tag,
+            costNote: "Настоящий кадр предыдущего клипа ($0)",
+            source: prevClip.source,
+            createdAt: new Date().toISOString(),
+          };
+          log(`${label}: начинается с настоящего последнего кадра плана ${i}, показанного на экране.`);
+          save();
+        }
+        if (assets.realStartFrame?.operation === tag && (await fileExists(realPath))) startFramePath = realPath;
+        else log(`${label}: настоящий кадр плана ${i} не извлечён; начало — кадр раскадровки.`, "warn");
+      }
+      const template = buildWanMotionPrompt({
         scene,
         mode,
         rejectNote: assets.clipRejectNote,
         references: clipRefs,
       });
-      const clipSeconds = clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds);
+      const prompt = assets.motionPrompt?.text
+        ? composeDirectedPrompt({ motion: assets.motionPrompt.text, hasEndFrame: mode === "wan_first_last", references: clipRefs })
+        : template.prompt;
       // Lips from the real line (PRUNA_VOICE_REF=on) when people speak on camera.
       const voiceAudioPath =
         voiceReferenceEnabled() && model.supportsVoiceAudio && speaksOnCamera(scene)
           ? await writeVoiceReference(path.join(path.dirname(visualsDir), `voice_ru_${i}.wav`), clipSeconds, path.join(visualsDir, `scene_${i}_voice_ref.wav`))
           : undefined;
-      updateOrder(id, { stageMessage: `${label}: анимация (${model.label})`, progressPercent: pct(0.7) });
+      const gen = assets.clipGeneration ?? 0;
+      const nTakes = takesFor(scene, order);
+      let takes: ClipTake[] = (assets.clipTakes ?? []).filter((t) => t.videoModel === model.id);
+      for (let k = 1; k <= nTakes; k++) {
+        const have = takes.find((t) => t.take === k);
+        if (have && (await fileExists(have.clip.localPath))) continue;
+        const suffix = `${gen ? `_g${gen}` : ""}${k > 1 ? `_t${k}` : ""}`;
+        const takePath = path.join(visualsDir, `scene_${i}_${model.id.replace(/[^a-z0-9]+/gi, "_")}${suffix}.mp4`);
+        updateOrder(id, {
+          stageMessage: `${label}: анимация${nTakes > 1 ? `, дубль ${k} из ${nTakes}` : ""} (${model.label})`,
+          progressPercent: pct(0.7),
+        });
+        const clip = await service.generateMotionClip({
+          mode,
+          orderId: id,
+          reservationKey: `${id}:scene_${i}_clip:${model.id}${suffix}`,
+          destPath: takePath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(takePath)}`,
+          startFramePath,
+          endFramePath: assets.endFrame?.localPath,
+          prompt,
+          negativePrompt: template.negativePrompt,
+          durationSeconds: clipSeconds,
+          referenceImagePaths: clipRefPaths,
+          voiceAudioPath,
+          videoModelId: model.id,
+          cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
+          withAudio: false,
+          onLog: (m, l = "info") => log(m, l),
+        });
+        takes = [...takes.filter((t) => t.take !== k), { take: k, videoModel: model.id, clip }].sort((a, b) => a.take - b.take);
+        assets.clipTakes = takes;
+        scene.visualMode = mode;
+        save();
+      }
+      assets.clip = undefined;
       assets.clipQa = undefined;
-      assets.clip = await service.generateMotionClip({
-        mode,
-        orderId: id,
-        reservationKey: `${id}:scene_${i}_clip:${model.id}${assets.clipGeneration ? `_g${assets.clipGeneration}` : ""}`,
-        destPath: clipPath,
-        previewUrl: `/api/orders/${id}/visuals/${path.basename(clipPath)}`,
-        startFramePath: assets.startFrame!.localPath,
-        endFramePath: assets.endFrame?.localPath,
-        prompt,
-        negativePrompt,
-        durationSeconds: clipSeconds,
-        referenceImagePaths: clipRefPaths,
-        voiceAudioPath,
-        videoModelId: model.id,
-        cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
-        withAudio: false,
-        onLog: (m, l = "info") => log(m, l),
-      });
-      scene.visualMode = mode;
-      save();
+      assets.clipSegment = undefined;
     }
 
-    // 5. Clip check: Claude looks at frames sampled across the paid clip.
-    if (assets.clip && !assets.clipQa) {
-      updateOrder(id, { stageMessage: `${label}: проверка клипа`, progressPercent: pct(0.85) });
-      const qa = await runClipQa(scene, assets.clip.localPath, label, i);
-      if (qa === "unavailable") {
+    // 5. Choice: Claude looks at a dense frame sequence of every take.
+    if (!clipValid || !assets.clipQa) {
+      const takes: ClipTake[] = assets.clipTakes?.some((t) => t.videoModel === model.id)
+        ? assets.clipTakes.filter((t) => t.videoModel === model.id)
+        : assets.clip
+          ? [{ take: 1, videoModel: model.id, clip: assets.clip }]
+          : [];
+      if (!takes.length) throw new Error(`${label}: нет ни одного клипа для выбора.`);
+      const durOf = async (t: ClipTake) => t.clip.durationSec ?? (await probeMedia(t.clip.localPath)).durationSec;
+      updateOrder(id, { stageMessage: `${label}: Claude выбирает лучший дубль`, progressPercent: pct(0.85) });
+      let judged: Awaited<ReturnType<typeof judgeTakes>>;
+      try {
+        const takeFrames = [];
+        for (const t of takes) {
+          const durationSec = await durOf(t);
+          const frames = await extractClipFrames({
+            clipPath: t.clip.localPath,
+            outDir: path.join(visualsDir, `qa_clip_${i}_g${assets.clipGeneration ?? 0}_t${t.take}`),
+            count: Math.max(8, Math.min(12, Math.round(durationSec * 2))),
+          });
+          if (frames.length < 3) throw new Error(`дубль ${t.take}: не удалось взять кадры`);
+          takeFrames.push({ take: t.take, durationSec, frames });
+        }
+        judged = await judgeTakes({ scene, takes: takeFrames, onScreenSeconds: onScreenSec, wholeClip, look: currentLook() });
+      } catch (err) {
+        log(`${label}: выбор дубля не выполнен (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
         updateOrder(id, {
           status: "waiting_visual_review",
           visualReviewPending: true,
           visualReviewSceneIndex: i,
-          stageMessage: `${label}: проверка клипа не выполнилась (Claude недоступен). Клип сохранён. «Продолжить» — повторить проверку.`,
+          stageMessage: `${label}: выбор лучшего дубля не выполнился (Claude недоступен). Клипы сохранены. «Продолжить» — повторить выбор.`,
         });
         return "paused_review";
       }
-      if (qa) {
-        assets.clipQa = qa;
+      if (!judged) {
+        // No Claude key (tests, simulation): the first take, from its start.
+        const first = takes[0];
+        const dur = await durOf(first);
+        assets.clip = first.clip;
+        assets.clipSegment = wholeClip ? { startSec: 0, endSec: Number(dur.toFixed(2)) } : clampSegment(0, onScreenSec, dur);
         save();
-        if (!qa.passed && (assets.clipAttempts ?? 0) < 1) {
+      } else {
+        const j = judged;
+        addOrderThinkingCost(id, j.report.costUsd, j.report.model);
+        assets.clipTakes = takes.map((t) => {
+          const v = j.verdicts.find((x) => x.take === t.take);
+          return v ? { ...t, usable: v.usable, score: v.score, ...(v.defects ? { defects: v.defects } : {}), checks: v.checks } : t;
+        });
+        const best = takes.find((t) => t.take === j.bestTake) ?? takes[0];
+        assets.clip = best.clip;
+        assets.clipSegment = j.segment;
+        assets.clipQa = j.report;
+        const usableCount = j.verdicts.filter((v) => v.usable).length;
+        log(
+          `${label}: годных дублей ${usableCount} из ${takes.length}; в монтаж — дубль ${best.take}, ${j.segment.startSec.toFixed(1)}–${j.segment.endSec.toFixed(1)} с (${j.report.model}). ${j.report.notes}`,
+          j.report.passed ? "info" : "warn",
+          "qa"
+        );
+        if (!j.report.passed) void recordDefect({ orderId: id, stage: "clip", note: j.report.notes });
+        save();
+        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1) {
+          // A single take: one automatic redo, as before.
           assets.clipAttempts = (assets.clipAttempts ?? 0) + 1;
           assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
-          assets.clipRejectNote = qa.fixEn || qa.notes;
-          log(`${label}: клип переделывается (попытка ${assets.clipAttempts + 1}): ${qa.notes}`, "warn", "qa");
-          const rejected = assets.clip;
+          assets.clipRejectNote = j.report.fixEn || j.report.notes;
+          log(`${label}: клип переделывается (попытка ${assets.clipAttempts + 1}): ${j.report.notes}`, "warn", "qa");
+          for (const t of takes) await fs.rename(t.clip.localPath, `${t.clip.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
           assets.clip = undefined;
           assets.clipQa = undefined;
+          assets.clipSegment = undefined;
+          assets.clipTakes = undefined;
           save();
-          await fs.rename(rejected.localPath, `${rejected.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
           i -= 1;
           continue;
         }
-        if (!qa.passed) {
+        if (!j.report.passed) {
           updateOrder(id, {
             status: "waiting_visual_review",
             visualReviewPending: true,
             visualReviewSceneIndex: i,
-            stageMessage: `${label}: клип не прошёл проверку и после повтора: ${qa.notes} «Продолжить» — взять клип всё равно; или перерисуйте кадры плана.`,
+            stageMessage: `${label}: ${takes.length > 1 ? `ни один из ${takes.length} дублей не прошёл проверку` : "клип не прошёл проверку и после повтора"}: ${j.report.notes} «Продолжить» — взять дубль ${best.take} всё равно; или перерисуйте кадры плана.`,
             progressPercent: pct(0.9),
           });
           return "paused_review";
@@ -2260,8 +2475,16 @@ async function resetShotFrames(
     assets.endFrameQa = undefined;
     assets.endAttempts = (assets.endAttempts ?? 0) + 1;
     if (assets.clip?.localPath) await fs.rename(assets.clip.localPath, `${assets.clip.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
+    for (const t of assets.clipTakes ?? []) {
+      if (t.clip.localPath !== assets.clip?.localPath) await fs.rename(t.clip.localPath, `${t.clip.localPath}.rejected_${Date.now()}.mp4`).catch(() => undefined);
+    }
     // A new clip gets a new reservation key, or the ledger would return the old one.
     assets.clip = undefined;
+    assets.clipTakes = undefined;
+    assets.clipSegment = undefined;
+    assets.realStartFrame = undefined;
+    // The director wrote for the old frames.
+    assets.motionPrompt = undefined;
     assets.clipQa = undefined;
     assets.clipAttempts = 0;
     assets.clipRejectNote = undefined;
@@ -2432,6 +2655,13 @@ async function handleQuotaPause(
 export async function runOrderFromCheckpoint(
   id: string,
   spaceService: VisualGenerationService = defaultSpaceVisualService
+): Promise<void> {
+  return withLook(ordersMap.get(id)?.look, () => runOrderFromCheckpointInLook(id, spaceService));
+}
+
+async function runOrderFromCheckpointInLook(
+  id: string,
+  spaceService: VisualGenerationService
 ): Promise<void> {
   if (activeRuns.has(id)) return;
   activeRuns.add(id);
@@ -2617,17 +2847,13 @@ export async function runOrderFromCheckpoint(
         targetSeconds: scene.targetSeconds,
         ruHasSpeech: Boolean(scene.ruNarration.trim()),
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
-        minSeconds:
-          (current.visualProvider ?? "gradio") === "wavespeed"
-            ? resolveWaveSpeedVideoModel(current.videoModel).durationRange?.[0] ??
-              resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
-            : 0,
+        minSeconds: slotMinSeconds(current, scene),
       });
-      // A model with a duration range makes the clip as long as the shot
-      // (whole seconds): the slot takes the clip's length, so the motion is
-      // neither cut nor frozen.
+      // A shot that ends on a drawn end frame takes the whole clip (whole
+      // seconds), so the motion arrives at it on screen. Any other shot stays
+      // short: the judge puts the best part of the clip on screen.
       const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
-      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange) {
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange && needsEndFrame(scene)) {
         sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
       }
       scene.shotSeconds = sharedDur;
@@ -3062,8 +3288,13 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   images += (order.extras ?? []).filter((e) => people.has(e.id) && !e.portraitPath).length;
   order.scenes.forEach((scene, i) => {
     if (decideShotContinuity(i > 0 ? order.scenes[i - 1] : undefined, scene) !== "continuous") images += 1;
-    if (video.supportsLastImage) images += 1;
+    if (video.supportsLastImage && needsEndFrame(scene)) images += 1;
   });
+  // 3D look: the 3D twins of portraits and place samples not made yet.
+  if (order.look === "3d") {
+    images += Array.from(people).filter((cid) => !(order.extras ?? []).some((e) => e.id === cid) && !fileReady(portrait3dPath(cid))).length;
+    images += Array.from(new Set(order.scenes.map((s) => environmentSheetFor(s.settingSheet)))).filter((sh) => !fileReady(placeSample3dPath(sh))).length;
+  }
   const seconds = order.scenes.reduce((acc, s) => acc + Math.max(3, s.targetSeconds), 0);
   const soundOn = process.env.WAVESPEED_SOUND !== "off";
   // Effects from the picture: Sonilo video-to-sfx $0.009/s + voice guard
@@ -3091,10 +3322,12 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const refs = video.maxReferenceImages
       ? Math.min(video.maxReferenceImages, 1 + new Set([scene.characterId, ...(scene.visibleIds ?? [])]).size)
       : 0;
-    const frames = video.pricePerReferenceUsd ? (video.supportsLastImage ? 2 : 1) : 0;
+    const frames = video.pricePerReferenceUsd ? (video.supportsLastImage && needsEndFrame(scene) ? 2 : 1) : 0;
     const voice = video.supportsVoiceAudio && voiceReferenceEnabled() && speaksOnCamera(scene) ? 1 : 0;
-    return sum + estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames + voice);
+    const one = estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames + voice);
+    return sum + one * takesFor(scene, order);
   }, 0);
+  const takesTotal = order.scenes.reduce((n, scene) => n + takesFor(scene, order), 0);
   const base = images * image.approxPriceUsd + clips + foleySeconds * 0.001 + ambience + soundUsd + claude;
   const round = (v: number) => Math.round(v * 100) / 100;
   return {
@@ -3104,7 +3337,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}, анимация ${video.label}, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${shots} план(ов): кадры ${image.label}${order.look === "3d" ? " (3D)" : ""}, анимация ${video.label} — ${takesTotal} дубл(ей), лучший выбирает Claude, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 
@@ -3502,17 +3735,13 @@ async function runPartialEditPipeline(
         targetSeconds: scene.targetSeconds,
         ruHasSpeech: Boolean(scene.ruNarration.trim()),
         uzHasSpeech: Boolean(scene.uzNarration.trim()),
-        minSeconds:
-          (current.visualProvider ?? "gradio") === "wavespeed"
-            ? resolveWaveSpeedVideoModel(current.videoModel).durationRange?.[0] ??
-              resolveWaveSpeedVideoModel(current.videoModel).clipSeconds
-            : 0,
+        minSeconds: slotMinSeconds(current, scene),
       });
-      // A model with a duration range makes the clip as long as the shot
-      // (whole seconds): the slot takes the clip's length, so the motion is
-      // neither cut nor frozen.
+      // A shot that ends on a drawn end frame takes the whole clip (whole
+      // seconds), so the motion arrives at it on screen. Any other shot stays
+      // short: the judge puts the best part of the clip on screen.
       const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
-      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange) {
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange && needsEndFrame(scene)) {
         sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
       }
       scene.shotSeconds = sharedDur;

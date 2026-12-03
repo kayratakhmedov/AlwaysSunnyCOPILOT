@@ -1,4 +1,5 @@
 import { FEMALE_VOICES, getCharacterById, getEpisodeExtra } from "./cast.js";
+import { NEGATIVE_KEYFRAME_3D, NEGATIVE_MOTION_3D, PLACE_3D_PROFILE, STYLE_3D_PROFILE, currentLook, frameMedium } from "./look.js";
 import type {
   SceneMap,
   EpisodeVisualBible,
@@ -30,8 +31,18 @@ export const PLACE_STYLE_PROFILE =
 
 /** Approved sheet that shows the studio's palette and rendering (passed as a reference image). */
 export function paletteSheetFor(settingSheet: string | undefined): string {
+  if (currentLook() === "3d") return `style/3d/${settingSheet === "bazaar" ? "bazaar" : "courtyard"}.png`;
   const id = ["courtyard", "bazaar", "leads", "study", "work", "family"].includes(settingSheet ?? "") ? settingSheet : "courtyard";
   return `style/${id}.png`;
+}
+
+/**
+ * An end frame only where the plan needs one: a pose or a prop state that
+ * must be reached (the writers' recommendedWanMode). Elsewhere the model
+ * moves freely; a forced end frame made the moonwalk of the 2026-12-03 test.
+ */
+export function needsEndFrame(scene: SceneItem): boolean {
+  return (scene.shotPlan ?? buildDefaultShotPlan(scene)).recommendedWanMode === "wan_first_last";
 }
 
 /**
@@ -51,6 +62,20 @@ export const NEGATIVE_KEYFRAME_PROMPT =
 // English for every model; the Wan adapter adds Wan's own Chinese list (waveSpeed.ts).
 export const NEGATIVE_MOTION_PROMPT =
   "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
+
+/** The order's look (look.ts): the 2D texts above, or their 3D twins. */
+export function styleProfile(): string {
+  return currentLook() === "3d" ? STYLE_3D_PROFILE : CANONICAL_STYLE_PROFILE;
+}
+export function placeStyleProfile(): string {
+  return currentLook() === "3d" ? PLACE_3D_PROFILE : PLACE_STYLE_PROFILE;
+}
+export function negativeKeyframePrompt(): string {
+  return currentLook() === "3d" ? NEGATIVE_KEYFRAME_3D : NEGATIVE_KEYFRAME_PROMPT;
+}
+export function negativeMotionPrompt(): string {
+  return currentLook() === "3d" ? NEGATIVE_MOTION_3D : NEGATIVE_MOTION_PROMPT;
+}
 
 export function sanitizePublicVisualPrompt(text: string): string {
   return text
@@ -222,13 +247,15 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
 } {
   const prompt = sanitizePublicVisualPrompt(
     [
-      "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D line art, crisp two-tone cel shading and its bright, saturated colour palette, not its layout or objects.",
+      currentLook() === "3d"
+        ? "Image 1 shows how this kind of place looks in the studio's 3D look: copy ONLY its rendering, materials, light and bright, saturated colour palette, not its layout or objects."
+        : "Image 1 is a people-free crop of the studio style sheet: copy ONLY its 2D line art, crisp two-tone cel shading and its bright, saturated colour palette, not its layout or objects.",
       "Draw ZERO people: no humans, no figures, no silhouettes, no characters of any kind.",
-      "Copy only the drawing style from Image 1, never its objects: draw the place exactly as described (no trees or sky indoors, no furniture of Image 1 outdoors).",
+      "Copy only the look of Image 1, never its objects: draw the place exactly as described (no trees or sky indoors, no furniture of Image 1 outdoors).",
       `Paint a 100% empty vertical 9:16 environment of: ${bible.locationDescription}.`,
       describeLight(bible.timeOfDay, bible.lightingDirection),
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
-      PLACE_STYLE_PROFILE,
+      placeStyleProfile(),
       "Empty place with zero people, clear floor or ground ready for staging, no borders, no frames, no text, no signatures.",
       "Furniture and architecture only: tabletops, shelves and the floor clear of small loose objects (no dishes, cups, bags, papers or food) — the story's objects are placed later.",
     ].join(" ")
@@ -236,7 +263,7 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
 
   return {
     prompt,
-    negativePrompt: `${NEGATIVE_KEYFRAME_PROMPT}, people, person, human, crowd`,
+    negativePrompt: `${negativeKeyframePrompt()}, people, person, human, crowd`,
   };
 }
 
@@ -260,7 +287,9 @@ export function buildStartKeyframePrompt(params: {
   let nextIdx = referenceRoles.length + 1;
   if (hasStyleSheetImage) {
     roleInstructions.push(
-      `Image ${nextIdx} is ONLY a visual style sheet for the outlines, two-tone shading and the bright, saturated palette; do NOT copy any extra people from Image ${nextIdx}.`
+      currentLook() === "3d"
+        ? `Image ${nextIdx} is ONLY a sample of the 3D look: rendering, materials, light and the bright, saturated palette; do NOT copy any extra people from Image ${nextIdx}.`
+        : `Image ${nextIdx} is ONLY a visual style sheet for the outlines, two-tone shading and the bright, saturated palette; do NOT copy any extra people from Image ${nextIdx}.`
     );
     nextIdx++;
   }
@@ -278,7 +307,7 @@ export function buildStartKeyframePrompt(params: {
   const prompt = sanitizePublicVisualPrompt(
     [
       ...roleInstructions,
-      `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame (NOT a pasted sticker or framed card).`,
+      `Compose a single cohesive vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame (NOT a pasted sticker or framed card).`,
       describeFraming(plan.shotSize),
       peopleRule(castNames, plan),
       "The reference portraits define appearance only: do not copy the objects the characters hold in their portraits (albums, books, balls, tools) unless this shot uses them.",
@@ -294,14 +323,14 @@ export function buildStartKeyframePrompt(params: {
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
       "Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles).",
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No white mats, no borders, no split screens, no extra unrequested people, no filenames, no signatures, no generated text.",
     ].join(" ")
   );
 
   return {
     prompt,
-    negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
+    negativePrompt: negativeKeyframePrompt(),
   };
 }
 
@@ -343,7 +372,7 @@ export function buildEndKeyframePrompt(params: {
 
   return {
     prompt,
-    negativePrompt: NEGATIVE_KEYFRAME_PROMPT,
+    negativePrompt: negativeKeyframePrompt(),
   };
 }
 
@@ -496,11 +525,11 @@ export function buildLineupPrompt(params: {
       `Left to right: ${roles.map((r) => `${name(r.characterId)} (${heightNoteFor(r.characterId)})`).join("; ")}.`,
       "Relative heights and body sizes must be natural and exactly as listed; nobody is enlarged or shrunk.",
       `Exactly ${roles.length} people, nobody else.`,
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No text, no labels, no numbers, no borders.",
     ].join(" ")
   );
-  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+  return { prompt, negativePrompt: negativeKeyframePrompt() };
 }
 
 /** A studio hero close in age to an extra, whose portrait shows the drawing style (not the face). */
@@ -521,15 +550,17 @@ export function buildExtraPortraitPrompt(extra: {
 }): { prompt: string; negativePrompt: string } {
   const prompt = sanitizePublicVisualPrompt(
     [
-      "Image 1 shows the drawing style of this studio: copy its 2D line art, shading, palette and proportions, NOT the person in it.",
+      currentLook() === "3d"
+        ? "Image 1 shows the 3D look of this studio: copy its rendering, materials, light, palette and proportions, NOT the person in it."
+        : "Image 1 shows the drawing style of this studio: copy its 2D line art, shading, palette and proportions, NOT the person in it.",
       `Draw a NEW person: a ${extra.ageYears}-year-old ${extra.gender === "female" ? "woman" : "man"}${extra.ageYears < 18 ? " (child)" : ""}, ${extra.appearanceEn}.`,
       "Full body, standing, front three-quarter view, neutral relaxed pose, calm expression, plain warm light background.",
       "One person only.",
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No text, no labels, no borders.",
     ].join(" ")
   );
-  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+  return { prompt, negativePrompt: negativeKeyframePrompt() };
 }
 
 export function sceneCastIds(map: SceneMap | undefined, scenes: SceneItem[]): string[] {
@@ -573,7 +604,7 @@ export function buildMasterFramePrompt(params: {
       ...referenceRoles.map(
         (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
       ),
-      "Draw the MASTER SHOT of this scene: a vertical 9:16 wide 2D hand-drawn frame from the usual camera position that shows the whole acting area and every person of the scene at their place.",
+      `Draw the MASTER SHOT of this scene: a vertical 9:16 wide ${frameMedium()} frame from the usual camera position that shows the whole acting area and every person of the scene at their place.`,
       map?.roomLayout ? `Room layout: ${map.roomLayout}.` : `Location: ${bible.locationDescription}.`,
       `Places: ${places.join("; ")}.`,
       map?.keyProps?.length
@@ -584,13 +615,13 @@ export function buildMasterFramePrompt(params: {
       "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       describeLight(bible.timeOfDay, bible.lightingDirection),
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No borders, no split screens, no generated text, no signatures.",
     ]
       .filter(Boolean)
       .join(" ")
   );
-  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+  return { prompt, negativePrompt: negativeKeyframePrompt() };
 }
 
 /**
@@ -622,7 +653,7 @@ export function buildShotFromMasterPrompt(params: {
       ...referenceRoles.map(
         (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
       ),
-      `Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame centred on ${hero}.`,
+      `Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame centred on ${hero}.`,
       describeFraming(plan.shotSize),
       "A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears.",
       `Must be clearly visible: ${visible.join(", ")}.`,
@@ -634,13 +665,13 @@ export function buildShotFromMasterPrompt(params: {
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       describeLight(bible.timeOfDay, bible.lightingDirection),
       "Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No borders, no split screens, no generated text.",
     ]
       .filter(Boolean)
       .join(" ")
   );
-  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+  return { prompt, negativePrompt: negativeKeyframePrompt() };
 }
 
 export type ShotContinuity = "new" | "continuous" | "reframe";
@@ -688,7 +719,7 @@ export function buildContinuityKeyframePrompt(params: {
         (r) =>
           `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
       ),
-      `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame of the next moment.`,
+      `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame of the next moment.`,
       describeFraming(plan.shotSize),
       peopleRule(castNames, plan),
       `Pose at the start of this shot: ${sentence(untimed(plan.motionBeats?.[0]) ?? plan.observableAction)} Prop state now: ${sentence(plan.propStartState)}`,
@@ -698,11 +729,11 @@ export function buildContinuityKeyframePrompt(params: {
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
-      CANONICAL_STYLE_PROFILE,
+      styleProfile(),
       "No borders, no split screens, no extra people, no generated text.",
     ].join(" ")
   );
-  return { prompt, negativePrompt: NEGATIVE_KEYFRAME_PROMPT };
+  return { prompt, negativePrompt: negativeKeyframePrompt() };
 }
 
 export function buildWanMotionPrompt(params: {
@@ -749,7 +780,7 @@ export function buildWanMotionPrompt(params: {
 
   const prompt = sanitizePublicVisualPrompt(
     [
-      "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen.",
+      `${currentLook() === "3d" ? "Realistic 3D animated film" : "2D hand-drawn cartoon animation"} with clear, deliberate acting; every movement must read on a phone screen.`,
       `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
       plan.handsAndProps ? `Staging: ${sentence(plan.handsAndProps)}` : "",
       describePropsInMotion(plan),
@@ -769,9 +800,11 @@ export function buildWanMotionPrompt(params: {
         .filter(Boolean)
         .join(" "),
       ...referenceRoles,
-      `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
+      currentLook() === "3d"
+        ? `Keep ${heroDesc}: same face, hair, outfit pattern, materials and light as in the image.`
+        : `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
       refs.length ? "No subtitles, no on-screen text, no music." : "",
-      "Keep the exact colours, brightness and line style of the keyframes for the whole shot: no darkening, no colour grading, no haze.",
+      `Keep the exact colours, brightness and ${currentLook() === "3d" ? "rendering" : "line style"} of the keyframes for the whole shot: no darkening, no colour grading, no haze.`,
     ]
       .filter(Boolean)
       .join(" ")
@@ -779,6 +812,6 @@ export function buildWanMotionPrompt(params: {
 
   return {
     prompt,
-    negativePrompt: NEGATIVE_MOTION_PROMPT,
+    negativePrompt: negativeMotionPrompt(),
   };
 }

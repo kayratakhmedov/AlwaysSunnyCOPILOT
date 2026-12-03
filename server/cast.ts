@@ -1,4 +1,5 @@
 import fsSync from "node:fs";
+import { currentLook, fileReady, portrait3dPath } from "./look.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 // @ts-expect-error ESM script without .d.ts
@@ -352,7 +353,19 @@ export function getCharacterImageDiskPath(id: string): string {
     return extra.portraitPath;
   }
   const char = getCharacterById(id);
+  if (currentLook() === "3d") {
+    // The 3D twin of the approved portrait (look.ts). Never the 2D one in a
+    // 3D order: one flat face among rendered ones pulls the frame back to 2D.
+    const p3 = portrait3dPath(char.id);
+    if (!fileReady(p3)) throw new Error(`3D-портрет героя ${char.nameRu} (${char.id}) ещё не сделан.`);
+    return p3;
+  }
   return path.resolve(process.cwd(), "cast/references", char.diskFilename);
+}
+
+/** The approved 2D portrait, whatever the order's look (source of the 3D twin). */
+export function getCharacter2dPortraitPath(id: string): string {
+  return path.resolve(process.cwd(), "cast/references", getCharacterById(id).diskFilename);
 }
 
 export function getStyleSheetAsset(id: SettingSheetId): StyleSheetAsset {

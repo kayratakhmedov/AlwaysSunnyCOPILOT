@@ -33,6 +33,13 @@ const PILOT_SHOT_COUNT = 3;
 function sample(schema: any, key = ""): unknown {
   switch (schema?.type) {
     case "object": {
+      // The animation director answers with one motion text (40–80 words).
+      if (Object.keys(schema.properties ?? {}).join() === "prompt") {
+        return {
+          prompt:
+            "Muborak, the woman on the left, lifts the white teapot with her right hand and pours a thin stream of tea into the piala on the low table. Steam rises gently. She sets the teapot down, looks up at Rustam and smiles warmly. Rustam, seated on the right, nods slowly and reaches for the piala with both hands. The camera stays still.",
+        };
+      }
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries<any>(schema.properties ?? {})) out[k] = sample(v, k);
       return out;
@@ -52,9 +59,11 @@ function sample(schema: any, key = ""): unknown {
       });
     }
     case "integer":
+      if (key === "take" || key === "bestTake") return 1;
+      if (key === "score") return 8;
       return key === "chosenIndex" || key === "index" ? 0 : 4;
     case "number":
-      return 4;
+      return key === "segmentStartSec" ? 0 : 4;
     case "boolean":
       return key !== "extraPeople";
     default:

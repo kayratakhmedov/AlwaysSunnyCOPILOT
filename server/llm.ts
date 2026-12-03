@@ -78,7 +78,13 @@ function specOf(id: string): ThinkingModelSpec {
  * on Claude Haiku 5.5 (owner's decision, 2026-12-03): it reads search pages,
  * and a switch of every role to Sonnet should not make each check 20× dearer.
  */
-const ROLE_MODELS: Record<string, string> = { factcheck: "claude-haiku-5-5", prompt_translate: "claude-haiku-5-5" };
+const ROLE_MODELS: Record<string, string> = {
+  factcheck: "claude-haiku-5-5",
+  prompt_translate: "claude-haiku-5-5",
+  // Owner's decision (2026-12-03): the prompts for pictures and the choice of takes are Haiku's.
+  animation_director: "claude-haiku-5-5",
+  take_judge: "claude-haiku-5-5",
+};
 
 /** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else its pinned model, else the studio model. */
 export function modelForRole(role: string): ThinkingModelSpec {

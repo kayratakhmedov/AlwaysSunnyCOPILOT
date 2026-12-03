@@ -276,7 +276,11 @@ export async function renderSharedVisualTrack(params: {
 
     if (generatedClipPath && (await fileExists(generatedClipPath))) {
       const clipProbe = await probeMedia(generatedClipPath);
-      const timing = computeClipTiming(clipProbe.durationSec, clipDuration, Boolean(scene.visualAssets?.clip?.voiceSynced));
+      // The part of the take the judge chose (best of N); the whole clip otherwise.
+      const seg = scene.visualAssets?.clipSegment;
+      const segStart = seg ? Math.max(0, Math.min(seg.startSec, clipProbe.durationSec - 0.2)) : 0;
+      const srcDur = seg ? Math.max(0.2, Math.min(seg.endSec, clipProbe.durationSec) - segStart) : clipProbe.durationSec;
+      const timing = computeClipTiming(srcDur, clipDuration, Boolean(scene.visualAssets?.clip?.voiceSynced));
       const totalFrames = Math.max(1, Math.round(clipDuration * 30));
       // No dark band over the picture any more: subtitles carry their own
       // outline/shadow. Upscale with lanczos + light sharpening instead of the
@@ -294,6 +298,7 @@ export async function renderSharedVisualTrack(params: {
 
       await execFileAsync("ffmpeg", [
         "-y",
+        ...(seg ? ["-ss", segStart.toFixed(3), "-t", srcDur.toFixed(3)] : []),
         "-i",
         generatedClipPath,
         "-filter_complex",
@@ -452,7 +457,9 @@ export async function extractClipFrames(params: {
   const count = Math.max(3, params.count ?? 8);
   const out: Array<{ path: string; atSec: number }> = [];
   for (let k = 0; k < count; k++) {
-    const atSec = Math.min(dur - 0.05, 0.02 + ((dur - 0.1) * k) / (count - 1));
+    // The last sample sits a little before the end: a seek to the very last
+    // frame of a 12–24 fps clip finds nothing and the frame was lost.
+    const atSec = Math.min(dur - 0.12, 0.02 + ((dur - 0.14) * k) / (count - 1));
     const framePath = path.join(params.outDir, `clip_${String(k).padStart(2, "0")}.jpg`);
     try {
       await execFileAsync("ffmpeg", [

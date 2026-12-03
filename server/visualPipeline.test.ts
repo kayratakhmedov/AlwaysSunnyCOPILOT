@@ -90,7 +90,7 @@ function scene(index: number, characterId: string, visibleIds: string[], shot: P
   };
 }
 
-type Call = { kind: string; reservationKey: string; captions: string[]; prompt: string; seconds?: number; refs?: string[] };
+type Call = { kind: string; reservationKey: string; captions: string[]; prompt: string; seconds?: number; refs?: string[]; start?: string };
 
 function fakeService(calls: Call[]) {
   const record = async (
@@ -134,6 +134,7 @@ function fakeService(calls: Call[]) {
       prompt: string;
       durationSeconds?: number;
       referenceImagePaths?: string[];
+      startFramePath?: string;
     }) {
       calls.push({
         kind: "clip",
@@ -142,6 +143,7 @@ function fakeService(calls: Call[]) {
         prompt: p.prompt,
         seconds: p.durationSeconds,
         refs: (p.referenceImagePaths ?? []).map((x) => path.basename(x)),
+        start: p.startFramePath ? path.basename(p.startFramePath) : undefined,
       });
       return record("clip", p.destPath, sampleClip);
     },
@@ -167,6 +169,9 @@ test("master frame comes first, is redrawn once after a failed check, every new 
     visualProvider: "wavespeed",
     imageModel: "google/nano-banana-2.1/edit",
     videoModel: "bytedance/seedance-v1.5-pro/image-to-video-fast",
+    // One take per shot here: these tests check frames and references; the
+    // choice among takes has its own test below.
+    clipTakes: 1,
     scenes,
     sceneMap: {
       roomLayout: "low table in the middle, kitchen door on the right, camera at the doorway",
@@ -274,6 +279,11 @@ test("after approval only the clips are made — no frame is drawn again", async
   assert.equal(result, "ready");
   assert.deepEqual(calls.map((c) => c.kind), ["clip", "clip", "clip"]);
   assert.deepEqual(calls[0].refs, [], "Seedance takes no reference images");
+  // Shot 3 continues shot 2: its clip starts from the real last frame shown of shot 2.
+  assert.equal(calls[2].start, "scene_2_start_real.png");
+  assert.equal(calls[1].start, "scene_1_start.png");
+  const saved = store.getOrder(ORDER_ID)!;
+  assert.match(saved.scenes[2].visualAssets?.realStartFrame?.operation ?? "", /^real:scene_1_/);
 });
 
 test("Pruna clips last as long as the shot and see the master frame and every visible hero", async () => {
@@ -295,8 +305,11 @@ test("Pruna clips last as long as the shot and see the master frame and every vi
   assert.deepEqual(clips.map((c) => c.seconds), [8, 5, 6]);
   assert.deepEqual(clips[0].refs, ["master_home_living_room.png", "P07.png", "P08.png"]);
   assert.deepEqual(clips[1].refs, ["master_home_living_room.png", "P07.png"]);
-  assert.match(clips[0].prompt, /1 — the master shot of this room/);
-  assert.match(clips[0].prompt, /Only these people: .*Muborak.*Rustam/);
+  // The animation director's motion text, then only the order of the references.
+  assert.match(clips[0].prompt, /^Muborak, the woman on the left, lifts the white teapot/);
+  assert.match(clips[0].prompt, /The opening keyframe is the first frame and the ending keyframe is the last frame/);
+  assert.match(clips[0].prompt, /Reference images in order: 1 — master shot of this room \(places and sizes\); 2 — Muborak; 3 — Rustam\.$/);
+  assert.ok(clips[0].prompt.split(/\s+/).length < 110, "short task, not the old 250-word template");
   assert.match(clips[0].reservationKey, /pruna-ai\/p-video-2-pro/);
 });
 
@@ -363,6 +376,7 @@ test("two places and an extra: a portrait for the extra, one line-up, plates and
     visualProvider: "wavespeed",
     imageModel: "google/nano-banana-2.1/edit",
     videoModel: "pruna-ai/p-video-2-pro/reference-to-video",
+    clipTakes: 1,
     scenes,
     extras: [extra],
     sceneMaps: [
@@ -398,4 +412,121 @@ test("two places and an extra: a portrait for the extra, one line-up, plates and
   assert.deepEqual(clips[1].refs, ["master_street_bakery.png", "P07.png", "extra_EX1_TWOPL.png"], "the street clip sees the street master and the extra");
   const est = store.estimateOrderCost({ ...order, episodeVisualBible: undefined, extras: [{ ...extra, portraitPath: undefined }] } as VideoOrder);
   assert.match(est.note, /2 план/);
+});
+
+test("best of three: a speaking shot gets three takes, Claude keeps the best usable one and its best part; a free shot has no end frame", async () => {
+  const store = await import("./orderStore");
+  const id = "sun_test_best_of_three";
+  const speaking: SceneItem = {
+    ...scene(0, "P08", ["P08", "P07"], { shotSize: "medium", recommendedWanMode: "wan_fast", observableAction: "Rustam leans forward and explains, showing a flick of the wrist" }),
+    ruNarration: "Не плечом. Запястьем — щёлк!",
+    uzNarration: "Yelkadan emas. Bilakdan — chirt!",
+    shotSeconds: 3,
+  };
+  const order = {
+    id,
+    status: "visual_generating",
+    topic: "t",
+    coreMessage: "m",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    visualProvider: "wavespeed",
+    imageModel: "google/nano-banana-2.1/edit",
+    videoModel: "pruna-ai/p-video-2-pro/reference-to-video",
+    clipTakes: 3,
+    scenes: [speaking],
+    sceneMap: { roomLayout: "low table, door right", placements: [{ characterId: "P08", position: "left" }, { characterId: "P07", position: "right" }], keyProps: [] },
+    cost: { inputTokens: 0, outputTokens: 0, totalUsd: 0, modelsUsed: [] },
+    visualLogs: [],
+  } as unknown as VideoOrder;
+  store.__putOrderForTests(order);
+  const frames: Call[] = [];
+  assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(frames) as never), "paused_storyboard");
+  assert.equal(frames.filter((c) => c.kind === "end_frame").length, 0, "no end frame: the model moves freely");
+  const director = store.getOrder(id)!.scenes[0].visualAssets?.motionPrompt;
+  assert.match(director?.text ?? "", /^Muborak, the woman on the left/, "the director's task is ready with the storyboard");
+  const directorCall = mock.requests.filter((r) => r.body.output_config?.format?.schema?.required?.join() === "prompt").pop();
+  const directorText = JSON.stringify(directorCall?.body.messages ?? []);
+  assert.match(directorText, /лучший отрезок ~3,0 с/, "the director knows only ~3 s of the 5 s clip go on screen");
+  assert.match(directorText, /без слов no, not, never/);
+
+  // The judge: take 1 slides backwards, take 2 is the best, take 3 is fine but flatter.
+  const judge = (body: Record<string, any>) =>
+    body.output_config?.format?.schema?.properties?.bestTake
+      ? {
+          takes: [
+            { take: 1, usable: false, score: 3, bodyOk: false, handsOk: true, facesOk: true, speakerOk: true, identityOk: true, styleOk: true, smoothOk: true, defects: "1,0–1,5 с: Рустам едет назад" },
+            { take: 2, usable: true, score: 8, bodyOk: true, handsOk: true, facesOk: true, speakerOk: true, identityOk: true, styleOk: true, smoothOk: true, defects: "" },
+            { take: 3, usable: true, score: 6, bodyOk: true, handsOk: true, facesOk: true, speakerOk: true, identityOk: true, styleOk: true, smoothOk: true, defects: "" },
+          ],
+          bestTake: 2,
+          segmentStartSec: 4.5,
+          notes: "дубль 2 живее",
+          fixEn: "",
+        }
+      : undefined;
+  mock.responders.push(judge);
+  try {
+    store.__putOrderForTests({ ...store.getOrder(id)!, storyboardApproved: true, status: "visual_generating" });
+    const calls: Call[] = [];
+    assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(calls) as never), "ready");
+    const clips = calls.filter((c) => c.kind === "clip");
+    assert.equal(clips.length, 3);
+    assert.deepEqual(
+      clips.map((c) => c.reservationKey.replace(`${id}:`, "")),
+      ["scene_0_clip:pruna-ai/p-video-2-pro/reference-to-video", "scene_0_clip:pruna-ai/p-video-2-pro/reference-to-video_t2", "scene_0_clip:pruna-ai/p-video-2-pro/reference-to-video_t3"],
+      "each take has its own reservation key"
+    );
+    assert.deepEqual(clips.map((c) => c.seconds), [5, 5, 5], "a 3 s shot: the shortest Pruna clip, its best part goes on screen");
+    assert.equal(new Set(clips.map((c) => c.prompt)).size, 1, "the same task for every take");
+    const a = store.getOrder(id)!.scenes[0].visualAssets!;
+    assert.match(a.clip!.localPath, /_t2\.mp4$/, "take 2 goes into the edit");
+    // The judge asked for 4.5 s in a 5 s clip: clamped so 3 s fit.
+    assert.deepEqual(a.clipSegment, { startSec: 2, endSec: 5 });
+    assert.equal(a.clipQa?.passed, true);
+    assert.equal(a.clipQa?.bestTake, 2);
+    assert.deepEqual(a.clipTakes?.map((t) => [t.take, t.usable, t.score]), [[1, false, 3], [2, true, 8], [3, true, 6]]);
+    assert.match(a.clipTakes?.[0].defects ?? "", /едет назад/);
+    const judgeCall = mock.requests.filter((r) => r.body.output_config?.format?.schema?.properties?.bestTake).pop()!;
+    const images = (judgeCall.body.messages[0].content as Array<Record<string, any>>).filter((b) => b.type === "image");
+    assert.equal(images.length, 30, "ten frames of each of the three takes");
+    assert.match(JSON.stringify(judgeCall.body.messages), /говорит Рустам/);
+  } finally {
+    mock.responders.splice(mock.responders.indexOf(judge), 1);
+  }
+});
+
+test("no usable take: the shot stops for the owner with the best one kept; «Продолжить» takes it", async () => {
+  const store = await import("./orderStore");
+  const id = "sun_test_best_of_three";
+  const s0 = store.getOrder(id)!.scenes[0];
+  store.__putOrderForTests({
+    ...store.getOrder(id)!,
+    status: "visual_generating",
+    scenes: [{ ...s0, visualAssets: { ...s0.visualAssets, clip: undefined, clipQa: undefined, clipSegment: undefined } }],
+  });
+  const judge = (body: Record<string, any>) =>
+    body.output_config?.format?.schema?.properties?.bestTake
+      ? {
+          takes: [1, 2, 3].map((take) => ({ take, usable: false, score: take, bodyOk: true, handsOk: false, facesOk: true, speakerOk: true, identityOk: true, styleOk: true, smoothOk: true, defects: "пиала двоится" })),
+          bestTake: 3,
+          segmentStartSec: 0,
+          notes: "все дубли с двойной пиалой",
+          fixEn: "Rustam keeps one piala in his left hand the whole time.",
+        }
+      : undefined;
+  mock.responders.push(judge);
+  try {
+    const calls: Call[] = [];
+    assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(calls) as never), "paused_review");
+    assert.equal(calls.length, 0, "the takes are on disk: nothing is paid again");
+    const paused = store.getOrder(id)!;
+    assert.match(paused.stageMessage ?? "", /ни один из 3 дублей не прошёл проверку: .*взять дубль 3 всё равно/);
+    assert.match(paused.scenes[0].visualAssets!.clip!.localPath, /_t3\.mp4$/);
+    store.__putOrderForTests({ ...paused, visualReviewPending: false, status: "visual_generating" });
+    assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(calls) as never), "ready");
+    assert.equal(calls.length, 0);
+  } finally {
+    mock.responders.splice(mock.responders.indexOf(judge), 1);
+  }
 });

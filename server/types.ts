@@ -202,6 +202,29 @@ export interface KeyframeQaReport {
   propsOk?: boolean;
 }
 
+/** One paid take of a shot and the judge's verdict on it (best of N). */
+export interface ClipTake {
+  /** 1-based take number. */
+  take: number;
+  /** Video model the take was ordered from (the record's own model name may differ). */
+  videoModel: string;
+  clip: VisualAssetRecord;
+  usable?: boolean;
+  /** 0–10, the judge's overall mark. */
+  score?: number;
+  /** Russian, with frame times. */
+  defects?: string;
+  checks?: {
+    body: boolean;
+    hands: boolean;
+    faces: boolean;
+    speaker: boolean;
+    identity: boolean;
+    style: boolean;
+    smooth: boolean;
+  };
+}
+
 /** Claude's check of a generated clip from frames sampled across it. */
 export interface ClipQaReport {
   passed: boolean;
@@ -219,6 +242,17 @@ export interface ClipQaReport {
   model: string;
   checkedAt: string;
   costUsd?: number;
+  /** Best-of-N judge: natural body mechanics (no sliding feet, no backward glide). */
+  bodyOk?: boolean;
+  /** Faces and eyes stay whole and stable. */
+  facesOk?: boolean;
+  /** Clear who speaks (only that mouth moves), or nobody talks when nobody should. */
+  speakerOk?: boolean;
+  /** The order's look is held (2D stays drawn, 3D stays rendered). */
+  styleOk?: boolean;
+  /** Which take the report is about, of how many. */
+  bestTake?: number;
+  takesChecked?: number;
 }
 
 /**
@@ -356,6 +390,17 @@ export interface SceneVisualAssets {
   endRejectNote?: string;
   /** How this shot's start frame was obtained relative to the previous shot. */
   continuity?: "new" | "continuous" | "reframe";
+  /** The animation director's motion task (Claude), written from the drawn frames. */
+  motionPrompt?: { text: string; model: string; createdAt: string; warnings?: string[]; rejectNote?: string };
+  /** Every paid take of the current clip generation, with the judge's verdicts. */
+  clipTakes?: ClipTake[];
+  /** Part of the chosen take that goes on screen (seconds of the clip). */
+  clipSegment?: { startSec: number; endSec: number };
+  /**
+   * A continuous shot starts from the real last frame of the part of the
+   * previous clip that went on screen, not from a drawn guess of it.
+   */
+  realStartFrame?: VisualAssetRecord;
   defectNote?: string;
 }
 
@@ -574,6 +619,10 @@ export interface VideoOrder {
   videoModel?: string;
   /** WaveSpeed keyframe (image edit) model id (see WAVESPEED_IMAGE_MODELS). */
   imageModel?: string;
+  /** The order's look (look.ts): the approved 2D sheets, or their realistic 3D twins. Default 2d. */
+  look?: "2d" | "3d";
+  /** Paid takes per action or speech shot, best one chosen by Claude (default WAVESPEED_TAKES or 3). */
+  clipTakes?: number;
   /**
    * Script-first flow: stop after the writers' room (status "script_ready")
    * so the owner reads and corrects the script before anything is paid for.

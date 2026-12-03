@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
 import { LIVE_SPEECH_RULES } from "./tone.js";
+import { soundMediumRu } from "./look.js";
 import { AUDIENCE_LABELS, inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -389,7 +390,7 @@ export async function listenToTrack(params: {
   const prompt =
     params.kind === "effects"
       ? [
-          "Это шумовая дорожка рисованного мультфильма (без голосов и без музыки). Послушай её целиком.",
+          `Это шумовая дорожка ${soundMediumRu()} (без голосов и без музыки). Послушай её целиком.`,
           params.expected?.length
             ? `Что должно звучать и когда (секунды от начала):\n${params.expected.map((e) => `- ${e.atSec.toFixed(1)} с: ${e.what}`).join("\n")}`
             : "",
@@ -1478,6 +1479,182 @@ export async function inspectClip(params: {
     costUsd: res.usage.usd,
   };
   return report;
+}
+
+const TAKE_JUDGE_SCHEMA = js.obj({
+  takes: js.arr(
+    js.obj({
+      take: js.int,
+      usable: js.bool,
+      score: js.int,
+      bodyOk: js.bool,
+      handsOk: js.bool,
+      facesOk: js.bool,
+      speakerOk: js.bool,
+      identityOk: js.bool,
+      styleOk: js.bool,
+      smoothOk: js.bool,
+      defects: js.str,
+    })
+  ),
+  bestTake: js.int,
+  segmentStartSec: js.num,
+  notes: js.str,
+  fixEn: js.str,
+});
+
+export interface TakeVerdict {
+  take: number;
+  usable: boolean;
+  score: number;
+  defects: string;
+  checks: { body: boolean; hands: boolean; faces: boolean; speaker: boolean; identity: boolean; style: boolean; smooth: boolean };
+}
+
+export interface TakeJudgement {
+  verdicts: TakeVerdict[];
+  /** 1-based; the best usable take, else the best-scored one. */
+  bestTake: number;
+  /** Part of the best take that goes on screen. */
+  segment: { startSec: number; endSec: number };
+  /** The best take's verdict in the studio's clip-check form. */
+  report: ClipQaReport;
+}
+
+/** Window of `len` seconds in a clip of `dur` seconds that starts near `want`. */
+export function clampSegment(want: number, len: number, dur: number): { startSec: number; endSec: number } {
+  const l = Math.min(len, dur);
+  const start = Math.max(0, Math.min(Number.isFinite(want) ? want : 0, dur - l));
+  return { startSec: Number(start.toFixed(2)), endSec: Number((start + l).toFixed(2)) };
+}
+
+/**
+ * Best of N: Claude looks at a dense sequence of frames of every paid take of
+ * one shot, marks each usable or not by the same checklist, picks the best
+ * and the part of it that goes on screen. Community practice (2026-12-03):
+ * about three takes, keep the best; a reviewer that sees frame sequences.
+ * Returns undefined when no Claude key is configured.
+ */
+export async function judgeTakes(params: {
+  scene: SceneItem;
+  takes: Array<{ take: number; durationSec: number; frames: Array<{ path: string; atSec: number }> }>;
+  /** Seconds that go on screen. */
+  onScreenSeconds: number;
+  /** The shot ends on a drawn end frame: the whole clip goes on screen. */
+  wholeClip: boolean;
+  look: "2d" | "3d";
+}): Promise<TakeJudgement | undefined> {
+  if (!hasThinkingKey()) return undefined;
+  const { scene, takes } = params;
+  const plan = scene.shotPlan;
+  const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
+  const names = expected.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
+  const dur = Math.min(...takes.map((t) => t.durationSec));
+  const len = Math.min(params.onScreenSeconds, dur);
+  const speaks = Boolean(scene.ruNarration?.trim()) && scene.speechType !== "narration" && scene.speechType !== "off_screen";
+  const speaker = speaks ? getCharacterById(scene.characterId).nameRu : "";
+  const replier = scene.replyRu?.trim() && scene.replyCharacterId ? getCharacterById(scene.replyCharacterId).nameRu : "";
+  const step = takes[0]?.frames.length > 1 ? (takes[0].frames[takes[0].frames.length - 1].atSec - takes[0].frames[0].atSec) / (takes[0].frames.length - 1) : 0.5;
+  const prompt = [
+    `Выше ${takes.length} ${takes.length === 1 ? "дубль" : "дубля"} одного плана, каждый — ${takes[0]?.frames.length ?? 0} кадров по порядку, примерно через ${step.toFixed(2)} с, с подписью «дубль N, t = …».`,
+    `Стиль выпуска: ${params.look === "3d" ? "реалистичный 3D (объёмный рендер, живые материалы)" : "2D, рисованный (контур, плоские цвета, двухтоновые тени)"}.`,
+    `В кадре должны быть только: ${names}.`,
+    plan && carriedInfant(plan) ? "Младенец на руках героя предусмотрен планом и лишним человеком не считается." : "",
+    `Задуманное действие: ${plan?.observableAction ?? scene.action}.`,
+    plan?.motionBeats?.length ? `Фазы: ${plan.motionBeats.join(" | ")}.` : "",
+    plan?.propsInFrame?.length ? `Предметы плана: ${plan.propsInFrame.join("; ")}.` : "",
+    plan?.expressionStart || plan?.expressionEnd ? `Лицо: ${plan?.expressionStart || "—"} → ${plan?.expressionEnd || "—"}.` : "",
+    speaks
+      ? `Речь: в кадре говорит ${speaker}${replier ? `, потом отвечает ${replier}` : ""}; у остальных рот закрыт.`
+      : "Речь: в кадре никто не говорит (реплика за кадром или её нет) — у всех рот закрыт.",
+    "",
+    "Оцени КАЖДЫЙ дубль по списку (true = в порядке):",
+    "- bodyOk: естественная механика тела: ноги не скользят по полу, никто не едет назад «лунной походкой», не всплывает и не проваливается при вставании и посадке, суставы гнутся правильно;",
+    "- handsOk: руки и предметы: пальцы целые, предмет не прилипает к руке, не двоится, не возникает и не исчезает сам, след появляется только под инструментом;",
+    "- facesOk: лица и глаза целые и стабильные: глаза не плывут, не косят, не тают; черты не меняются;",
+    "- speakerOk: понятно, кто говорит: двигается рот только у того, кто говорит по плану; если по плану никто не говорит — рты закрыты;",
+    "- identityOk: те же люди, что в начальном кадре, никто лишний не появился и не пропал, размеры не меняются;",
+    `- styleOk: стиль держится весь клип (${params.look === "3d" ? "не превращается в плоский рисунок, кожа не пластиковая" : "не превращается в объёмный 3D-рендер, контур и плоские цвета на месте"}), цвета и яркость не уходят;`,
+    "- smoothOk: нет рывков: выражение меняется постепенно, ничего не телепортируется между соседними кадрами (за интервал человек успевает сделать шаг — это норма).",
+    "usable = дубль можно ставить в выпуск: нет дефекта, заметного зрителю на телефоне. score 0–10 — общее впечатление: насколько живо и ясно сыграно задуманное действие.",
+    "defects: по-русски, коротко, с временем кадра (например «2,0–2,5 с: левая ступня скользит назад»); если всё хорошо — пусто.",
+    "",
+    `bestTake — номер лучшего годного дубля (если годных нет — лучшего по score).`,
+    params.wholeClip
+      ? "segmentStartSec = 0: план кончается нарисованным конечным кадром, в монтаж идёт весь клип."
+      : `segmentStartSec — где в лучшем дубле начинается отрезок длиной ${len.toFixed(1)} с, который пойдёт на экран (от 0 до ${Math.max(0, dur - len).toFixed(1)}): главное действие читается целиком и без брака${speaks ? ", реплика помещается внутрь" : ""}; если брак в конце клипа — бери отрезок раньше.`,
+    "notes: по-русски, одним-двумя предложениями: почему выбран этот дубль.",
+    "fixEn: если ни один дубль не годен — указание для видеомодели по-английски, одно-два коротких утвердительных предложения, как сыграть при переделке; иначе пусто.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const images = takes.flatMap((t) =>
+    t.frames.map((f) => ({ path: f.path, caption: `дубль ${t.take}, t = ${f.atSec.toFixed(2)} с:`, maxSide: 384 }))
+  );
+  const res = await runThinkingJson<{
+    takes?: Array<Partial<{ take: number; usable: boolean; score: number; bodyOk: boolean; handsOk: boolean; facesOk: boolean; speakerOk: boolean; identityOk: boolean; styleOk: boolean; smoothOk: boolean; defects: string }>>;
+    bestTake?: number;
+    segmentStartSec?: number;
+    notes?: string;
+    fixEn?: string;
+  }>({
+    role: "take_judge",
+    system:
+      "Ты супервайзер анимации и монтажёр. Смотришь дубли покадрово, строго бракуешь то, что заметит зритель, и выбираешь лучший дубль и лучший отрезок.",
+    prompt,
+    images,
+    schema: TAKE_JUDGE_SCHEMA,
+    maxTokens: 10000,
+    timeoutMs: 240_000,
+  });
+  const p = res.data;
+  const verdicts: TakeVerdict[] = takes.map((t) => {
+    const v = p.takes?.find((x) => x.take === t.take) ?? {};
+    const checks = {
+      body: v.bodyOk !== false,
+      hands: v.handsOk !== false,
+      faces: v.facesOk !== false,
+      speaker: v.speakerOk !== false,
+      identity: v.identityOk !== false,
+      style: v.styleOk !== false,
+      smooth: v.smoothOk !== false,
+    };
+    return {
+      take: t.take,
+      // A take the judge did not mention is not usable.
+      usable: v.usable === true && Object.values(checks).every(Boolean),
+      score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 0))),
+      defects: (v.defects ?? "").trim(),
+      checks,
+    };
+  });
+  const usable = verdicts.filter((v) => v.usable);
+  const byScore = (xs: TakeVerdict[]) => [...xs].sort((a, b) => b.score - a.score)[0];
+  const named = verdicts.find((v) => v.take === p.bestTake);
+  const best = (named && (named.usable || !usable.length) ? named : undefined) ?? byScore(usable.length ? usable : verdicts);
+  const bestDur = takes.find((t) => t.take === best.take)?.durationSec ?? dur;
+  const segment = params.wholeClip ? { startSec: 0, endSec: Number(bestDur.toFixed(2)) } : clampSegment(Number(p.segmentStartSec), len, bestDur);
+  const report: ClipQaReport = {
+    passed: best.usable,
+    expressionSmooth: best.checks.smooth,
+    noTeleport: best.checks.hands && best.checks.identity,
+    causalityOk: best.checks.hands,
+    extraPeople: !best.checks.identity,
+    bodyOk: best.checks.body,
+    facesOk: best.checks.faces,
+    speakerOk: best.checks.speaker,
+    styleOk: best.checks.style,
+    notes: [p.notes?.trim(), best.defects ? `Дубль ${best.take}: ${best.defects}` : ""].filter(Boolean).join(" "),
+    ...(best.usable ? {} : englishFix(p.fixEn)),
+    framesChecked: images.length,
+    model: res.model,
+    checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
+    bestTake: best.take,
+    takesChecked: takes.length,
+  };
+  return { verdicts, bestTake: best.take, segment, report };
 }
 
 export async function probeGeminiModels(): Promise<
