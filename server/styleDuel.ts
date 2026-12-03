@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { getCharacter2dPortraitPath, getCharacterById } from "./cast.js";
 import { fileReady, placeSample3dPath, portrait3dPath } from "./look.js";
 import {
   approveStoryboard,
@@ -507,7 +508,16 @@ export async function duelStoryboard(opts: { takes?: number; duelId?: string; ac
   if (o3.status !== "storyboard_ready" && o3.status !== "waiting_visual_review") {
     const restyled = o3.scenes.every((s) => s.visualAssets?.startFrame?.operation?.startsWith("restyle:") || s.visualAssets?.startFrame?.operation?.startsWith("inherit:"));
     if (!restyled || o3.status === "queued") {
-      if (!restyled) await restyleStoryboard(duel.order2d, duel.order3d);
+      try {
+        if (!restyled) await restyleStoryboard(duel.order2d, duel.order3d);
+      } catch (err) {
+        // A 3D twin that is not our character, or the limit: stop here, nothing more is drawn.
+        duel.notes.push(`3D остановлен до раскадровки: ${err instanceof Error ? err.message : String(err)}`);
+        log(`  [3d] ${duel.notes[duel.notes.length - 1]}`);
+        duel.storyboardSheet = await storyboardSheet(duel);
+        await writeDuelReport(duel);
+        return saveDuel(duel);
+      }
       void runOrderFromCheckpoint(duel.order3d);
     } else {
       await proceed(o3);
@@ -556,12 +566,15 @@ export async function duelVideo(opts: { duelId?: string; acceptPaused?: boolean;
 
 /* ------------------------------ outputs ------------------------------ */
 
-/** Rows: master frames, then every shot's start frame; left 2D, right 3D. */
+/** Rows: portraits, master frames, then every shot's start frame; left 2D, right 3D. */
 async function storyboardSheet(duel: DuelState): Promise<string | undefined> {
   const a = getOrder(duel.order2d);
   const b = duel.order3d ? getOrder(duel.order3d) : undefined;
   if (!a || !b) return undefined;
+  // First the people: each drawn portrait next to its 3D twin (likeness at a glance).
+  const ids = Array.from(new Set(a.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])])));
   const rows: Array<[string | undefined, string | undefined]> = [
+    ...ids.map((id): [string | undefined, string | undefined] => [getCharacter2dPortraitPath(id), portrait3dPath(id)]),
     [a.episodeVisualBible?.masterAsset?.localPath, b.episodeVisualBible?.masterAsset?.localPath],
     ...a.scenes.map((s, i): [string | undefined, string | undefined] => [s.visualAssets?.startFrame?.localPath, b.scenes[i]?.visualAssets?.startFrame?.localPath]),
   ];
@@ -720,8 +733,24 @@ export async function writeDuelReport(duel: DuelState): Promise<{ json: string; 
       }
     }
   }
+  // Likeness of the 3D twins to our drawn characters (the check kept next to each twin).
+  const heroes = Array.from(new Set((getOrder(duel.order2d)?.scenes ?? []).flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])])));
+  const twinLines: string[] = [];
+  for (const id of heroes) {
+    const qaPath = portrait3dPath(id).replace(/\.png$/, ".qa.json");
+    const rec = await fs.readFile(qaPath, "utf8").then((t) => JSON.parse(t) as { qa?: { passed?: boolean; notes?: string } | null }).catch(() => undefined);
+    const name = getCharacterById(id).nameRu;
+    twinLines.push(
+      !fileReady(portrait3dPath(id))
+        ? `- ${name}: 3D-портрета нет.`
+        : rec?.qa
+          ? `- ${name}: сходство с рисованным героем ${rec.qa.passed ? "подтверждено" : "НЕ подтверждено"}. ${rec.qa.notes ?? ""}`
+          : `- ${name}: 3D-портрет есть, проверка сходства не записана.`
+    );
+  }
+  if (twinLines.length) md.push("", "## 3D-портреты героев", "", ...twinLines);
   if (duel.notes.length) md.push("", "## Остановки", "", ...duel.notes.map((n) => `- ${n}`));
-  md.push("", "Файлы: storyboard_2d_vs_3d.png (слева 2D, справа 3D; первая строка — мастер-кадры), side_by_side_ru.mp4 (после шага video).");
+  md.push("", "Файлы: storyboard_2d_vs_3d.png (слева 2D, справа 3D; сверху портреты героев, затем мастер-кадр и начальные кадры планов), side_by_side_ru.mp4 (после шага video).");
   const mdPath = path.join(dir, "report.md");
   await fs.writeFile(mdPath, `${md.join("\n")}\n`);
   return { json, md: mdPath };

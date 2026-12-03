@@ -28,6 +28,7 @@ import {
   judgeTakes,
   inspectMasterFrame,
   inspectStoryboard,
+  inspectTwinPortrait,
   listenToTrack,
   synthesizeSceneSpeech,
 } from "./geminiPipeline.js";
@@ -90,6 +91,7 @@ import {
 import {
   STYLE_PROFILE_VERSION,
   buildDefaultShotPlan,
+  describeCharacterAppearanceForPrompt,
   buildEndKeyframePrompt,
   buildExtraPortraitPrompt,
   buildLineupPrompt,
@@ -1771,21 +1773,59 @@ async function ensureLookAssetsInLook(id: string, service: WaveSpeedVisualServic
     const dest = portrait3dPath(cid);
     if (fileReady(dest)) continue;
     const card = getCharacterById(cid);
-    const tmp = path.join(visualsDir, `look3d_portrait_${card.id}.png`);
-    updateOrder(id, { stageMessage: `3D-портрет: ${card.nameRu} (один раз для всех выпусков)`, progressPercent: 68 });
-    await service.generateKeyframe({
-      kind: "backdrop",
-      orderId: id,
-      reservationKey: `look3d:portrait:${card.id}:v1`,
-      destPath: tmp,
-      previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
-      inputImages: [{ path: getCharacter2dPortraitPath(card.id), caption: card.id }],
-      ...buildPortrait3dPrompt(card.nameUz),
-      onLog: (m, l = "info") => log(m, l),
-      imageModelId: order.imageModel,
-    });
+    const original = getCharacter2dPortraitPath(card.id);
+    const appearance = describeCharacterAppearanceForPrompt(card.id);
+    // Drawn once, checked for likeness against the approved drawing, redrawn
+    // once with the check's correction; a twin that still is not him stops
+    // the order before any 3D frame is drawn from it.
+    let fixEn: string | undefined;
+    let accepted: { path: string; qa?: KeyframeQaReport } | undefined;
+    let lastNotes = "";
+    for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
+      const tmp = path.join(visualsDir, `look3d_portrait_${card.id}${attempt ? `_r${attempt}` : ""}.png`);
+      updateOrder(id, {
+        stageMessage: `3D-портрет: ${card.nameRu}${attempt ? " (вторая попытка)" : ""} — один раз для всех выпусков`,
+        progressPercent: 68,
+      });
+      await service.generateKeyframe({
+        kind: "backdrop",
+        orderId: id,
+        reservationKey: `look3d:portrait:${card.id}:v1${attempt ? `_r${attempt}` : ""}`,
+        destPath: tmp,
+        previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
+        inputImages: [{ path: original, caption: card.id }],
+        ...buildPortrait3dPrompt(card.nameUz, { appearance, fixEn }),
+        onLog: (m, l = "info") => log(m, l),
+        imageModelId: order.imageModel,
+      });
+      let qa: KeyframeQaReport | undefined;
+      try {
+        qa = await inspectTwinPortrait({ original2dPath: original, twinPath: tmp, name: `${card.nameRu} (${card.nameUz})`, appearance });
+      } catch (err) {
+        throw new Error(`3D-портрет ${card.nameRu}: проверка сходства не выполнилась (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}). Портрет сохранён в ${path.basename(tmp)}; дальше ничего не оплачивалось.`);
+      }
+      if (qa) {
+        addOrderThinkingCost(id, qa.costUsd, qa.model);
+        log(`3D-портрет ${card.nameRu}: сходство ${qa.passed ? "подтверждено" : "НЕ подтверждено"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn");
+      } else {
+        log(`3D-портрет ${card.nameRu}: проверка сходства не настроена (нет ключа Claude); принят без проверки.`, "warn");
+      }
+      if (!qa || qa.passed) accepted = { path: tmp, qa };
+      else {
+        lastNotes = qa.notes;
+        fixEn = qa.fixEn || "Keep exactly the face, age, hair, headwear and clothes of image 1.";
+      }
+    }
+    if (!accepted) {
+      throw new Error(`3D-портрет ${card.nameRu} не похож на нашего героя и после перерисовки: ${lastNotes.trim().replace(/[.\s]*$/, ".")} Обе попытки лежат в папке заказа; 3D-кадры по нему не рисовались.`);
+    }
     await fs.mkdir(path.dirname(dest), { recursive: true });
-    await fs.copyFile(tmp, dest);
+    await fs.copyFile(accepted.path, dest);
+    // Why this twin was accepted: kept next to it for every later order.
+    await fs.writeFile(
+      dest.replace(/\.png$/, ".qa.json"),
+      JSON.stringify({ characterId: card.id, source: path.relative(process.cwd(), original), orderId: id, qa: accepted.qa ?? null }, null, 2)
+    );
     log(`3D-портрет ${card.nameRu} готов: ${path.relative(process.cwd(), dest)}.`);
   }
   const sheets = new Set(order.scenes.map((s) => environmentSheetFor(s.settingSheet)));

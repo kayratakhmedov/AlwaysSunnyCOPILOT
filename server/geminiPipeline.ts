@@ -1275,6 +1275,67 @@ export async function inspectMasterFrame(params: {
   };
 }
 
+const TWIN_QA_SCHEMA = js.obj({
+  sameFace: js.bool,
+  sameAge: js.bool,
+  sameHair: js.bool,
+  sameClothes: js.bool,
+  onePerson: js.bool,
+  rendered3d: js.bool,
+  passed: js.bool,
+  notes: js.str,
+  fixEn: js.str,
+});
+
+/**
+ * The 3D twin of a studio portrait is made once and then used in every 3D
+ * frame of every episode: if it does not look like our character, nothing
+ * in 3D will. Claude compares it with the approved drawn portrait.
+ */
+export async function inspectTwinPortrait(params: {
+  original2dPath: string;
+  twinPath: string;
+  name: string;
+  appearance: string;
+}): Promise<KeyframeQaReport | undefined> {
+  if (!hasThinkingKey()) return undefined;
+  const res = await runThinkingJson<{
+    sameFace?: boolean; sameAge?: boolean; sameHair?: boolean; sameClothes?: boolean; onePerson?: boolean; rendered3d?: boolean; passed?: boolean; notes?: string; fixEn?: string;
+  }>({
+    role: "twin_qa",
+    system:
+      "Ты художник по персонажам. Наш рисованный герой переходит в реалистичное 3D: зритель, который знает его по мультфильму, должен узнать его сразу.",
+    prompt: [
+      `Первое изображение — утверждённый рисованный портрет героя ${params.name}. Второе — его 3D-версия, по ней будут рисоваться все 3D-кадры.`,
+      `Карточка героя: ${params.appearance}.`,
+      "Проверь: sameFace — те же черты и пропорции лица (форма лица, глаза, брови, нос, усы или их отсутствие), это тот же человек; sameAge — тот же возраст; sameHair — те же причёска и головной убор; sameClothes — та же одежда, те же цвета и узоры, тот же предмет в руках; onePerson — на картинке ровно один человек, целиком; rendered3d — это объёмный реалистичный рендер, а не плоский рисунок.",
+      "Смена стиля сама по себе — не ошибка: сравнивай человека, а не манеру. passed = true, только если все пункты выполнены и героя узнать сразу.",
+      "notes — по-русски, коротко, что совпало и что нет. fixEn — если passed = false: одно-два коротких предложения по-английски для художника-модели, что сделать иначе (например «Keep his silver moustache thick and the dark square skullcap; make the face rounder, as in image 1.»); иначе пусто.",
+    ].join("\n"),
+    images: [
+      { path: params.original2dPath, caption: "Утверждённый рисованный портрет:", maxSide: 768 },
+      { path: params.twinPath, caption: "3D-версия:", maxSide: 768 },
+    ],
+    schema: TWIN_QA_SCHEMA,
+    effort: "medium",
+    maxTokens: 6000,
+    timeoutMs: 180_000,
+  });
+  const p = res.data;
+  const identityOk = p.sameFace !== false && p.sameAge !== false && p.sameHair !== false;
+  return {
+    passed: p.passed === true && identityOk && p.sameClothes !== false && p.onePerson !== false && p.rendered3d !== false,
+    extraPeople: p.onePerson === false,
+    identityOk,
+    actionReadable: true,
+    notes: p.notes ?? "",
+    ...englishFix(p.fixEn),
+    model: res.model,
+    checkedAt: new Date().toISOString(),
+    costUsd: res.usage.usd,
+  };
+}
+
 const STORYBOARD_SCHEMA = js.obj({
   storyReadable: js.bool,
   storyNotes: js.str,

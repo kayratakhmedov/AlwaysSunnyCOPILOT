@@ -99,6 +99,12 @@ test("look: a 3D order never takes a 2D portrait in place of a missing 3D one", 
   const p = look.buildPortrait3dPrompt("Anvar");
   assert.match(p.prompt, /same age, face shape, eyes/);
   assert.match(p.prompt, /Exactly one person/);
+  assert.doesNotMatch(p.prompt, /Who this is|Correction/);
+  const vs = await import("./visualStyle");
+  const p2 = look.buildPortrait3dPrompt("Anvar", { appearance: vs.describeCharacterAppearanceForPrompt("P10"), fixEn: "Keep the silver moustache thick." });
+  assert.match(p2.prompt, /Who this is: Anvar \(70-year-old retired bus driver\): silver moustache, dark square skullcap/);
+  assert.match(p2.prompt, /recognises him at once/);
+  assert.match(p2.prompt, /Correction after the previous attempt: Keep the silver moustache thick\./);
   const r = look.buildRestyleFramePrompt({ people: [{ imageIndex: 2, name: "Anvar" }, { imageIndex: 3, name: "Aziz" }], hasPlaceSample: true, placeSampleIndex: 4 });
   assert.match(r.prompt, /same camera position, framing and lens, the same people in the same places/);
   assert.match(r.prompt, /Anvar \(image 2\), Aziz \(image 3\)/);

@@ -85,16 +85,28 @@ export function fileReady(p: string): boolean {
   }
 }
 
-/** Prompt that turns a studio portrait into its 3D twin: same person, same clothes. */
-export function buildPortrait3dPrompt(name: string): { prompt: string; negativePrompt: string } {
+/**
+ * Prompt that turns a studio portrait into its 3D twin: same person, same
+ * clothes. The character card's own words (appearance) name what must stay;
+ * fixEn is the likeness check's note after a twin that did not look like him.
+ */
+export function buildPortrait3dPrompt(
+  name: string,
+  opts: { appearance?: string; fixEn?: string } = {}
+): { prompt: string; negativePrompt: string } {
   return {
     prompt: [
       `Image 1 is the approved portrait of ${name}, a character of our studio.`,
+      opts.appearance ? `Who this is: ${opts.appearance}.` : "",
       `Re-create exactly this person as a character of an ultra-realistic 3D animated feature film: the same age, face shape, eyes, eyebrows, nose, smile, skin tone and hairstyle; the same clothes with the same colours and patterns; the same shoes and the same object in the hands; the same pose and the same full-body framing.`,
+      "Anyone who knows the drawn character recognises him at once: keep the proportions of the face and the signature details (moustache, headwear, hair, garment pattern) exactly, only the rendering changes.",
+      opts.fixEn ? `Correction after the previous attempt: ${opts.fixEn}` : "",
       "Plain warm light-beige studio background, soft even daylight, the whole figure visible from head to shoes, the face sharp and well lit.",
       STYLE_3D_PROFILE,
       "Exactly one person. No text, no frame, no border.",
-    ].join(" "),
+    ]
+      .filter(Boolean)
+      .join(" "),
     negativePrompt: `${NEGATIVE_KEYFRAME_3D}, second person, crowd, background scenery`,
   };
 }
