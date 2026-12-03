@@ -15,10 +15,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 2: начальный кадр (новый план)",
-    "progressPercent": 75,
+    "stageMessage": "План 4: начальный кадр (новый план)",
+    "progressPercent": 80,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:48:37.738Z",
+    "updatedAt": "2026-12-03T15:50:03.769Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -216,6 +216,39 @@
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:28:57.718Z"
           },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
+            "sha256": "bc8f5ee255fa1888fec12cd124e29bf5fd73262341a369b9ee05baa240769843",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Aziz (10-year-old schoolboy): tousled dark hair, light yaktak shirt with dark trim, blue trousers (the portrait also shows a painted spinning top on a string: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium closeup realistic 3D-rendered frame centred on Aziz (10-year-old schoolboy). Framing: medium close-up from the chest up. The hands, the tool and the prop are large in the lower half of the frame; legs and feet are NOT visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears. Must be clearly visible: Aziz (10-year-old schoolboy). Pose at the start of this shot: Aziz looks at his own left hand. Prop state now: character in natural resting pose in environment. Facial expression in this frame: concentrated. Hands and props, exactly: the top stays in his right hand, wound in the cord. Loose objects in this frame — ONLY these: a small painted wooden spinning top with a white cord. Nothing else on tables, shelves, the floor or in hands: no extra cups, bowls, plates, trays, food, bags, phones, papers or clutter, and never a second copy of any of these objects. A previous attempt was rejected for this reason, avoid it: Aziz holds the painted wooden top in his right hand (on the viewer's left), wound with the white cord. His left hand is free and relaxed near his waist. Keep his face, hair and linen shirt as in the reference. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:49:32.235Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "В кадре только Азиз: лицо, короткие растрёпанные тёмные волосы, веснушки и светлая льняная рубаха с синей отделкой ворота совпадают с эталоном P12. Анвар в ракурсе крупного плана не обязателен. Волчок с красным навершием, полосатым корпусом и белым шнуром один и соответствует списку реквизита; лишних предметов в руках и на переднем плане нет. Правая рука держит волчок, левая перехватывает шнур, поэтому стартовая поза для подмаха читается. Выражение сосредоточенное, взгляд направлен вниз на руку, как в стартовой позе. Следов инструмента нет. Масштаб относительно мебели (диван слева) соответствует мастер-кадру. Незначительно: в этом кадре не видно, куда направлен взгляд влево к деду, но это относится к следующему моменту действия.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:49:41.457Z",
+            "costUsd": 0.001124
+          },
           "continuity": "new",
           "startAttempts": 1,
           "startRejectNote": "Aziz holds the painted wooden top in his right hand (on the viewer's left), wound with the white cord. His left hand is free and relaxed near his waist. Keep his face, hair and linen shirt as in the reference."
@@ -305,6 +338,21 @@
             "source": "wavespeed",
             "createdAt": "2026-12-03T15:45:54.461Z"
           },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "Азиз узнаётся по эталону P12: растрёпанные тёмные волосы, кремовая рубаха с синим воротом, тёмно-синие брюки. В кадре только Азиз и сидящий слева пожилой мужчина в полосатом халате, что допустимо как второй герой сцены. Волчок (расписной деревянный с белым шнуром) один, в начальной позе поднят на уровень груди, шнур держит левая рука. Выражение лица мягко-выжидающее, с полуулыбкой, что соответствует hopeful/questioning. Газеты в руках старика нет, но в списке реквизита её нет, поэтому это не провал. Масштаб фигур относительно скамьи в целом совпадает с мастер-кадром. Следа инструмента нет.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:49:53.230Z",
+            "costUsd": 0.001229
+          },
           "continuity": "reframe"
         }
       },
@@ -379,25 +427,9 @@
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:32:58.463Z"
           },
-          "startFrame": {
-            "kind": "start_frame",
-            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
-            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
-            "sha256": "35f0a66e895e70a80e26a976a06e5d9cec5ead761668d904ca8b747f69af1a58",
-            "width": 768,
-            "height": 1376,
-            "originalWidth": 768,
-            "originalHeight": 1376,
-            "model": "google/nano-banana-2.1/edit",
-            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_3_start.png",
-            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2 are the 3D portraits of Anvar (image 2): give each person exactly that face, hair, age and clothes. Image 3 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
-            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
-            "paramsSummary": "768×1344",
-            "costNote": "WaveSpeed · резерв $0.041400",
-            "source": "wavespeed",
-            "createdAt": "2026-12-03T15:47:57.423Z"
-          },
-          "continuity": "new"
+          "continuity": "new",
+          "startAttempts": 1,
+          "startRejectNote": "Кадр слишком тёмный и тусклый (средняя яркость 95 из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены. В кадре только Анвар на тапчане, лишних людей нет. Лицо, седые усы, тюбетейка, полосатый халат и зелёный кушак совпадают с эталоном P10. Масштаб соответствует мастер-кадру. Азиз в этом ракурсе не обязателен. Стартовая поза читается: он сидит, слегка подавшись вперёд, одна рука на колене, другой держит газету. Обе руки на коленях не выполнены, это второстепенно. Выражение смотрится скорее внимательным, чем удивлённым, но не противоположно заданному. Следов инструмента нет."
         }
       }
     ],
@@ -618,11 +650,53 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:48:37.738Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T15:49:32.235Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, начальный кадр: проверка пройдена (claude-haiku-5-5). В кадре только Азиз: лицо, короткие растрёпанные тёмные волосы, веснушки и светлая льняная рубаха с синей отделкой ворота совпадают с эталоном P12. Анвар в ракурсе крупного плана не обязателен. Волчок с красным навершием, полосатым корпусом и белым шнуром один и соответствует списку реквизита; лишних предметов в руках и на переднем плане нет. Правая рука держит волчок, левая перехватывает шнур, поэтому стартовая поза для подмаха читается. Выражение сосредоточенное, взгляд направлен вниз на руку, как в стартовой позе. Следов инструмента нет. Масштаб относительно мебели (диван слева) соответствует мастер-кадру. Незначительно: в этом кадре не видно, куда направлен взгляд влево к деду, но это относится к следующему моменту действия.",
+        "timestamp": "2026-12-03T15:49:41.612Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, начальный кадр: проверка пройдена (claude-haiku-5-5). Азиз узнаётся по эталону P12: растрёпанные тёмные волосы, кремовая рубаха с синим воротом, тёмно-синие брюки. В кадре только Азиз и сидящий слева пожилой мужчина в полосатом халате, что допустимо как второй герой сцены. Волчок (расписной деревянный с белым шнуром) один, в начальной позе поднят на уровень груди, шнур держит левая рука. Выражение лица мягко-выжидающее, с полуулыбкой, что соответствует hopeful/questioning. Газеты в руках старика нет, но в списке реквизита её нет, поэтому это не провал. Масштаб фигур относительно скамьи в целом совпадает с мастер-кадром. Следа инструмента нет.",
+        "timestamp": "2026-12-03T15:49:53.403Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка НЕ пройдена (claude-haiku-5-5). Кадр слишком тёмный и тусклый (средняя яркость 95 из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены. В кадре только Анвар на тапчане, лишних людей нет. Лицо, седые усы, тюбетейка, полосатый халат и зелёный кушак совпадают с эталоном P10. Масштаб соответствует мастер-кадру. Азиз в этом ракурсе не обязателен. Стартовая поза читается: он сидит, слегка подавшись вперёд, одна рука на колене, другой держит газету. Обе руки на коленях не выполнены, это второстепенно. Выражение смотрится скорее внимательным, чем удивлённым, но не противоположно заданному. Следов инструмента нет.",
+        "timestamp": "2026-12-03T15:50:01.807Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: начальный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-03T15:50:01.808Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:50:03.769Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.005369,
+      "totalUsd": 0.008744,
       "tierLabel": "Claude · сценарий и проверки",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -635,7 +709,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.005369
+      "thinkingUsd": 0.008744
     },
     "outputs": {},
     "editHistory": [],
