@@ -25,7 +25,7 @@ const outDir = path.join(root, "data", "live_check", `${orderId}_scene${i}`);
 await fs.mkdir(outDir, { recursive: true });
 
 const { getCharacterImageDiskPath } = await import("../server/cast.ts");
-const { buildWanMotionPrompt } = await import("../server/visualStyle.ts");
+const { buildWanMotionPrompt, midSentence } = await import("../server/visualStyle.ts");
 const ws = await import("../server/waveSpeed.ts");
 
 const ordersRaw = JSON.parse(await fs.readFile(path.join(root, "data", "orders.json"), "utf8"));
@@ -143,7 +143,7 @@ await exec("ffmpeg", ["-v", "error", "-y", "-i", clipWith.localPath, "-an", "-c:
 // Russian soundEvent went here before and stopped at the English gate.
 const cueTags: string[] = (base.sfxCues?.map((c: { tag: string }) => c.tag) ?? base.sfxTags ?? []).map((t: string) => t.replace(/_/g, " "));
 const sfxPrompt = [
-  `Natural, close foley for a hand-drawn cartoon in ${base.shotPlan?.locationDescription || "a family home"}.`,
+  `Natural, close foley for a hand-drawn cartoon in ${midSentence(base.shotPlan?.locationDescription) || "a family home"}.`,
   base.shotPlan?.observableAction ? `On screen: ${base.shotPlan.observableAction}` : "",
   cueTags.length ? `Key sounds: ${cueTags.join(", ")}.` : "",
   "Each sound exactly when it happens on screen; soft room tone between them. No speech, no voices, no music.",

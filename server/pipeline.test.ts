@@ -1410,9 +1410,9 @@ test("lips from the voice: Pruna gets the recording as its soundtrack, only when
   assert.equal("audios" in plain, false);
   assert.equal("keep_audio" in plain, false);
   delete process.env.PRUNA_VOICE_REF;
-  assert.equal(ws.voiceReferenceEnabled(), false, "off until the live check");
-  process.env.PRUNA_VOICE_REF = "on";
-  assert.equal(ws.voiceReferenceEnabled(), true);
+  assert.equal(ws.voiceReferenceEnabled(), true, "on after the live check of 2026-12-03");
+  process.env.PRUNA_VOICE_REF = "off";
+  assert.equal(ws.voiceReferenceEnabled(), false);
   delete process.env.PRUNA_VOICE_REF;
   assert.equal(speaksOnCamera({ speechType: "on_screen", ruNarration: "Остынет." }), true);
   assert.equal(speaksOnCamera({ speechType: "narration", ruNarration: "Вечером…" }), false, "the host's voice-over moves no lips");
@@ -1556,4 +1556,11 @@ test("live speech: the bible teaches spoken Russian and Uzbek, the lint catches 
   assert.equal(detectToneViolations([line({ uzNarration: "Nima qilmoqdasan?" })]).length, 1);
   assert.equal(detectToneViolations([line({ uzNarration: "Bo'ldi.", replyUz: "To‘g‘ri qilding." })]).length, 1, "any apostrophe shape");
   assert.equal(detectToneViolations([line({ uzNarration: "Nima qilyapsan? Bo‘ldi-da!" })]).length, 0);
+});
+
+test("a place description reads inside a sentence (no double full stop in the foley prompt)", async () => {
+  const { midSentence } = await import("./visualStyle");
+  assert.equal(midSentence("Evening living room: a lamp, yellow light.."), "evening living room: a lamp, yellow light");
+  assert.equal(midSentence("TV corner."), "TV corner");
+  assert.equal(midSentence(undefined), "");
 });

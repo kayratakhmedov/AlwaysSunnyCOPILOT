@@ -389,6 +389,12 @@ export function sentence(text?: string): string {
   return t && !/[.!?]$/.test(t) ? `${t}.` : t;
 }
 
+/** A description placed inside a sentence: «Evening living room: a lamp.» → «evening living room: a lamp». */
+export function midSentence(text?: string): string {
+  const t = (text ?? "").trim().replace(/[\s.;,]+$/, "");
+  return /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+}
+
 /** A motion beat for a still frame: «0-2s: she lifts the teapot» → «she lifts the teapot». */
 export function untimed(beat?: string): string | undefined {
   return beat?.replace(/^\s*\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\s*s(?:ec)?\s*:\s*/i, "").trim() || undefined;

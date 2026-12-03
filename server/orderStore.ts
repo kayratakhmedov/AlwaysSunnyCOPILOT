@@ -88,6 +88,7 @@ import {
   chooseWanModeForScene,
   decideShotContinuity,
   pickStyleSheetForBackdrop,
+  midSentence,
 } from "./visualStyle.js";
 import {
   WaveSpeedVisualService,
@@ -1272,7 +1273,7 @@ async function generateEpisodeSfx(params: {
       )
     ).slice(0, 10);
     const prompt = [
-      `Natural, close foley for a hand-drawn cartoon in ${params.locationDescription || "a family home"}.`,
+      `Natural, close foley for a hand-drawn cartoon in ${midSentence(params.locationDescription) || "a family home"}.`,
       actions.length ? `On screen: ${actions.join("; ")}.` : "",
       cueHints.length ? `Key sounds: ${cueHints.join(", ")}.` : "",
       "Each sound exactly when it happens on screen; soft room tone between them. No speech, no voices, no music.",
@@ -2104,7 +2105,7 @@ export async function generateWaveSpeedVisuals(
         references: clipRefs,
       });
       const clipSeconds = clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds);
-      // Lips from the real line (PRUNA_VOICE_REF=on) when people speak on camera.
+      // Lips from the real line when people speak on camera (PRUNA_VOICE_REF=off turns it off).
       const voiceAudioPath =
         voiceReferenceEnabled() && model.supportsVoiceAudio && speaksOnCamera(scene)
           ? await writeVoiceReference(path.join(path.dirname(visualsDir), `voice_ru_${i}.wav`), clipSeconds, path.join(visualsDir, `scene_${i}_voice_ref.wav`))
