@@ -383,6 +383,42 @@ async function writeVoiceReference(voicePath: string, seconds: number, outPath: 
   return outPath;
 }
 
+/**
+ * A generous upper bound for how long a short line takes when said at a
+ * normal pace (vowel letters ≈ syllables, Cyrillic and Latin). The live
+ * «Щёлк» test had 7-syllable lines lasting 9–12 s: the voice model read its
+ * English stage note aloud, and nobody noticed until the clips were paid.
+ */
+export function speechSecondsUpperBound(text: string): number {
+  const syllables = (text.toLowerCase().match(/[аеёиоуыэюяaeiouʻ']/g) ?? []).length;
+  return 1.2 + syllables / 2.5;
+}
+
+/**
+ * The system's own check of a fresh recording: much longer than the line can
+ * take means something else was said (or dragged out). It is voiced once more
+ * without the stage note, and the shorter recording is kept.
+ */
+async function keepSpeechInPace(wav: Buffer, text: string, tmpPath: string, again: () => Promise<Buffer>): Promise<Buffer> {
+  const bound = speechSecondsUpperBound(text);
+  const seconds = async (b: Buffer) => {
+    await fs.writeFile(tmpPath, b);
+    return getAudioDuration(tmpPath);
+  };
+  try {
+    const first = await seconds(wav);
+    if (first <= bound) return wav;
+    const retry = await again();
+    const second = await seconds(retry);
+    console.warn(`[voice] «${text.slice(0, 40)}»: ${first.toFixed(1)} с при норме до ${bound.toFixed(1)} с — переозвучено без ремарки (${second.toFixed(1)} с).`);
+    return second < first ? retry : wav;
+  } catch {
+    return wav;
+  } finally {
+    await fs.unlink(tmpPath).catch(() => undefined);
+  }
+}
+
 async function writeVoiceOrSilence(params: {
   text: string;
   speakerId: string;
@@ -402,7 +438,12 @@ async function writeVoiceOrSilence(params: {
     await createSilenceWav(params.outPath, params.targetSeconds);
     return { chars: 0 };
   }
-  const wav = await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery, params.voice);
+  const wav = await keepSpeechInPace(
+    await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery, params.voice),
+    params.text,
+    `${params.outPath}.pace.wav`,
+    () => synthesizeSceneSpeech(params.text, params.speakerId, params.language, undefined, params.voice)
+  );
   const leadMs = Math.round(Math.max(0, params.leadSec ?? 0) * 1000);
   const lead = leadMs > 0 ? `,adelay=${leadMs}:all=1` : "";
   if (!params.reply?.text.trim()) {
@@ -420,9 +461,15 @@ async function writeVoiceOrSilence(params: {
   const firstPath = `${params.outPath}.line.wav`;
   const replyPath = `${params.outPath}.reply.wav`;
   await fs.writeFile(firstPath, wav);
+  const reply = params.reply;
   await fs.writeFile(
     replyPath,
-    await synthesizeSceneSpeech(params.reply.text, params.reply.speakerId, params.language, params.reply.delivery, params.reply.voice)
+    await keepSpeechInPace(
+      await synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, reply.delivery, reply.voice),
+      reply.text,
+      `${replyPath}.pace.wav`,
+      () => synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, undefined, reply.voice)
+    )
   );
   const firstSec = await getAudioDuration(firstPath);
   await execFileAsync("ffmpeg", [
@@ -2801,10 +2848,10 @@ export function storyboardRedrawTargets(
   const inherited = (i: number) => Boolean(scenes[i]?.visualAssets?.startFrame?.operation?.startsWith("inherit:"));
   for (const j of report.junctions) {
     // An inherited start IS the previous end frame: that junction cannot break.
-    if (!j.ok && !inherited(j.shot - 1)) add(j.shot - 1, "start", j.problem);
+    if (!j.ok && j.blocking !== false && !inherited(j.shot - 1)) add(j.shot - 1, "start", j.problem);
   }
   for (const s of report.shots) {
-    if (!s.ok) add(s.shot - 1, inherited(s.shot - 1) ? "end" : "start", s.problem);
+    if (!s.ok && s.blocking !== false) add(s.shot - 1, inherited(s.shot - 1) ? "end" : "start", s.problem);
   }
   return Array.from(byIndex.entries())
     .sort((a, b) => a[0] - b[0])
@@ -3974,6 +4021,55 @@ export async function redrawStartFrames(id: string, items: Array<{ sceneIndex: n
     scenes,
     storyboardReview: current.storyboardApproved ? current.storyboardReview : undefined,
     status: current.status === "storyboard_ready" ? "queued" : current.status,
+  });
+  return resumeOrder(id);
+}
+
+/**
+ * New recordings for an order whose frames stay (after a voice fix): the
+ * voicing stage records every line again and sets each shot's length anew;
+ * every clip made for the old lengths goes, under new reservation keys (the
+ * ledger would return the old clip for a key it has seen), and the director
+ * writes the motion again for the new length. The storyboard is reviewed and
+ * approved again before any clip is paid.
+ */
+export async function revoiceOrder(id: string): Promise<VideoOrder> {
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  const dir = getOrderDir(id);
+  const stamp = Date.now();
+  for (let i = 0; i < current.scenes.length; i++) {
+    for (const lang of ["ru", "uz"]) {
+      const p = path.join(dir, `voice_${lang}_${i}.wav`);
+      if (await fileExists(p)) await fs.rename(p, `${p}.old_${stamp}.wav`).catch(() => undefined);
+    }
+  }
+  const scenes: SceneItem[] = [];
+  for (const s of current.scenes) {
+    const a = { ...(s.visualAssets ?? {}) };
+    if (a.clip?.localPath) await fs.rename(a.clip.localPath, `${a.clip.localPath}.old_${stamp}.mp4`).catch(() => undefined);
+    for (const t of a.clipTakes ?? []) {
+      if (t.clip.localPath !== a.clip?.localPath) await fs.rename(t.clip.localPath, `${t.clip.localPath}.old_${stamp}.mp4`).catch(() => undefined);
+    }
+    const hadClip = Boolean(a.clip || a.clipTakes?.length);
+    a.clip = undefined;
+    a.clipTakes = undefined;
+    a.clipSegment = undefined;
+    a.clipQa = undefined;
+    a.clipAttempts = 0;
+    a.clipRejectNote = undefined;
+    a.motionPrompt = undefined;
+    a.realStartFrame = undefined;
+    if (hadClip) a.clipGeneration = (a.clipGeneration ?? 0) + 1;
+    scenes.push({ ...s, shotSeconds: undefined, actualRuSeconds: undefined, actualUzSeconds: undefined, visualAssets: a });
+  }
+  updateOrder(id, {
+    scenes,
+    storyboardApproved: false,
+    storyboardReview: undefined,
+    status: "queued",
+    stageMessage: "Переозвучка: голоса записываются заново, длина планов пересчитывается",
   });
   return resumeOrder(id);
 }

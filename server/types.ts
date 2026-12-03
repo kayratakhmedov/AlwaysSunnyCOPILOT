@@ -266,9 +266,10 @@ export interface StoryboardReport {
   storyReadable: boolean;
   storyNotes: string;
   /** Junction into shot N (1-based): people, places, sizes and objects carry over from shot N−1. */
-  junctions: Array<{ shot: number; ok: boolean; problem: string }>;
+  junctions: Array<{ shot: number; ok: boolean; problem: string; blocking?: boolean }>;
   /** Problems inside one shot: unclear object or action, unnatural movement, wrong person. */
-  shots: Array<{ shot: number; ok: boolean; problem: string }>;
+  /** blocking: a viewer is confused or the clip fails (only these are redrawn by the system). */
+  shots: Array<{ shot: number; ok: boolean; problem: string; blocking?: boolean }>;
   notes: string;
   framesChecked: number;
   model: string;

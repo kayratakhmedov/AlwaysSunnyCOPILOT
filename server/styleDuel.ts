@@ -13,6 +13,7 @@ import {
   initOrderStore,
   redrawStartFrames,
   restyleStoryboard,
+  revoiceOrder,
   resumeOrder,
   runOrderFromCheckpoint,
   takesFor,
@@ -23,6 +24,7 @@ import type { SceneItem, SceneMap, VideoOrder } from "./types.js";
 import { needsEndFrame } from "./visualStyle.js";
 import {
   DEFAULT_ORDER_IMAGE_MODEL,
+  clipSecondsFor,
   estimateClipPriceUsd,
   ledgerSummary,
   resolveWaveSpeedImageModel,
@@ -256,7 +258,7 @@ export function buildDuelScript(): { scenes: SceneItem[]; sceneMaps: SceneMap[] 
 
 /* ------------------------------ limits ------------------------------ */
 
-export type DuelStep = "storyboard" | "fix" | "video";
+export type DuelStep = "storyboard" | "fix" | "revoice" | "video";
 
 export interface DuelPlan {
   step: DuelStep;
@@ -271,7 +273,7 @@ export interface DuelPlan {
 const STORYBOARD_IMAGES_PER_LOOK = (shots: number) => shots + 3; // line-up, empty place, master, start frames
 
 /** What a step of the duel will pay for, from the script and the studio's own price table. */
-export async function planDuelStep(step: DuelStep, takes: number): Promise<DuelPlan> {
+export async function planDuelStep(step: DuelStep, takes: number, duel?: DuelState): Promise<DuelPlan> {
   const { scenes } = buildDuelScript();
   const shots = scenes.length;
   // The image model a new order gets (createOrder's rule).
@@ -298,11 +300,22 @@ export async function planDuelStep(step: DuelStep, takes: number): Promise<DuelP
   const model = resolveWaveSpeedVideoModel(undefined);
   let clips = 0;
   let clipUsd = 0;
-  for (const s of scenes) {
-    const n = takesFor(s, { clipTakes: takes }) * 2;
+  // The clip follows the recorded voice, not the script's seconds: the first
+  // live video step was quoted at 5 s a clip and paid for 12 s and 9 s ones.
+  // With the orders at hand each look is priced from its own shot lengths.
+  const looks = [duel?.order2d, duel?.order3d].map((id) => (id ? getOrder(id) : undefined));
+  const haveOrders = looks.every(Boolean);
+  const lengths: number[] = [];
+  for (const [i, s] of scenes.entries()) {
     const refs = 1 + new Set([s.characterId, ...(s.visibleIds ?? [])]).size;
-    clips += n;
-    clipUsd += n * estimateClipPriceUsd(model, model.clipSeconds, refs);
+    for (const [k, o] of (haveOrders ? looks : [undefined, undefined]).entries()) {
+      const sc = o?.scenes[i];
+      const sec = clipSecondsFor(model, sc?.shotSeconds ?? s.targetSeconds);
+      const n = takesFor(sc ?? s, { clipTakes: o?.clipTakes ?? takes });
+      clips += n;
+      clipUsd += n * estimateClipPriceUsd(model, sec, refs);
+      if (k === 0) lengths.push(sec);
+    }
   }
   const sfx = requiredSoundTags(scenes, DUEL_SCRIPT.ambience);
   let missingSounds = 0;
@@ -312,7 +325,7 @@ export async function planDuelStep(step: DuelStep, takes: number): Promise<DuelP
   const audioMax = 4 + missingSounds;
   const estimateUsd = clipUsd + 2 * 0.02 + missingSounds * 0.03;
   lines.push(
-    `${clips} клипов ${model.label.split(":")[0]} по ${model.clipSeconds} с (${takes} дубля на план × ${shots} планов × 2 стиля) ≈ $${clipUsd.toFixed(2)}`,
+    `${clips} клипов ${model.label.split(":")[0]}, длина клипа по планам ${lengths.join("/")} с (${takes} дубля на план × ${shots} планов × 2 стиля) ≈ $${clipUsd.toFixed(2)}`,
     `Звук: музыка ×2, недостающих звуков библиотеки: ${missingSounds} (шумы по видео выключены: WAVESPEED_SFX=library)`,
     "Кадры в этом шаге запрещены (лимит изображений = 0): раскадровка уже утверждена."
   );
@@ -560,8 +573,9 @@ export function duelFixTargets(duel: DuelState): DuelFixTarget[] {
       if (note?.trim() && !list.includes(note.trim())) list.push(note.trim());
       notes.set(i, list);
     };
-    for (const s of o.storyboardReview?.shots ?? []) if (!s.ok) add(s.shot - 1, s.problem);
-    for (const j of o.storyboardReview?.junctions ?? []) if (!j.ok) add(j.shot - 1, j.problem);
+    // Only what blocks: a cosmetic note is kept in the report, not redrawn.
+    for (const s of o.storyboardReview?.shots ?? []) if (!s.ok && s.blocking !== false) add(s.shot - 1, s.problem);
+    for (const j of o.storyboardReview?.junctions ?? []) if (!j.ok && j.blocking !== false) add(j.shot - 1, j.problem);
     o.scenes.forEach((s, i) => {
       if (!s.visualAssets?.startFrame) add(i, s.visualAssets?.startRejectNote);
     });
@@ -624,6 +638,31 @@ export async function duelFix(opts: { duelId?: string; acceptPaused?: boolean; l
     let o = await waitForStop(id, log);
     while (o.status !== "storyboard_ready" && (await proceed(o))) o = await waitForStop(id, log);
     if (o.status !== "storyboard_ready") duel.notes.push(stopNote(o));
+  }
+  duel.storyboardSheet = await storyboardSheet(duel);
+  await writeDuelReport(duel);
+  return saveDuel(duel);
+}
+
+/**
+ * Free step after a voice fix: both looks are voiced again (the frames stay),
+ * each shot gets its length from the new recordings, clips made for the old
+ * lengths are dropped, the director and the storyboard review run again.
+ * The CLI arms a limit of zero new images and clips around it.
+ */
+export async function duelRevoice(opts: { duelId?: string; log?: (s: string) => void } = {}): Promise<DuelState> {
+  const log = opts.log ?? ((s: string) => console.log(s));
+  await initOrderStore();
+  const duel = await loadDuel(opts.duelId);
+  if (!duel?.order3d) throw new Error("Дуэль не найдена или её раскадровка не готова: сначала шаг storyboard.");
+  duel.notes = [];
+  for (const id of [duel.order2d, duel.order3d]) {
+    log(`  [${getOrder(id)?.look ?? "2d"}] переозвучка: голоса заново, длина планов по новым записям`);
+    await revoiceOrder(id);
+    const o = await waitForStop(id, log);
+    if (o.status !== "storyboard_ready") duel.notes.push(stopNote(o));
+    const sec = o.scenes.map((s) => (s.shotSeconds ?? 0).toFixed(1)).join(" / ");
+    log(`  [${o.look ?? "2d"}] длина планов теперь: ${sec} с`);
   }
   duel.storyboardSheet = await storyboardSheet(duel);
   await writeDuelReport(duel);

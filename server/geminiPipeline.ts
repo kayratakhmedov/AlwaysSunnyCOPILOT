@@ -851,14 +851,13 @@ export async function synthesizeSceneSpeech(
   const ai = getTtsClient();
   const hero = getCharacterById(speakerCharacterId);
   const voiceName = voiceOverride || hero.voiceName;
-  const style = language === "ru" ? hero.speechStyleRu : hero.speechStyleUz;
   const how = process.env.TTS_DELIVERY === "off" ? "" : (delivery ?? "").trim();
-  const promptText =
-    language === "uz"
-      ? `${how ? `Say it ${how}, in clear modern Uzbek` : "Read naturally in clear modern Uzbek"}: ${uzbekForSpeech(text)}`
-      : how
-        ? `Say it ${how}: ${text}`
-        : text;
+  // The manner goes into the style field, never into the spoken text: the
+  // model read «Say it warm, patient, a little playful: …» aloud, English
+  // and all, and the line took 9–12 s instead of 3 (live «Щёлк» test).
+  const baseStyle = language === "ru" ? hero.speechStyleRu : hero.speechStyleUz;
+  const style = how ? `${baseStyle}; this line: ${how}` : baseStyle;
+  const promptText = language === "uz" ? uzbekForSpeech(text) : text;
 
   const callTts = (model: string) =>
     withRetry(
@@ -1114,10 +1113,10 @@ export async function inspectKeyframe(params: {
       .filter(Boolean)
       .join(", ")}.`,
     params.sceneCastIds?.length
-      ? `Обязательно видны: ${names}. Допустимы и другие герои этой сцены, если по ракурсу они попадают в кадр: ${params.sceneCastIds
+      ? `Обязательно видны: ${names}. Больше никого: другие герои этой сцены (${params.sceneCastIds
           .filter((id) => !expected.includes(id))
           .map((id) => `${id} (${getCharacterById(id).nameRu})`)
-          .join(", ") || "—"}. Лишний — только человек, которого в сцене нет; пропавший с места герой сцены, который должен быть в этом ракурсе, — тоже провал.`
+          .join(", ") || "—"}) в этом ракурсе быть не должны — даже частично у края кадра (плечо, колено, рукав). Такой человек — лишний (extraPeople=true): проверка клипа бракует его в каждом дубле, а видеомодель его портит.`
       : `В кадре должны быть ровно эти герои: ${names}. Больше никого.`,
     params.masterFramePath
       ? "scaleOk: сравни с мастер-кадром сцены — люди того же размера относительно мебели и друг друга; великан на переднем плане или крошечный человек — провал."
@@ -1339,8 +1338,8 @@ export async function inspectTwinPortrait(params: {
 const STORYBOARD_SCHEMA = js.obj({
   storyReadable: js.bool,
   storyNotes: js.str,
-  junctions: js.arr(js.obj({ shot: js.int, ok: js.bool, problem: js.str })),
-  shots: js.arr(js.obj({ shot: js.int, ok: js.bool, problem: js.str })),
+  junctions: js.arr(js.obj({ shot: js.int, ok: js.bool, blocking: js.bool, problem: js.str })),
+  shots: js.arr(js.obj({ shot: js.int, ok: js.bool, blocking: js.bool, problem: js.str })),
   notes: js.str,
 });
 
@@ -1409,8 +1408,8 @@ export async function inspectStoryboard(params: {
   const res = await runThinkingJson<{
     storyReadable?: boolean;
     storyNotes?: string;
-    junctions?: Array<{ shot?: number; ok?: boolean; problem?: string }>;
-    shots?: Array<{ shot?: number; ok?: boolean; problem?: string }>;
+    junctions?: Array<{ shot?: number; ok?: boolean; blocking?: boolean; problem?: string }>;
+    shots?: Array<{ shot?: number; ok?: boolean; blocking?: boolean; problem?: string }>;
     notes?: string;
   }>({
     role: "storyboard_qa",
@@ -1425,6 +1424,7 @@ export async function inspectStoryboard(params: {
       "2. shots — внутри плана: понятно ли действие и каждый важный предмет без пояснений (непонятный предмет в руках — проблема), естественны ли движения и пропорции (огромный кусок хлеба у рта — проблема), совпадают ли кадры с описанием и репликой.",
       "3. storyReadable — поймёт ли зритель историю и главную мысль по этим кадрам и репликам. В storyNotes — чего не хватает, конкретно.",
       "Перечисли в junctions все стыки (shot = номер плана после стыка, с 2), в shots — все планы (shot с 1). problem — одна конкретная фраза, что не так и что перерисовать (пусто, если ok). Мелочи, которых зритель не заметит, не проблема. В notes — общий вывод.",
+      "blocking — у каждой проблемы: true, только если зритель запутается или клип не получится: человек пропал или появился без причины; в кадре человек, которого нет в списке плана (даже частично у края); героя не узнать; главный предмет пропал, раздвоился или непонятен; скачок размеров. Всё остальное — false (лицо чуть иначе нарисовано, ракурс не совсем тот, оттенок эмоции, нет конечного кадра): это записывается, но кадр не перерисовывается. Студия перерисовывает только blocking, поэтому не помечай им вкусовое.",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -1437,13 +1437,15 @@ export async function inspectStoryboard(params: {
   const p = res.data;
   const clean = (list: typeof p.junctions, from: number) =>
     (list ?? [])
-      .map((x) => ({ shot: Math.round(Number(x?.shot)), ok: x?.ok !== false, problem: String(x?.problem ?? "").trim() }))
+      .map((x) => ({ shot: Math.round(Number(x?.shot)), ok: x?.ok !== false, blocking: x?.ok === false && x?.blocking !== false, problem: String(x?.problem ?? "").trim() }))
       .filter((x) => Number.isFinite(x.shot) && x.shot >= from && x.shot <= scenes.length);
   const junctions = clean(p.junctions, 2);
   const shots = clean(p.shots, 1);
   const storyReadable = p.storyReadable !== false;
   return {
-    passed: storyReadable && junctions.every((j) => j.ok) && shots.every((s) => s.ok),
+    // Redrawing frames cannot fix the story or a cosmetic note; a review that
+    // failed on those kept sending frames back and never converged (live «Щёлк»).
+    passed: !junctions.some((j) => j.blocking) && !shots.some((s) => s.blocking),
     storyReadable,
     storyNotes: p.storyNotes ?? "",
     junctions,

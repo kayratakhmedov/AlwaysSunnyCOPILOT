@@ -77,7 +77,7 @@ test("keyframe QA sends scaled JPEG images with captions and returns a priced re
   assert.match(text, /Пар, дым, жидкость, отражения и свет — не след инструмента/);
 });
 
-test("keyframe QA compares sizes with the master frame and does not call a scene partner an extra person", async () => {
+test("keyframe QA compares sizes with the master frame; a scene partner outside the shot's list is an extra person, even at the edge", async () => {
   const { inspectKeyframe } = await import("./geminiPipeline");
   const report = await inspectKeyframe({
     keyframePath: "style/family.png",
@@ -99,7 +99,9 @@ test("keyframe QA compares sizes with the master frame and does not call a scene
   assert.equal(content.filter((b) => b.type === "image").length, 3, "frame + master + portrait");
   const text = content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
   assert.match(text, /Мастер-кадр сцены \(места и размеры\)/);
-  assert.match(text, /Допустимы и другие герои этой сцены.*P08 \(Рустам\)/);
+  // The clip check rejected every take with a partly visible partner («an
+  // extra old man on the bench»): the frame check now says the same, early.
+  assert.match(text, /Больше никого: другие герои этой сцены \(P08 \(Рустам\)\) в этом ракурсе быть не должны — даже частично у края кадра/);
   assert.ok(lastBody().output_config.format.schema.required.includes("scaleOk"));
   assert.ok(lastBody().output_config.format.schema.required.includes("propsOk"));
   assert.match(text, /propsOk — дисциплина реквизита\. Свободные предметы этого кадра — только: white teapot; piala/);

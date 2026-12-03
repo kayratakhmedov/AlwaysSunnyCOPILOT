@@ -694,8 +694,11 @@ export function buildShotFromMasterPrompt(params: {
       ),
       `Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame centred on ${hero}.`,
       describeFraming(plan.shotSize),
-      "A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears.",
-      `Must be clearly visible: ${visible.join(", ")}.`,
+      "A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, nobody new appears.",
+      // A partly visible person at the edge passed the frame check and then
+      // failed every take of the clip («an extra old man on the bench», who
+      // also grew a cap): only the people of the shot are in its frame.
+      `Must be clearly visible: ${visible.join(", ")}. Nobody else is in this frame: place the camera so that anyone else of the scene stays outside it — not even a shoulder, a knee or a sleeve at the edge.`,
       `Pose at the start of this shot: ${sentence(untimed(plan.motionBeats?.[0]) ?? plan.observableAction)} Prop state now: ${sentence(plan.propStartState)}`,
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",

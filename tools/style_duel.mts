@@ -6,6 +6,8 @@
 //   npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9    paid: both storyboards, no clips
 //   npx tsx tools/style_duel.mts fix --confirm-usd 0.25          paid: only the frames the studio's own
 //                                                               storyboard review marked, drawn again with its notes
+//   npx tsx tools/style_duel.mts revoice                         free: voices again after a voice fix (zero new
+//                                                               images and clips allowed), shot lengths anew
 //   npx tsx tools/style_duel.mts video --confirm-usd 3.6         paid: clips, both releases, side by side
 //
 // In a cloud session: NODE_USE_ENV_PROXY=1 npx tsx tools/style_duel.mts <step> ... --proxy-keys
@@ -86,7 +88,7 @@ function keys(): string[] {
 }
 
 async function printPlan(s: "storyboard" | "video") {
-  const p = await duel.planDuelStep(s, takes);
+  const p = await duel.planDuelStep(s, takes, await duel.loadDuel(opt("duel")));
   console.log(`\nШаг ${s}: по смете $${p.estimateUsd.toFixed(2)} (WaveSpeed; Claude и Gemini — центы, считаются в отчёте)`);
   for (const l of p.lines) console.log(`  - ${l}`);
   return p;
@@ -115,8 +117,8 @@ if (step === "status") {
   process.exit(0);
 }
 
-if (step !== "storyboard" && step !== "fix" && step !== "video") {
-  console.error(`Неизвестный шаг «${step}». Шаги: quote, storyboard, fix, video, status.`);
+if (step !== "storyboard" && step !== "fix" && step !== "revoice" && step !== "video") {
+  console.error(`Неизвестный шаг «${step}». Шаги: quote, storyboard, fix, revoice, video, status.`);
   process.exit(2);
 }
 
@@ -143,11 +145,14 @@ if (step === "fix") {
     console.log("\nПерерисовывать нечего: проверка раскадровки замечаний не оставила. Ничего не запущено.");
     process.exit(0);
   }
+} else if (step === "revoice") {
+  plan = { step: "revoice", images: { planned: 0, max: 0 }, videos: { planned: 0, max: 0 }, audio: { planned: 0, max: 0 }, estimateUsd: 0, lines: [] };
+  console.log("\nШаг revoice: бесплатно (озвучка Gemini и Claude — центы); новых изображений и клипов — ноль.");
 } else {
   plan = await printPlan(step);
 }
 try {
-  const armed = await duel.armDuelLimits(plan, confirm);
+  const armed = await duel.armDuelLimits(plan, step === "revoice" ? 0.01 : confirm);
   for (const l of armed.lines) console.log(l);
 } catch (err) {
   console.error(`\n${err instanceof Error ? err.message : String(err)}`);
@@ -160,6 +165,8 @@ const d =
     ? await duel.duelStoryboard({ takes, duelId: opt("duel"), acceptPaused: flag("accept-paused"), log })
     : step === "fix"
       ? await duel.duelFix({ duelId: fixDuel!.id, acceptPaused: flag("accept-paused"), log })
+      : step === "revoice"
+        ? await duel.duelRevoice({ duelId: opt("duel"), log })
       : await duel.duelVideo({ duelId: opt("duel"), acceptPaused: flag("accept-paused"), log });
 const { ledgerSummary } = await import("../server/waveSpeed.ts");
 const after = await ledgerSummary();
