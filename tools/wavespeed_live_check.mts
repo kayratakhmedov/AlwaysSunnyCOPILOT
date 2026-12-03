@@ -139,7 +139,17 @@ report.B = { path: clipWithout.localPath, usd: (clipWithout.priceMicros ?? 0) / 
 // C. Effects from clip A's picture (silent copy, as in the studio's edit).
 const silentA = path.join(outDir, "A_silent.mp4");
 await exec("ffmpeg", ["-v", "error", "-y", "-i", clipWith.localPath, "-an", "-c:v", "copy", silentA]);
-const sfxPrompt = [base.soundEvent, ...(base.sfxTags ?? [])].filter(Boolean).join(", ") || "quiet evening room, a man rises from a floor cushion";
+// Built as the studio builds it (orderStore: English action and cue tags). The
+// Russian soundEvent went here before and stopped at the English gate.
+const cueTags: string[] = (base.sfxCues?.map((c: { tag: string }) => c.tag) ?? base.sfxTags ?? []).map((t: string) => t.replace(/_/g, " "));
+const sfxPrompt = [
+  `Natural, close foley for a hand-drawn cartoon in ${base.shotPlan?.locationDescription || "a family home"}.`,
+  base.shotPlan?.observableAction ? `On screen: ${base.shotPlan.observableAction}` : "",
+  cueTags.length ? `Key sounds: ${cueTags.join(", ")}.` : "",
+  "Each sound exactly when it happens on screen; soft room tone between them. No speech, no voices, no music.",
+]
+  .filter(Boolean)
+  .join(" ");
 const sfx = await service.generateVideoSfx({ orderId: runId, reservationKey: `${runId}:${orderId}:scene_${i}:sfx`, videoPath: silentA, destPath: path.join(outDir, "C_sonilo_sfx.wav"), prompt: sfxPrompt });
 const guarded = await service.removeVoices({ orderId: runId, reservationKey: `${runId}:${orderId}:scene_${i}:guard`, audioPath: sfx.path, destPath: path.join(outDir, "C_sfx_no_voices.wav") });
 report.C = { sonilo: { path: sfx.path, usd: sfx.priceMicros / 1e6 }, guard: { path: guarded.path, usd: guarded.priceMicros / 1e6 }, prompt: sfxPrompt };
