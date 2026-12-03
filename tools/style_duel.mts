@@ -106,6 +106,8 @@ if (step === "status") {
   }
   const { initOrderStore } = await import("../server/orderStore.ts");
   await initOrderStore();
+  // Free: the comparison sheet and the report are rebuilt from what is on disk.
+  if (d.order3d) d.storyboardSheet = (await duel.storyboardSheet(d)) ?? d.storyboardSheet;
   const r = await duel.writeDuelReport(d);
   console.log(await (await import("node:fs/promises")).readFile(r.md, "utf8"));
   process.exit(0);

@@ -19,6 +19,7 @@ import {
 import { requiredSoundTags, resolveSoundFile } from "./soundDesign.js";
 import { environmentSheetFor } from "./styleReference.js";
 import type { SceneItem, SceneMap, VideoOrder } from "./types.js";
+import { needsEndFrame } from "./visualStyle.js";
 import {
   DEFAULT_ORDER_IMAGE_MODEL,
   estimateClipPriceUsd,
@@ -567,25 +568,40 @@ export async function duelVideo(opts: { duelId?: string; acceptPaused?: boolean;
 /* ------------------------------ outputs ------------------------------ */
 
 /** Rows: portraits, master frames, then every shot's start frame; left 2D, right 3D. */
-async function storyboardSheet(duel: DuelState): Promise<string | undefined> {
+export async function storyboardSheet(duel: DuelState): Promise<string | undefined> {
   const a = getOrder(duel.order2d);
   const b = duel.order3d ? getOrder(duel.order3d) : undefined;
   if (!a || !b) return undefined;
   // First the people: each drawn portrait next to its 3D twin (likeness at a glance).
   const ids = Array.from(new Set(a.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])])));
-  const rows: Array<[string | undefined, string | undefined]> = [
-    ...ids.map((id): [string | undefined, string | undefined] => [getCharacter2dPortraitPath(id), portrait3dPath(id)]),
+  // A shot whose frame the checks rejected (and the limit kept from redrawing)
+  // shows its last rejected version in a red frame instead of a grey gap.
+  type Cell = string | { rejected: string } | undefined;
+  const startOf = async (o: VideoOrder, i: number): Promise<Cell> => {
+    const p = o.scenes[i]?.visualAssets?.startFrame?.localPath;
+    if (p && fileReady(p)) return p;
+    const dir = path.join(getOrderDir(o.id), "visuals");
+    const last = (await fs.readdir(dir).catch(() => [] as string[]))
+      .filter((f) => f.startsWith(`scene_${i}_start.png.rejected_`))
+      .sort()
+      .pop();
+    return last ? { rejected: path.join(dir, last) } : undefined;
+  };
+  const rows: Array<[Cell, Cell]> = [
+    ...ids.map((id): [Cell, Cell] => [getCharacter2dPortraitPath(id), portrait3dPath(id)]),
     [a.episodeVisualBible?.masterAsset?.localPath, b.episodeVisualBible?.masterAsset?.localPath],
-    ...a.scenes.map((s, i): [string | undefined, string | undefined] => [s.visualAssets?.startFrame?.localPath, b.scenes[i]?.visualAssets?.startFrame?.localPath]),
   ];
+  for (let i = 0; i < a.scenes.length; i++) rows.push([await startOf(a, i), await startOf(b, i)]);
   const inputs: string[] = [];
   const parts: string[] = [];
   let k = 0;
-  const cell = async (p: string | undefined) => {
+  const cell = async (c: Cell) => {
+    const p = typeof c === "string" ? c : c?.rejected;
     const ok = p && (await fs.stat(p).then(() => true).catch(() => false));
     if (ok) inputs.push("-i", p!);
     else inputs.push("-f", "lavfi", "-i", "color=c=gray:s=360x640:d=1");
-    parts.push(`[${k}:v]scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1[c${k}]`);
+    const mark = ok && typeof c === "object" ? ",drawbox=x=0:y=0:w=iw:h=ih:color=red:t=10" : "";
+    parts.push(`[${k}:v]scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1${mark}[c${k}]`);
     return `[c${k++}]`;
   };
   const rowLabels: string[] = [];
@@ -624,6 +640,8 @@ interface LookSummary {
   framesChecked: number;
   framesPassed: number;
   framesRedrawn: number;
+  /** Shots left without a checked start frame (rejected and not redrawn). */
+  framesUnchecked: number;
   storyboardPassed?: boolean;
   storyboardNotes?: string;
   takes: number;
@@ -652,7 +670,9 @@ function summarize(o: VideoOrder, spent: Record<string, number>): LookSummary {
       framesChecked += 1;
       if (qa.passed) framesPassed += 1;
     }
-    framesRedrawn += (a.startAttempts ?? 0) + (a.endAttempts ?? 0);
+    // The whole-storyboard redraw bumps the end counter of a shot that has no
+    // end frame too (it is a reservation-key suffix): count it only where one is drawn.
+    framesRedrawn += (a.startAttempts ?? 0) + (needsEndFrame(s) ? (a.endAttempts ?? 0) : 0);
     const t = (a.clipTakes ?? []).map((x) => ({ take: x.take, usable: x.usable, score: x.score, defects: x.defects }));
     takes += t.length;
     usableTakes += t.filter((x) => x.usable).length;
@@ -681,8 +701,15 @@ function summarize(o: VideoOrder, spent: Record<string, number>): LookSummary {
     framesChecked,
     framesPassed,
     framesRedrawn,
-    storyboardPassed: o.storyboardReview?.passed,
-    storyboardNotes: o.storyboardReview?.notes,
+    framesUnchecked: o.scenes.filter((s) => !s.visualAssets?.keyframeQa).length,
+    // A review that sent shots back for redrawing is cleared with them: its
+    // reasons stay in storyboardAutoRedrawn.
+    storyboardPassed: o.storyboardReview?.passed ?? (o.storyboardAutoRedrawn?.length ? false : undefined),
+    storyboardNotes:
+      o.storyboardReview?.notes ??
+      (o.storyboardAutoRedrawn?.length
+        ? `Отправлены на перерисовку: ${o.storyboardAutoRedrawn.map((r) => `план ${r.shot} — ${r.reason}`).join(" ")}`
+        : undefined),
     takes,
     usableTakes,
     shots,
@@ -719,7 +746,7 @@ export async function writeDuelReport(duel: DuelState): Promise<{ json: string; 
   row("Статус", (l) => STATUS_RU[l.status] ?? l.status);
   row("WaveSpeed, $", (l) => l.wavespeedUsd.toFixed(3));
   row("Claude, $", (l) => l.claudeUsd.toFixed(3));
-  row("Кадры приняты с первого раза", (l) => `${l.framesPassed} из ${l.framesChecked}, перерисовано ${l.framesRedrawn}`);
+  row("Кадры прошли проверку Claude", (l) => `${l.framesPassed} из ${l.framesChecked}${l.framesUnchecked ? `, без проверки ${l.framesUnchecked}` : ""}; перерисовок ${l.framesRedrawn}`);
   row("Раскадровка целиком", (l) => (l.storyboardPassed === undefined ? "—" : l.storyboardPassed ? "без замечаний" : "есть замечания"));
   row("Годных дублей", (l) => (l.takes ? `${l.usableTakes} из ${l.takes} (${Math.round((100 * l.usableTakes) / l.takes)}%)` : "—"));
   for (const l of looks) {
@@ -750,7 +777,7 @@ export async function writeDuelReport(duel: DuelState): Promise<{ json: string; 
   }
   if (twinLines.length) md.push("", "## 3D-портреты героев", "", ...twinLines);
   if (duel.notes.length) md.push("", "## Остановки", "", ...duel.notes.map((n) => `- ${n}`));
-  md.push("", "Файлы: storyboard_2d_vs_3d.png (слева 2D, справа 3D; сверху портреты героев, затем мастер-кадр и начальные кадры планов), side_by_side_ru.mp4 (после шага video).");
+  md.push("", "Файлы: storyboard_2d_vs_3d.png (слева 2D, справа 3D; сверху портреты героев, затем мастер-кадр и начальные кадры планов; в красной рамке — кадр, забракованный проверкой и не перерисованный), side_by_side_ru.mp4 (после шага video).");
   const mdPath = path.join(dir, "report.md");
   await fs.writeFile(mdPath, `${md.join("\n")}\n`);
   return { json, md: mdPath };

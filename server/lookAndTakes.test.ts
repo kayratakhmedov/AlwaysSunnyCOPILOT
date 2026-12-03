@@ -171,3 +171,25 @@ test("takes, slots and the part on screen", async () => {
   assert.deepEqual(gp.clampSegment(-1, 3, 5), { startSec: 0, endSec: 3 });
   assert.deepEqual(gp.clampSegment(Number.NaN, 6, 5), { startSec: 0, endSec: 5 }, "a slot longer than the clip takes all of it");
 });
+
+test("portrait props: said out loud as absent unless the shot uses them", async () => {
+  const vs = await import("./visualStyle");
+  const duel = await import("./styleDuel");
+  const look = await import("./look");
+  // Anvar's newspaper is not in «Щёлк»; Aziz's spinning top is.
+  const out = vs.describePortraitPropsLeftOut(["P10", "P12"], ["a small painted wooden spinning top with a white cord"]);
+  assert.match(out, /no folded newspaper \(the one Anvar holds in the portrait\)/);
+  assert.doesNotMatch(out, /spinning top/);
+  assert.equal(vs.describePortraitPropsLeftOut(["P10"], "Anvar unfolds a newspaper"), "", "a shot that uses the prop keeps it");
+  assert.equal(vs.describePortraitPropsLeftOut(["P11"]), "", "no portrait prop, nothing to say");
+  // Every frame of the duel and its master frame say it.
+  const { scenes, sceneMaps } = duel.buildDuelScript();
+  const bible = { locationDescription: "courtyard", timeOfDay: "day", lightingDirection: "from the left" } as never;
+  for (const [i, scene] of scenes.entries()) {
+    const p = vs.buildShotFromMasterPrompt({ scene, bible, referenceRoles: [], castIds: ["P10", "P12"] }).prompt;
+    assert.match(p, /no folded newspaper/, `shot ${i + 1}`);
+  }
+  const master = vs.buildMasterFramePrompt({ bible, map: sceneMaps[0], castIds: ["P10", "P12"], referenceRoles: [] }).prompt;
+  assert.match(master, /no folded newspaper/);
+  assert.match(look.buildRestyleFramePrompt({ people: [{ imageIndex: 2, name: "Anvar" }], hasPlaceSample: false }).prompt, /Objects come only from image 1/);
+});

@@ -138,7 +138,7 @@ export function buildRestyleFramePrompt(params: {
   const who = params.people.length
     ? `Images ${params.people.map((p) => p.imageIndex).join(", ")} are the 3D portraits of ${params.people
         .map((p) => `${p.name} (image ${p.imageIndex})`)
-        .join(", ")}: give each person exactly that face, hair, age and clothes.`
+        .join(", ")}: give each person exactly that face, hair, age and clothes. Objects come only from image 1: whatever a person holds in a portrait (a newspaper, a toy, a bag) stays out unless image 1 shows it.`
     : "";
   return {
     prompt: [

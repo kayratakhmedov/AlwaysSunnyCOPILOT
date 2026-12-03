@@ -2387,6 +2387,7 @@ async function generateWaveSpeedVisualsInLook(
             previousRole: prevSameRoom ? (continuity === "reframe" ? "same_moment" : "moment_before") : undefined,
             referenceRoles: roles,
             rejectNote: assets.startRejectNote,
+            castIds: castOf(locOf(scene)),
           }));
         } else if (continuity === "reframe" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
           inputImages.push({ path: prevEnd.localPath, caption: "previous_moment" });

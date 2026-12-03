@@ -319,6 +319,7 @@ export function buildStartKeyframePrompt(params: {
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
+      shotPortraitPropsLeftOut(scene, plan, referenceRoles.map((r) => r.characterId)),
       plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
@@ -350,6 +351,7 @@ export function buildEndKeyframePrompt(params: {
       "Edit Image 1 while strictly preserving the exact camera framing, background room, lighting, character face, hairstyle, outfit patterns, and prop proportions.",
       "Every object the shot does not change stays exactly where it is in Image 1: dishes, food, cups, the teapot, cushions and furniture. Nothing disappears and nothing new appears except the result of the action.",
       describePropsDiscipline(plan),
+      shotPortraitPropsLeftOut(scene, plan),
       params.hasIdentityReference
         ? "Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it."
         : "",
@@ -392,6 +394,40 @@ export function describePropsDiscipline(plan: Pick<ShotPlan, "propsInFrame">): s
   return list.length
     ? `Loose objects in this frame — ONLY these: ${list.join("; ")}. Nothing else on tables, shelves, the floor or in hands: no extra cups, bowls, plates, trays, food, bags, phones, papers or clutter, and never a second copy of any of these objects.`
     : "No loose objects in this frame apart from what the hands hold as described: tabletops, shelves and the floor are clear.";
+}
+
+const PROP_WORD_SKIP = new Set(["a", "an", "the", "of", "on", "and", "with", "small", "folded", "painted", "yellow", "blue", "black", "dark", "wicker", "sheets", "string", "shoulder"]);
+
+/**
+ * The objects our heroes hold in their portraits, said out loud as absent
+ * when the shot does not use them. The portrait image outweighs a soft
+ * «appears only when the shot lists it»: in the «Щёлк» test Anvar's newspaper
+ * came into the master frame from his portrait and then kept moving between
+ * his hands, his sash and the bench in both looks, and the whole-storyboard
+ * review rejected the plans for it each time.
+ */
+export function describePortraitPropsLeftOut(ids: string[], ...shotText: Array<string | string[] | undefined>): string {
+  const allowed = shotText.flat().filter(Boolean).join(" ").toLowerCase();
+  const out: string[] = [];
+  for (const raw of new Set(ids.map((x) => x.trim().toUpperCase()))) {
+    const prop = HERO_LOOK_EN[raw]?.portraitProp;
+    if (!prop) continue;
+    const words = prop.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !PROP_WORD_SKIP.has(w));
+    if (words.some((w) => allowed.includes(w))) continue;
+    out.push(`no ${prop.replace(/^(a|an|the) /, "")} (the one ${getCharacterById(raw).nameUz} holds in the portrait)`);
+  }
+  return out.length ? `Not in this scene, nowhere in the frame — not in hands, not tucked in a belt, not on a seat: ${out.join("; ")}.` : "";
+}
+
+function shotPortraitPropsLeftOut(scene: SceneItem, plan: ShotPlan, alsoIds: string[] = []): string {
+  return describePortraitPropsLeftOut(
+    [scene.characterId, ...(scene.visibleIds ?? []), ...alsoIds],
+    plan.propsInFrame,
+    plan.handsAndProps,
+    plan.propStartState,
+    plan.observableAction,
+    plan.motionBeats
+  );
 }
 
 /** Props discipline for a clip: the listed objects only, and none moves by itself. */
@@ -611,6 +647,7 @@ export function buildMasterFramePrompt(params: {
         ? `Key objects and where they are: ${map.keyProps.join("; ")}. These are the only loose objects in the place: tabletops and shelves otherwise clear — no extra cups, plates, trays, food, bags or clutter.`
         : "",
       `Exactly ${castIds.length} ${castIds.length === 1 ? "person" : "people"}: ${castIds.map(name).join(", ")}. Nobody else, no partial figures at the edges.`,
+      describePortraitPropsLeftOut(castIds, map?.keyProps, map?.roomLayout),
       "Everybody at a natural, consistent scale relative to the furniture and to each other: adults taller than children, seated people lower than standing ones, nobody oversized in the foreground.",
       "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
@@ -635,6 +672,8 @@ export function buildShotFromMasterPrompt(params: {
   previousRole?: "same_moment" | "moment_before";
   referenceRoles: Array<{ imageIndex: number; characterId: string }>;
   rejectNote?: string;
+  /** Everybody of the scene: a closer framing of the master can catch any of them at the edge. */
+  castIds?: string[];
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible, referenceRoles } = params;
   const plan = buildDefaultShotPlan(scene);
@@ -661,6 +700,7 @@ export function buildShotFromMasterPrompt(params: {
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
+      shotPortraitPropsLeftOut(scene, plan, [...(params.castIds ?? []), ...referenceRoles.map((r) => r.characterId)]),
       plan.reactionNote ? `Second character: ${plan.reactionNote}.` : "",
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       describeLight(bible.timeOfDay, bible.lightingDirection),
@@ -726,6 +766,7 @@ export function buildContinuityKeyframePrompt(params: {
       plan.expressionStart ? `Facial expression, unchanged from Image 1: ${plan.expressionStart}.` : "",
       plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
+      shotPortraitPropsLeftOut(scene, plan, referenceRoles.map((r) => r.characterId)),
       params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
