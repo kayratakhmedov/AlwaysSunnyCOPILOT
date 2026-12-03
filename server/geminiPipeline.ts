@@ -443,11 +443,26 @@ export function setGoogleFactSearchForTests(fn: GoogleFactSearch | undefined): v
   googleFactSearch = fn ?? defaultGoogleFactSearch;
 }
 
+/**
+ * Who checks the facts (FACTCHECK_PROVIDER):
+ * - "claude" (default since 2026-12-03): Claude Haiku 5.5 with web search,
+ *   ≈ $0.04 a check. Google Search through Gemini answers 429 on this key,
+ *   so trying it first only delayed every order.
+ * - "auto": Google Search first (free within the grounded allowance), Claude
+ *   when Google is unavailable — once the Google quota is topped up.
+ * - "google": Google only, never a paid search.
+ */
+export function factCheckProvider(): "claude" | "auto" | "google" {
+  const v = process.env.FACTCHECK_PROVIDER?.trim().toLowerCase();
+  return v === "auto" || v === "google" ? v : "claude";
+}
+
 export async function factCheckTopic(
   topic: string,
   theses: string,
   coreMessage?: string
 ): Promise<FactCheckResult> {
+  const provider = factCheckProvider();
   const wiki = await fetchWikipediaContext(topic);
   const checkedAt = new Date().toISOString().slice(0, 10);
   const system =
@@ -458,9 +473,9 @@ export async function factCheckTopic(
   };
   const noFacts = `НАБЛЮДЕНИЕ: проверенных фактов по теме «${topic}» не найдено; сценарий строится как игровая сцена без фактических утверждений.`;
 
-  // 1. Google Search through Gemini — free within the project's grounded
-  // allowance. A fact counts only if Google supports that very line.
-  if (process.env.GEMINI_API_KEY?.trim() && process.env.FACTCHECK_PROVIDER !== "claude") {
+  // 1. Google Search through Gemini ("auto" / "google") — free within the
+  // project's grounded allowance. A fact counts only if Google supports that very line.
+  if (process.env.GEMINI_API_KEY?.trim() && provider !== "claude") {
     const googlePrompt = [
       `Тема выпуска для канала «В Узбекистане всё солнечно»: ${topic}`,
       coreMessage ? `Мысль, ради которой делается выпуск: ${coreMessage}` : "",
@@ -502,7 +517,7 @@ export async function factCheckTopic(
     searchUnavailable: true,
   });
   // FACTCHECK_PROVIDER=google: never pay for the fact check.
-  if (process.env.FACTCHECK_PROVIDER === "google") return unverified("поиск Google недоступен, платный поиск отключён");
+  if (provider === "google") return unverified("поиск Google недоступен, платный поиск отключён");
   if (!hasThinkingKey()) return unverified("поиск недоступен");
 
   const prompt = [
@@ -523,7 +538,7 @@ export async function factCheckTopic(
     .filter(Boolean)
     .join("\n\n");
 
-  // 2. Claude with web search (≈ $0.10) when Google Search is not available.
+  // 2. Claude Haiku 5.5 with web search (≈ $0.04: up to 4 searches at $0.01).
   let res;
   let searchUnavailable = false;
   try {

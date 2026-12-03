@@ -73,10 +73,17 @@ function specOf(id: string): ThinkingModelSpec {
   );
 }
 
-/** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else the studio model. */
+/**
+ * Roles pinned to a model whatever the studio model is. The fact desk stays
+ * on Claude Haiku 5.5 (owner's decision, 2026-12-03): it reads search pages,
+ * and a switch of every role to Sonnet should not make each check 20× dearer.
+ */
+const ROLE_MODELS: Record<string, string> = { factcheck: "claude-haiku-5-5" };
+
+/** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else its pinned model, else the studio model. */
 export function modelForRole(role: string): ThinkingModelSpec {
   const key = `CLAUDE_THINKING_MODEL_${role.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
-  return specOf(process.env[key]?.trim() || THINKING_MODEL);
+  return specOf(process.env[key]?.trim() || ROLE_MODELS[role] || THINKING_MODEL);
 }
 
 export const THINKING_MODEL_LABEL = specOf(THINKING_MODEL).label;

@@ -106,10 +106,32 @@ test("keyframe QA compares sizes with the master frame and does not call a scene
   assert.equal(report!.propsOk, true);
 });
 
-test("fact desk: Google Search first and free; Claude's web search only when Google is unavailable", async () => {
+test("fact desk: Claude Haiku by default; with FACTCHECK_PROVIDER=auto Google first and Claude only when Google is unavailable", async () => {
   const { factCheckTopic, setGoogleFactSearchForTests } = await import("./geminiPipeline");
   process.env.GEMINI_API_KEY = "proxy-injected";
+  let googleCalls = 0;
   try {
+    // Default: straight to Claude Haiku with web search, Google is not tried.
+    setGoogleFactSearchForTests(async () => {
+      googleCalls++;
+      throw new Error("429 You exceeded your current quota");
+    });
+    const start = mock.requests.length;
+    const d = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    assert.equal(googleCalls, 0, "Google is not tried by default");
+    assert.equal(mock.requests.length, start + 1);
+    assert.equal(lastBody().model, "claude-haiku-5-5");
+    assert.equal(d.model, "claude-haiku-5-5");
+    // The fact desk stays on Haiku when every other role moves to Sonnet.
+    process.env.CLAUDE_THINKING_MODEL = "claude-sonnet-5-5";
+    try {
+      const { modelForRole } = await import("./llm");
+      assert.equal(modelForRole("factcheck").id, "claude-haiku-5-5");
+    } finally {
+      delete process.env.CLAUDE_THINKING_MODEL;
+    }
+
+    process.env.FACTCHECK_PROVIDER = "auto";
     // Google answers with a grounded line: no Claude call at all.
     setGoogleFactSearchForTests(async () => ({
       model: "gemini-3.5-flash",
@@ -149,6 +171,9 @@ test("fact desk: Google Search first and free; Claude's web search only when Goo
 
     // FACTCHECK_PROVIDER=google: the paid search is never called.
     process.env.FACTCHECK_PROVIDER = "google";
+    setGoogleFactSearchForTests(async () => {
+      throw new Error("429 You exceeded your current quota");
+    });
     const m = mock.requests.length;
     const free = await factCheckTopic("Равные права", "", "Забота — общее дело");
     assert.equal(mock.requests.length, m, "no Claude call");
