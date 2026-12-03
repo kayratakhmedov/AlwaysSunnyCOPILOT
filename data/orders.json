@@ -14,11 +14,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "failed",
-    "stageMessage": "Сборка остановлена",
+    "status": "visual_generating",
+    "stageMessage": "План 3: начальный кадр (новый ракурс того же момента)",
     "progressPercent": 77,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:52:08.702Z",
+    "updatedAt": "2026-12-03T16:44:58.724Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -860,8 +860,7 @@
         "shot": 4,
         "reason": "В начале плана 4 у деда за поясом появляется белый листок, которого нет в начале плана 3 и в мастер-кадре, где книга лежит у него в руках; перерисовать так, чтобы книга оставалась на тапчане рядом с дедом или отсутствовала, как в начале плана 3. Волчок, на который по описанию смотрит дед, в кадре не виден, а дед сидит с широко раскрытыми глазами и открытым ртом, что читается как испуг, а не смех; перерисовать: показать волчок на земле у ног деда, дед улыбается и поднимается, а белый листок за поясом убрать."
       }
-    ],
-    "errorMessage": "Цена $0.039600 превышает остаток лимита $0.012600; генерация не запускалась."
+    ]
   },
   {
     "id": "sun_mx7p4i2m_6060d6",
@@ -879,11 +878,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "storyboard_ready",
-    "stageMessage": "Раскадровка готова, у проверки замечаний: 2, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
+    "status": "visual_generating",
+    "stageMessage": "План 4: начальный кадр (новый план)",
     "progressPercent": 80,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T15:33:35.641Z",
+    "updatedAt": "2026-12-03T16:44:59.359Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -1296,49 +1295,11 @@
         "actualUzSeconds": 10.84,
         "visualAssets": {
           "continuity": "new",
-          "startFrame": {
-            "kind": "start_frame",
-            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
-            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
-            "sha256": "fbc48d1859617b630e518461a4e7794b57fcf733c25e56a42380af4ac7446055",
-            "width": 768,
-            "height": 1376,
-            "originalWidth": 768,
-            "originalHeight": 1376,
-            "model": "google/nano-banana-2.1/edit",
-            "operation": "google/nano-banana-2.1/edit",
-            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Anvar (70-year-old retired bus driver): silver moustache, dark square skullcap, long striped chapan with a green sash (the portrait also shows a folded newspaper: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium 2D hand-drawn frame centred on Anvar (70-year-old retired bus driver). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears. Must be clearly visible: Anvar (70-year-old retired bus driver). Pose at the start of this shot: Anvar leans forward and puts both hands on his knees. Prop state now: character in natural resting pose in environment. Facial expression in this frame: surprised. A previous attempt was rejected for this reason, avoid it: Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome. No borders, no split screens, no generated text.",
-            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze",
-            "paramsSummary": "768×1344",
-            "costNote": "WaveSpeed · резерв $0.039600",
-            "source": "wavespeed",
-            "createdAt": "2026-12-03T15:32:37.608Z"
-          },
-          "keyframeQa": {
-            "passed": true,
-            "extraPeople": false,
-            "identityOk": true,
-            "actionReadable": true,
-            "expressionOk": true,
-            "causalityOk": true,
-            "persistenceOk": true,
-            "scaleOk": true,
-            "propsOk": true,
-            "notes": "Лишних людей нет. Анвар узнаётся по эталону: белые волосы и усы, тюбетейка с вышивкой, полосатый халат, зелёный пояс, тёмные брюки и туфли. Масштаб согласован с тапчаном и воротами. Выражение лица читается как удивление: брови подняты, глаза широко раскрыты, рот слегка приоткрыт. Причинность в порядке: следов инструмента нет. Второстепенное: в стартовой позе руки не обе на коленях, правая держит газету, левая лежит на колене; наклон корпуса есть. Аниматору стоит учесть при переходе к подъёму. Мальчик Азиз в этом более крупном ракурсе не виден, хотя в мастер-кадре он стоит справа у ворот. Действие плана его не затрагивает, поэтому провалом не считаю, но стоит проверить, должен ли он быть в кадре. Волчок в стартовом кадре не нужен по плану.",
-            "model": "claude-haiku-5-5",
-            "checkedAt": "2026-12-03T15:32:50.236Z",
-            "costUsd": 0.001423
-          },
-          "motionPrompt": {
-            "text": "Camera stays locked. Anvar, the old man seated at left, leans forward and rests both hands on his knees. By 3 seconds he pushes up with both hands and straightens in place, moving smoothly to standing. From about 1.5 seconds he speaks, mouth moving naturally with his words, his face shifting from surprise to a proud laugh. Around 8.5 seconds he closes his mouth and points down at the spinning top. Grape leaves sway gently in the breeze.",
-            "model": "claude-haiku-5-5",
-            "createdAt": "2026-12-03T15:32:58.463Z"
-          },
-          "startRejectNote": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием.",
-          "startAttempts": 1,
-          "endAttempts": 1,
+          "startRejectNote": "Анвар показывает на волчок, которого в кадре не видно, и держит газету, которой раньше не было. Убрать газету и показать волчок на земле в кадре, чтобы жест деда имел видимую цель. В конце плана 3 у Анвара в руках ничего нет, а в начале плана 4 он держит сложенную газету, которой не было ни в мастер-кадре, ни в планах 1–3. Убрать газету из начала плана 4 или ввести её заранее, например лежащей на тапчане в планах 1–3.",
+          "startAttempts": 2,
+          "endAttempts": 2,
           "clipAttempts": 0,
-          "clipGeneration": 1
+          "clipGeneration": 2
         }
       }
     ],
@@ -1608,6 +1569,13 @@
         "source": "wavespeed",
         "message": "Раскадровка: есть замечания (claude-haiku-5-5). Главный недостаток: история держится на одной реплике, а главная мысль «Опыт передаётся из рук в руки» не показана. Нужен кадр, где Азиз делает щелчок сам или дед касается его запястья, и короткий финальный кадр с результатом (волчок крутится, Азиз улыбается). Исправить газету в плане 4 и показать волчок в кадре при жесте деда. Остальные стыки и планы по размерам и предметам согласуются с мастер-кадром и листом роста.",
         "timestamp": "2026-12-03T15:33:35.636Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T16:44:59.359Z"
       }
     ],
     "cost": {
@@ -1781,56 +1749,7 @@
         "shot": 4,
         "reason": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием."
       }
-    ],
-    "storyboardReview": {
-      "passed": false,
-      "storyReadable": false,
-      "storyNotes": "Не хватает визуального момента передачи опыта: нет кадра, где Азиз получается, и нет касания рук деда и внука. Реплика «Сорок лет за баранкой» ничем не подкреплена, в кадрах нет руля, машины или намёка на профессию деда. Газета в руках деда появляется без объяснения. Финал (план 4): дед смеётся и показывает на волчок, которого в кадре нет, поэтому зритель не понимает, что его рассмешило, и история не замыкается на главной мысли.",
-      "junctions": [
-        {
-          "shot": 2,
-          "ok": true,
-          "problem": ""
-        },
-        {
-          "shot": 3,
-          "ok": true,
-          "problem": ""
-        },
-        {
-          "shot": 4,
-          "ok": false,
-          "problem": "В конце плана 3 у Анвара в руках ничего нет, а в начале плана 4 он держит сложенную газету, которой не было ни в мастер-кадре, ни в планах 1–3. Убрать газету из начала плана 4 или ввести её заранее, например лежащей на тапчане в планах 1–3."
-        }
-      ],
-      "shots": [
-        {
-          "shot": 1,
-          "ok": true,
-          "problem": ""
-        },
-        {
-          "shot": 2,
-          "ok": true,
-          "problem": ""
-        },
-        {
-          "shot": 3,
-          "ok": true,
-          "problem": ""
-        },
-        {
-          "shot": 4,
-          "ok": false,
-          "problem": "Анвар показывает на волчок, которого в кадре не видно, и держит газету, которой раньше не было. Убрать газету и показать волчок на земле в кадре, чтобы жест деда имел видимую цель."
-        }
-      ],
-      "notes": "Главный недостаток: история держится на одной реплике, а главная мысль «Опыт передаётся из рук в руки» не показана. Нужен кадр, где Азиз делает щелчок сам или дед касается его запястья, и короткий финальный кадр с результатом (волчок крутится, Азиз улыбается). Исправить газету в плане 4 и показать волчок в кадре при жесте деда. Остальные стыки и планы по размерам и предметам согласуются с мастер-кадром и листом роста.",
-      "framesChecked": 6,
-      "model": "claude-haiku-5-5",
-      "checkedAt": "2026-12-03T15:33:35.636Z",
-      "costUsd": 0.00404
-    }
+    ]
   },
   {
     "id": "sun_mx4ybfuc_cb1f50",
