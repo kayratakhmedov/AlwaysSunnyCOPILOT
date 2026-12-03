@@ -10,6 +10,7 @@ import type {
   VisualAssetRecord,
 } from "./types.js";
 import { STYLE_PROFILE_VERSION } from "./visualStyle.js";
+import { englishModelInput } from "./promptLanguage.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -797,6 +798,22 @@ export interface VisualCacheEntry {
   record: Omit<VisualAssetRecord, "localPath" | "previewUrl" | "cached">;
 }
 
+/**
+ * The free route reads English too. WaveSpeed tasks pass this gate in
+ * obtainResult; the Spaces route used to send its prompt as it came.
+ */
+async function withEnglishPrompts<T extends { prompt: string; negativePrompt: string; onLog?: (msg: string, level?: "info" | "warn" | "error") => void }>(
+  params: T
+): Promise<T> {
+  const { input, translated } = await englishModelInput({
+    prompt: params.prompt,
+    negative_prompt: params.negativePrompt,
+  });
+  if (!translated.length) return params;
+  params.onLog?.(`Русский текст в задании переведён на английский: ${translated.length} фрагм.`, "warn");
+  return { ...params, prompt: String(input.prompt), negativePrompt: String(input.negative_prompt) };
+}
+
 export class SpaceVisualService {
   private readonly cacheDir: string;
   private readonly transport: SpaceTransport;
@@ -891,6 +908,7 @@ export class SpaceVisualService {
     seed?: number;
     onLog?: (msg: string, level?: "info" | "warn" | "error") => void;
   }): Promise<VisualAssetRecord> {
+    params = await withEnglishPrompts(params);
     const width = params.width ?? DEFAULT_KEYFRAME_WIDTH;
     const height = params.height ?? DEFAULT_KEYFRAME_HEIGHT;
 
@@ -1055,6 +1073,7 @@ export class SpaceVisualService {
     seed?: number;
     onLog?: (msg: string, level?: "info" | "warn" | "error") => void;
   }): Promise<VisualAssetRecord> {
+    params = await withEnglishPrompts(params);
     const durationSeconds = Math.max(
       2.0,
       Math.min(4.5, params.durationSeconds ?? DEFAULT_WAN_DURATION_SEC)

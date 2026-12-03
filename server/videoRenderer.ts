@@ -8,6 +8,7 @@ import { wrapSubtitleLines } from "./editorialRules.js";
 import { gainToTarget, measureLevels, mixVoiceOverBed } from "./soundDesign.js";
 import { getPeopleFreeStyleReference } from "./styleReference.js";
 import type { ResolvedWanMode, SceneItem, SettingSheetId } from "./types.js";
+import { uzbekForReaders } from "./uzbekScript.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -656,12 +657,13 @@ export async function muxLanguageVideoWithSubtitles(params: {
         : scene.actualUzSeconds ?? dur;
     const speechEnd = Math.min(end, Math.max(start + 0.8, start + actualSpeech + 0.15));
 
+    // Uzbek captions: one apostrophe shape, or the 2027 alphabet (see uzbekScript.ts).
     const rawSub =
       language === "ru"
         ? scene.ruSubtitle || scene.ruNarration
-        : scene.uzSubtitle || scene.uzNarration;
+        : uzbekForReaders(scene.uzSubtitle || scene.uzNarration);
     // An answer in the same shot is its own caption from the moment it is heard.
-    const replyText = (language === "ru" ? scene.replyRu : scene.replyUz)?.trim() ?? "";
+    const replyText = (language === "ru" ? scene.replyRu : uzbekForReaders(scene.replyUz ?? ""))?.trim() ?? "";
     const replyStart = language === "ru" ? scene.replyStartRuSec : scene.replyStartUzSec;
     const replyAt = replyText && replyStart && start + replyStart < speechEnd - 0.3 ? start + replyStart : undefined;
     // The caption appears with the voice, not over the action before it.

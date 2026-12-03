@@ -30,7 +30,8 @@ import {
   normalizeSfxCues,
   normalizeSfxTags,
 } from "./soundDesign.js";
-import { DEFAULT_TONE_GUIDE, detectToneViolations, loadToneGuide } from "./tone.js";
+import { DEFAULT_TONE_GUIDE, LIVE_SPEECH_RULES, detectToneViolations, loadToneGuide } from "./tone.js";
+export { LIVE_SPEECH_RULES };
 import type {
   AudienceType,
   DurationMode,
@@ -495,7 +496,7 @@ export const CRAFT_RULES = `ПРАВИЛА РЕМЕСЛА (обязательн�
 - Желательно: юмор, неловкость, спор, тревога, неоднозначность, герой ошибается и сам исправляет. Острая история допустима, если в ней нет унижения и шока ради шока.
 - Реплики короткие, разговорные, в манере речи героя из его карточки; у каждого свой голос. Подтекст важнее текста.
 - Если тема касается льготы, реформы или госрешения: точно что изменилось, для кого, на каких условиях — только из строк «ФАКТ». Строки «НЕ ПРОВЕРЕНО» нельзя подавать как факт.
-- Узбекская реплика — не перевод, а то, как сказал бы это сам герой по-узбекски: современная разговорная латиница.`;
+- Узбекская реплика — не перевод, а то, как сказал бы это сам герой по-узбекски (см. «Живая речь»).`;
 
 export const DIALOGUE_RULES = `ДИАЛОГ (обязателен — без него зритель не понял прошлый выпуск):
 - История понятна двумя способами: если выключить звук — по действиям и лицам; если отвернуться от экрана — по репликам. Тонкий жест без слов (куда поставили пиалу, кто где сел) сам по себе смысл не несёт.
@@ -505,6 +506,7 @@ export const DIALOGUE_RULES = `ДИАЛОГ (обязателен — без н�
 - Разговор — обмен репликами: если второй герой в кадре, он может ответить в том же кадре (reply). Не трать кадр на одну короткую фразу и 4 секунды тишины; длинная пауза допустима только там, где идёт видимое действие или реакция, которую надо рассмотреть.
 - В обычном выпуске слова звучат не меньше 40% времени; остальное — действие и реакции.
 - Мысль выпуска по-прежнему не произносится вслух: герои говорят о деле, а не о морали.`;
+
 
 /**
  * What the video model does reliably. The writers compose every phase of a
@@ -638,6 +640,8 @@ ${tone}
 ${CRAFT_RULES}
 
 ${DIALOGUE_RULES}
+
+${LIVE_SPEECH_RULES}
 
 ${GENERATOR_LIMITS}
 
@@ -813,7 +817,7 @@ ${dossiers}
 - story: есть ли желание, препятствие, выбор с ценой и развязка; цепляет ли первые 2 секунды;
 - messageWithoutMoral: поймёт ли зритель мысль, если убрать последнюю реплику; нет ли нотации;
 - characterTruth: ведут ли себя герои по карточкам, не перепутаны ли профессии;
-- dialogue: живые ли реплики, у каждого ли свой голос, естествен ли узбекский (если не уверен — скажи, что нужен носитель);
+- dialogue: живые ли реплики (сказаны, а не написаны: без канцелярита, идеально полных фраз и чувств, названных вслух), у каждого ли свой голос (закрой имена — узнаётся ли говорящий), узбекский — разговорный, а не перевод русского и не газетный (-moqda, ushbu), верно ли siz/sen (см. «Живая речь»; если не уверен — скажи, что нужен носитель);
 - filmability: можно ли каждый кадр сделать одним клипом той длины, что в формате выпуска, видно ли действие и предмет, нет ли крупного плана говорящего рта без нужды;
 - facts: нет ли утверждений сверх строк «ФАКТ»;
 - readability: поймёт ли зритель историю только по репликам и только по картинке; нет ли реплик-заполнителей; укладываются ли действия в список того, что видеомодель умеет; читается ли «ДИАЛОГ ПОДРЯД» как разговор, где каждая реплика отвечает на предыдущую или на видимое действие, без длинных пауз ни о чём; не слишком ли сложно (зритель не успеет понять за секунды кадра) и не слишком ли очевидно (всё ясно с первого кадра, нет поворота и вопроса «что будет дальше»);
@@ -1589,7 +1593,11 @@ export async function generateScriptAndCast(
     Math.max(0, conceptParsed.chosenIndex ?? 0)
   );
   const concept = concepts[chosenIndex];
-  const castIds = [concept.heroId, concept.partnerId, "MASHA", "MADINA"].filter(
+  // Only the people of this story: the section is titled "cards of this
+  // episode's heroes". The hosts' cards (and their voices for narration) are
+  // in the full catalog of the bible; repeating them here told the writer and
+  // the critic that Masha and Madina were in an episode they were not in.
+  const castIds = [concept.heroId, concept.partnerId].filter(
     (x): x is string => Boolean(x)
   );
   const dossiers = dossiersFor(castIds);
@@ -1789,8 +1797,6 @@ export async function reviseScriptForOwner(params: {
       params.concept.heroId,
       params.concept.partnerId,
       ...params.currentScenes.flatMap((s) => [s.characterId, ...s.visibleIds]),
-      "MASHA",
-      "MADINA",
     ].filter((x): x is string => Boolean(x)))
   );
   const dossiers = dossiersFor(castIds);

@@ -1515,3 +1515,45 @@ test("prompt audit: image and video prompts read as clean sentences", async () =
   assert.ok(prompt.includes(PLACE_STYLE_PROFILE));
   assert.doesNotMatch(prompt, /faces|human proportions|characters clearly/, "the empty place does not talk about people");
 });
+
+
+test("Uzbek spelling: one apostrophe for the voice, the 2027 alphabet for captions", async () => {
+  const { normalizeUzbek, toUzbek2027, uzbekForSpeech, uzbekForReaders, subtitleAlphabet } = await import("./uzbekScript");
+  const line = "O'zbekiston, bo\u2018ldi-da! Bog\u2019da g`ilos. Ma'no.";
+  const norm = normalizeUzbek(line);
+  assert.equal(norm, "O\u02BBzbekiston, bo\u02BBldi-da! Bog\u02BBda g\u02BBilos. Ma\u02BCno.");
+  assert.equal(toUzbek2027("Shoshma, choy o'chdi! SHAHAR"), "Şoşma, çoy öçdi! ŞAHAR");
+  assert.equal(toUzbek2027("Is'hoq"), "Ishoq", "s and h kept apart by the tutuq are two plain letters");
+  assert.equal(uzbekForSpeech("Böldi, şoşma!"), "Bo\u02BBldi, shoshma!", "an edit typed in the new letters reaches the voice in today's spelling");
+  assert.equal(uzbekForReaders("Qo'shni 'Sevgi' dedi.", "current"), "Qo\u02BBshni 'Sevgi' dedi.", "quotes stay quotes");
+  assert.equal(uzbekForReaders("Qo'shni", "2027"), "Qöşni");
+  assert.equal(subtitleAlphabet(new Date("2027-04-21T12:00:00Z")), "current");
+  assert.equal(subtitleAlphabet(new Date("2027-04-21T20:00:00Z")), "2027", "22 April has begun in Tashkent");
+});
+
+test("voices: short English style lines for the speech model", async () => {
+  const { STUDIO_CAST } = await import("./cast");
+  for (const c of STUDIO_CAST) {
+    for (const style of [c.speechStyleRu, c.speechStyleUz]) {
+      assert.doesNotMatch(style, /[\u0400-\u04ff]/, `${c.id}: the speech model gets an English style`);
+      assert.ok(style.length < 200, `${c.id}: one short line`);
+    }
+  }
+  const p11 = STUDIO_CAST.find((c) => c.id === "P11")!;
+  assert.match(p11.speechStyleUz, /9-year-old girl.*Uzbek/);
+});
+
+test("live speech: the bible teaches spoken Russian and Uzbek, the lint catches written speech in every line", async () => {
+  const { detectToneViolations } = await import("./tone");
+  const { LIVE_SPEECH_RULES } = await import("./writersRoom");
+  const bible = buildStudioBible("std", "cat");
+  assert.ok(bible.includes(LIVE_SPEECH_RULES));
+  assert.match(LIVE_SPEECH_RULES, /-yap-/);
+  assert.match(LIVE_SPEECH_RULES, /-moqda/);
+  const line = (p: Record<string, string>) => p as never;
+  assert.equal(detectToneViolations([line({ ruNarration: "Мои данные пропали!", uzNarration: "Tomoqda nimadir bor." })]).length, 0, "data and a throat are ordinary speech");
+  assert.equal(detectToneViolations([line({ ruNarration: "Ну?", replyRu: "Это является проблемой." })]).length, 1, "the answer is checked too");
+  assert.equal(detectToneViolations([line({ uzNarration: "Nima qilmoqdasan?" })]).length, 1);
+  assert.equal(detectToneViolations([line({ uzNarration: "Bo'ldi.", replyUz: "To‘g‘ri qilding." })]).length, 1, "any apostrophe shape");
+  assert.equal(detectToneViolations([line({ uzNarration: "Nima qilyapsan? Bo‘ldi-da!" })]).length, 0);
+});

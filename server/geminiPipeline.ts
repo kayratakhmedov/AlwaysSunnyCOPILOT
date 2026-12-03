@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
+import { uzbekForSpeech } from "./uzbekScript.js";
+import { LIVE_SPEECH_RULES } from "./tone.js";
 import { AUDIENCE_LABELS, inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -698,6 +700,9 @@ export async function applyPartialEdit(
 - Картинка выпуска готова и в этом режиме не меняется: characterId, visibleIds, action и visualDirection верни как есть (кто в кадре и что делает, уже нарисовано). Если владелец просит другое действие или другого героя, скажи это в summary и не меняй сцены.
 - Ответ второго героя (replyRu / replyUz) можно править, если правка его касается; нового ответа там, где его не было, не добавляй.
 - Новая реплика вместе с ответом укладывается в длину плана targetSeconds: примерно 2,6 слова в секунду, с запасом на действие до реплики.
+- Новые реплики — живая речь героя по правилам ниже, на обоих языках.
+
+${LIVE_SPEECH_RULES}
 
 ВЫПУСК
 Заголовок RU: ${order.titleRu}
@@ -849,7 +854,7 @@ export async function synthesizeSceneSpeech(
   const how = process.env.TTS_DELIVERY === "off" ? "" : (delivery ?? "").trim();
   const promptText =
     language === "uz"
-      ? `${how ? `Say it ${how}, in clear modern Uzbek` : "Read naturally in clear modern Uzbek"}: ${text}`
+      ? `${how ? `Say it ${how}, in clear modern Uzbek` : "Read naturally in clear modern Uzbek"}: ${uzbekForSpeech(text)}`
       : how
         ? `Say it ${how}: ${text}`
         : text;

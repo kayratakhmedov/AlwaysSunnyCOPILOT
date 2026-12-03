@@ -68,6 +68,36 @@ const VOICE_MAP: Record<string, CharacterCard["voiceName"]> = {
   P12: "Puck",
 };
 
+/**
+ * How each voice sounds, for the speech model (Gemini TTS reads
+ * `speechMetadata.style`, documented as a short English instruction such as
+ * "excited, fast-paced"). The card's delivery note is Russian prose with
+ * conditions ("when embarrassed, speaks quieter") that a single line cannot
+ * use; it stays for the writers. Age and sex are named because one prebuilt
+ * voice serves several people (a 9-year-old girl shares Zephyr with a host).
+ */
+const VOICE_STYLE_EN: Record<string, string> = {
+  MASHA: "bright, focused young woman; quick curious questions with a tiny pause before the last word",
+  MADINA: "warm mid-range woman's voice; soft starts, calm and unhurried",
+  P01: "quiet 16-year-old girl; short careful phrases, never shouts",
+  P02: "lively 17-year-old boy; mid-range, speeds up when sure of himself",
+  P03: "clear mid-range voice of a 21-year-old woman; precise, a little brisk",
+  P04: "open ringing voice of a 23-year-old man; energetic, often starts with the verb",
+  P05: "warm quiet voice of a 29-year-old woman; measured short instructions",
+  P06: "soft baritone of a 35-year-old man; crisp word endings, one thought per phrase",
+  P07: "full chesty voice of a 43-year-old woman; energetic start, firm ending",
+  P08: "low dry voice of a 51-year-old man; few words, deadpan humour",
+  P09: "warm low voice of a 68-year-old woman with a lively chuckle; natural pace, not slow",
+  P10: "even, quiet, precise voice of a 70-year-old man; natural pace, no drawn-out vowels",
+  P11: "clear voice of a 9-year-old girl; short playful commands, natural, not babyish",
+  P12: "quick lively voice of a 10-year-old boy; fast questions, natural, not babyish",
+};
+
+/** The style line for one language: the voice, then the register. */
+export function voiceStyle(voice: string, language: "ru" | "uz"): string {
+  return `${voice}; everyday ${language === "ru" ? "Russian" : "Uzbek"}, as people talk, not as they read`;
+}
+
 const LOCATION_MAP: Record<string, string> = {
   MASHA: "Двор махалли (тапчан) и вечерний базар",
   MADINA: "Двор махалли (тапчан) и вечерний базар",
@@ -118,8 +148,8 @@ function loadCastSynchronously(): CharacterCard[] {
       behaviorBeats: raw.animator.behavior_beats,
       visualLocation: LOCATION_MAP[raw.id] ?? "Современный Узбекистан",
       voiceName,
-      speechStyleRu: `Russian: ${raw.sound.delivery}`,
-      speechStyleUz: `Uzbek: ${raw.sound.delivery}`,
+      speechStyleRu: voiceStyle(VOICE_STYLE_EN[raw.id] ?? "natural adult voice", "ru"),
+      speechStyleUz: voiceStyle(VOICE_STYLE_EN[raw.id] ?? "natural adult voice", "uz"),
       sampleLineRu: raw.sound.lines.ordinary.ru,
       sampleLineUz: raw.sound.lines.ordinary.uz,
       speechDelivery: raw.sound.delivery,
@@ -249,6 +279,13 @@ export function episodeVoiceMap(
   return map;
 }
 
+function extraVoiceStyle(e: Pick<EpisodeExtra, "gender" | "ageYears">): string {
+  const age = e.ageYears;
+  const female = e.gender === "female";
+  const who = age !== undefined && age < 14 ? (female ? "girl" : "boy") : female ? "woman" : "man";
+  return age ? `natural voice of a ${age}-year-old ${who}` : `natural ${who}'s voice`;
+}
+
 function extraVoice(e: Pick<EpisodeExtra, "gender" | "ageYears">): CharacterCard["voiceName"] {
   if (e.gender === "female") return e.ageYears >= 45 ? "Kore" : "Zephyr";
   return e.ageYears >= 45 ? "Charon" : e.ageYears < 18 ? "Puck" : "Fenrir";
@@ -275,8 +312,8 @@ export function extraToCard(e: EpisodeExtra): CharacterCard {
     behaviorBeats: "",
     visualLocation: "",
     voiceName: extraVoice(e),
-    speechStyleRu: "обычная разговорная речь",
-    speechStyleUz: "oddiy so‘zlashuv",
+    speechStyleRu: voiceStyle(extraVoiceStyle(e), "ru"),
+    speechStyleUz: voiceStyle(extraVoiceStyle(e), "uz"),
     sampleLineRu: "",
     sampleLineUz: "",
     imageUrl: "",

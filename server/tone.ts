@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { SceneItem } from "./types.js";
+import { normalizeUzbek } from "./uzbekScript.js";
 
 /**
  * Studio-wide tone and audience guide. Every thinking role (writers' room,
@@ -25,6 +26,32 @@ export const DEFAULT_TONE_GUIDE = `ТОН И АУДИТОРИЯ СТУДИИ (д
 - Никакого сюсюканья и детской подачи: уменьшительно-ласкательные слова, восторженные восклицания, мультяшно-наивные реакции.
 - Никакого канцелярита и пресс-релиза: госинициативу показываем через то, что она меняет в жизни конкретного героя, с точными условиями.
 - Сленг — дозированно и естественно для конкретного героя, а не «как взрослые думают, что говорит молодёжь».`;
+
+/**
+ * How people actually talk, in both languages. Every line is voiced, and a
+ * written sentence read aloud is heard at once. The Uzbek part names the
+ * concrete marks of spoken Tashkent Uzbek (present tense in -yap-, the
+ * particles) and of its opposite, the newspaper register (-moqda, ushbu),
+ * because "natural Uzbek" alone gave translated Russian.
+ */
+export const LIVE_SPEECH_RULES = `ЖИВАЯ РЕЧЬ (реплику произносит голос: зритель сразу слышит, сказана она или написана)
+Для обоих языков:
+- Люди говорят обрывками: неполная фраза, вопрос вместо утверждения, ответ не на тот вопрос, чужое слово, повторённое с другой интонацией. Идеально полное предложение («Я хочу сказать тебе, что я очень расстроена») — примета написанного текста.
+- Чувство не называют («мне обидно», «я рада»), а выдают ответом, паузой, сменой темы: «Ага. Конечно.»
+- У каждого своя речь по карточке: возраст, профессия, любимые слова. Проверка: закрой имена — узнаётся ли, кто говорит? Девятилетняя Малика и семидесятилетний Анвар не звучат одинаково.
+- Обращения — как в Ташкенте: к старшим по имени с «ака» или «опа» (Рустам-ака, Саодат-опа), к учителю «домла»; так говорят и по-русски, и по-узбекски.
+Русский:
+- Живость дают частицы и связки: «ну», «же», «вот», «-то», «а», «да ладно», «слушай», «погоди», «ой» — одна-две на реплику, не больше.
+- Без канцелярита: «осуществлять», «являться», «данный», «в целях», «в рамках», «в связи с», «в соответствии с». Исключение — герой нарочно передразнивает официальный тон, и это шутка.
+- Сленг точечный, по возрасту героя.
+Узбекский (не перевод русской реплики, а то, что герой сказал бы сам):
+- Сегодняшняя разговорная речь Ташкента, а не язык газеты: настоящее время на -yap- («Nima qilyapsan?», «Kelyapti»), а не книжное -moqda; в речи нет «ushbu», «mazkur», «amalga oshirmoq», «hisoblanadi».
+- Узбекскую речь оживляют частицы и междометия: -chi («Senchi?»), -da («Boʻldi-da»), -ku («Bilasan-ku»), -a («Zoʻr-a?»), axir, mana, qani, voy, ie, obbo.
+- siz — старшим и малознакомым, sen — ровесникам и младшим; обращение не меняется без причины. Ласковое -jon (Malikajon) уместно, но не в каждой реплике.
+- Узбекский порядок слов (глагол в конце) и свои обороты: русскую идиому не переводят по словам, а находят узбекскую.
+- Узбекские слова длиннее русских, а кадр тот же: сокращай мысль, а не переводи каждое слово.
+- Слова, которые в Ташкенте говорят по-узбекски каждый день (telefon, mashina), не заменяй книжными синонимами; но и русское слово туда, где есть обычное узбекское, не вставляй.
+- Пиши сегодняшней латиницей: oʻ, gʻ, sh, ch. В новый алфавит 2027 года субтитры переводит система.`;
 
 const TONE_PATH = path.resolve(process.cwd(), "data/tone-guide.md");
 
@@ -69,14 +96,48 @@ export const PREACHY_PATTERNS: Array<{ re: RegExp; why: string }> = [
   { re: /(урок|вывод) (такой|в том)/i, why: "вывод вслух" },
 ];
 
+/** The same lecture marks in Uzbek; the text is normalised first (one apostrophe shape). */
+export const PREACHY_PATTERNS_UZ: Array<{ re: RegExp; why: string }> = [
+  { re: /(?<!\p{L})barakalla(?!\p{L})/iu, why: "«barakalla» — похвала сверху вниз" },
+  { re: /to\u02BBg\u02BBri (qilding|qildingiz|qilibsan|qilibsiz)/iu, why: "«to\u02BBg\u02BBri qilding» — оценка поступка вслух" },
+  { re: /(barchamiz|hammamiz) birga/iu, why: "«hammamiz birga» — призыв со сцены" },
+  { re: /(esda|yodda|yodingizda|yodingda) tut/iu, why: "«esda tut» — нотация" },
+  { re: /shuning uchun (ham )?(kerak|lozim|muhim)/iu, why: "вывод вслух" },
+  { re: /xulosa (shu|shuki)/iu, why: "вывод вслух" },
+];
+
+/**
+ * Written, not spoken: officialese that no one says in a kitchen. Kept narrow
+ * (each one is a must-fix note and costs a rewrite): «данные» (data) and nouns
+ * in -moq + -da (tomoqda, qaymoqda) are ordinary speech and do not match.
+ */
+export const BOOKISH_PATTERNS: Array<{ re: RegExp; why: string; lang: "ru" | "uz" }> = [
+  { lang: "ru", re: /(?<![а-яё])(осуществ|являет|являют|посредством|вышеуказанн)/i, why: "канцелярит" },
+  { lang: "ru", re: /(?<![а-яё])данн(ый|ая|ое|ого|ой|ую|ым)(?![а-яё])/i, why: "книжное «данный»" },
+  { lang: "ru", re: /(?<![а-яё])в (целях|рамках|связи с|соответствии с)(?![а-яё])/i, why: "канцелярит" },
+  { lang: "uz", re: /(?<!\p{L})(?!(?:to|qay|qar|chaq)moqda)\p{L}+moqda/iu, why: "книжное время на -moqda (в речи -yap-)" },
+  { lang: "uz", re: /(?<!\p{L})(ushbu|mazkur|hisoblanadi|amalga oshir)/iu, why: "газетное слово" },
+];
+
 export function detectToneViolations(scenes: SceneItem[]): string[] {
   const issues: string[] = [];
   scenes.forEach((s, i) => {
-    const line = s.ruNarration ?? "";
-    for (const p of PREACHY_PATTERNS) {
-      if (p.re.test(line)) {
-        issues.push(`Тон, кадр ${i + 1}: реплика «${line.slice(0, 80)}» — ${p.why}. Перепиши: мысль должна быть видна в поступке, а не сказана.`);
-        break;
+    const lines: Array<{ text: string; lang: "ru" | "uz" }> = [
+      { text: s.ruNarration ?? "", lang: "ru" },
+      { text: s.replyRu ?? "", lang: "ru" },
+      { text: normalizeUzbek(s.uzNarration ?? ""), lang: "uz" },
+      { text: normalizeUzbek(s.replyUz ?? ""), lang: "uz" },
+    ];
+    for (const { text, lang } of lines) {
+      if (!text.trim()) continue;
+      const preachy = (lang === "ru" ? PREACHY_PATTERNS : PREACHY_PATTERNS_UZ).find((p) => p.re.test(text));
+      if (preachy) {
+        issues.push(`Тон, кадр ${i + 1}: реплика «${text.slice(0, 80)}» — ${preachy.why}. Перепиши: мысль должна быть видна в поступке, а не сказана.`);
+        continue;
+      }
+      const bookish = BOOKISH_PATTERNS.find((p) => p.lang === lang && p.re.test(text));
+      if (bookish) {
+        issues.push(`Речь, кадр ${i + 1}: реплика «${text.slice(0, 80)}» — ${bookish.why}. Так не говорят: перепиши разговорно (см. «Живая речь»).`);
       }
     }
   });
