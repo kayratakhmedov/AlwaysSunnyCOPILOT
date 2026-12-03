@@ -15,10 +15,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "Кадры и анимация: Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с)",
-    "progressPercent": 68,
+    "stageMessage": "План 2: начальный кадр (новый план)",
+    "progressPercent": 75,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:47:57.719Z",
+    "updatedAt": "2026-12-03T15:48:37.738Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -130,6 +130,21 @@
             "source": "wavespeed",
             "createdAt": "2026-12-03T15:43:32.326Z"
           },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "Лишних людей нет, оба героя на месте. Анвар узнаётся по полосатому халату, зелёному поясу, тюбетейке с белым орнаментом и седым усам; Азиз по растрёпанным тёмным волосам, светлой рубахе с синей отделкой и тёмным брюкам. Масштаб соответствует мастер-кадру: голова сидящего Анвара примерно на уровне головы стоящего Азиза. Реквизит: волчок с белым шнуром в правой руке Азиза и красный курпача на низком тапчане, руки Анвара пустые, газеты нет. Выражение: Азиз сосредоточенно смотрит на волчок, Анвар внимательно и терпеливо смотрит на мальчика. Следов инструмента нет. Второстепенно: наклон Анвара вперёд выражен слабо, руки сложены на коленях, и шнур скорее свисает из руки, чем намотан на волчок. На пригодность кадра как стартового это не влияет.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:48:21.885Z",
+            "costUsd": 0.001108
+          },
           "continuity": "new"
         }
       },
@@ -201,25 +216,9 @@
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:28:57.718Z"
           },
-          "startFrame": {
-            "kind": "start_frame",
-            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
-            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
-            "sha256": "802dc99865d28e453f6a48122a4a6a38dc140112491e9863de6f60d8342c901b",
-            "width": 768,
-            "height": 1376,
-            "originalWidth": 768,
-            "originalHeight": 1376,
-            "model": "google/nano-banana-2.1/edit",
-            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_1_start.png",
-            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2 are the 3D portraits of Aziz (image 2): give each person exactly that face, hair, age and clothes. Image 3 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
-            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
-            "paramsSummary": "768×1344",
-            "costNote": "WaveSpeed · резерв $0.041400",
-            "source": "wavespeed",
-            "createdAt": "2026-12-03T15:44:29.836Z"
-          },
-          "continuity": "new"
+          "continuity": "new",
+          "startAttempts": 1,
+          "startRejectNote": "Aziz holds the painted wooden top in his right hand (on the viewer's left), wound with the white cord. His left hand is free and relaxed near his waist. Keep his face, hair and linen shirt as in the reference."
         }
       },
       {
@@ -584,11 +583,46 @@
         "source": "wavespeed",
         "message": "3D-раскадровка: перерисовано из 2D-заказа sun_mx7p4i2m_6060d6 кадров: 7. Каждый кадр проверяется заново в 3D.",
         "timestamp": "2026-12-03T15:47:57.423Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Мастер-кадр: проверка пройдена (claude-haiku-5-5). Оба героя на месте и узнаются по эталонам: Анвар в полосатом чапане, тюбетейке и с газетой на тапчане, Азиз в светлой рубахе и синих брюках с волчком на белом шнурке. Тапчан с красной курпачой слева, Анвар сидит на его краю лицом вправо. Азиз стоит посреди двора, немного дальше вытянутой руки от тапчана, смотрит влево. Лишних людей нет. Масштаб естественный: голова мальчика примерно на уровне пояса деда, как в листе роста. Мелкое расхождение: Азиз стоит ближе к середине кадра, чем указано на карте, но это не критично.",
+        "timestamp": "2026-12-03T15:48:13.042Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1, начальный кадр: проверка пройдена (claude-haiku-5-5). Лишних людей нет, оба героя на месте. Анвар узнаётся по полосатому халату, зелёному поясу, тюбетейке с белым орнаментом и седым усам; Азиз по растрёпанным тёмным волосам, светлой рубахе с синей отделкой и тёмным брюкам. Масштаб соответствует мастер-кадру: голова сидящего Анвара примерно на уровне головы стоящего Азиза. Реквизит: волчок с белым шнуром в правой руке Азиза и красный курпача на низком тапчане, руки Анвара пустые, газеты нет. Выражение: Азиз сосредоточенно смотрит на волчок, Анвар внимательно и терпеливо смотрит на мальчика. Следов инструмента нет. Второстепенно: наклон Анвара вперёд выражен слабо, руки сложены на коленях, и шнур скорее свисает из руки, чем намотан на волчок. На пригодность кадра как стартового это не влияет.",
+        "timestamp": "2026-12-03T15:48:22.042Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2, начальный кадр: проверка НЕ пройдена (claude-haiku-5-5). В кадре один мальчик, лишних людей нет. Лицо, тёмные взъерошенные волосы и льняная рубаха с синей отделкой соответствуют эталону P12. Выражение сосредоточенное, взгляд опущен на руки, что подходит стартовой позе. След инструмента не виден. Один волчок с красно-зелёной росписью и шнуром, лишних предметов нет. Главный провал: по плану волчок должен оставаться в правой руке мальчика, намотанный шнуром, а левая рука должна быть свободной для движения. В кадре волчок держит рука на стороне зрителя справа, то есть левая рука мальчика, а шнур тянется от правой руки. Свободная левая рука не читается как свободная, поэтому действие плана (повтор кистевого движения левой рукой) не читается. Масштаб: крупный план, мальчик не выглядит великаном относительно скамьи, дедушка вне кадра, что допустимо для стартового ракурса.",
+        "timestamp": "2026-12-03T15:48:36.122Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: начальный кадр перерисовывается (попытка 2).",
+        "timestamp": "2026-12-03T15:48:36.123Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:48:37.738Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.00103,
+      "totalUsd": 0.005369,
       "tierLabel": "Claude · сценарий и проверки",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -601,7 +635,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.00103
+      "thinkingUsd": 0.005369
     },
     "outputs": {},
     "editHistory": [],
@@ -728,6 +762,17 @@
         "costNote": "WaveSpeed · резерв $0.043200",
         "source": "wavespeed",
         "createdAt": "2026-12-03T15:40:29.975Z"
+      },
+      "masterQa": {
+        "passed": true,
+        "extraPeople": false,
+        "identityOk": true,
+        "actionReadable": true,
+        "scaleOk": true,
+        "notes": "Оба героя на месте и узнаются по эталонам: Анвар в полосатом чапане, тюбетейке и с газетой на тапчане, Азиз в светлой рубахе и синих брюках с волчком на белом шнурке. Тапчан с красной курпачой слева, Анвар сидит на его краю лицом вправо. Азиз стоит посреди двора, немного дальше вытянутой руки от тапчана, смотрит влево. Лишних людей нет. Масштаб естественный: голова мальчика примерно на уровне пояса деда, как в листе роста. Мелкое расхождение: Азиз стоит ближе к середине кадра, чем указано на карте, но это не критично.",
+        "model": "claude-haiku-5-5",
+        "checkedAt": "2026-12-03T15:48:12.888Z",
+        "costUsd": 0.001596
       }
     }
   },
