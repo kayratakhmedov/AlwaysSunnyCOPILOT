@@ -1221,11 +1221,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "storyboard_ready",
-    "stageMessage": "Раскадровка готова, у проверки замечаний: 4, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
-    "progressPercent": 80,
+    "status": "visual_generating",
+    "stageMessage": "План 1: анимация, дубль 3 из 3 (Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с))",
+    "progressPercent": 74,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T18:00:01.147Z",
+    "updatedAt": "2026-12-03T18:02:05.039Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -1354,7 +1354,57 @@
             "createdAt": "2026-12-03T17:43:10.493Z"
           },
           "clipAttempts": 0,
-          "clipGeneration": 1
+          "clipGeneration": 1,
+          "clipTakes": [
+            {
+              "take": 1,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_g1.mp4",
+                "sha256": "e0ab6d381542aa4dd2d220bb8f3379f2a5c7a2a8200b170bf1ae7061c99817db",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 5.167,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Locked camera. Anvar, the old man on the left, leans forward from the waist toward Aziz, the boy on the right. From about 0.5 seconds he flicks his right wrist once, sharply, while speaking to Aziz, his mouth moving with the words. Aziz watches the wrist closely, lips closed, holding the top steady. By about 4 seconds Anvar closes his mouth, lifts the hand, and his face softens into a warm smile. Grape leaves sway slightly in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.145000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T18:01:27.870Z"
+              }
+            },
+            {
+              "take": 2,
+              "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+              "clip": {
+                "kind": "clip",
+                "mode": "wan_fast",
+                "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_g1_t2.mp4",
+                "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_0_pruna_ai_p_video_2_pro_reference_to_video_g1_t2.mp4",
+                "sha256": "0633cbd6b491da6afa003ca7864c737106e45bc7a1fb15edfb217416433cd133",
+                "width": 768,
+                "height": 1344,
+                "originalWidth": 768,
+                "originalHeight": 1344,
+                "durationSec": 5.167,
+                "model": "pruna-ai/p-video-2-pro/reference-to-video",
+                "operation": "pruna-ai/p-video-2-pro/reference-to-video",
+                "prompt": "Locked camera. Anvar, the old man on the left, leans forward from the waist toward Aziz, the boy on the right. From about 0.5 seconds he flicks his right wrist once, sharply, while speaking to Aziz, his mouth moving with the words. Aziz watches the wrist closely, lips closed, holding the top steady. By about 4 seconds Anvar closes his mouth, lifts the hand, and his face softens into a warm smile. Grape leaves sway slightly in the breeze. Reference images in order: 1 — master shot of this room (places and sizes); 2 — Anvar; 3 — Aziz.",
+                "negativePrompt": "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only",
+                "paramsSummary": "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) · 9:16",
+                "costNote": "WaveSpeed · резерв $0.145000",
+                "source": "wavespeed",
+                "createdAt": "2026-12-03T18:02:03.724Z"
+              }
+            }
+          ]
         },
         "visualMode": "wan_fast"
       },
@@ -1694,41 +1744,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-03T15:25:10.716Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 3, начальный кадр: проверка пройдена (claude-haiku-5-5). Лишних людей нет: в кадре только Азиз (P12) и пожилой мужчина в полосатом халате и тюбетейке, как в мастер-кадре. Лицо, причёска, белая рубаха и светлые ворот/рукава Азиза узнаются по эталону; штаны в кадре светло-синие, в эталоне тёмно-синие, это допустимо. Волчок с белым шнуром в правой руке Азиза (шнур намотан) и поднят на уровень груди, поза стартовая читается. Выражение открытое, вопросительное, направлено на собеседника. Газета в руках пожилого мужчины есть и в мастер-кадре, поэтому не считается лишним предметом. Следов инструмента нет. Масштаб людей согласован с мебелью и мастер-кадром.",
-        "timestamp": "2026-12-03T15:25:19.458Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "План 3: задание режиссёра анимации (claude-haiku-5-5): Aziz, the schoolboy on the right, raises the wound top to chest height, then throws it down with a sharp wrist flick, the cord pulling back in his hand. By 0.5 seconds the top lands on the packed earth and spins upright at his feet, dust lifting beneath it. Aziz's face shifts gradually from hopeful to delighted surprise, his eyes following the top. The older man on the left watches calmly, lips closed. The camera stays locked.",
-        "timestamp": "2026-12-03T15:25:28.439Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-03T15:25:30.191Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-03T15:26:37.213Z"
-      },
       {
         "level": "info",
         "category": "qa",
@@ -2253,6 +2268,41 @@
         "source": "wavespeed",
         "message": "Раскадровка: есть замечания (claude-haiku-5-5). Кадры начала проверены против мастер-кадра и карты сцены, конечные кадры не переданы, поэтому стыки 2 и 3 проверены только по началам планов. Главная проблема: Азиз пропадает между планами 3 и 4 без причины, это надо исправить до оплаты анимации. Остальные замечания по взгляду и ракурсу не блокируют, но их стоит поправить. История пока не передаёт главную мысль, нужен финальный кадр передачи.",
         "timestamp": "2026-12-03T18:00:01.141Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T18:00:47.701Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (5.17 с), резерв $0.145000.",
+        "timestamp": "2026-12-03T18:01:27.870Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T18:01:29.169Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён клип pruna-ai/p-video-2-pro/reference-to-video 768×1344 (5.17 с), резерв $0.145000.",
+        "timestamp": "2026-12-03T18:02:03.724Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену pruna-ai/p-video-2-pro/reference-to-video + 3 эталон(ов), 5 с.",
+        "timestamp": "2026-12-03T18:02:05.039Z"
       }
     ],
     "cost": {
@@ -2483,7 +2533,7 @@
       "checkedAt": "2026-12-03T18:00:01.141Z",
       "costUsd": 0.005328
     },
-    "storyboardApproved": false,
+    "storyboardApproved": true,
     "visualReviewSceneIndex": 2
   },
   {
