@@ -1,5 +1,421 @@
 [
   {
+    "id": "sun_mx7psm1b_6a9cbe",
+    "topic": "Щёлк: дедушка Анвар учит внука Азиза запускать волчок",
+    "theses": "Готовый сценарий владельца.",
+    "durationMode": "pilot",
+    "audience": "adults",
+    "editorialMode": "auto",
+    "coreMessage": "Опыт передаётся из рук в руки",
+    "wanMode": "auto",
+    "visualProvider": "wavespeed",
+    "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+    "imageModel": "google/nano-banana-2.1/edit",
+    "approveScriptBeforeVisuals": false,
+    "pitchFirst": false,
+    "styleProfileVersion": "sunny-2d-canon-v1",
+    "status": "queued",
+    "stageMessage": "3D-портрет: Анвар — один раз для всех выпусков",
+    "progressPercent": 68,
+    "createdAt": "2026-12-03T15:33:35.759Z",
+    "updatedAt": "2026-12-03T15:33:36.374Z",
+    "verifiedFacts": [
+      "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
+    ],
+    "sources": [],
+    "selectedCharacterIds": [
+      "P10",
+      "P12"
+    ],
+    "titleRu": "Щёлк",
+    "titleUz": "Chirt",
+    "hookRu": "Не плечом. Запястьем!",
+    "hookUz": "Yelkadan emas. Bilakdan!",
+    "openingOptions": [],
+    "scenes": [
+      {
+        "index": 0,
+        "characterId": "P10",
+        "characterNameRu": "Анвар",
+        "characterNameUz": "Anvar",
+        "visibleIds": [
+          "P10",
+          "P12"
+        ],
+        "speakerRuId": "P10",
+        "speakerUzId": "P10",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Урок",
+        "sceneTitleUz": "Dars",
+        "visualDirection": "",
+        "action": "Анвар наклоняется к внуку и один раз резко щёлкает запястьем.",
+        "emotionBefore": "терпение",
+        "emotionAfter": "азарт",
+        "soundEvent": "шорох рукава",
+        "stagingRu": "Средний план через плечо Азиза. Анвар сидит на краю тапчана слева и показывает внуку резкий щелчок запястьем; Азиз держит волчок со шнуром.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "Не плечом. Запястьем — щёлк!",
+        "uzNarration": "Yelkadan emas. Bilakdan — chirt!",
+        "ruSubtitle": "Не плечом. Запястьем — щёлк!",
+        "uzSubtitle": "Yelkadan emas. Bilakdan — chirt!",
+        "deliveryEn": "warm, patient, a little playful",
+        "lineAtSec": 0.5,
+        "targetSeconds": 4,
+        "cutReason": "opening",
+        "shotPlan": {
+          "participants": [
+            "P10",
+            "P12"
+          ],
+          "locationId": "courtyard",
+          "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
+          "timeOfDay": "late afternoon",
+          "lightingDirection": "warm low sun from the left",
+          "patternScaleNote": "bold medium-large ikat pattern on the red kurpacha",
+          "isNewLocation": true,
+          "shotSize": "medium",
+          "observableAction": "Anvar, seated on the edge of the tapchan, leans toward Aziz and flicks his right wrist once, sharply, showing how to throw the top",
+          "motionBeats": [
+            "Anvar leans forward toward Aziz",
+            "Anvar lifts his right hand and flicks the wrist once, sharply",
+            "Anvar holds the hand up and smiles"
+          ],
+          "reactionNote": "Aziz watches the wrist closely, lips closed",
+          "handsAndProps": "Aziz holds a small painted wooden spinning top with a white cord in his right hand, the cord wound around it; Anvar's hands are empty",
+          "propStartState": "character in natural resting pose in environment",
+          "propEndState": "subtle natural posture shift and expressive reaction",
+          "expressionStart": "patient, focused",
+          "expressionEnd": "warm smile",
+          "propsInFrame": [
+            "a small painted wooden spinning top with a white cord",
+            "the low wooden tapchan with the red kurpacha"
+          ],
+          "cameraMotion": "locked",
+          "envMotion": "grape leaves sway slightly in the breeze",
+          "recommendedWanMode": "wan_fast"
+        },
+        "sfxCues": [
+          {
+            "tag": "fabric_slide",
+            "atSec": 1.5
+          }
+        ],
+        "shotSeconds": 11.22,
+        "actualRuSeconds": 8.34,
+        "actualUzSeconds": 10.87,
+        "visualAssets": {
+          "motionPrompt": {
+            "text": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:22:57.436Z"
+          }
+        }
+      },
+      {
+        "index": 1,
+        "characterId": "P12",
+        "characterNameRu": "Азиз",
+        "characterNameUz": "Aziz",
+        "visibleIds": [
+          "P12"
+        ],
+        "speakerRuId": "P12",
+        "speakerUzId": "P12",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Вот так?",
+        "sceneTitleUz": "Shunaqami?",
+        "visualDirection": "",
+        "action": "Азиз повторяет щелчок запястьем и спрашивает дедушку.",
+        "emotionBefore": "сосредоточенность",
+        "emotionAfter": "надежда",
+        "soundEvent": "тишина двора",
+        "stagingRu": "Средне-крупный план Азиза. Он повторяет щелчок свободной левой рукой и спрашивает, глядя вверх-влево, на дедушку.",
+        "sfxTags": [],
+        "ruNarration": "Щёлк… Вот так, бобо?",
+        "uzNarration": "Chirt… Shunaqami, bobo?",
+        "ruSubtitle": "Щёлк… Вот так, бобо?",
+        "uzSubtitle": "Chirt… Shunaqami, bobo?",
+        "deliveryEn": "concentrated, then hopeful",
+        "lineAtSec": 0.5,
+        "targetSeconds": 3,
+        "cutReason": "reaction",
+        "shotPlan": {
+          "participants": [
+            "P12"
+          ],
+          "locationId": "courtyard",
+          "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
+          "timeOfDay": "late afternoon",
+          "lightingDirection": "warm low sun from the left",
+          "patternScaleNote": "bold medium-large ikat pattern on the red kurpacha",
+          "isNewLocation": false,
+          "shotSize": "medium_closeup",
+          "observableAction": "Aziz copies the wrist flick with his free left hand, then looks up to the left at his grandfather and asks",
+          "motionBeats": [
+            "Aziz looks at his own left hand",
+            "Aziz flicks his left wrist once",
+            "Aziz looks up to the left and asks, eyebrows raised"
+          ],
+          "handsAndProps": "the top stays in his right hand, wound in the cord",
+          "propStartState": "character in natural resting pose in environment",
+          "propEndState": "subtle natural posture shift and expressive reaction",
+          "expressionStart": "concentrated",
+          "expressionEnd": "hopeful, questioning",
+          "propsInFrame": [
+            "a small painted wooden spinning top with a white cord"
+          ],
+          "cameraMotion": "locked",
+          "envMotion": "grape leaves sway slightly in the breeze",
+          "recommendedWanMode": "wan_fast"
+        },
+        "sfxCues": [],
+        "shotSeconds": 8.38,
+        "actualRuSeconds": 5.28,
+        "actualUzSeconds": 8.03,
+        "visualAssets": {
+          "motionPrompt": {
+            "text": "Aziz, the 10-year-old schoolboy at center-left, looks at his left hand, then flicks his left wrist once while his right hand holds the painted top steady. From about 0.5 seconds he speaks, mouth moving with his words, his brows lifting as his face shifts from concentration to hopeful questioning. Around 6.5 seconds he looks up to the left, eyebrows raised, then closes his mouth and holds the gaze. Grape leaves sway in the breeze while the camera stays locked.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:28:57.718Z"
+          }
+        }
+      },
+      {
+        "index": 2,
+        "characterId": "P12",
+        "characterNameRu": "Азиз",
+        "characterNameUz": "Aziz",
+        "visibleIds": [
+          "P12"
+        ],
+        "speakerRuId": "P12",
+        "speakerUzId": "P12",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Бросок",
+        "sceneTitleUz": "Otish",
+        "visualDirection": "",
+        "action": "Азиз бросает волчок, тот крутится у его ног.",
+        "emotionBefore": "надежда",
+        "emotionAfter": "восторг",
+        "soundEvent": "волчок ударяется о землю",
+        "stagingRu": "Средний план. Азиз резко бросает волчок вниз, на утоптанную землю двора, и тянет шнур назад; волчок крутится у его ног.",
+        "sfxTags": [],
+        "ruNarration": "",
+        "uzNarration": "",
+        "ruSubtitle": "",
+        "uzSubtitle": "",
+        "targetSeconds": 3,
+        "cutReason": "continue_action",
+        "shotPlan": {
+          "participants": [
+            "P12"
+          ],
+          "locationId": "courtyard",
+          "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
+          "timeOfDay": "late afternoon",
+          "lightingDirection": "warm low sun from the left",
+          "patternScaleNote": "bold medium-large ikat pattern on the red kurpacha",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Aziz throws the spinning top down with a sharp flick of the wrist; it lands on the packed earth and spins upright at his feet",
+          "motionBeats": [
+            "Aziz raises the wound top to chest height",
+            "Aziz throws it down with a sharp wrist flick, pulling the cord back",
+            "the top lands and spins steadily at his feet"
+          ],
+          "handsAndProps": "the cord stays in Aziz's right hand after the throw",
+          "propStartState": "the top wound in the cord in Aziz's right hand",
+          "propEndState": "the top spinning upright on the packed earth, the cord hanging from Aziz's hand",
+          "expressionStart": "hopeful, questioning",
+          "expressionEnd": "delighted surprise",
+          "propsInFrame": [
+            "a small painted wooden spinning top with a white cord"
+          ],
+          "cameraMotion": "locked",
+          "envMotion": "a little dust rises where the top lands",
+          "recommendedWanMode": "wan_fast"
+        },
+        "sfxCues": [],
+        "shotSeconds": 3,
+        "actualRuSeconds": 3,
+        "actualUzSeconds": 3,
+        "visualAssets": {
+          "motionPrompt": {
+            "text": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:31:22.889Z"
+          }
+        }
+      },
+      {
+        "index": 3,
+        "characterId": "P10",
+        "characterNameRu": "Анвар",
+        "characterNameUz": "Anvar",
+        "visibleIds": [
+          "P10"
+        ],
+        "speakerRuId": "P10",
+        "speakerUzId": "P10",
+        "speechType": "on_screen",
+        "settingSheet": "courtyard",
+        "sceneTitleRu": "Запястье помнит",
+        "sceneTitleUz": "Bilak unutmaydi",
+        "visualDirection": "",
+        "action": "Анвар встаёт с тапчана, смеётся и гордо говорит.",
+        "emotionBefore": "удивление",
+        "emotionAfter": "гордость",
+        "soundEvent": "шорох одежды, смех",
+        "stagingRu": "Средний план. Анвар на тапчане смотрит вниз, на волчок, поднимается, смеётся и говорит, показывая на волчок.",
+        "sfxTags": [
+          "fabric_slide"
+        ],
+        "ruNarration": "Сорок лет за баранкой — запястье помнит!",
+        "uzNarration": "Qirq yil rul ushlaganman — bilak unutmaydi!",
+        "ruSubtitle": "Сорок лет за баранкой — запястье помнит!",
+        "uzSubtitle": "Qirq yil rul ushlaganman — bilak unutmaydi!",
+        "deliveryEn": "proud, laughing",
+        "lineAtSec": 1.5,
+        "targetSeconds": 4,
+        "cutReason": "reaction",
+        "shotPlan": {
+          "participants": [
+            "P10"
+          ],
+          "locationId": "courtyard",
+          "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
+          "timeOfDay": "late afternoon",
+          "lightingDirection": "warm low sun from the left",
+          "patternScaleNote": "bold medium-large ikat pattern on the red kurpacha",
+          "isNewLocation": false,
+          "shotSize": "medium",
+          "observableAction": "Anvar rises from the tapchan: he leans forward, pushes on his knees with both hands and straightens up in place, then laughs and speaks, pointing down at the spinning top",
+          "motionBeats": [
+            "Anvar leans forward and puts both hands on his knees",
+            "Anvar pushes up and straightens in place",
+            "Anvar laughs and speaks, pointing down at the top"
+          ],
+          "propStartState": "character in natural resting pose in environment",
+          "propEndState": "subtle natural posture shift and expressive reaction",
+          "expressionStart": "surprised",
+          "expressionEnd": "proud laugh",
+          "cameraMotion": "locked",
+          "envMotion": "grape leaves sway slightly in the breeze",
+          "recommendedWanMode": "wan_fast"
+        },
+        "sfxCues": [
+          {
+            "tag": "fabric_slide",
+            "atSec": 0.6
+          }
+        ],
+        "shotSeconds": 11.19,
+        "actualRuSeconds": 5.95,
+        "actualUzSeconds": 10.84,
+        "visualAssets": {
+          "motionPrompt": {
+            "text": "Camera stays locked. Anvar, the old man seated at left, leans forward and rests both hands on his knees. By 3 seconds he pushes up with both hands and straightens in place, moving smoothly to standing. From about 1.5 seconds he speaks, mouth moving naturally with his words, his face shifting from surprise to a proud laugh. Around 8.5 seconds he closes his mouth and points down at the spinning top. Grape leaves sway gently in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:32:58.463Z"
+          }
+        }
+      }
+    ],
+    "visualLogs": [
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:33:36.374Z"
+      }
+    ],
+    "cost": {
+      "currency": "USD",
+      "totalUsd": 0,
+      "tierLabel": "Claude · сценарий и проверки",
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "ttsCharactersRu": 0,
+      "ttsCharactersUz": 0,
+      "renderSeconds": 0,
+      "modelsUsed": [],
+      "reusedAssetsCount": 0,
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)"
+    },
+    "outputs": {},
+    "editHistory": [],
+    "sceneMap": {
+      "locationId": "courtyard",
+      "roomLayout": "mahalla courtyard in late afternoon: a low wooden tapchan with a red kurpacha on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall; camera at the front right",
+      "placements": [
+        {
+          "characterId": "P10",
+          "position": "sits on the front edge of the tapchan on the left, feet on the ground, facing right toward Aziz"
+        },
+        {
+          "characterId": "P12",
+          "position": "stands in the middle of the yard, an arm's length from the tapchan, facing left toward his grandfather"
+        }
+      ],
+      "keyProps": [
+        "a small painted wooden spinning top with a white cord",
+        "the low wooden tapchan with the red kurpacha"
+      ],
+      "ambience": "courtyard"
+    },
+    "sceneMaps": [
+      {
+        "locationId": "courtyard",
+        "roomLayout": "mahalla courtyard in late afternoon: a low wooden tapchan with a red kurpacha on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall; camera at the front right",
+        "placements": [
+          {
+            "characterId": "P10",
+            "position": "sits on the front edge of the tapchan on the left, feet on the ground, facing right toward Aziz"
+          },
+          {
+            "characterId": "P12",
+            "position": "stands in the middle of the yard, an arm's length from the tapchan, facing left toward his grandfather"
+          }
+        ],
+        "keyProps": [
+          "a small painted wooden spinning top with a white cord",
+          "the low wooden tapchan with the red kurpacha"
+        ],
+        "ambience": "courtyard"
+      }
+    ],
+    "ambience": "courtyard",
+    "episodeVoices": {
+      "ru": {
+        "P10": "Charon",
+        "P12": "Puck"
+      },
+      "uz": {
+        "P10": "Charon",
+        "P12": "Puck"
+      }
+    },
+    "scriptConverged": true,
+    "scriptApproved": true,
+    "look": "3d",
+    "clipTakes": 3,
+    "costEstimate": {
+      "baseUsd": 3.52,
+      "withReserveUsd": 4.58,
+      "provider": "wavespeed",
+      "imageModel": "google/nano-banana-2.1/edit",
+      "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
+      "shots": 4,
+      "note": "4 план(ов): кадры Nano Banana 2.1 ($0.04) (3D), анимация Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) — 12 дубл(ей), лучший выбирает Claude, новые звуки в библиотеку ($0.04), фоновая музыка (звук ≈ $0.04), проверки кадров и клипов, аудит Claude Haiku 5.5 ≈ $0.04. Запас 30% — на перерисовку забракованных кадров."
+    }
+  },
+  {
     "id": "sun_mx7p4i2m_6060d6",
     "idempotencyKey": "duel:shchyolk_202612031514:2d",
     "topic": "Щёлк: дедушка Анвар учит внука Азиза запускать волчок",
@@ -15,11 +431,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 4: начальный кадр (новый план)",
+    "status": "storyboard_ready",
+    "stageMessage": "Раскадровка готова, у проверки замечаний: 2, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
     "progressPercent": 80,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T15:31:24.530Z",
+    "updatedAt": "2026-12-03T15:33:35.641Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -432,6 +848,44 @@
         "actualUzSeconds": 10.84,
         "visualAssets": {
           "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
+            "sha256": "fbc48d1859617b630e518461a4e7794b57fcf733c25e56a42380af4ac7446055",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Anvar (70-year-old retired bus driver): silver moustache, dark square skullcap, long striped chapan with a green sash (the portrait also shows a folded newspaper: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium 2D hand-drawn frame centred on Anvar (70-year-old retired bus driver). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears. Must be clearly visible: Anvar (70-year-old retired bus driver). Pose at the start of this shot: Anvar leans forward and puts both hands on his knees. Prop state now: character in natural resting pose in environment. Facial expression in this frame: surprised. A previous attempt was rejected for this reason, avoid it: Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:32:37.608Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "Лишних людей нет. Анвар узнаётся по эталону: белые волосы и усы, тюбетейка с вышивкой, полосатый халат, зелёный пояс, тёмные брюки и туфли. Масштаб согласован с тапчаном и воротами. Выражение лица читается как удивление: брови подняты, глаза широко раскрыты, рот слегка приоткрыт. Причинность в порядке: следов инструмента нет. Второстепенное: в стартовой позе руки не обе на коленях, правая держит газету, левая лежит на колене; наклон корпуса есть. Аниматору стоит учесть при переходе к подъёму. Мальчик Азиз в этом более крупном ракурсе не виден, хотя в мастер-кадре он стоит справа у ворот. Действие плана его не затрагивает, поэтому провалом не считаю, но стоит проверить, должен ли он быть в кадре. Волчок в стартовом кадре не нужен по плану.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:32:50.236Z",
+            "costUsd": 0.001423
+          },
+          "motionPrompt": {
+            "text": "Camera stays locked. Anvar, the old man seated at left, leans forward and rests both hands on his knees. By 3 seconds he pushes up with both hands and straightens in place, moving smoothly to standing. From about 1.5 seconds he speaks, mouth moving naturally with his words, his face shifting from surprise to a proud laugh. Around 8.5 seconds he closes his mouth and points down at the spinning top. Grape leaves sway gently in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:32:58.463Z"
+          },
           "startRejectNote": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием.",
           "startAttempts": 1,
           "endAttempts": 1,
@@ -678,12 +1132,40 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:31:24.530Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T15:32:37.608Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка пройдена (claude-haiku-5-5). Лишних людей нет. Анвар узнаётся по эталону: белые волосы и усы, тюбетейка с вышивкой, полосатый халат, зелёный пояс, тёмные брюки и туфли. Масштаб согласован с тапчаном и воротами. Выражение лица читается как удивление: брови подняты, глаза широко раскрыты, рот слегка приоткрыт. Причинность в порядке: следов инструмента нет. Второстепенное: в стартовой позе руки не обе на коленях, правая держит газету, левая лежит на колене; наклон корпуса есть. Аниматору стоит учесть при переходе к подъёму. Мальчик Азиз в этом более крупном ракурсе не виден, хотя в мастер-кадре он стоит справа у ворот. Действие плана его не затрагивает, поэтому провалом не считаю, но стоит проверить, должен ли он быть в кадре. Волчок в стартовом кадре не нужен по плану.",
+        "timestamp": "2026-12-03T15:32:50.407Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: задание режиссёра анимации (claude-haiku-5-5): Camera stays locked. Anvar, the old man seated at left, leans forward and rests both hands on his knees. By 3 seconds he pushes up with both hands and straightens in place, moving smoothly to standing. From about 1.5 seconds he speaks, mouth moving naturally with his words, his face shifting from surprise to a proud laugh. Around 8.5 seconds he closes his mouth and points down at the spinning top. Grape leaves sway gently in the breeze.",
+        "timestamp": "2026-12-03T15:32:58.463Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Раскадровка: есть замечания (claude-haiku-5-5). Главный недостаток: история держится на одной реплике, а главная мысль «Опыт передаётся из рук в руки» не показана. Нужен кадр, где Азиз делает щелчок сам или дед касается его запястья, и короткий финальный кадр с результатом (волчок крутится, Азиз улыбается). Исправить газету в плане 4 и показать волчок в кадре при жесте деда. Остальные стыки и планы по размерам и предметам согласуются с мастер-кадром и листом роста.",
+        "timestamp": "2026-12-03T15:33:35.636Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.020787,
-      "tierLabel": "WaveSpeed · цена проверяется перед заданием",
+      "totalUsd": 0.428702,
+      "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
       "ttsCharactersRu": 88,
@@ -695,8 +1177,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "visualGenerationUsd": 0,
-      "thinkingUsd": 0.020787
+      "visualGenerationUsd": 0.4014,
+      "thinkingUsd": 0.027302
     },
     "outputs": {},
     "editHistory": [],
@@ -764,6 +1246,7 @@
         "P12": "Puck"
       }
     },
+    "visualReviewPending": false,
     "episodeVisualBible": {
       "locationId": "courtyard",
       "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
@@ -850,7 +1333,56 @@
         "shot": 4,
         "reason": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием."
       }
-    ]
+    ],
+    "storyboardReview": {
+      "passed": false,
+      "storyReadable": false,
+      "storyNotes": "Не хватает визуального момента передачи опыта: нет кадра, где Азиз получается, и нет касания рук деда и внука. Реплика «Сорок лет за баранкой» ничем не подкреплена, в кадрах нет руля, машины или намёка на профессию деда. Газета в руках деда появляется без объяснения. Финал (план 4): дед смеётся и показывает на волчок, которого в кадре нет, поэтому зритель не понимает, что его рассмешило, и история не замыкается на главной мысли.",
+      "junctions": [
+        {
+          "shot": 2,
+          "ok": true,
+          "problem": ""
+        },
+        {
+          "shot": 3,
+          "ok": true,
+          "problem": ""
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "problem": "В конце плана 3 у Анвара в руках ничего нет, а в начале плана 4 он держит сложенную газету, которой не было ни в мастер-кадре, ни в планах 1–3. Убрать газету из начала плана 4 или ввести её заранее, например лежащей на тапчане в планах 1–3."
+        }
+      ],
+      "shots": [
+        {
+          "shot": 1,
+          "ok": true,
+          "problem": ""
+        },
+        {
+          "shot": 2,
+          "ok": true,
+          "problem": ""
+        },
+        {
+          "shot": 3,
+          "ok": true,
+          "problem": ""
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "problem": "Анвар показывает на волчок, которого в кадре не видно, и держит газету, которой раньше не было. Убрать газету и показать волчок на земле в кадре, чтобы жест деда имел видимую цель."
+        }
+      ],
+      "notes": "Главный недостаток: история держится на одной реплике, а главная мысль «Опыт передаётся из рук в руки» не показана. Нужен кадр, где Азиз делает щелчок сам или дед касается его запястья, и короткий финальный кадр с результатом (волчок крутится, Азиз улыбается). Исправить газету в плане 4 и показать волчок в кадре при жесте деда. Остальные стыки и планы по размерам и предметам согласуются с мастер-кадром и листом роста.",
+      "framesChecked": 6,
+      "model": "claude-haiku-5-5",
+      "checkedAt": "2026-12-03T15:33:35.636Z",
+      "costUsd": 0.00404
+    }
   },
   {
     "id": "sun_mx4ybfuc_cb1f50",
