@@ -1,0 +1,44 @@
+{
+  "version": "1.1",
+  "id": "ST03",
+  "name": {
+    "ru": "Прохожая с каре",
+    "uz": "Kalta sochli yo‘lovchi"
+  },
+  "age_years": 24,
+  "occupation": "Прохожая с каре",
+  "kind": "background",
+  "casting": {
+    "topics": [
+      "улица"
+    ],
+    "preferred_modes": [],
+    "functions": [
+      "второй план"
+    ],
+    "choose_when": "Для второго плана в локации «улица». По умолчанию молчит; реплика только по сценарию."
+  },
+  "writer": {
+    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
+    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
+    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+  },
+  "animator": {
+    "reference": "references/ST03.png",
+    "identity_and_wardrobe": "Тёмное каре, синяя рубашка, тёмные брюки.",
+    "appearance_en": "dark bob, blue overshirt, charcoal trousers",
+    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены."
+  },
+  "sound": {
+    "voice_profile": "cast.ST03",
+    "voice_name": "Kore",
+    "delivery": "Естественная разговорная речь по ситуации.",
+    "sync_foley": "Только по видимому действию.",
+    "lines": {
+      "ordinary": {
+        "ru": "Да, конечно.",
+        "uz": "Ha, albatta."
+      }
+    }
+  }
+}

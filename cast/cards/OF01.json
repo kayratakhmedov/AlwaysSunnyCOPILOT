@@ -1,0 +1,44 @@
+{
+  "version": "1.1",
+  "id": "OF01",
+  "name": {
+    "ru": "Сотрудница в охристой блузе",
+    "uz": "Sarg‘ish koftali xodima"
+  },
+  "age_years": 34,
+  "occupation": "Сотрудница в охристой блузе",
+  "kind": "background",
+  "casting": {
+    "topics": [
+      "офис"
+    ],
+    "preferred_modes": [],
+    "functions": [
+      "второй план"
+    ],
+    "choose_when": "Для второго плана в локации «офис». По умолчанию молчит; реплика только по сценарию."
+  },
+  "writer": {
+    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
+    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
+    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+  },
+  "animator": {
+    "reference": "references/OF01.png",
+    "identity_and_wardrobe": "Пучок с заколкой, охристая блуза, светлые брюки.",
+    "appearance_en": "hair clipped in a bun, ochre blouse, ivory trousers",
+    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены."
+  },
+  "sound": {
+    "voice_profile": "cast.OF01",
+    "voice_name": "Kore",
+    "delivery": "Естественная разговорная речь по ситуации.",
+    "sync_foley": "Только по видимому действию.",
+    "lines": {
+      "ordinary": {
+        "ru": "Да, конечно.",
+        "uz": "Ha, albatta."
+      }
+    }
+  }
+}
