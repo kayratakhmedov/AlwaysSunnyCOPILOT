@@ -11,6 +11,7 @@ import {
   getOrder,
   getOrderDir,
   initOrderStore,
+  redrawStartFrames,
   restyleStoryboard,
   resumeOrder,
   runOrderFromCheckpoint,
@@ -255,7 +256,7 @@ export function buildDuelScript(): { scenes: SceneItem[]; sceneMaps: SceneMap[] 
 
 /* ------------------------------ limits ------------------------------ */
 
-export type DuelStep = "storyboard" | "video";
+export type DuelStep = "storyboard" | "fix" | "video";
 
 export interface DuelPlan {
   step: DuelStep;
@@ -528,6 +529,102 @@ export async function duelStoryboard(opts: { takes?: number; duelId?: string; ac
   while (o3.status !== "storyboard_ready" && (await proceed(o3))) o3 = await waitForStop(duel.order3d, log);
   if (o3.status !== "storyboard_ready") duel.notes.push(stopNote(o3));
 
+  duel.storyboardSheet = await storyboardSheet(duel);
+  await writeDuelReport(duel);
+  return saveDuel(duel);
+}
+
+/* ------------------------------ fix ------------------------------ */
+
+export interface DuelFixTarget {
+  orderId: string;
+  look: "2d" | "3d";
+  sceneIndex: number;
+  note?: string;
+}
+
+/**
+ * The frames to draw again before the clips: every shot the whole-storyboard
+ * review marked (its shot verdict or the junction into it), and every shot
+ * whose frame that review already sent back without the money to redraw it.
+ */
+export function duelFixTargets(duel: DuelState): DuelFixTarget[] {
+  const out: DuelFixTarget[] = [];
+  for (const id of [duel.order2d, duel.order3d]) {
+    const o = id ? getOrder(id) : undefined;
+    if (!o || o.storyboardApproved) continue;
+    const notes = new Map<number, string[]>();
+    const add = (i: number, note?: string) => {
+      if (!o.scenes[i]) return;
+      const list = notes.get(i) ?? [];
+      if (note?.trim() && !list.includes(note.trim())) list.push(note.trim());
+      notes.set(i, list);
+    };
+    for (const s of o.storyboardReview?.shots ?? []) if (!s.ok) add(s.shot - 1, s.problem);
+    for (const j of o.storyboardReview?.junctions ?? []) if (!j.ok) add(j.shot - 1, j.problem);
+    o.scenes.forEach((s, i) => {
+      if (!s.visualAssets?.startFrame) add(i, s.visualAssets?.startRejectNote);
+    });
+    for (const [sceneIndex, list] of [...notes.entries()].sort((a, b) => a[0] - b[0])) {
+      out.push({ orderId: o.id, look: o.look === "3d" ? "3d" : "2d", sceneIndex, note: list.join(" ") || undefined });
+    }
+  }
+  return out;
+}
+
+/** Paid «fix» step: only the marked frames, one image each (+ its end frame where the shot has one). */
+export async function planDuelFix(duel: DuelState): Promise<DuelPlan & { targets: DuelFixTarget[] }> {
+  await initOrderStore();
+  const targets = duelFixTargets(duel);
+  let planned = 0;
+  let estimateUsd = 0;
+  const lines: string[] = [];
+  for (const t of targets) {
+    const o = getOrder(t.orderId)!;
+    const image = resolveWaveSpeedImageModel(o.imageModel);
+    const n = 1 + (needsEndFrame(o.scenes[t.sceneIndex]) ? 1 : 0);
+    planned += n;
+    estimateUsd += n * image.approxPriceUsd;
+    const note = (t.note ?? "по замечанию проверки").replace(/\s+/g, " ");
+    lines.push(`${t.look.toUpperCase()}, план ${t.sceneIndex + 1}: ${note.length > 150 ? `${note.slice(0, 150)}…` : note}`);
+  }
+  lines.push(
+    `Перерисовки после проверки: до ${planned} кадров (только если Claude забракует)`,
+    "Видео в этом шаге запрещено (лимит видеозаданий = 0)."
+  );
+  return {
+    step: "fix",
+    images: { planned, max: planned * 2 },
+    videos: { planned: 0, max: 0 },
+    audio: { planned: 0, max: 0 },
+    estimateUsd,
+    lines,
+    targets,
+  };
+}
+
+/** Draws the marked frames again in both looks, checks them, rebuilds the sheet and the report. */
+export async function duelFix(opts: { duelId?: string; acceptPaused?: boolean; log?: (s: string) => void } = {}): Promise<DuelState> {
+  const log = opts.log ?? ((s: string) => console.log(s));
+  await initOrderStore();
+  const duel = await loadDuel(opts.duelId);
+  if (!duel) throw new Error("Дуэль не найдена: сначала шаг storyboard.");
+  duel.notes = [];
+  const targets = duelFixTargets(duel);
+  // The orders are resumed here on purpose: a failure later in this run is
+  // continued once, a refusal by the new limit never.
+  const proceed = makeProceed(Boolean(opts.acceptPaused), log, new Set());
+  const ids = Array.from(new Set(targets.map((t) => t.orderId)));
+  for (const id of ids) {
+    const items = targets.filter((t) => t.orderId === id).map((t) => ({ sceneIndex: t.sceneIndex, note: t.note }));
+    log(`  [${getOrder(id)?.look ?? "2d"}] перерисовываем планы ${items.map((x) => x.sceneIndex + 1).join(", ")}`);
+    await redrawStartFrames(id, items);
+  }
+  for (const id of ids) {
+    let o = await waitForStop(id, log);
+    while (o.status !== "storyboard_ready" && (await proceed(o))) o = await waitForStop(id, log);
+    if (o.status !== "storyboard_ready") duel.notes.push(stopNote(o));
+  }
   duel.storyboardSheet = await storyboardSheet(duel);
   await writeDuelReport(duel);
   return saveDuel(duel);

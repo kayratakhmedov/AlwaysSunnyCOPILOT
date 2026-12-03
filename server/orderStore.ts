@@ -3951,6 +3951,33 @@ export async function redrawKeyframe(
   return resumeOrder(id);
 }
 
+/**
+ * Several shots of a storyboard sent back at once (the duel's «fix» step):
+ * each listed start frame is drawn again with its note, in one run. A shot
+ * whose frame the whole-storyboard review already reset keeps its note and is
+ * simply drawn; a failed order resumes from its checkpoint.
+ */
+export async function redrawStartFrames(id: string, items: Array<{ sceneIndex: number; note?: string }>): Promise<VideoOrder> {
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  if (current.status !== "waiting_visual_review" && current.status !== "failed" && current.status !== "storyboard_ready") {
+    throw new Error("Перерисовать кадр можно на раскадровке или на остановке проверки");
+  }
+  let scenes = current.scenes;
+  for (const it of [...items].sort((a, b) => a.sceneIndex - b.sceneIndex)) {
+    if (!scenes[it.sceneIndex]) throw new Error("Нет такого плана");
+    if (!scenes[it.sceneIndex].visualAssets?.startFrame) continue;
+    scenes = await resetShotFrames(scenes, it.sceneIndex, "start", it.note?.trim().slice(0, 600) || undefined);
+  }
+  updateOrder(id, {
+    scenes,
+    storyboardReview: current.storyboardApproved ? current.storyboardReview : undefined,
+    status: current.status === "storyboard_ready" ? "queued" : current.status,
+  });
+  return resumeOrder(id);
+}
+
 /** Owner approves the storyboard: clips are generated and paid now. */
 export async function approveStoryboard(id: string): Promise<VideoOrder> {
   await initOrderStore();

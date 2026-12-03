@@ -4,6 +4,8 @@
 //
 //   npx tsx tools/style_duel.mts quote                           free: the plan and the price of each step
 //   npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9    paid: both storyboards, no clips
+//   npx tsx tools/style_duel.mts fix --confirm-usd 0.25          paid: only the frames the studio's own
+//                                                               storyboard review marked, drawn again with its notes
 //   npx tsx tools/style_duel.mts video --confirm-usd 3.6         paid: clips, both releases, side by side
 //
 // In a cloud session: NODE_USE_ENV_PROXY=1 npx tsx tools/style_duel.mts <step> ... --proxy-keys
@@ -113,8 +115,15 @@ if (step === "status") {
   process.exit(0);
 }
 
-if (step !== "storyboard" && step !== "video") {
-  console.error(`Неизвестный шаг «${step}». Шаги: quote, storyboard, video, status.`);
+if (step !== "storyboard" && step !== "fix" && step !== "video") {
+  console.error(`Неизвестный шаг «${step}». Шаги: quote, storyboard, fix, video, status.`);
+  process.exit(2);
+}
+
+// The fix step's plan comes from the duel itself: what the review marked.
+const fixDuel = step === "fix" ? await duel.loadDuel(opt("duel")) : undefined;
+if (step === "fix" && !fixDuel) {
+  console.error("Дуэль не найдена: сначала шаг storyboard. Ничего не запущено.");
   process.exit(2);
 }
 
@@ -125,7 +134,18 @@ if (problems.length) {
   console.error(`\nСвязь не проверена: ${problems.join("; ")}. Ничего не запущено и не оплачено.`);
   process.exit(2);
 }
-const plan = await printPlan(step);
+let plan: Awaited<ReturnType<typeof duel.planDuelStep>>;
+if (step === "fix") {
+  plan = await duel.planDuelFix(fixDuel!);
+  console.log(`\nШаг fix: по смете $${plan.estimateUsd.toFixed(2)} (WaveSpeed; что перерисовать и как — решает проверка раскадровки студии)`);
+  for (const l of plan.lines) console.log(`  - ${l}`);
+  if (!plan.images.planned) {
+    console.log("\nПерерисовывать нечего: проверка раскадровки замечаний не оставила. Ничего не запущено.");
+    process.exit(0);
+  }
+} else {
+  plan = await printPlan(step);
+}
 try {
   const armed = await duel.armDuelLimits(plan, confirm);
   for (const l of armed.lines) console.log(l);
@@ -138,7 +158,9 @@ const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)
 const d =
   step === "storyboard"
     ? await duel.duelStoryboard({ takes, duelId: opt("duel"), acceptPaused: flag("accept-paused"), log })
-    : await duel.duelVideo({ duelId: opt("duel"), acceptPaused: flag("accept-paused"), log });
+    : step === "fix"
+      ? await duel.duelFix({ duelId: fixDuel!.id, acceptPaused: flag("accept-paused"), log })
+      : await duel.duelVideo({ duelId: opt("duel"), acceptPaused: flag("accept-paused"), log });
 const { ledgerSummary } = await import("../server/waveSpeed.ts");
 const after = await ledgerSummary();
 console.log(`\nДуэль ${d.id}. Журнал WaveSpeed теперь: $${after.heldUsd.toFixed(4)}.`);
