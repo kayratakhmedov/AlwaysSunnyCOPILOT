@@ -48,7 +48,7 @@ export function sanitizePublicVisualPrompt(text: string): string {
     .replace(/\b[\w\-/]+\.(png|jpg|jpeg|json|mp4|wav|txt|md)\b/gi, "")
     .replace(/\b(MASHA|MADINA|P\d{2})\b/g, (m) => {
       try {
-        return getCharacterById(m).nameRu;
+        return getCharacterById(m).nameUz;
       } catch {
         return m;
       }
@@ -57,16 +57,41 @@ export function sanitizePublicVisualPrompt(text: string): string {
     .trim();
 }
 
+/**
+ * The studio's people in English, for image and video models. The prompts
+ * used to carry the Russian card text («Рустам (Столяр…): Тёмная тюбетейка…»)
+ * inside English instructions, and the look included the props held in the
+ * portraits (Anvar's and Muborak's newspaper, Rustam's tape measure), which
+ * asked the model to «keep» an object the shot never had.
+ */
+const HERO_LOOK_EN: Record<string, { role: string; look: string; portraitProp?: string }> = {
+  MASHA: { role: "host of the Russian channel", look: "wheat-blonde bob haircut, subtle freckles, teal-green dress with a large bold Uzbek ikat pattern, dark trousers", portraitProp: "small notebook" },
+  MADINA: { role: "host of the Uzbek channel", look: "long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress" },
+  P01: { role: "16-year-old schoolgirl", look: "two dark braids, plum tunic with a small print, straight dark trousers", portraitProp: "black backpack" },
+  P02: { role: "17-year-old schoolboy of sturdy build", look: "dark skullcap, light collared shirt with rolled-up sleeves", portraitProp: "sheets of drawings" },
+  P03: { role: "21-year-old design student", look: "thin round glasses, low bun, long dress of colourful adras silk", portraitProp: "sketchbooks" },
+  P04: { role: "23-year-old university student, tall", look: "short dark hair, light striped chapan over a T-shirt", portraitProp: "blue shoulder bag" },
+  P05: { role: "29-year-old seamstress", look: "dark hair gathered low, blue dress with a small floral print, terracotta apron", portraitProp: "scissors and threads" },
+  P06: { role: "35-year-old literature teacher", look: "rectangular glasses, side parting, olive sleeveless nimcha vest over a light shirt", portraitProp: "small dark notebook" },
+  P07: { role: "43-year-old shopkeeper", look: "crimson adras dress, burgundy lozim trousers, hair gathered at the back of the head", portraitProp: "folded newspaper" },
+  P08: { role: "51-year-old carpenter", look: "dark skullcap, grey in his stubble, short quilted button-up work jacket", portraitProp: "yellow tape measure" },
+  P09: { role: "68-year-old retired kindergarten teacher", look: "floral headscarf, grey temples, velvet nimcha vest, floral dress", portraitProp: "wicker basket" },
+  P10: { role: "70-year-old retired bus driver", look: "silver moustache, dark square skullcap, long striped chapan with a green sash", portraitProp: "folded newspaper" },
+  P11: { role: "9-year-old schoolgirl", look: "two short braids with orange hair ties, coral adras tunic, blue lozim trousers, red sneakers" },
+  P12: { role: "10-year-old schoolboy", look: "tousled dark hair, light yaktak shirt with dark trim, blue trousers", portraitProp: "painted spinning top on a string" },
+};
+
 export function describeCharacterAppearanceForPrompt(characterId: string): string {
   const id = characterId.trim().toUpperCase();
-  if (id === "MASHA") {
-    return "Masha: wheat-blonde bob haircut, subtle freckles, teal-green dress with large bold Uzbek ikat pattern, dark trousers";
-  }
-  if (id === "MADINA") {
-    return "Madina: long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress";
+  const extra = getEpisodeExtra(id);
+  if (extra) {
+    return `${extra.nameUz} (${extra.ageYears}-year-old ${extra.gender === "female" ? "woman" : "man"}): ${sanitizePublicVisualPrompt(extra.appearanceEn)}`;
   }
   const hero = getCharacterById(id);
-  return `${hero.nameRu} (${hero.occupation}): ${sanitizePublicVisualPrompt(hero.wardrobe)}`;
+  const en = HERO_LOOK_EN[id];
+  if (!en) return `${hero.nameUz}: ${sanitizePublicVisualPrompt(hero.wardrobe)}`;
+  const prop = en.portraitProp ? ` (the ${en.portraitProp} in the portrait is not part of the outfit: only when the shot lists it)` : "";
+  return `${hero.nameUz} (${en.role}): ${en.look}${prop}`;
 }
 
 const RESULT_ACTION_RE =

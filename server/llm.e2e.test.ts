@@ -362,7 +362,8 @@ test("clip check sends timed frames and returns a priced report", async () => {
   assert.ok(content.some((b) => b.type === "text" && /t = 2\.50 с/.test(b.text)));
   assert.ok(content.some((b) => b.type === "text" && /Кадры взяты примерно через 2\.50 с/.test(b.text)));
   const schema = lastBody().output_config.format.schema;
-  assert.deepEqual(schema.required, ["passed", "expressionSmooth", "noTeleport", "causalityOk", "extraPeople", "notes"]);
+  assert.deepEqual(schema.required, ["passed", "expressionSmooth", "noTeleport", "causalityOk", "extraPeople", "notes", "fixEn"]);
+  assert.ok(content.some((b) => b.type === "text" && /fixEn: если passed = false — указание для видеомодели по-английски/.test(b.text)));
 });
 
 test("audit sees the frames and passes only with frames", async () => {

@@ -211,6 +211,8 @@ export interface ClipQaReport {
   causalityOk: boolean;
   extraPeople: boolean;
   notes: string;
+  /** The same problem as an English instruction for the video model's redo (it got the Russian notes). */
+  fixEn?: string;
   framesChecked: number;
   model: string;
   checkedAt: string;

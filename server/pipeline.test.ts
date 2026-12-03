@@ -901,7 +901,8 @@ test("master frame prompt puts everybody at their place and scale; shots are cut
     rejectNote: "Rustam was missing",
   });
   assert.match(master.prompt, /Image 1 is the empty room/);
-  assert.match(master.prompt, /Image 2 defines the exact face.*Рустам/);
+  assert.match(master.prompt, /Image 2 defines the exact face.*Rustam \(51-year-old carpenter\)/);
+  assert.doesNotMatch(master.prompt, /[а-яё]{3}/i, "no Russian card text inside the English prompt");
   assert.match(master.prompt, /sits at the head of the table, left/);
   assert.match(master.prompt, /Exactly 3 people/);
   assert.match(master.prompt, /nobody oversized in the foreground/);
@@ -926,7 +927,7 @@ test("master frame prompt puts everybody at their place and scale; shots are cut
   assert.match(shot.prompt, /Image 1 is the master shot/);
   assert.match(shot.prompt, /Image 2 is the moment just before/);
   assert.match(shot.prompt, /nobody becomes bigger or smaller relative to the furniture/);
-  assert.match(shot.prompt, /Must be clearly visible: .*Муборак.*Рустам/);
+  assert.match(shot.prompt, /Must be clearly visible: .*Muborak.*Rustam/);
   assert.match(shot.prompt, /Prop state now: teapot in her hands/);
   const first = buildShotFromMasterPrompt({ scene: scene({ characterId: "P07", visibleIds: ["P07"] }), bible, referenceRoles: [] });
   assert.doesNotMatch(first.prompt, /Image 2/, "no previous moment, no Image 2");
@@ -1024,8 +1025,10 @@ test("motion prompt gives every reference image an explicit role", async () => {
   const { prompt } = buildWanMotionPrompt({ scene: s, mode: "wan_first_last", references: ["master", "P07", "P08"] });
   assert.match(prompt, /opening keyframe is the first frame/);
   assert.match(prompt, /1 — the master shot of this room/);
-  assert.match(prompt, /2 — Муборак[^;]*keep this exact face/);
-  assert.match(prompt, /3 — Рустам/);
+  assert.match(prompt, /2 — Muborak[^;]*keep this exact face/);
+  assert.match(prompt, /3 — Rustam/);
+  assert.match(prompt, /the folded newspaper in the portrait is not part of the outfit/, "portrait props are not «kept»");
+  assert.doesNotMatch(prompt, /[а-яё]{3}/i);
   assert.match(prompt, /Nobody appears, disappears or changes size/);
   const plain = buildWanMotionPrompt({ scene: s, mode: "wan_first_last" }).prompt;
   assert.doesNotMatch(plain, /Reference images in order/);
@@ -1128,7 +1131,8 @@ test("extras: unique episode ids, known to every step; unknown people never ente
   assert.deepEqual(extras.map((e) => e.id), ["EX1_CB1F50"]);
   assert.equal(getCharacterById("EX1_CB1F50").nameRu, "Соседка Гуля");
   assert.equal(getCharacterById("EX1_CB1F50").voiceName, "Kore", "an older woman's voice");
-  assert.match(describeCharacterAppearanceForPrompt("EX1_CB1F50"), /^Соседка Гуля \(соседка\): short grey-haired woman/);
+  assert.match(describeCharacterAppearanceForPrompt("EX1_CB1F50"), /^\S.* \(\d+-year-old woman\): short grey-haired woman/);
+  assert.doesNotMatch(describeCharacterAppearanceForPrompt("EX1_CB1F50"), /[а-яё]/i);
   const raw = renameExtraIds(
     {
       scenes: [

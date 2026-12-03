@@ -193,7 +193,7 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   const keys = calls.map((c) => c.reservationKey.replace(`${ORDER_ID}:`, ""));
   assert.equal(keys[0], "lineup", "the line-up sheet first: one scale for the whole episode");
   assert.deepEqual(calls[0].captions, ["P07", "P08"]);
-  assert.match(calls[0].prompt, /Left to right: Муборак[^;]*\(adult woman, about 163 cm\); Рустам[^.]*\(adult man, about 176 cm\)/);
+  assert.match(calls[0].prompt, /Left to right: Muborak[^;]*\(adult woman, about 163 cm\); Rustam[^;]*\(adult man, about 176 cm\)/);
   assert.equal(calls[1].kind, "backdrop", "then the empty room");
   assert.deepEqual(keys.slice(2, 4), ["master_frame", "master_frame_r1"], "master redrawn once with a new key");
   assert.match(calls[3].prompt, /rejected for this reason, avoid it: Муборак на переднем плане вдвое больше/);
@@ -294,7 +294,7 @@ test("Pruna clips last as long as the shot and see the master frame and every vi
   assert.deepEqual(clips[0].refs, ["master_home_living_room.png", "P07.png", "P08.png"]);
   assert.deepEqual(clips[1].refs, ["master_home_living_room.png", "P07.png"]);
   assert.match(clips[0].prompt, /1 — the master shot of this room/);
-  assert.match(clips[0].prompt, /Only these people: .*Муборак.*Рустам/);
+  assert.match(clips[0].prompt, /Only these people: .*Muborak.*Rustam/);
   assert.match(clips[0].reservationKey, /pruna-ai\/p-video-2-pro/);
 });
 

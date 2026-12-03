@@ -1361,6 +1361,7 @@ const CLIP_QA_SCHEMA = js.obj({
   causalityOk: js.bool,
   extraPeople: js.bool,
   notes: js.str,
+  fixEn: js.str,
 });
 
 /**
@@ -1401,6 +1402,7 @@ export async function inspectClip(params: {
     "- extraPeople: появился ли лишний человек или чужая рука, не предусмотренная планом.",
     "Проваливай клип только за заметный зрителю дефект: рывок лица, телепортацию, след без инструмента, лишнего человека, исчезнувшего героя. Мелочи, которые зритель на телефоне не заметит, опиши в notes, но passed=true. Пар, жидкость, отражения и свет — не след инструмента.",
     "notes: по-русски, коротко и конкретно, с временем кадра (например «2,1 с → 2,8 с: пиала перескакивает на стол»). passed = true, только если все проверки пройдены.",
+    "fixEn: если passed = false — указание для видеомодели по-английски, одно-два коротких предложения, что сделать иначе при переделке (например «Keep the piala in her hand until 3 s; it must not jump to the table.»); иначе пусто.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -1429,6 +1431,7 @@ export async function inspectClip(params: {
     causalityOk: p.causalityOk !== false,
     extraPeople: p.extraPeople === true,
     notes: p.notes ?? "",
+    ...(p.fixEn?.trim() && !/[а-яё]/i.test(p.fixEn) ? { fixEn: p.fixEn.trim() } : {}),
     framesChecked: frames.length,
     model: res.model,
     checkedAt: new Date().toISOString(),

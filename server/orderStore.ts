@@ -2152,7 +2152,7 @@ export async function generateWaveSpeedVisuals(
         if (!qa.passed && (assets.clipAttempts ?? 0) < 1) {
           assets.clipAttempts = (assets.clipAttempts ?? 0) + 1;
           assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
-          assets.clipRejectNote = qa.notes;
+          assets.clipRejectNote = qa.fixEn || qa.notes;
           log(`${label}: клип переделывается (попытка ${assets.clipAttempts + 1}): ${qa.notes}`, "warn", "qa");
           const rejected = assets.clip;
           assets.clip = undefined;
