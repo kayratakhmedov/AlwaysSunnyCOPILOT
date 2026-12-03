@@ -241,6 +241,13 @@ export const DUEL_SCRIPT: {
           "Anvar pushes up and straightens in place",
           "Anvar laughs and speaks, pointing down at the top",
         ],
+        // He looks and points at the top: it has to be in the frame. Without
+        // it the review sent plan 4 back in both looks («the gaze points at
+        // nothing»), live «Щёлк» test.
+        handsAndProps: "Anvar's hands are empty; the spinning top is on the ground in front of the tapchan",
+        propsInFrame: [`${TOP}, spinning upright on the packed earth in front of the tapchan`],
+        propStartState: "the top spinning upright on the packed earth in front of Anvar, where Aziz threw it",
+        propEndState: "the top still spinning on the packed earth",
         expressionStart: "surprised",
         expressionEnd: "proud laugh",
         envMotion: "grape leaves sway slightly in the breeze",

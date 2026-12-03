@@ -14,11 +14,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 4: начальный кадр (новый план)",
+    "status": "storyboard_ready",
+    "stageMessage": "Раскадровка готова, у проверки замечаний: 4, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
     "progressPercent": 80,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T17:49:44.578Z",
+    "updatedAt": "2026-12-03T17:51:34.276Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -411,13 +411,17 @@
             "Anvar pushes up and straightens in place",
             "Anvar laughs and speaks, pointing down at the top"
           ],
-          "propStartState": "character in natural resting pose in environment",
-          "propEndState": "subtle natural posture shift and expressive reaction",
+          "propStartState": "the top spinning upright on the packed earth in front of Anvar, where Aziz threw it",
+          "propEndState": "the top still spinning on the packed earth",
           "expressionStart": "surprised",
           "expressionEnd": "proud laugh",
           "cameraMotion": "locked",
           "envMotion": "grape leaves sway slightly in the breeze",
-          "recommendedWanMode": "wan_fast"
+          "recommendedWanMode": "wan_fast",
+          "handsAndProps": "Anvar's hands are empty; the spinning top is on the ground in front of the tapchan",
+          "propsInFrame": [
+            "a small painted wooden spinning top with a white cord, spinning upright on the packed earth in front of the tapchan"
+          ]
         },
         "sfxCues": [
           {
@@ -434,7 +438,45 @@
           "startRejectNote": "В начальном кадре у правого края виден Азиз, которого нет в списке плана 4; убрать его полностью из кадра. Азиз переходит от середины двора (конец плана 3) к правому краю кадра (начало плана 4) без перехода; в начале плана 4 его быть не должно, вывести его из кадра на стыке.",
           "endAttempts": 3,
           "clipAttempts": 0,
-          "clipGeneration": 3
+          "clipGeneration": 3,
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "sha256": "3b32d3ff4dc9f6b9483f0d2c70f64d4eaccc20e3bdc17913ec82d01049d8f9d6",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Anvar (70-year-old retired bus driver): silver moustache, dark square skullcap, long striped chapan with a green sash (the portrait also shows a folded newspaper: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium realistic 3D-rendered frame centred on Anvar (70-year-old retired bus driver). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, nobody new appears. Must be clearly visible: Anvar (70-year-old retired bus driver). Nobody else is in this frame: place the camera so that anyone else of the scene stays outside it — not even a shoulder, a knee or a sleeve at the edge. Pose at the start of this shot: Anvar leans forward and puts both hands on his knees. Prop state now: character in natural resting pose in environment. Facial expression in this frame: surprised. Not in this scene, nowhere in the frame — not in hands, not tucked in a belt, not on a seat: no folded newspaper (the one Anvar holds in the portrait). A previous attempt was rejected for this reason, avoid it: В начальном кадре у правого края виден Азиз, которого нет в списке плана 4; убрать его полностью из кадра. Азиз переходит от середины двора (конец плана 3) к правому краю кадра (начало плана 4) без перехода; в начале плана 4 его быть не должно, вывести его из кадра на стыке. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:50:22.448Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "В кадре только Анвар (P10), Азиза (P12) нет ни целиком, ни частично у края. Лицо, седые усы, тюбетейка, полосатый халат и зелёный пояс совпадают с эталоном. Поза со страхом: руки на коленях, читается как стартовая. Выражение удивлённое, как задано. Масштаб относительно тапчана соответствует мастер-кадру. Незначительно: брюки серо-зелёные, в эталоне чёрные, газеты в руках нет (реквизит не задан, не провал). Следов инструмента нет.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:50:28.650Z",
+            "costUsd": 0.000661
+          },
+          "motionPrompt": {
+            "text": "Anvar, seated in the center of the tapchan, leans forward and sets both hands on his knees, then pushes up and straightens in place by about 1 second. From about 1.5 seconds he laughs and speaks, mouth moving with the words, one hand pointing down at the spinning top. His expression shifts from surprise to a proud grin. Around 5.5 seconds he closes his mouth and holds a calm gaze. Camera locked; grape leaves sway in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:50:41.845Z"
+          }
         }
       }
     ],
@@ -872,11 +914,39 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T17:49:44.578Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T17:50:22.448Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка пройдена (claude-haiku-5-5). В кадре только Анвар (P10), Азиза (P12) нет ни целиком, ни частично у края. Лицо, седые усы, тюбетейка, полосатый халат и зелёный пояс совпадают с эталоном. Поза со страхом: руки на коленях, читается как стартовая. Выражение удивлённое, как задано. Масштаб относительно тапчана соответствует мастер-кадру. Незначительно: брюки серо-зелёные, в эталоне чёрные, газеты в руках нет (реквизит не задан, не провал). Следов инструмента нет.",
+        "timestamp": "2026-12-03T17:50:28.800Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: задание режиссёра анимации (claude-haiku-5-5): Anvar, seated in the center of the tapchan, leans forward and sets both hands on his knees, then pushes up and straightens in place by about 1 second. From about 1.5 seconds he laughs and speaks, mouth moving with the words, one hand pointing down at the spinning top. His expression shifts from surprise to a proud grin. Around 5.5 seconds he closes his mouth and holds a calm gaze. Camera locked; grape leaves sway in the breeze.",
+        "timestamp": "2026-12-03T17:50:41.845Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Раскадровка: есть замечания (claude-haiku-5-5). В раскадровке есть только начальные кадры планов, конечных кадров нет, поэтому стыки проверены по стартовым кадрам и описанию действия; перед оплатой нужны конечные кадры всех планов. Состав людей по стыкам совпадает со сценарием: Анвар и Азиз в плане 1, только Азиз в плане 2 и 3, только Анвар в плане 4. Масштаб людей в мастер-кадре и листе роста сходится, пропорции в планах 1 и 4 близки к нему. Блокирующая проблема одна: волчок пропадает между планом 3 и планом 4. Остальные замечания (взгляд, жест, ракурс) не блокируют клип и касаются точности исполнения.",
+        "timestamp": "2026-12-03T17:51:34.269Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.653472,
+      "totalUsd": 0.70139,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -889,8 +959,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.048672,
-      "visualGenerationUsd": 0.6048
+      "thinkingUsd": 0.05699,
+      "visualGenerationUsd": 0.6444
     },
     "outputs": {},
     "editHistory": [],
@@ -1041,6 +1111,62 @@
         "reason": "В начале плана 4 у деда за поясом появляется белый листок, которого нет в начале плана 3 и в мастер-кадре, где книга лежит у него в руках; перерисовать так, чтобы книга оставалась на тапчане рядом с дедом или отсутствовала, как в начале плана 3. Волчок, на который по описанию смотрит дед, в кадре не виден, а дед сидит с широко раскрытыми глазами и открытым ртом, что читается как испуг, а не смех; перерисовать: показать волчок на земле у ног деда, дед улыбается и поднимается, а белый листок за поясом убрать."
       }
     ],
+    "storyboardReview": {
+      "passed": false,
+      "storyReadable": false,
+      "storyNotes": "Зритель видит, что дедушка учит внука запускать волчок щелчком запястья, и реплика «Не плечом. Запястьем — щёлк!» это объясняет. Не хватает финала, где Азиз получается (волчок крутится, дед одобряет): без него передача опыта не завершена. Нет кадра, где опыт переходит из рук в руки (дед показывает движение или кладёт свою руку на руку внука). Фраза «Сорок лет за баранкой» непонятна без визуального якоря (руль, машина, отсылка к прошлой работе деда), поэтому связь «запястье помнит» с главной мыслью не считывается. В плане 4 нет реакции Азиза, а волчок, на который смотрит дед, в кадре не виден. Нужно добавить короткий кадр с удачным щелчком Азиза и кадр, связывающий руки деда с его прошлым (например, руль в воспоминании или фото), иначе зритель поймёт сюжет о научении, но не о передаче опыта.",
+      "junctions": [
+        {
+          "shot": 2,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 3,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "blocking": true,
+          "problem": "В конце плана 3 волчок крутится у ног Азиза, а в начале плана 4 его нет в кадре, хотя Анвар на него смотрит; перерисовать начальный кадр плана 4 с волчком на земле перед тапчаном в том же месте и состоянии."
+        }
+      ],
+      "shots": [
+        {
+          "shot": 1,
+          "ok": false,
+          "blocking": false,
+          "problem": "Жест запястьем не читается: руки Анвара лежат вместе перед ним, резкого щелчка кисти нет; нарисовать руку, которая щёлкает кистью, чтобы действие было понятно без реплики."
+        },
+        {
+          "shot": 2,
+          "ok": false,
+          "blocking": false,
+          "problem": "Азиз смотрит вниз на волчок, а по описанию должен смотреть вверх-влево на дедушку; перерисовать взгляд на деда."
+        },
+        {
+          "shot": 3,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "blocking": true,
+          "problem": "Волчка нет в кадре, хотя Анвар смотрит на него, и реквизит плана 4 не указан; добавить волчок на землю перед тапчаном. Также Анвар сидит по центру лицом к камере, а по карте сцены должен сидеть слева лицом вправо к внуку; перерисовать ракурс."
+        }
+      ],
+      "notes": "В раскадровке есть только начальные кадры планов, конечных кадров нет, поэтому стыки проверены по стартовым кадрам и описанию действия; перед оплатой нужны конечные кадры всех планов. Состав людей по стыкам совпадает со сценарием: Анвар и Азиз в плане 1, только Азиз в плане 2 и 3, только Анвар в плане 4. Масштаб людей в мастер-кадре и листе роста сходится, пропорции в планах 1 и 4 близки к нему. Блокирующая проблема одна: волчок пропадает между планом 3 и планом 4. Остальные замечания (взгляд, жест, ракурс) не блокируют клип и касаются точности исполнения.",
+      "framesChecked": 6,
+      "model": "claude-haiku-5-5",
+      "checkedAt": "2026-12-03T17:51:34.269Z",
+      "costUsd": 0.005729
+    },
     "visualReviewPending": false,
     "storyboardApproved": false
   },
@@ -1060,11 +1186,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "visual_generating",
-    "stageMessage": "План 3: начальный кадр (новый ракурс того же момента)",
-    "progressPercent": 77,
+    "status": "storyboard_ready",
+    "stageMessage": "Раскадровка готова, у проверки замечаний: 6, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
+    "progressPercent": 80,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T17:49:43.847Z",
+    "updatedAt": "2026-12-03T17:54:07.048Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -1369,6 +1495,44 @@
         "actualUzSeconds": 3,
         "visualAssets": {
           "continuity": "reframe",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_start.png",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_start.png",
+            "sha256": "d2ae5572e306d81f957f5b859f170764c515e2528956ce568e5ac54e60062bde",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Aziz (10-year-old schoolboy): tousled dark hair, light yaktak shirt with dark trim, blue trousers (the portrait also shows a painted spinning top on a string: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium 2D hand-drawn frame centred on Aziz (10-year-old schoolboy). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, nobody new appears. Must be clearly visible: Aziz (10-year-old schoolboy). Nobody else is in this frame: place the camera so that anyone else of the scene stays outside it — not even a shoulder, a knee or a sleeve at the edge. Pose at the start of this shot: Aziz raises the wound top to chest height. Prop state now: the top wound in the cord in Aziz's right hand. Facial expression in this frame: hopeful, questioning. Hands and props, exactly: the cord stays in Aziz's right hand after the throw. Loose objects in this frame — ONLY these: a small painted wooden spinning top with a white cord. Nothing else on tables, shelves, the floor or in hands: no extra cups, bowls, plates, trays, food, bags, phones, papers or clutter, and never a second copy of any of these objects. Not in this scene, nowhere in the frame — not in hands, not tucked in a belt, not on a seat: no folded newspaper (the one Anvar holds in the portrait). A previous attempt was rejected for this reason, avoid it: У левого края кадра виден Анвар (плечо, рука и часть лица), а в плане 3 он не заявлен; убрать его из кадра или обрезать так, чтобы его не было. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:51:36.994Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "В кадре только Азиз, лишних людей нет. Причёска, белая рубаха с синей отделкой ворота и тёмно-синие штаны узнаются по эталону P12. Волчок с белым шнуром в правой руке на уровне груди читается, поза соответствует стартовой. Лицо улыбается и смотрит в сторону: это близко к заданному hopeful/questioning, но читается скорее радостно, стоит проверить в монтаже стык с соседним планом. Масштаб согласован с мастер-кадром, великанов и карликов нет. Свободный предмет один, соответствует списку. Следов инструмента нет.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:51:43.792Z",
+            "costUsd": 0.00078
+          },
+          "motionPrompt": {
+            "text": "Aziz, the boy standing center-left, raises the wound top to chest height with his right hand. By 0.5 seconds he throws it down with a sharp wrist flick, the cord pulling back. The top lands on the packed earth and spins upright at his feet, dust lifting where it touches. His face shifts from hopeful to delighted surprise, eyes on the top. His lips stay closed, the camera stays locked, and leaves sway behind him.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:51:55.171Z"
+          },
           "startRejectNote": "У левого края кадра виден Анвар (плечо, рука и часть лица), а в плане 3 он не заявлен; убрать его из кадра или обрезать так, чтобы его не было.",
           "startAttempts": 2,
           "endAttempts": 2,
@@ -1425,13 +1589,17 @@
             "Anvar pushes up and straightens in place",
             "Anvar laughs and speaks, pointing down at the top"
           ],
-          "propStartState": "character in natural resting pose in environment",
-          "propEndState": "subtle natural posture shift and expressive reaction",
+          "propStartState": "the top spinning upright on the packed earth in front of Anvar, where Aziz threw it",
+          "propEndState": "the top still spinning on the packed earth",
           "expressionStart": "surprised",
           "expressionEnd": "proud laugh",
           "cameraMotion": "locked",
           "envMotion": "grape leaves sway slightly in the breeze",
-          "recommendedWanMode": "wan_fast"
+          "recommendedWanMode": "wan_fast",
+          "handsAndProps": "Anvar's hands are empty; the spinning top is on the ground in front of the tapchan",
+          "propsInFrame": [
+            "a small painted wooden spinning top with a white cord, spinning upright on the packed earth in front of the tapchan"
+          ]
         },
         "sfxCues": [
           {
@@ -1444,6 +1612,44 @@
         "actualUzSeconds": 5.5,
         "visualAssets": {
           "continuity": "new",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_3_start.png",
+            "sha256": "f9ebe616c60c6786b8ede50b5e6943441d0806257be47c4ecb110d0a04257453",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Anvar (70-year-old retired bus driver): silver moustache, dark square skullcap, long striped chapan with a green sash (the portrait also shows a folded newspaper: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium 2D hand-drawn frame centred on Anvar (70-year-old retired bus driver). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, nobody new appears. Must be clearly visible: Anvar (70-year-old retired bus driver). Nobody else is in this frame: place the camera so that anyone else of the scene stays outside it — not even a shoulder, a knee or a sleeve at the edge. Pose at the start of this shot: Anvar leans forward and puts both hands on his knees. Prop state now: character in natural resting pose in environment. Facial expression in this frame: surprised. Not in this scene, nowhere in the frame — not in hands, not tucked in a belt, not on a seat: no folded newspaper (the one Anvar holds in the portrait). A previous attempt was rejected for this reason, avoid it: У правого края кадра видны рука и рукав Азиза, а в плане 4 в кадре только Анвар; убрать Азиза из кадра. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T17:52:54.095Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "В кадре только Анвар на тапчане, лишних людей и краёв чужих тел нет. Лицо, седые усы, тюбетейка с узором, полосатый чапан и зелёный кушак совпадают с эталоном P10. Поза стартовая: руки на коленях, корпус слегка наклонён, читается. Выражение удивлённое (широко открытые глаза, приоткрытый рот), как задано. Следов инструмента нет. Газеты в руках нет, но реквизит не задан. Масштаб согласуется с тапчаном и мастер-кадром.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T17:52:58.893Z",
+            "costUsd": 0.000634
+          },
+          "motionPrompt": {
+            "text": "Anvar, the old man seated centre-frame, leans forward and sets both hands on his knees, pushes up and straightens in place by 1.5 seconds. From 1.5 to 5.5 seconds he speaks, pointing down at the spinning top with one hand, his mouth moving naturally with his words. His expression shifts gradually from surprise to a proud laugh mid-clip. After 5.5 seconds his mouth closes and stays closed. The camera stays locked while grape leaves sway gently in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:53:08.961Z"
+          },
           "startRejectNote": "У правого края кадра видны рука и рукав Азиза, а в плане 4 в кадре только Анвар; убрать Азиза из кадра.",
           "startAttempts": 4,
           "endAttempts": 4,
@@ -1453,55 +1659,6 @@
       }
     ],
     "visualLogs": [
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-03T15:17:04.106Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
-        "timestamp": "2026-12-03T15:17:59.176Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-03T15:17:59.782Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.037800.",
-        "timestamp": "2026-12-03T15:18:31.597Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
-        "timestamp": "2026-12-03T15:18:33.165Z"
-      },
-      {
-        "level": "info",
-        "category": "space",
-        "source": "wavespeed",
-        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.045000.",
-        "timestamp": "2026-12-03T15:19:30.243Z"
-      },
-      {
-        "level": "info",
-        "category": "qa",
-        "source": "wavespeed",
-        "message": "Мастер-кадр: проверка пройдена (claude-haiku-5-5). Оба героя на месте и узнаются по эталонам: Анвар в полосатом чапане, тюбетейке и с усами, Азиз в белой рубашке, синих брюках и кедах. Анвар сидит на тапчане слева, смотрит вправо, газета в руках. Азиз стоит посреди двора и смотрит влево, в руке волчок на белом шнурке. Тапчан с красной курпачой на месте. Лишних людей нет. Расстояние до тапчана около полутора-двух длин руки, это немного больше карты, но не критично. Азиз выглядит немного меньше относительно Анвара, чем на листе роста, но соотношение в целом читается естественно, без великана на переднем плане.",
-        "timestamp": "2026-12-03T15:19:47.704Z"
-      },
       {
         "level": "info",
         "category": "space",
@@ -1998,11 +2155,74 @@
         "source": "wavespeed",
         "message": "Раскадровка: есть замечания (claude-haiku-5-5). Конечные кадры планов 1–4 не переданы, поэтому стыки проверены по начальным кадрам и описанию. Главная проблема: в планах 3 и 4 в кадре оказываются люди, которых нет в списке плана, это надо исправить до оплаты анимации. Также в начале плана 3 внизу кадра размытая тёмная полоса, которую зритель может принять за непонятный объект; лучше убрать. Лица Азиза в плане 2 отличаются от плана 1 и листа роста, но не настолько, чтобы его не узнать.",
         "timestamp": "2026-12-03T17:44:47.640Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T17:50:23.501Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T17:51:36.994Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, начальный кадр: проверка пройдена (claude-haiku-5-5). В кадре только Азиз, лишних людей нет. Причёска, белая рубаха с синей отделкой ворота и тёмно-синие штаны узнаются по эталону P12. Волчок с белым шнуром в правой руке на уровне груди читается, поза соответствует стартовой. Лицо улыбается и смотрит в сторону: это близко к заданному hopeful/questioning, но читается скорее радостно, стоит проверить в монтаже стык с соседним планом. Масштаб согласован с мастер-кадром, великанов и карликов нет. Свободный предмет один, соответствует списку. Следов инструмента нет.",
+        "timestamp": "2026-12-03T17:51:43.953Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: задание режиссёра анимации (claude-haiku-5-5): Aziz, the boy standing center-left, raises the wound top to chest height with his right hand. By 0.5 seconds he throws it down with a sharp wrist flick, the cord pulling back. The top lands on the packed earth and spins upright at his feet, dust lifting where it touches. His face shifts from hopeful to delighted surprise, eyes on the top. His lips stay closed, the camera stays locked, and leaves sway behind him.",
+        "timestamp": "2026-12-03T17:51:55.171Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T17:51:56.879Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T17:52:54.095Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка пройдена (claude-haiku-5-5). В кадре только Анвар на тапчане, лишних людей и краёв чужих тел нет. Лицо, седые усы, тюбетейка с узором, полосатый чапан и зелёный кушак совпадают с эталоном P10. Поза стартовая: руки на коленях, корпус слегка наклонён, читается. Выражение удивлённое (широко открытые глаза, приоткрытый рот), как задано. Следов инструмента нет. Газеты в руках нет, но реквизит не задан. Масштаб согласуется с тапчаном и мастер-кадром.",
+        "timestamp": "2026-12-03T17:52:59.044Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: задание режиссёра анимации (claude-haiku-5-5): Anvar, the old man seated centre-frame, leans forward and sets both hands on his knees, pushes up and straightens in place by 1.5 seconds. From 1.5 to 5.5 seconds he speaks, pointing down at the spinning top with one hand, his mouth moving naturally with his words. His expression shifts gradually from surprise to a proud laugh mid-clip. After 5.5 seconds his mouth closes and stays closed. The camera stays locked while grape leaves sway gently in the breeze.",
+        "timestamp": "2026-12-03T17:53:08.961Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Раскадровка: есть замечания (claude-haiku-5-5). Главные проблемы: в плане 4 волчок пропадает на стыке с планом 3 и взгляд Анвара указывает в пустоту; в плане 3 Азиз непропорционально велик относительно синей двери; сюжет не доходит до главной мысли из-за непонятной «баранки» и отсутствия кадров успеха и передачи рук. Конечные кадры планов 1–3 не переданы, поэтому стыки 2–4 проверены только по начальным кадрам. План 2 требует выровнять внешность Азиза и направление взгляда, но это не блокирует клип.",
+        "timestamp": "2026-12-03T17:54:07.041Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.686204,
+      "totalUsd": 2.775779,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -2015,8 +2235,8 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "visualGenerationUsd": 2.6202,
-      "thinkingUsd": 0.066004
+      "visualGenerationUsd": 2.6994,
+      "thinkingUsd": 0.076379
     },
     "outputs": {},
     "editHistory": [],
@@ -2172,6 +2392,62 @@
         "reason": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием."
       }
     ],
+    "storyboardReview": {
+      "passed": false,
+      "storyReadable": false,
+      "storyNotes": "Зритель видит деда и внука с волчком и слышит реплики, но главная мысль «опыт передаётся из рук в руки» не показана. Слова «Сорок лет за баранкой» не подкреплены кадром: нет руля, водителя или машины, поэтому связь между рулём и щелчком запястьем не считывается. Нет кадра, где волчок долго и ровно крутится, поэтому успех Азиза не виден и не радует. Нет физического кадра передачи опыта: рука деда на запястье внука, жест или передача волчка. Финальный план 4 не даёт ощутить результат урока. Нужны: кадр руля или водителя (или хотя бы короткий визуальный намёк на баранку), кадр успешного вращения волчка и кадр рук деда и внука рядом.",
+      "junctions": [
+        {
+          "shot": 2,
+          "ok": false,
+          "blocking": false,
+          "problem": "Конечный кадр плана 1 не передан, поэтому стык с планом 2 не проверен; пришлите последний кадр плана 1."
+        },
+        {
+          "shot": 3,
+          "ok": false,
+          "blocking": false,
+          "problem": "Конечный кадр плана 2 не передан; лицо Азиза в плане 2 темнее и жёстче по чертам, чем в плане 3 и мастер-кадре, выровнять внешность."
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "blocking": true,
+          "problem": "Волчок, крутящийся у ног Азиза в конце плана 3, в начальном кадре плана 4 пропадает, хотя Анвар смотрит на него; вернуть волчок на землю в кадр плана 4."
+        }
+      ],
+      "shots": [
+        {
+          "shot": 1,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 2,
+          "ok": false,
+          "blocking": false,
+          "problem": "По описанию Азиз должен смотреть вверх-влево на деда, а в начальном кадре он смотрит вниз на волчок; развернуть взгляд и показать свободную левую руку с щелчком."
+        },
+        {
+          "shot": 3,
+          "ok": false,
+          "blocking": true,
+          "problem": "В начальном кадре Азиз стоит у синей двери и почти вдвое выше её, а в мастер-кадре он выше двери примерно в 1,3 раза; уменьшить Азиза относительно двери, чтобы не было скачка размера."
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "blocking": true,
+          "problem": "Анвар смотрит вниз на волчок, но волчка в начальном кадре нет; нарисовать волчок на земле у тапчана, иначе взгляд указывает в пустоту."
+        }
+      ],
+      "notes": "Главные проблемы: в плане 4 волчок пропадает на стыке с планом 3 и взгляд Анвара указывает в пустоту; в плане 3 Азиз непропорционально велик относительно синей двери; сюжет не доходит до главной мысли из-за непонятной «баранки» и отсутствия кадров успеха и передачи рук. Конечные кадры планов 1–3 не переданы, поэтому стыки 2–4 проверены только по начальным кадрам. План 2 требует выровнять внешность Азиза и направление взгляда, но это не блокирует клип.",
+      "framesChecked": 6,
+      "model": "claude-haiku-5-5",
+      "checkedAt": "2026-12-03T17:54:07.041Z",
+      "costUsd": 0.006084
+    },
     "storyboardApproved": false,
     "visualReviewSceneIndex": 2
   },
