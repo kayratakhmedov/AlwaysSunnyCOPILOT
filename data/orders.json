@@ -15,10 +15,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "storyboard_ready",
-    "stageMessage": "Раскадровка готова, у проверки замечаний: 2, история не читается. Перерисуйте отмеченные кадры или утвердите как есть.",
+    "stageMessage": "Раскадровка готова, у проверки замечаний: 4. Перерисуйте отмеченные кадры или утвердите как есть.",
     "progressPercent": 80,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T16:53:59.092Z",
+    "updatedAt": "2026-12-03T17:49:16.584Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -103,14 +103,14 @@
             "atSec": 1.5
           }
         ],
-        "shotSeconds": 11.22,
-        "actualRuSeconds": 8.34,
-        "actualUzSeconds": 10.87,
+        "shotSeconds": 4.64,
+        "actualRuSeconds": 4.29,
+        "actualUzSeconds": 3.87,
         "visualAssets": {
           "motionPrompt": {
-            "text": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze.",
+            "text": "Locked camera, medium shot. Anvar, the old man seated on the left at the edge of the tapchan, leans forward toward Aziz, the boy standing on the right. Anvar speaks from half a second, lips moving with his words, and lifts his right hand, flicking the wrist once, sharply, around one second. Aziz watches the wrist closely, lips closed. Near four seconds Anvar closes his mouth, holds the hand up, and smiles warmly. Grape leaves sway gently in the breeze.",
             "model": "claude-haiku-5-5",
-            "createdAt": "2026-12-03T15:22:57.436Z"
+            "createdAt": "2026-12-03T17:47:24.523Z"
           },
           "startFrame": {
             "kind": "start_frame",
@@ -145,7 +145,8 @@
             "checkedAt": "2026-12-03T15:48:21.885Z",
             "costUsd": 0.001108
           },
-          "continuity": "new"
+          "continuity": "new",
+          "clipAttempts": 0
         }
       },
       {
@@ -207,14 +208,14 @@
           "recommendedWanMode": "wan_fast"
         },
         "sfxCues": [],
-        "shotSeconds": 8.38,
-        "actualRuSeconds": 5.28,
-        "actualUzSeconds": 8.03,
+        "shotSeconds": 3.38,
+        "actualRuSeconds": 3.03,
+        "actualUzSeconds": 2.95,
         "visualAssets": {
           "motionPrompt": {
-            "text": "Aziz, the 10-year-old schoolboy at center-left, looks at his left hand, then flicks his left wrist once while his right hand holds the painted top steady. From about 0.5 seconds he speaks, mouth moving with his words, his brows lifting as his face shifts from concentration to hopeful questioning. Around 6.5 seconds he looks up to the left, eyebrows raised, then closes his mouth and holds the gaze. Grape leaves sway in the breeze while the camera stays locked.",
+            "text": "Aziz, center frame, keeps the top wound in his right hand while his left hand copies a quick wrist flick. He glances at his left hand, flicks the wrist once around 0.5 seconds. Near 2 seconds he looks up to the left, eyebrows raised, his face easing from concentration toward hopeful questioning. He speaks softly from about 0.5 seconds, mouth moving with the words, and closes his lips around 3 seconds. Camera locked; grape leaves sway gently in the breeze.",
             "model": "claude-haiku-5-5",
-            "createdAt": "2026-12-03T15:28:57.718Z"
+            "createdAt": "2026-12-03T17:47:36.052Z"
           },
           "startFrame": {
             "kind": "start_frame",
@@ -251,7 +252,8 @@
           },
           "continuity": "new",
           "startAttempts": 1,
-          "startRejectNote": "Aziz holds the painted wooden top in his right hand (on the viewer's left), wound with the white cord. His left hand is free and relaxed near his waist. Keep his face, hair and linen shirt as in the reference."
+          "startRejectNote": "Aziz holds the painted wooden top in his right hand (on the viewer's left), wound with the white cord. His left hand is free and relaxed near his waist. Keep his face, hair and linen shirt as in the reference.",
+          "clipAttempts": 0
         }
       },
       {
@@ -355,9 +357,9 @@
             "costUsd": 0.001118
           },
           "motionPrompt": {
-            "text": "Aziz, the 10-year-old schoolboy centre frame, raises the wound top to chest height, then at half a second snaps his right wrist sharply down, flicking the top onto the packed earth. It lands and spins upright at his feet by about two seconds, a little dust rising where it touches. Aziz watches it, his face shifting gradually from hopeful, questioning to delighted surprise, lips closed. The camera stays locked, foliage sways gently, and the cord hangs from his hand.",
+            "text": "Aziz, the schoolboy in the courtyard, raises the wound top to chest height by half a second. He throws it down with a sharp wrist flick, the cord sliding back through his fingers, and the top lands on the packed earth at his feet by two seconds. It spins steadily upright, dust rising where it lands. His hopeful face softens into delighted surprise mid-clip, eyes following the top. Camera stays locked; the others hold still, lips closed.",
             "model": "claude-haiku-5-5",
-            "createdAt": "2026-12-03T16:47:31.818Z"
+            "createdAt": "2026-12-03T17:47:44.113Z"
           }
         }
       },
@@ -423,9 +425,9 @@
             "atSec": 0.6
           }
         ],
-        "shotSeconds": 11.19,
-        "actualRuSeconds": 5.95,
-        "actualUzSeconds": 10.84,
+        "shotSeconds": 5.92,
+        "actualRuSeconds": 5.53,
+        "actualUzSeconds": 5.57,
         "visualAssets": {
           "continuity": "new",
           "startAttempts": 3,
@@ -467,9 +469,9 @@
             "costUsd": 0.000855
           },
           "motionPrompt": {
-            "text": "Anvar, the old man seated on the left, leans forward and sets both hands on his knees. He pushes up and straightens in place by about 11 seconds, speaking from 1.5 seconds with natural mouth movement while his expression shifts gradually from surprise to a proud laugh. Around 9 seconds he points down at the spinning top, mouth closed. The child on the right listens calmly, lips closed. Camera locked; grape leaves sway gently in the breeze.",
+            "text": "Anvar, the old man seated on the left on the tapchan, leans forward, places both hands on his knees, then pushes up and straightens in place. From 1.5 seconds he speaks, lips moving with his words and a light hand gesture, his face shifting from surprise to a proud laugh before he points down at the spinning top. The boy on the right watches calmly, lips closed, eyes on the top. Camera locked, grape leaves sway in the breeze.",
             "model": "claude-haiku-5-5",
-            "createdAt": "2026-12-03T16:53:15.256Z"
+            "createdAt": "2026-12-03T17:47:54.986Z"
           }
         }
       }
@@ -866,16 +868,51 @@
         "source": "wavespeed",
         "message": "Раскадровка: есть замечания (claude-haiku-5-5). Видны только начальные кадры планов, конечных кадров нет, поэтому стыки 2 и 3 проверены по описанию и начальным кадрам, а не по конечным. Нужно предоставить конечные кадры планов 1–3 для визуальной проверки. Главные проблемы: план 1 не соответствует заявленному ракурсу, стык 4 нарушает карту сцены (расстояние Азиза до тапчана и положение волчка), а история не показывает передачу опыта и не имеет завершения. Людей по росту и одежде сходятся, в стыках 2 и 3 пропаж и скачков нет.",
         "timestamp": "2026-12-03T16:53:59.087Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1: задание режиссёра анимации (claude-haiku-5-5): Locked camera, medium shot. Anvar, the old man seated on the left at the edge of the tapchan, leans forward toward Aziz, the boy standing on the right. Anvar speaks from half a second, lips moving with his words, and lifts his right hand, flicking the wrist once, sharply, around one second. Aziz watches the wrist closely, lips closed. Near four seconds Anvar closes his mouth, holds the hand up, and smiles warmly. Grape leaves sway gently in the breeze.",
+        "timestamp": "2026-12-03T17:47:24.523Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: задание режиссёра анимации (claude-haiku-5-5): Aziz, center frame, keeps the top wound in his right hand while his left hand copies a quick wrist flick. He glances at his left hand, flicks the wrist once around 0.5 seconds. Near 2 seconds he looks up to the left, eyebrows raised, his face easing from concentration toward hopeful questioning. He speaks softly from about 0.5 seconds, mouth moving with the words, and closes his lips around 3 seconds. Camera locked; grape leaves sway gently in the breeze.",
+        "timestamp": "2026-12-03T17:47:36.053Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: задание режиссёра анимации (claude-haiku-5-5): Aziz, the schoolboy in the courtyard, raises the wound top to chest height by half a second. He throws it down with a sharp wrist flick, the cord sliding back through his fingers, and the top lands on the packed earth at his feet by two seconds. It spins steadily upright, dust rising where it lands. His hopeful face softens into delighted surprise mid-clip, eyes following the top. Camera stays locked; the others hold still, lips closed.",
+        "timestamp": "2026-12-03T17:47:44.113Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: задание режиссёра анимации (claude-haiku-5-5): Anvar, the old man seated on the left on the tapchan, leans forward, places both hands on his knees, then pushes up and straightens in place. From 1.5 seconds he speaks, lips moving with his words and a light hand gesture, his face shifting from surprise to a proud laugh before he points down at the spinning top. The boy on the right watches calmly, lips closed, eyes on the top. Camera locked, grape leaves sway in the breeze.",
+        "timestamp": "2026-12-03T17:47:54.986Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Раскадровка: есть замечания (claude-haiku-5-5). Блокирующие: план 4 и стык 4, Азиз появляется у края кадра без причины. Конечные кадры не приложены ни к одному плану, поэтому стыки 2 и 3 проверены только по начальным кадрам и описаниям; до оплаты приложить конечные кадры планов 1–3 и сверить. Некритичные: в плане 1 камера не за плечом Азиза, в плане 2 взгляд и свободная рука не как в описании, лицо Анвара в плане 4 вытянутее и старше, чем в мастер-кадре (сверить с листом роста). Масштаб: на листе роста Анвар стоя примерно в 1.7 раза выше Азиза, в мастер-кадре и в плане 3 пропорции между людьми и воротами сходятся.",
+        "timestamp": "2026-12-03T17:49:16.578Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.639048,
+      "totalUsd": 0.653472,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
-      "ttsCharactersRu": 0,
-      "ttsCharactersUz": 0,
+      "ttsCharactersRu": 88,
+      "ttsCharactersUz": 98,
       "renderSeconds": 0,
       "modelsUsed": [
         "claude-haiku-5-5",
@@ -883,7 +920,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.034248,
+      "thinkingUsd": 0.048672,
       "visualGenerationUsd": 0.6048
     },
     "outputs": {},
@@ -1037,54 +1074,62 @@
     ],
     "storyboardReview": {
       "passed": false,
-      "storyReadable": false,
-      "storyNotes": "Зритель видит, что дед учит внука запускать волчок, но не видит главной мысли «опыт передаётся из рук в руки». Не хватает момента передачи: дед отдаёт волчок или кладёт руку на запястье внука, внук запускает волчок сам, дед радуется. Фраза «Сорок лет за баранкой» остаётся без опоры, в кадрах нет руля, баранки или любого намёка на водительство. В плане 4 дед смеётся, но волчок лежит без движения и не дан итоговый результат, поэтому финал не завершает историю.",
+      "storyReadable": true,
+      "storyNotes": "Основная линия понятна: дед учит внука щелчку запястьем, внук пробует, волчок крутится, дед смеётся. Но главная мысль «опыт передаётся из рук в руки» держится только на реплике. Не хватает: 1) визуальной связки «сорок лет за баранкой» (рука на руле или крупно запястье деда), иначе реплика про запястье ничего не объясняет; 2) кадра передачи: рука деда на запястье или руке внука, крупно; 3) финала с успехом внука: по описанию реакции Азиза на удачное вращение нет, а в плане 4 волчок уже лежит на земле, зритель не понимает, получилось ли у мальчика. Нужен кадр, где волчок крутится и внук смотрит на деда с улыбкой или удивлением.",
       "junctions": [
         {
           "shot": 2,
           "ok": true,
+          "blocking": false,
           "problem": ""
         },
         {
           "shot": 3,
           "ok": true,
+          "blocking": false,
           "problem": ""
         },
         {
           "shot": 4,
           "ok": false,
-          "problem": "Азиз стоит у самого правого края кадра, примерно в 2 метрах от тапчана, хотя по карте он должен стоять в вытянутой руке от тапчана; волчок в плане 3 крутился у его ног, а в начале плана 4 лежит у тапчана. Перерисовать начало плана 4: Азиз рядом с тапчаном, волчок у его ног или явно переброшен к деду."
+          "blocking": true,
+          "problem": "Азиз переходит от середины двора (конец плана 3) к правому краю кадра (начало плана 4) без перехода; в начале плана 4 его быть не должно, вывести его из кадра на стыке."
         }
       ],
       "shots": [
         {
           "shot": 1,
           "ok": false,
-          "problem": "Кадр не через плечо Азиза: лицо и корпус Азиза видны почти фронтально, на переднем плане нет его плеча или спины. Перерисовать с камерой за левым плечом Азиза, чтобы Анвар был виден на тапчане слева."
+          "blocking": false,
+          "problem": "Кадр не через плечо: лицо Азиза видно в профиль, его плеча и затылка в переднем плане нет; перевести камеру за плечо Азиза."
         },
         {
           "shot": 2,
-          "ok": true,
-          "problem": ""
+          "ok": false,
+          "blocking": false,
+          "problem": "Азиз смотрит вниз на волчок, а не вверх-влево на деда, и обе руки заняты волчком и шнуром, свободной левой руки не видно; перерисовать взгляд и освободить руку."
         },
         {
           "shot": 3,
           "ok": true,
+          "blocking": false,
           "problem": ""
         },
         {
           "shot": 4,
-          "ok": true,
-          "problem": ""
+          "ok": false,
+          "blocking": true,
+          "problem": "В начальном кадре у правого края виден Азиз, которого нет в списке плана 4; убрать его полностью из кадра."
         }
       ],
-      "notes": "Видны только начальные кадры планов, конечных кадров нет, поэтому стыки 2 и 3 проверены по описанию и начальным кадрам, а не по конечным. Нужно предоставить конечные кадры планов 1–3 для визуальной проверки. Главные проблемы: план 1 не соответствует заявленному ракурсу, стык 4 нарушает карту сцены (расстояние Азиза до тапчана и положение волчка), а история не показывает передачу опыта и не имеет завершения. Людей по росту и одежде сходятся, в стыках 2 и 3 пропаж и скачков нет.",
+      "notes": "Блокирующие: план 4 и стык 4, Азиз появляется у края кадра без причины. Конечные кадры не приложены ни к одному плану, поэтому стыки 2 и 3 проверены только по начальным кадрам и описаниям; до оплаты приложить конечные кадры планов 1–3 и сверить. Некритичные: в плане 1 камера не за плечом Азиза, в плане 2 взгляд и свободная рука не как в описании, лицо Анвара в плане 4 вытянутее и старше, чем в мастер-кадре (сверить с листом роста). Масштаб: на листе роста Анвар стоя примерно в 1.7 раза выше Азиза, в мастер-кадре и в плане 3 пропорции между людьми и воротами сходятся.",
       "framesChecked": 6,
       "model": "claude-haiku-5-5",
-      "checkedAt": "2026-12-03T16:53:59.087Z",
-      "costUsd": 0.004784
+      "checkedAt": "2026-12-03T17:49:16.578Z",
+      "costUsd": 0.008649
     },
-    "visualReviewPending": false
+    "visualReviewPending": false,
+    "storyboardApproved": false
   },
   {
     "id": "sun_mx7p4i2m_6060d6",
@@ -1102,11 +1147,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "voicing",
-    "stageMessage": "Озвучка RU сцены 1 из 4 (Анвар)",
-    "progressPercent": 53,
+    "status": "storyboard_ready",
+    "stageMessage": "Раскадровка готова, у проверки замечаний: 4. Перерисуйте отмеченные кадры или утвердите как есть.",
+    "progressPercent": 80,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T17:40:09.523Z",
+    "updatedAt": "2026-12-03T17:44:47.647Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -1191,6 +1236,9 @@
             "atSec": 1.5
           }
         ],
+        "shotSeconds": 4.24,
+        "actualRuSeconds": 3.88,
+        "actualUzSeconds": 3.89,
         "visualAssets": {
           "continuity": "new",
           "startFrame": {
@@ -1225,6 +1273,11 @@
             "model": "claude-haiku-5-5",
             "checkedAt": "2026-12-03T15:22:49.380Z",
             "costUsd": 0.001155
+          },
+          "motionPrompt": {
+            "text": "Locked camera. Anvar, the old man on the left, leans forward from the waist toward Aziz, the boy on the right. From about 0.5 seconds he flicks his right wrist once, sharply, while speaking to Aziz, his mouth moving with the words. Aziz watches the wrist closely, lips closed, holding the top steady. By about 4 seconds Anvar closes his mouth, lifts the hand, and his face softens into a warm smile. Grape leaves sway slightly in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:43:10.493Z"
           },
           "clipAttempts": 0,
           "clipGeneration": 1
@@ -1290,6 +1343,9 @@
           "recommendedWanMode": "wan_fast"
         },
         "sfxCues": [],
+        "shotSeconds": 3.36,
+        "actualRuSeconds": 3.01,
+        "actualUzSeconds": 2.46,
         "visualAssets": {
           "continuity": "new",
           "startFrame": {
@@ -1324,6 +1380,11 @@
             "model": "claude-haiku-5-5",
             "checkedAt": "2026-12-03T16:52:07.573Z",
             "costUsd": 0.000832
+          },
+          "motionPrompt": {
+            "text": "Aziz, the schoolboy on the left, glances down at his free left hand, then flicks his left wrist once at about 0.5 seconds, copying the spin while his right hand holds the wound top steady. The motion completes naturally by 4.4 seconds. From 0.5 to 2.5 seconds his lips move as he looks up to the left and asks, eyebrows raised; his face shifts gradually from concentration to hopeful questioning. Camera locked; grape leaves sway in the breeze.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:43:21.869Z"
           },
           "startRejectNote": "Лицо Азиза в начале плана выглядит старше и вытянутее, чем на листе роста (круглое детское лицо), перерисуй его в пропорциях ребёнка.",
           "startAttempts": 2,
@@ -1390,6 +1451,9 @@
           "recommendedWanMode": "wan_fast"
         },
         "sfxCues": [],
+        "shotSeconds": 3,
+        "actualRuSeconds": 3,
+        "actualUzSeconds": 3,
         "visualAssets": {
           "continuity": "reframe",
           "startFrame": {
@@ -1424,6 +1488,11 @@
             "model": "claude-haiku-5-5",
             "checkedAt": "2026-12-03T15:31:09.901Z",
             "costUsd": 0.001303
+          },
+          "motionPrompt": {
+            "text": "Aziz, the schoolboy standing on the right, raises the wound top to chest height by 0.5 seconds. Around 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his fingers. By about 2.5 seconds the top lands on the packed earth and spins upright at his feet, a little dust rising. His face shifts gradually from hopeful to delighted surprise. Everyone's lips stay closed; the camera holds steady.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:43:33.122Z"
           },
           "startRejectNote": "Газета появляется в руках Анвара в начале плана 3, хотя в мастер-кадре и в начале плана 1 её нет; перерисовать так, чтобы руки Анвара оставались пустыми, либо добавить в конец плана 2 появление газеты с действием. В руках Анвара газета, а реквизит по описанию только волчок; убрать газету из кадра.",
           "startAttempts": 1,
@@ -1495,6 +1564,9 @@
             "atSec": 0.6
           }
         ],
+        "shotSeconds": 5.85,
+        "actualRuSeconds": 5.26,
+        "actualUzSeconds": 5.5,
         "visualAssets": {
           "continuity": "new",
           "startFrame": {
@@ -1529,6 +1601,11 @@
             "model": "claude-haiku-5-5",
             "checkedAt": "2026-12-03T16:54:04.131Z",
             "costUsd": 0.001009
+          },
+          "motionPrompt": {
+            "text": "Camera locked, medium shot. Anvar, seated on the left, leans forward and sets both hands on his knees, then pushes up and straightens in place by about 1.2 seconds, knees extending. From about 1.5 seconds he speaks to the boy on the right, lips moving with his words, one hand pointing down toward the spinning top. His expression shifts gradually from surprise to proud laughter. The boy listens, lips closed. Grape leaves sway in the breeze. Anvar closes his mouth around 5.5 seconds.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T17:43:44.187Z"
           },
           "startRejectNote": "В начале плана Анвар смотрит вправо и выглядит встревоженным, а не смотрит вниз на волчок; перерисуй начальный кадр, чтобы взгляд был на волчке, и убери газету с кошмы, если её нет в списке реквизита. Газета на красной кошме рядом с Анваром появляется без пояснения: в мастер-кадре он держал её в руках, а в начале плана 1 и на кадрах плана 3 её нет. Перерисуй так, чтобы газета либо оставалась у Анвара в руках, либо отсутствовала.",
           "startAttempts": 3,
@@ -2049,16 +2126,51 @@
         "source": "wavespeed",
         "message": "План 3: годных дублей 0 из 3; в монтаж — дубль 1, 2.2–5.2 с (claude-haiku-5-5). Ни один дубль не годен: во всех трёх в кадре лишний старик на скамье, у которого появляется кепка, и есть скачки между кадрами. Дубль 1 выбран по score: самый чёткий взмах из руки и устойчивое вращение волчка у ног, отрезок 2,2–5,0 с берётся после основного скачка, но старик в нём всё равно виден. Дубль 1: 0,0–5,0 с: в кадре лишний старик на скамье (по плану только Азиз); 1,70–2,25 с: резкий скачок композиции и смещение старика; 2,25–5,05 с: у старика появляется кепка",
         "timestamp": "2026-12-03T17:17:27.479Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 1: задание режиссёра анимации (claude-haiku-5-5): Locked camera. Anvar, the old man on the left, leans forward from the waist toward Aziz, the boy on the right. From about 0.5 seconds he flicks his right wrist once, sharply, while speaking to Aziz, his mouth moving with the words. Aziz watches the wrist closely, lips closed, holding the top steady. By about 4 seconds Anvar closes his mouth, lifts the hand, and his face softens into a warm smile. Grape leaves sway slightly in the breeze.",
+        "timestamp": "2026-12-03T17:43:10.493Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 2: задание режиссёра анимации (claude-haiku-5-5): Aziz, the schoolboy on the left, glances down at his free left hand, then flicks his left wrist once at about 0.5 seconds, copying the spin while his right hand holds the wound top steady. The motion completes naturally by 4.4 seconds. From 0.5 to 2.5 seconds his lips move as he looks up to the left and asks, eyebrows raised; his face shifts gradually from concentration to hopeful questioning. Camera locked; grape leaves sway in the breeze.",
+        "timestamp": "2026-12-03T17:43:21.869Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: задание режиссёра анимации (claude-haiku-5-5): Aziz, the schoolboy standing on the right, raises the wound top to chest height by 0.5 seconds. Around 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his fingers. By about 2.5 seconds the top lands on the packed earth and spins upright at his feet, a little dust rising. His face shifts gradually from hopeful to delighted surprise. Everyone's lips stay closed; the camera holds steady.",
+        "timestamp": "2026-12-03T17:43:33.122Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4: задание режиссёра анимации (claude-haiku-5-5): Camera locked, medium shot. Anvar, seated on the left, leans forward and sets both hands on his knees, then pushes up and straightens in place by about 1.2 seconds, knees extending. From about 1.5 seconds he speaks to the boy on the right, lips moving with his words, one hand pointing down toward the spinning top. His expression shifts gradually from surprise to proud laughter. The boy listens, lips closed. Grape leaves sway in the breeze. Anvar closes his mouth around 5.5 seconds.",
+        "timestamp": "2026-12-03T17:43:44.187Z"
+      },
+      {
+        "level": "warn",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "Раскадровка: есть замечания (claude-haiku-5-5). Конечные кадры планов 1–4 не переданы, поэтому стыки проверены по начальным кадрам и описанию. Главная проблема: в планах 3 и 4 в кадре оказываются люди, которых нет в списке плана, это надо исправить до оплаты анимации. Также в начале плана 3 внизу кадра размытая тёмная полоса, которую зритель может принять за непонятный объект; лучше убрать. Лица Азиза в плане 2 отличаются от плана 1 и листа роста, но не настолько, чтобы его не узнать.",
+        "timestamp": "2026-12-03T17:44:47.640Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 2.673547,
+      "totalUsd": 2.686204,
       "tierLabel": "WaveSpeed · фактические цены по заданиям",
       "inputTokens": 0,
       "outputTokens": 0,
-      "ttsCharactersRu": 88,
-      "ttsCharactersUz": 98,
+      "ttsCharactersRu": 176,
+      "ttsCharactersUz": 196,
       "renderSeconds": 0,
       "modelsUsed": [
         "gemini-3.8-flash-lite-tts",
@@ -2067,7 +2179,7 @@
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
       "visualGenerationUsd": 2.6202,
-      "thinkingUsd": 0.053347
+      "thinkingUsd": 0.066004
     },
     "outputs": {},
     "editHistory": [],
@@ -2135,7 +2247,7 @@
         "P12": "Puck"
       }
     },
-    "visualReviewPending": true,
+    "visualReviewPending": false,
     "episodeVisualBible": {
       "locationId": "courtyard",
       "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
@@ -2223,6 +2335,62 @@
         "reason": "Газета перемещается из рук Анвара на красный кюрпачах рядом с ним без действия; перерисовать конец плана 3 или начало плана 4 так, чтобы газета была в руках или лежала на месте, которое объясняется действием. Анвар «смотрит вниз и показывает на волчок», но волчка в кадре нет, и жест указывает в пустоту; либо ввести волчок в кадр, либо поменять направление взгляда и жеста на Азиза, который вне кадра. Газета на сиденье не объяснена действием."
       }
     ],
+    "storyboardReview": {
+      "passed": false,
+      "storyReadable": true,
+      "storyNotes": "История читается: дедушка учит внука щёлкать запястьем, внук повторяет, дедушка смеётся. Но главная мысль «опыт передаётся из рук в руки» держится почти только на реплике. Нет кадра, где волчок переходит из рук деда в руки внука, и нет результата: Азиз ни разу не запускает волчок правильно и не видит, что получилось. Фраза «Сорок лет за баранкой» без кадра руля или машины может быть непонятна зрителю, связь запястья с опытом водителя не показана. Нужен хотя бы один кадр передачи волчка или удачного вращения с довольным взглядом Азиза на деда.",
+      "junctions": [
+        {
+          "shot": 2,
+          "ok": false,
+          "blocking": false,
+          "problem": "Азиз в начале плана 2 смуглее, с более резкими чертами и торчащими волосами, чем в плане 1 и на листе роста; выровнять лицо под лист роста."
+        },
+        {
+          "shot": 3,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 4,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        }
+      ],
+      "shots": [
+        {
+          "shot": 1,
+          "ok": true,
+          "blocking": false,
+          "problem": ""
+        },
+        {
+          "shot": 2,
+          "ok": false,
+          "blocking": false,
+          "problem": "В начале Азиз смотрит вниз на волчок, а по описанию должен глядеть вверх-влево на дедушку; повернуть голову и взгляд."
+        },
+        {
+          "shot": 3,
+          "ok": false,
+          "blocking": true,
+          "problem": "У левого края кадра виден Анвар (плечо, рука и часть лица), а в плане 3 он не заявлен; убрать его из кадра или обрезать так, чтобы его не было."
+        },
+        {
+          "shot": 4,
+          "ok": false,
+          "blocking": true,
+          "problem": "У правого края кадра видны рука и рукав Азиза, а в плане 4 в кадре только Анвар; убрать Азиза из кадра."
+        }
+      ],
+      "notes": "Конечные кадры планов 1–4 не переданы, поэтому стыки проверены по начальным кадрам и описанию. Главная проблема: в планах 3 и 4 в кадре оказываются люди, которых нет в списке плана, это надо исправить до оплаты анимации. Также в начале плана 3 внизу кадра размытая тёмная полоса, которую зритель может принять за непонятный объект; лучше убрать. Лица Азиза в плане 2 отличаются от плана 1 и листа роста, но не настолько, чтобы его не узнать.",
+      "framesChecked": 6,
+      "model": "claude-haiku-5-5",
+      "checkedAt": "2026-12-03T17:44:47.640Z",
+      "costUsd": 0.006805
+    },
     "storyboardApproved": false,
     "visualReviewSceneIndex": 2
   },
