@@ -14,11 +14,11 @@
     "approveScriptBeforeVisuals": false,
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
-    "status": "queued",
-    "stageMessage": "3D-портрет: Анвар — один раз для всех выпусков",
-    "progressPercent": 68,
+    "status": "visual_generating",
+    "stageMessage": "3D-раскадровка из 2D: план 4, начальный кадр",
+    "progressPercent": 70,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:33:36.374Z",
+    "updatedAt": "2026-12-03T15:45:55.402Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -111,7 +111,26 @@
             "text": "Anvar, the old man seated on the left, leans forward toward Aziz, the boy standing on the right. At half a second he begins speaking to the boy, lips moving naturally with his words. He lifts his right hand and flicks the wrist once, sharply. Aziz watches the wrist closely, lips closed. Around nine seconds Anvar holds the hand up and smiles warmly, then closes his mouth. Camera locked; grape leaves sway gently in the breeze.",
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:22:57.436Z"
-          }
+          },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_0_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_0_start.png",
+            "sha256": "280ae737d4e8fc750161c8ac7349fb9af54f3950f050eddee362e28b80761100",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_0_start.png",
+            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2, 3 are the 3D portraits of Anvar (image 2), Aziz (image 3): give each person exactly that face, hair, age and clothes. Image 4 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.043200",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:43:32.326Z"
+          },
+          "continuity": "new"
         }
       },
       {
@@ -181,7 +200,26 @@
             "text": "Aziz, the 10-year-old schoolboy at center-left, looks at his left hand, then flicks his left wrist once while his right hand holds the painted top steady. From about 0.5 seconds he speaks, mouth moving with his words, his brows lifting as his face shifts from concentration to hopeful questioning. Around 6.5 seconds he looks up to the left, eyebrows raised, then closes his mouth and holds the gaze. Grape leaves sway in the breeze while the camera stays locked.",
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:28:57.718Z"
-          }
+          },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_1_start.png",
+            "sha256": "802dc99865d28e453f6a48122a4a6a38dc140112491e9863de6f60d8342c901b",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_1_start.png",
+            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2 are the 3D portraits of Aziz (image 2): give each person exactly that face, hair, age and clothes. Image 3 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.041400",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:44:29.836Z"
+          },
+          "continuity": "new"
         }
       },
       {
@@ -249,6 +287,24 @@
             "text": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked.",
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:31:22.889Z"
+          },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_2_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_2_start.png",
+            "sha256": "98b07607d57a933c8e4343a39c5fa442b863a59aae61bafe943d3989ef1648b3",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_2_start.png",
+            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2 are the 3D portraits of Aziz (image 2): give each person exactly that face, hair, age and clothes. Image 3 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.041400",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:45:54.461Z"
           }
         }
       },
@@ -333,20 +389,184 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:33:36.374Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.037800.",
+        "timestamp": "2026-12-03T15:34:29.568Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-портрет Анвар: сходство подтверждено (claude-haiku-5-5). Совпадают: серебристые усы, морщинистое лицо с теми же пропорциями, седые виски, тёмная квадратная тюбетейка с белым узором, полосатый чапан в тех же сине-бордово-зелёных тонах, зелёный икатный пояс, газета в руке, один человек в полный рост. Лицо в 3D чуть более угловатое, но узнаётся сразу.",
+        "timestamp": "2026-12-03T15:34:34.925Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-портрет Анвар готов: cast/references_3d/P10.png.",
+        "timestamp": "2026-12-03T15:34:34.933Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:34:35.817Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.037800.",
+        "timestamp": "2026-12-03T15:35:21.151Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-портрет Азиз: сходство подтверждено (claude-haiku-5-5). Черты лица, возраст (около 10 лет), растрёпанные тёмные волосы, светлая рубашка с тёмной отделкой у ворота, синие брюки, тёмные кроссовки и волчок в руках совпадают с рисованным портретом. Персонаж один, в полный рост. Рендер объёмный, с материалами и светом. Мелкие расхождения (более открытые глаза, чуть иная посадка головы) не мешают узнаванию.",
+        "timestamp": "2026-12-03T15:35:26.886Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-портрет Азиз готов: cast/references_3d/P12.png.",
+        "timestamp": "2026-12-03T15:35:26.893Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:35:27.776Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.037800.",
+        "timestamp": "2026-12-03T15:36:32.744Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-образец места «courtyard» готов: style/3d/courtyard.png.",
+        "timestamp": "2026-12-03T15:36:32.751Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:36:33.818Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.043200.",
+        "timestamp": "2026-12-03T15:37:47.590Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:37:48.248Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T15:39:04.873Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:39:06.980Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён backdrop (google/nano-banana-2.1/edit) 768×1376, резерв $0.043200.",
+        "timestamp": "2026-12-03T15:40:29.975Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:40:31.418Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.043200.",
+        "timestamp": "2026-12-03T15:43:32.326Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:43:34.015Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
+        "timestamp": "2026-12-03T15:44:29.836Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:44:30.583Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
+        "timestamp": "2026-12-03T15:45:54.461Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:45:55.402Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0,
+      "totalUsd": 0.00103,
       "tierLabel": "Claude · сценарий и проверки",
       "inputTokens": 0,
       "outputTokens": 0,
       "ttsCharactersRu": 0,
       "ttsCharactersUz": 0,
       "renderSeconds": 0,
-      "modelsUsed": [],
+      "modelsUsed": [
+        "claude-haiku-5-5"
+      ],
       "reusedAssetsCount": 0,
-      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)"
+      "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
+      "thinkingUsd": 0.00103
     },
     "outputs": {},
     "editHistory": [],
@@ -413,6 +633,67 @@
       "videoModel": "pruna-ai/p-video-2-pro/reference-to-video",
       "shots": 4,
       "note": "4 план(ов): кадры Nano Banana 2.1 ($0.04) (3D), анимация Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с) — 12 дубл(ей), лучший выбирает Claude, новые звуки в библиотеку ($0.04), фоновая музыка (звук ≈ $0.04), проверки кадров и клипов, аудит Claude Haiku 5.5 ≈ $0.04. Запас 30% — на перерисовку забракованных кадров."
+    },
+    "episodeVisualBible": {
+      "locationId": "courtyard",
+      "locationDescription": "sunny Uzbek mahalla courtyard: a low wooden tapchan with a red kurpacha cushion on the left under a grapevine trellis, a packed-earth yard in the middle, a blue metal gate in the back wall",
+      "timeOfDay": "late afternoon",
+      "lightingDirection": "warm low sun from the left",
+      "patternScaleNote": "bold medium-large ikat pattern on the red kurpacha",
+      "lineupAsset": {
+        "kind": "backdrop",
+        "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/lineup.png",
+        "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/lineup.png",
+        "sha256": "87f01ae97cced5b422164e9eede0db1c1604f1192de7e66ea222bd96a88adf58",
+        "width": 768,
+        "height": 1376,
+        "originalWidth": 768,
+        "originalHeight": 1376,
+        "model": "google/nano-banana-2.1/edit",
+        "operation": "restyle:sun_mx7p4i2m_6060d6/lineup.png",
+        "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2, 3 are the 3D portraits of Anvar (image 2), Aziz (image 3): give each person exactly that face, hair, age and clothes. Image 4 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+        "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+        "paramsSummary": "768×1344",
+        "costNote": "WaveSpeed · резерв $0.043200",
+        "source": "wavespeed",
+        "createdAt": "2026-12-03T15:37:47.590Z"
+      },
+      "backdropAsset": {
+        "kind": "backdrop",
+        "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/backdrop_courtyard_v2.png",
+        "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/backdrop_courtyard_v2.png",
+        "sha256": "85c4dd718652e8d923d183400fb49610e764b6de5c3863600c85d69b504e4a1f",
+        "width": 768,
+        "height": 1376,
+        "originalWidth": 768,
+        "originalHeight": 1376,
+        "model": "google/nano-banana-2.1/edit",
+        "operation": "restyle:sun_mx7p4i2m_6060d6/backdrop_courtyard_v2.png",
+        "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Image 2 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+        "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+        "paramsSummary": "768×1344",
+        "costNote": "WaveSpeed · резерв $0.039600",
+        "source": "wavespeed",
+        "createdAt": "2026-12-03T15:39:04.873Z"
+      },
+      "masterAsset": {
+        "kind": "backdrop",
+        "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/master_courtyard.png",
+        "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/master_courtyard.png",
+        "sha256": "87d3aa4f550926ebe2df643c80bfe19c70fca5ae7ef6584902ce3f62e9e4c73f",
+        "width": 768,
+        "height": 1376,
+        "originalWidth": 768,
+        "originalHeight": 1376,
+        "model": "google/nano-banana-2.1/edit",
+        "operation": "restyle:sun_mx7p4i2m_6060d6/master_courtyard.png",
+        "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2, 3 are the 3D portraits of Anvar (image 2), Aziz (image 3): give each person exactly that face, hair, age and clothes. Image 4 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+        "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+        "paramsSummary": "768×1344",
+        "costNote": "WaveSpeed · резерв $0.043200",
+        "source": "wavespeed",
+        "createdAt": "2026-12-03T15:40:29.975Z"
+      }
     }
   },
   {
