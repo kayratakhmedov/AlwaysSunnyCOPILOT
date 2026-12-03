@@ -16,10 +16,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 3: начальный кадр (новый ракурс того же момента)",
-    "progressPercent": 77,
+    "stageMessage": "План 4: начальный кадр (новый план)",
+    "progressPercent": 80,
     "createdAt": "2026-12-03T15:14:50.879Z",
-    "updatedAt": "2026-12-03T15:28:58.506Z",
+    "updatedAt": "2026-12-03T15:31:24.530Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -320,6 +320,44 @@
         "actualUzSeconds": 3,
         "visualAssets": {
           "continuity": "reframe",
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7p4i2m_6060d6/visuals/scene_2_start.png",
+            "previewUrl": "/api/orders/sun_mx7p4i2m_6060d6/visuals/scene_2_start.png",
+            "sha256": "67bbd186481758b4d073608c2148d68654cb6ee6064be8042c0908870196b348",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Aziz (10-year-old schoolboy): tousled dark hair, light yaktak shirt with dark trim, blue trousers (the portrait also shows a painted spinning top on a string: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium 2D hand-drawn frame centred on Aziz (10-year-old schoolboy). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears. Must be clearly visible: Aziz (10-year-old schoolboy). Pose at the start of this shot: Aziz raises the wound top to chest height. Prop state now: the top wound in the cord in Aziz's right hand. Facial expression in this frame: hopeful, questioning. Hands and props, exactly: the cord stays in Aziz's right hand after the throw. Loose objects in this frame — ONLY these: a small painted wooden spinning top with a white cord. Nothing else on tables, shelves, the floor or in hands: no extra cups, bowls, plates, trays, food, bags, phones, papers or clutter, and never a second copy of any of these objects. A previous attempt was rejected for this reason, avoid it: Газета появляется в руках Анвара в начале плана 3, хотя в мастер-кадре и в начале плана 1 её нет; перерисовать так, чтобы руки Анвара оставались пустыми, либо добавить в конец плана 2 появление газеты с действием. В руках Анвара газета, а реквизит по описанию только волчок; убрать газету из кадра. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:30:57.398Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "Азиз узнаётся по эталону P12: короткие тёмные волосы, белая рубаха с синей отделкой ворота, синие брюки. В руках волчок с белым шнуром на уровне груди, шнур в правой руке, поза читается как стартовая. Выражение открытое, с вопросительным взглядом на старика, что соответствует hopeful/questioning. Старик слева совпадает с мастер-кадром (полосатый халат, сидит на скамье), поэтому лишним не считается; по эталону P10 его проверить нельзя. Газеты в руках старика в кадре нет, но она не входит в список свободных предметов кадра, поэтому propsOk не снижен. Размер людей относительно скамьи и друг друга близок к мастер-кадру. Размытое пятно внизу кадра — не человек, а передний план.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:31:09.901Z",
+            "costUsd": 0.001303
+          },
+          "motionPrompt": {
+            "text": "Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked.",
+            "model": "claude-haiku-5-5",
+            "createdAt": "2026-12-03T15:31:22.889Z"
+          },
           "startRejectNote": "Газета появляется в руках Анвара в начале плана 3, хотя в мастер-кадре и в начале плана 1 её нет; перерисовать так, чтобы руки Анвара оставались пустыми, либо добавить в конец плана 2 появление газеты с действием. В руках Анвара газета, а реквизит по описанию только волчок; убрать газету из кадра.",
           "startAttempts": 1,
           "endAttempts": 1,
@@ -612,11 +650,39 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:28:58.506Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T15:30:57.398Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3, начальный кадр: проверка пройдена (claude-haiku-5-5). Азиз узнаётся по эталону P12: короткие тёмные волосы, белая рубаха с синей отделкой ворота, синие брюки. В руках волчок с белым шнуром на уровне груди, шнур в правой руке, поза читается как стартовая. Выражение открытое, с вопросительным взглядом на старика, что соответствует hopeful/questioning. Старик слева совпадает с мастер-кадром (полосатый халат, сидит на скамье), поэтому лишним не считается; по эталону P10 его проверить нельзя. Газеты в руках старика в кадре нет, но она не входит в список свободных предметов кадра, поэтому propsOk не снижен. Размер людей относительно скамьи и друг друга близок к мастер-кадру. Размытое пятно внизу кадра — не человек, а передний план.",
+        "timestamp": "2026-12-03T15:31:10.044Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 3: задание режиссёра анимации (claude-haiku-5-5): Aziz, the boy at center right, raises the wound top to chest height. At 1.5 seconds he throws it down with a sharp wrist flick, the cord sliding back through his right hand. The top lands on the packed earth at his feet and spins upright, dust lifting softly where it touches. The old man seated on the left follows it with calm eyes. Aziz's face shifts from hopeful to delighted surprise. Lips stay closed; camera stays locked.",
+        "timestamp": "2026-12-03T15:31:22.889Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
+        "timestamp": "2026-12-03T15:31:24.530Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.017701,
+      "totalUsd": 0.020787,
       "tierLabel": "WaveSpeed · цена проверяется перед заданием",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -630,7 +696,7 @@
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
       "visualGenerationUsd": 0,
-      "thinkingUsd": 0.017701
+      "thinkingUsd": 0.020787
     },
     "outputs": {},
     "editHistory": [],
