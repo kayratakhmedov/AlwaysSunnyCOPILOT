@@ -6,3 +6,4 @@ data/wavespeed-ledger.json
 data/live_check/
 *.tmp
 data/style-cache/
+data/duels/
