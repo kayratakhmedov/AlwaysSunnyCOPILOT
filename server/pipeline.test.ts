@@ -1038,6 +1038,19 @@ test("Pruna: the clip lasts as long as the shot, gets up to 7 references next to
   assert.equal(Number(estimateClipPriceUsd(pruna, 5, 7).toFixed(3)), 0.16);
 });
 
+test("a clip quote counts every input the job sends: what the «Щёлк» ledger paid per take", async () => {
+  const { WAVESPEED_VIDEO_MODELS } = await import("./waveSpeed");
+  const { estimateSceneClipUsd } = await import("./orderStore");
+  const { buildDuelScript } = await import("./styleDuel");
+  const pruna = WAVESPEED_VIDEO_MODELS["pruna-ai/p-video-2-pro/reference-to-video"];
+  // The 2D look of the duel after the voice fix: shots of 4.2 / 3.4 / 3.0 / 5.8 s.
+  const lengths = [4.2, 3.4, 3.0, 5.8];
+  const prices = buildDuelScript().scenes.map((s, i) => Number(estimateSceneClipUsd(pruna, { ...s, shotSeconds: lengths[i] }).toFixed(4)));
+  // Ledger of 2026-12-03, one take each: two portraits + start + end; one portrait
+  // + start + end; the same; a 6 s clip with one portrait + start + end.
+  assert.deepEqual(prices, [0.145, 0.14, 0.14, 0.165]);
+});
+
 test("motion prompt gives every reference image an explicit role", async () => {
   const { buildWanMotionPrompt } = await import("./visualStyle");
   const s = scene({ characterId: "P07", visibleIds: ["P07", "P08"] });

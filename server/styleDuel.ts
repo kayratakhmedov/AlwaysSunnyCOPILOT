@@ -8,6 +8,7 @@ import {
   approveStoryboard,
   cloneOrderForLook,
   createScriptedOrder,
+  estimateSceneClipUsd,
   getOrder,
   getOrderDir,
   initOrderStore,
@@ -25,7 +26,6 @@ import { needsEndFrame } from "./visualStyle.js";
 import {
   DEFAULT_ORDER_IMAGE_MODEL,
   clipSecondsFor,
-  estimateClipPriceUsd,
   ledgerSummary,
   resolveWaveSpeedImageModel,
   resolveWaveSpeedVideoModel,
@@ -310,19 +310,25 @@ export async function planDuelStep(step: DuelStep, takes: number, duel?: DuelSta
   // The clip follows the recorded voice, not the script's seconds: the first
   // live video step was quoted at 5 s a clip and paid for 12 s and 9 s ones.
   // With the orders at hand each look is priced from its own shot lengths.
+  // The store must be loaded first: the CLI quoted the second video step
+  // before anything had read data/orders.json, every order looked missing,
+  // and the plan silently fell back to the script's 5 s (paid: a 6 s plan 4).
+  // Inputs are counted by the studio's own estimateSceneClipUsd.
+  if (duel) await initOrderStore();
   const looks = [duel?.order2d, duel?.order3d].map((id) => (id ? getOrder(id) : undefined));
   const haveOrders = looks.every(Boolean);
-  const lengths: number[] = [];
+  if (duel && !haveOrders) lines.push("Заказы дуэли не найдены: длина клипов взята из сценария, а не из записанных голосов.");
+  const lengths: string[] = [];
   for (const [i, s] of scenes.entries()) {
-    const refs = 1 + new Set([s.characterId, ...(s.visibleIds ?? [])]).size;
-    for (const [k, o] of (haveOrders ? looks : [undefined, undefined]).entries()) {
-      const sc = o?.scenes[i];
-      const sec = clipSecondsFor(model, sc?.shotSeconds ?? s.targetSeconds);
-      const n = takesFor(sc ?? s, { clipTakes: o?.clipTakes ?? takes });
+    const perLook: number[] = [];
+    for (const o of haveOrders ? looks : [undefined, undefined]) {
+      const sc = o?.scenes[i] ?? s;
+      const n = takesFor(sc, { clipTakes: o?.clipTakes ?? takes });
       clips += n;
-      clipUsd += n * estimateClipPriceUsd(model, sec, refs);
-      if (k === 0) lengths.push(sec);
+      clipUsd += n * estimateSceneClipUsd(model, sc);
+      perLook.push(clipSecondsFor(model, sc.shotSeconds ?? sc.targetSeconds));
     }
+    lengths.push(perLook[0] === perLook[1] ? String(perLook[0]) : perLook.join("|"));
   }
   const sfx = requiredSoundTags(scenes, DUEL_SCRIPT.ambience);
   let missingSounds = 0;

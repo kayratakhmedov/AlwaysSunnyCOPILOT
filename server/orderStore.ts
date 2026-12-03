@@ -122,6 +122,7 @@ import {
   estimateClipPriceUsd,
   toWaveSpeedCostUsd,
   voiceReferenceEnabled,
+  type WaveSpeedVideoModel,
 } from "./waveSpeed.js";
 
 const execFileAsync = promisify(execFile);
@@ -3677,6 +3678,24 @@ async function runAuditSafely(
 }
 
 /**
+ * One take of one shot, as the visual step will send it: the clip follows the
+ * shot's length (the recorded voice), and every input image is paid for:
+ * the portraits, the start frame, the end frame when the shot has one, the
+ * voice when lips follow it. The order estimate and the style duel's plan
+ * both price clips here, so a quote cannot count fewer inputs than the job
+ * sends (the duel's first quote counted the start frame only, $0.005 short a
+ * clip).
+ */
+export function estimateSceneClipUsd(video: WaveSpeedVideoModel, scene: SceneItem): number {
+  const refs = video.maxReferenceImages
+    ? Math.min(video.maxReferenceImages, 1 + new Set([scene.characterId, ...(scene.visibleIds ?? [])]).size)
+    : 0;
+  const frames = video.pricePerReferenceUsd ? (video.supportsLastImage && needsEndFrame(scene) ? 2 : 1) : 0;
+  const voice = video.supportsVoiceAudio && voiceReferenceEnabled() && speaksOnCamera(scene) ? 1 : 0;
+  return estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames + voice);
+}
+
+/**
  * Approximate spend for an order before it runs. WaveSpeed only; the free
  * Gradio path costs $0. Continuity is predicted from the shot plans the same
  * way the visual step decides it, so inherited start frames are not counted.
@@ -3739,15 +3758,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const claude =
     (shots * 0.07 + 0.07 + 0.03 * Math.max(1, places.length) + 0.1 + (musicOn ? 0.02 : 0)) * THINKING_COST_FACTOR;
   // Variable-length models are priced per second and per input image.
-  const clips = order.scenes.reduce((sum, scene) => {
-    const refs = video.maxReferenceImages
-      ? Math.min(video.maxReferenceImages, 1 + new Set([scene.characterId, ...(scene.visibleIds ?? [])]).size)
-      : 0;
-    const frames = video.pricePerReferenceUsd ? (video.supportsLastImage && needsEndFrame(scene) ? 2 : 1) : 0;
-    const voice = video.supportsVoiceAudio && voiceReferenceEnabled() && speaksOnCamera(scene) ? 1 : 0;
-    const one = estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames + voice);
-    return sum + one * takesFor(scene, order);
-  }, 0);
+  const clips = order.scenes.reduce((sum, scene) => sum + estimateSceneClipUsd(video, scene) * takesFor(scene, order), 0);
   const takesTotal = order.scenes.reduce((n, scene) => n + takesFor(scene, order), 0);
   const base = images * image.approxPriceUsd + clips + foleySeconds * 0.001 + ambience + soundUsd + claude;
   const round = (v: number) => Math.round(v * 100) / 100;

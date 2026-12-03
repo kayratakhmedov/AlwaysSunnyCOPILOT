@@ -8,3 +8,4 @@
 | tea_pour.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ sun_mx4ybfuc_cb1f50, 2026-12-02 | сгенерировано, условия WaveSpeed/ElevenLabs |
 | footsteps.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ sun_mx4ybfuc_cb1f50, 2026-12-02 | сгенерировано, условия WaveSpeed/ElevenLabs |
 | fabric_slide.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ sun_mx4ybfuc_cb1f50, 2026-12-02 | сгенерировано, условия WaveSpeed/ElevenLabs |
+| ambience_courtyard.wav | WaveSpeed elevenlabs/sound-effects-v3, заказ sun_mx7p4i2m_6060d6, 2026-12-03 | сгенерировано, условия WaveSpeed/ElevenLabs |
