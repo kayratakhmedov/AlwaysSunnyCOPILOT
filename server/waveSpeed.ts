@@ -367,7 +367,7 @@ export function getConfiguredBudgetMicros(): number | undefined {
   return Math.round(Math.min(raw, 20) * 1_000_000);
 }
 
-type CallClass = "image" | "video" | "audio";
+export type CallClass = "image" | "video" | "audio";
 
 function callClassOf(modelId: string): CallClass {
   if (modelId === WAVESPEED_QWEN_MODEL || WAVESPEED_IMAGE_MODELS[modelId]) return "image";
@@ -494,6 +494,25 @@ async function readLedger(ledgerPath = LEDGER_PATH): Promise<WaveSpeedLedger> {
       "budget"
     );
   }
+}
+
+/**
+ * What the ledger already holds across all orders: dollars and jobs per
+ * class. Budget and call caps count from these totals, so a run with a hard
+ * limit sets WAVESPEED_BUDGET_USD = held + its cap (and the call caps alike).
+ */
+export async function ledgerSummary(
+  ledgerPath = LEDGER_PATH
+): Promise<{ heldUsd: number; calls: Record<CallClass, number>; byOrderUsd: Record<string, number> }> {
+  const ledger = await readLedger(ledgerPath);
+  const live = ledger.reservations.filter((item) => item.status !== "rejected");
+  const calls: Record<CallClass, number> = { image: 0, video: 0, audio: 0 };
+  const byOrderUsd: Record<string, number> = {};
+  for (const item of live) {
+    calls[callClassOf(item.modelId)] += 1;
+    byOrderUsd[item.orderId] = (byOrderUsd[item.orderId] ?? 0) + item.amountMicros / 1_000_000;
+  }
+  return { heldUsd: live.reduce((sum, item) => sum + item.amountMicros, 0) / 1_000_000, calls, byOrderUsd };
 }
 
 let waveSpeedQueue: Promise<void> = Promise.resolve();

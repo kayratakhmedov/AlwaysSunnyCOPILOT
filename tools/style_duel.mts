@@ -1,0 +1,108 @@
+// The 2D/3D comparison «Щёлк» (server/styleDuel.ts): the same short scene in
+// both looks, best of three takes, Claude picks. Run it with the studio
+// server stopped (both write data/orders.json).
+//
+//   npx tsx tools/style_duel.mts quote                           free: the plan and the price of each step
+//   npx tsx tools/style_duel.mts storyboard --confirm-usd 0.9    paid: both storyboards, no clips
+//   npx tsx tools/style_duel.mts video --confirm-usd 3.8         paid: clips, both releases, side by side
+//   npx tsx tools/style_duel.mts status                          free: the report of the last duel
+//
+// Options: --duel <id> (continue that duel), --takes <1–4> (storyboard step,
+// default 3), --accept-paused (a shot paused by a check is taken as it is,
+// like the owner's «Продолжить»), --proxy-keys (a cloud session whose proxy
+// adds the WaveSpeed and Gemini keys to the requests: an unset variable gets
+// a placeholder that the proxy replaces; the real key never enters here).
+//
+// Hard limit: the WaveSpeed ledger is shared by all orders, so the budget and
+// the call caps are set to "already held + this step" before anything starts;
+// the first job past them is refused before it is paid. Keys come from the
+// environment (or the session proxy) and are never printed: only names.
+
+const args = process.argv.slice(2);
+const step = args[0] ?? "quote";
+const opt = (name: string) => {
+  const k = args.indexOf(`--${name}`);
+  return k >= 0 ? args[k + 1] : undefined;
+};
+const flag = (name: string) => args.includes(`--${name}`);
+const takes = Math.max(1, Math.min(4, Number(opt("takes") ?? 3) || 3));
+
+const duel = await import("../server/styleDuel.ts");
+
+const proxied: string[] = [];
+if (flag("proxy-keys")) {
+  for (const n of ["WAVESPEED_API_KEY", "GEMINI_API_KEY"]) {
+    if (!process.env[n]?.trim()) {
+      process.env[n] = "proxy-injected";
+      proxied.push(n);
+    }
+  }
+}
+
+function keys(): string[] {
+  const has = (n: string) => Boolean(process.env[n]?.trim());
+  const state = (n: string, missing: string) => (proxied.includes(n) ? "подставляет прокси сессии" : has(n) ? "задан" : missing);
+  return [
+    `WAVESPEED_API_KEY: ${state("WAVESPEED_API_KEY", "не задан — платные шаги не запустятся (в облачной сессии: --proxy-keys)")}`,
+    `STUDIO_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY: ${has("STUDIO_ANTHROPIC_API_KEY") || has("ANTHROPIC_API_KEY") ? "задан" : "не задан — проверки Claude не пройдут, шаг остановится на паузе"}`,
+    `GEMINI_API_KEY: ${state("GEMINI_API_KEY", "не задан — озвучка не пройдёт (в облачной сессии: --proxy-keys)")}`,
+  ];
+}
+
+async function printPlan(s: "storyboard" | "video") {
+  const p = await duel.planDuelStep(s, takes);
+  console.log(`\nШаг ${s}: по смете $${p.estimateUsd.toFixed(2)} (WaveSpeed; Claude и Gemini — центы, считаются в отчёте)`);
+  for (const l of p.lines) console.log(`  - ${l}`);
+  return p;
+}
+
+if (step === "quote") {
+  for (const l of keys()) console.log(l);
+  await printPlan("storyboard");
+  await printPlan("video");
+  console.log("\nНичего не запущено и не оплачено.");
+  process.exit(0);
+}
+
+if (step === "status") {
+  const d = await duel.loadDuel(opt("duel"));
+  if (!d) {
+    console.log("Дуэлей ещё не было.");
+    process.exit(0);
+  }
+  const { initOrderStore } = await import("../server/orderStore.ts");
+  await initOrderStore();
+  const r = await duel.writeDuelReport(d);
+  console.log(await (await import("node:fs/promises")).readFile(r.md, "utf8"));
+  process.exit(0);
+}
+
+if (step !== "storyboard" && step !== "video") {
+  console.error(`Неизвестный шаг «${step}». Шаги: quote, storyboard, video, status.`);
+  process.exit(2);
+}
+
+const confirm = Number(opt("confirm-usd"));
+for (const l of keys()) console.log(l);
+const plan = await printPlan(step);
+try {
+  const armed = await duel.armDuelLimits(plan, confirm);
+  for (const l of armed.lines) console.log(l);
+} catch (err) {
+  console.error(`\n${err instanceof Error ? err.message : String(err)}`);
+  process.exit(2);
+}
+console.log("");
+const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
+const d =
+  step === "storyboard"
+    ? await duel.duelStoryboard({ takes, duelId: opt("duel"), acceptPaused: flag("accept-paused"), log })
+    : await duel.duelVideo({ duelId: opt("duel"), acceptPaused: flag("accept-paused"), log });
+const { ledgerSummary } = await import("../server/waveSpeed.ts");
+const after = await ledgerSummary();
+console.log(`\nДуэль ${d.id}. Журнал WaveSpeed теперь: $${after.heldUsd.toFixed(4)}.`);
+for (const n of d.notes) console.log(`Остановка: ${n}`);
+if (d.storyboardSheet) console.log(`Раскадровки рядом: ${d.storyboardSheet}`);
+if (d.sideBySide) console.log(`Видео рядом: ${d.sideBySide}`);
+console.log(`Отчёт: ${duel.duelDir(d.id)}/report.md`);
+process.exit(0);

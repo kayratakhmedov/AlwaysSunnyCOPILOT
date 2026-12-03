@@ -6,13 +6,16 @@ import path from "node:path";
 import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import {
+  LOOK_LABEL_RU,
   buildPlaceSample3dPrompt,
   buildPortrait3dPrompt,
+  buildRestyleFramePrompt,
   currentLook,
   fileReady,
   placeSample3dPath,
   portrait3dPath,
   soundMedium,
+  type StudioLook,
   withLook,
 } from "./look.js";
 import { diffScenesForPartialEdit } from "./editorialRules.js";
@@ -62,8 +65,10 @@ import type {
   ResolvedWanMode,
   LocationPlates,
   SceneItem,
+  SceneMap,
   StoryboardReport,
   VideoOrder,
+  VisualAssetRecord,
   VisualProvider,
   VisualLogEntry,
   WanMode,
@@ -574,7 +579,7 @@ async function syncWaveSpeedCost(id: string): Promise<void> {
   });
 }
 
-export async function createOrder(params: {
+interface NewOrderParams {
   topic: string;
   theses: string;
   durationMode: DurationMode;
@@ -590,7 +595,9 @@ export async function createOrder(params: {
   /** Owner chooses a story among pitches first (the studio screen does). */
   pitchFirst?: boolean;
   idempotencyKey?: string;
-}): Promise<VideoOrder> {
+}
+
+export async function createOrder(params: NewOrderParams): Promise<VideoOrder> {
   await initOrderStore();
   if (studioPaused) {
     throw new Error(
@@ -601,11 +608,19 @@ export async function createOrder(params: {
     const existing = findOrderByIdempotencyKey(params.idempotencyKey);
     if (existing) return existing;
   }
+  const order = buildNewOrder(params);
+  ordersMap.set(order.id, order);
+  await persistOrders();
 
+  void runOrderFromCheckpoint(order.id);
+  return order;
+}
+
+function buildNewOrder(params: NewOrderParams): VideoOrder {
   const id = `sun_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
   const now = new Date().toISOString();
 
-  const order: VideoOrder = {
+  return {
     id,
     idempotencyKey: params.idempotencyKey,
     topic: params.topic.trim(),
@@ -661,11 +676,137 @@ export async function createOrder(params: {
     outputs: {},
     editHistory: [],
   };
+}
 
-  ordersMap.set(id, order);
+/**
+ * An order from a finished script (the owner's or a test's): no fact check,
+ * no writers, no script gate. Voices, storyboard (with its gate), clips and
+ * the release run as usual. Used by the 2D/3D comparison (styleDuel.ts).
+ */
+export async function createScriptedOrder(params: {
+  topic: string;
+  coreMessage?: string;
+  titleRu: string;
+  titleUz: string;
+  hookRu?: string;
+  hookUz?: string;
+  scenes: SceneItem[];
+  sceneMaps: SceneMap[];
+  ambience?: string;
+  look?: StudioLook;
+  clipTakes?: number;
+  audience?: AudienceType;
+  videoModel?: string;
+  imageModel?: string;
+  idempotencyKey?: string;
+  /** false: register only (the caller starts it with runOrderFromCheckpoint). */
+  start?: boolean;
+}): Promise<VideoOrder> {
+  await initOrderStore();
+  if (studioPaused) throw new Error("Приём новых заказов приостановлен владельцем в разделе «Регламент».");
+  if (params.idempotencyKey) {
+    const existing = findOrderByIdempotencyKey(params.idempotencyKey);
+    if (existing) return existing;
+  }
+  if (!params.scenes.length) throw new Error("В сценарии нет ни одного плана.");
+  const base = buildNewOrder({
+    topic: params.topic,
+    theses: "Готовый сценарий владельца.",
+    coreMessage: params.coreMessage,
+    durationMode: "pilot",
+    audience: params.audience ?? "adults",
+    editorialMode: "auto",
+    visualProvider: "wavespeed",
+    videoModel: params.videoModel,
+    imageModel: params.imageModel,
+    pitchFirst: false,
+    idempotencyKey: params.idempotencyKey,
+  });
+  const order: VideoOrder = {
+    ...base,
+    titleRu: params.titleRu,
+    titleUz: params.titleUz,
+    hookRu: params.hookRu ?? "",
+    hookUz: params.hookUz ?? "",
+    verifiedFacts: ["Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."],
+    selectedCharacterIds: Array.from(new Set(params.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]))),
+    scenes: params.scenes.map((s, index) => ({ ...s, index })),
+    sceneMaps: params.sceneMaps,
+    sceneMap: params.sceneMaps[0],
+    ...(params.ambience ? { ambience: params.ambience } : {}),
+    scriptConverged: true,
+    scriptApproved: true,
+    ...(params.look ? { look: params.look } : {}),
+    ...(params.clipTakes ? { clipTakes: params.clipTakes } : {}),
+    stageMessage: "Готовый сценарий принят: озвучка и раскадровка",
+  };
+  order.costEstimate = estimateOrderCost(order);
+  ordersMap.set(order.id, order);
   await persistOrders();
+  if (params.start !== false) void runOrderFromCheckpoint(order.id);
+  return order;
+}
 
-  void runOrderFromCheckpoint(id);
+/**
+ * The same script in another look: scenes, maps, voices (the WAV files are
+ * copied, so both versions sound the same) and the animation director's
+ * texts. Drawn frames and clips are not copied. Not started: the caller
+ * fills the storyboard (restyleStoryboard) or starts it as is.
+ */
+export async function cloneOrderForLook(sourceId: string, look: StudioLook): Promise<VideoOrder> {
+  await initOrderStore();
+  const src = ordersMap.get(sourceId);
+  if (!src) throw new Error("Заказ не найден");
+  const base = buildNewOrder({
+    topic: src.topic,
+    theses: src.theses,
+    coreMessage: src.coreMessage,
+    durationMode: src.durationMode,
+    audience: src.audience,
+    editorialMode: src.editorialMode,
+    visualProvider: src.visualProvider,
+    videoModel: src.videoModel,
+    imageModel: src.imageModel,
+    pitchFirst: false,
+  });
+  const order: VideoOrder = {
+    ...base,
+    titleRu: src.titleRu,
+    titleUz: src.titleUz,
+    hookRu: src.hookRu,
+    hookUz: src.hookUz,
+    verifiedFacts: [...src.verifiedFacts],
+    sources: [...src.sources],
+    selectedCharacterIds: [...src.selectedCharacterIds],
+    scenes: src.scenes.map((s) => {
+      const { visualAssets, visualMode, ...rest } = s;
+      void visualMode;
+      const motion = visualAssets?.motionPrompt;
+      return { ...rest, ...(motion ? { visualAssets: { motionPrompt: { ...motion } } } : {}) };
+    }),
+    sceneMap: src.sceneMap,
+    sceneMaps: src.sceneMaps,
+    ambience: src.ambience,
+    extras: src.extras,
+    episodeVoices: src.episodeVoices,
+    scriptConverged: true,
+    scriptApproved: true,
+    look,
+    clipTakes: src.clipTakes,
+    stageMessage: `Копия заказа ${sourceId} в стиле «${LOOK_LABEL_RU[look]}»`,
+  };
+  const srcDir = getOrderDir(sourceId);
+  const dstDir = getOrderDir(order.id);
+  await fs.mkdir(dstDir, { recursive: true });
+  for (let i = 0; i < src.scenes.length; i++) {
+    for (const lang of ["ru", "uz"] as const) {
+      const f = path.join(srcDir, `voice_${lang}_${i}.wav`);
+      if (await fileExists(f)) await fs.copyFile(f, path.join(dstDir, `voice_${lang}_${i}.wav`));
+    }
+  }
+  order.costEstimate = estimateOrderCost(order);
+  ordersMap.set(order.id, order);
+  await persistOrders();
   return order;
 }
 
@@ -1602,6 +1743,245 @@ export async function generateWaveSpeedVisuals(
   return withLook(ordersMap.get(id)?.look, () => generateWaveSpeedVisualsInLook(id, service));
 }
 
+/**
+ * 3D look: the 3D twins of the approved portraits and place sheets the
+ * episode needs. Made once from the 2D ones and kept for every later order.
+ * Nothing to do for a 2D order.
+ */
+export async function ensureLookAssets(
+  id: string,
+  service: WaveSpeedVisualService = defaultWaveSpeedVisualService
+): Promise<void> {
+  return withLook(ordersMap.get(id)?.look, () => ensureLookAssetsInLook(id, service));
+}
+
+async function ensureLookAssetsInLook(id: string, service: WaveSpeedVisualService): Promise<void> {
+  const order = ordersMap.get(id);
+  if (!order || currentLook() !== "3d") return;
+  const visualsDir = getOrderVisualsDir(id);
+  await fs.mkdir(visualsDir, { recursive: true });
+  const log = (message: string, level: "info" | "warn" | "error" = "info") =>
+    appendVisualLog(id, { level, category: "space", source: "wavespeed", message });
+  const usedIds = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
+  const extras = order.extras ?? [];
+  const heroes = new Set<string>();
+  for (const cid of usedIds) if (!extras.some((e) => e.id === cid)) heroes.add(cid);
+  for (const e of extras) if (usedIds.has(e.id) && !e.portraitPath) heroes.add(stylePortraitIdFor(e.ageYears));
+  for (const cid of heroes) {
+    const dest = portrait3dPath(cid);
+    if (fileReady(dest)) continue;
+    const card = getCharacterById(cid);
+    const tmp = path.join(visualsDir, `look3d_portrait_${card.id}.png`);
+    updateOrder(id, { stageMessage: `3D-портрет: ${card.nameRu} (один раз для всех выпусков)`, progressPercent: 68 });
+    await service.generateKeyframe({
+      kind: "backdrop",
+      orderId: id,
+      reservationKey: `look3d:portrait:${card.id}:v1`,
+      destPath: tmp,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
+      inputImages: [{ path: getCharacter2dPortraitPath(card.id), caption: card.id }],
+      ...buildPortrait3dPrompt(card.nameUz),
+      onLog: (m, l = "info") => log(m, l),
+      imageModelId: order.imageModel,
+    });
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.copyFile(tmp, dest);
+    log(`3D-портрет ${card.nameRu} готов: ${path.relative(process.cwd(), dest)}.`);
+  }
+  const sheets = new Set(order.scenes.map((s) => environmentSheetFor(s.settingSheet)));
+  for (const sheet of sheets) {
+    const dest = placeSample3dPath(sheet);
+    if (fileReady(dest)) continue;
+    const crop = await withLook("2d", () => getPeopleFreeStyleReference(sheet));
+    const tmp = path.join(visualsDir, `look3d_place_${sheet}.png`);
+    updateOrder(id, { stageMessage: `3D-образец места: ${sheet} (один раз для всех выпусков)`, progressPercent: 68 });
+    await service.generateKeyframe({
+      kind: "backdrop",
+      orderId: id,
+      reservationKey: `look3d:place:${sheet}:v1`,
+      destPath: tmp,
+      previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
+      inputImages: [{ path: crop.path, caption: "style_only" }],
+      ...buildPlaceSample3dPrompt(),
+      onLog: (m, l = "info") => log(m, l),
+      imageModelId: order.imageModel,
+    });
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.copyFile(tmp, dest);
+    log(`3D-образец места «${sheet}» готов: ${path.relative(process.cwd(), dest)}.`);
+  }
+}
+
+/**
+ * The 2D/3D comparison: re-renders every drawn frame of the source order's
+ * storyboard (line-up, empty place and master frame of every place, start
+ * and end frames) in the target order's look, composition kept one to one,
+ * so both looks animate the same frames. The target then checks each frame
+ * in its own look (frame checks, storyboard review) like one it drew itself.
+ * Frames already re-rendered are kept: a second run continues.
+ */
+export async function restyleStoryboard(
+  sourceId: string,
+  targetId: string,
+  service: WaveSpeedVisualService = defaultWaveSpeedVisualService
+): Promise<VideoOrder> {
+  await initOrderStore();
+  const target = ordersMap.get(targetId);
+  if (!target) throw new Error("Заказ не найден");
+  return withLook(target.look, () => restyleStoryboardInLook(sourceId, targetId, service));
+}
+
+async function restyleStoryboardInLook(
+  sourceId: string,
+  targetId: string,
+  service: WaveSpeedVisualService
+): Promise<VideoOrder> {
+  const src = ordersMap.get(sourceId);
+  const target = ordersMap.get(targetId)!;
+  if (!src) throw new Error("Исходный заказ не найден");
+  if (currentLook() !== "3d") throw new Error("Раскадровку перерисовываем только в 3D.");
+  if (src.scenes.length !== target.scenes.length) throw new Error("У заказов разные сценарии.");
+  const srcBible = src.episodeVisualBible;
+  if (!srcBible?.masterAsset?.localPath || src.scenes.some((s) => !s.visualAssets?.startFrame?.localPath)) {
+    throw new Error("У исходного заказа ещё нет готовой раскадровки.");
+  }
+  await ensureLookAssetsInLook(targetId, service);
+  const visualsDir = getOrderVisualsDir(targetId);
+  await fs.mkdir(visualsDir, { recursive: true });
+  const log = (message: string, level: "info" | "warn" | "error" = "info") =>
+    appendVisualLog(targetId, { level, category: "space", source: "wavespeed", message });
+  const done = async (a?: VisualAssetRecord) => Boolean(a?.operation?.startsWith("restyle:") && (await fileExists(a.localPath)));
+  let count = 0;
+  const restyle = async (
+    key: string,
+    from: VisualAssetRecord,
+    people: string[],
+    sheet: SceneItem["settingSheet"] | undefined,
+    kind: "backdrop" | "start_frame" | "end_frame",
+    label: string
+  ): Promise<VisualAssetRecord> => {
+    const dest = path.join(visualsDir, path.basename(from.localPath));
+    const inputImages: Array<{ path: string; caption?: string }> = [{ path: from.localPath, caption: "storyboard_2d" }];
+    const roles: Array<{ imageIndex: number; name: string }> = [];
+    for (const cid of people.slice(0, 4)) {
+      inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
+      roles.push({ imageIndex: inputImages.length, name: getCharacterById(cid).nameUz });
+    }
+    const sample = placeSample3dPath(environmentSheetFor(sheet ?? "courtyard"));
+    const hasPlaceSample = fileReady(sample);
+    if (hasPlaceSample) inputImages.push({ path: sample, caption: "style_only" });
+    const { prompt, negativePrompt } = buildRestyleFramePrompt({
+      people: roles,
+      hasPlaceSample,
+      placeSampleIndex: hasPlaceSample ? inputImages.length : undefined,
+    });
+    updateOrder(targetId, { status: "visual_generating", stageMessage: `3D-раскадровка из 2D: ${label}`, progressPercent: 70 });
+    const rec = await service.generateKeyframe({
+      kind,
+      orderId: targetId,
+      reservationKey: `${targetId}:restyle_${key}`,
+      destPath: dest,
+      previewUrl: `/api/orders/${targetId}/visuals/${path.basename(dest)}`,
+      inputImages,
+      prompt,
+      negativePrompt,
+      onLog: (m, l = "info") => log(m, l),
+      imageModelId: target.imageModel,
+    });
+    count += 1;
+    return { ...rec, operation: `restyle:${sourceId}/${path.basename(from.localPath)}` };
+  };
+
+  const locOf = (s: SceneItem) => buildDefaultShotPlan(s, target.topic).locationId;
+  const usedIds = Array.from(new Set(target.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])])));
+  const prior = target.episodeVisualBible;
+  const bible: EpisodeVisualBible = {
+    ...srcBible,
+    backdropAsset: prior?.backdropAsset,
+    masterAsset: prior?.masterAsset,
+    lineupAsset: prior?.lineupAsset,
+    masterQa: undefined,
+    masterAttempts: undefined,
+    masterRejectNote: undefined,
+    locations: undefined,
+  };
+  const saveBible = () => updateOrder(targetId, { episodeVisualBible: { ...bible, ...(bible.locations ? { locations: { ...bible.locations } } : {}) } });
+  const firstSheet = target.scenes[0]?.settingSheet;
+  if (srcBible.lineupAsset?.localPath && !(await done(bible.lineupAsset))) {
+    bible.lineupAsset = await restyle("lineup", srcBible.lineupAsset, usedIds, firstSheet, "backdrop", "лист роста");
+    saveBible();
+  }
+  const places = [srcBible.locationId, ...Object.keys(srcBible.locations ?? {})];
+  for (const loc of places) {
+    const from: LocationPlates | undefined = loc === srcBible.locationId ? srcBible : srcBible.locations?.[loc];
+    if (!from) continue;
+    const here = target.scenes.filter((s) => locOf(s) === loc);
+    const sheet = here[0]?.settingSheet ?? firstSheet;
+    const safeLoc = loc.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "place";
+    const plates: LocationPlates =
+      loc === srcBible.locationId
+        ? bible
+        : { ...from, backdropAsset: prior?.locations?.[loc]?.backdropAsset, masterAsset: prior?.locations?.[loc]?.masterAsset, masterQa: undefined, masterAttempts: undefined, masterRejectNote: undefined };
+    if (loc !== srcBible.locationId) bible.locations = { ...(bible.locations ?? {}), [loc]: plates };
+    if (from.backdropAsset?.localPath && !(await done(plates.backdropAsset))) {
+      plates.backdropAsset = await restyle(`backdrop_${safeLoc}`, from.backdropAsset, [], sheet, "backdrop", `пустая локация (${loc})`);
+      saveBible();
+    }
+    if (from.masterAsset?.localPath && !(await done(plates.masterAsset))) {
+      const map = target.sceneMaps?.find((m) => m.locationId === loc) ?? (loc === srcBible.locationId ? target.sceneMap : undefined);
+      plates.masterAsset = await restyle(`master_${safeLoc}`, from.masterAsset, sceneCastIds(map, here), sheet, "backdrop", `мастер-кадр (${loc})`);
+      saveBible();
+    }
+  }
+
+  const scenes = target.scenes.map((s) => ({ ...s, visualAssets: { ...(s.visualAssets ?? {}) } }));
+  const saveScenes = () => updateOrder(targetId, { scenes: scenes.map((s) => ({ ...s, visualAssets: { ...s.visualAssets } })) });
+  for (let i = 0; i < scenes.length; i++) {
+    const fromAssets = src.scenes[i].visualAssets!;
+    const a = scenes[i].visualAssets;
+    const people = Array.from(new Set([scenes[i].characterId, ...(scenes[i].visibleIds ?? [])]));
+    const inherited = fromAssets.startFrame!.operation?.startsWith("inherit:");
+    const prevEnd = i > 0 ? scenes[i - 1].visualAssets.endFrame : undefined;
+    if (inherited && prevEnd && (await fileExists(prevEnd.localPath))) {
+      // A continuous shot starts where the previous one ended, as in 2D.
+      const startPath = path.join(visualsDir, `scene_${i}_start.png`);
+      if (a.startFrame?.operation !== fromAssets.startFrame!.operation || !(await fileExists(startPath))) {
+        await fs.copyFile(prevEnd.localPath, startPath);
+        a.startFrame = {
+          ...prevEnd,
+          kind: "start_frame",
+          localPath: startPath,
+          previewUrl: `/api/orders/${targetId}/visuals/scene_${i}_start.png`,
+          operation: fromAssets.startFrame!.operation,
+          costNote: "Унаследован от конечного кадра предыдущего плана ($0)",
+          createdAt: new Date().toISOString(),
+        };
+        a.keyframeQa = undefined;
+        saveScenes();
+      }
+    } else if (!(await done(a.startFrame))) {
+      a.startFrame = await restyle(`scene_${i}_start`, fromAssets.startFrame!, people, scenes[i].settingSheet, "start_frame", `план ${i + 1}, начальный кадр`);
+      a.keyframeQa = undefined;
+      saveScenes();
+    }
+    if (fromAssets.endFrame?.localPath && !(await done(a.endFrame))) {
+      a.endFrame = await restyle(`scene_${i}_end`, fromAssets.endFrame, people, scenes[i].settingSheet, "end_frame", `план ${i + 1}, конечный кадр`);
+      a.endFrameQa = undefined;
+      saveScenes();
+    }
+    a.continuity = fromAssets.continuity;
+    // The same motion task as the 2D version: only the look differs.
+    if (fromAssets.motionPrompt) a.motionPrompt = { ...fromAssets.motionPrompt };
+  }
+  saveScenes();
+  log(`3D-раскадровка: перерисовано из 2D-заказа ${sourceId} кадров: ${count}. Каждый кадр проверяется заново в 3D.`);
+  return updateOrder(targetId, {
+    status: "queued",
+    storyboardReview: undefined,
+    stageMessage: "3D-раскадровка перерисована из 2D: проверяем каждый кадр",
+  })!;
+}
+
 async function generateWaveSpeedVisualsInLook(
   id: string,
   service: WaveSpeedVisualService
@@ -1665,56 +2045,9 @@ async function generateWaveSpeedVisualsInLook(
   const usedIds = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
   const extras = (order.extras ?? []).map((e) => ({ ...e }));
 
-  // 0a. 3D look: the 3D twins of the approved portraits and place sheets the
-  // episode needs. Made once from the 2D ones and kept for every later order.
-  if (currentLook() === "3d") {
-    const heroes = new Set<string>();
-    for (const cid of usedIds) if (!extras.some((e) => e.id === cid)) heroes.add(cid);
-    for (const e of extras) if (usedIds.has(e.id) && !e.portraitPath) heroes.add(stylePortraitIdFor(e.ageYears));
-    for (const cid of heroes) {
-      const dest = portrait3dPath(cid);
-      if (fileReady(dest)) continue;
-      const card = getCharacterById(cid);
-      const tmp = path.join(visualsDir, `look3d_portrait_${card.id}.png`);
-      updateOrder(id, { stageMessage: `3D-портрет: ${card.nameRu} (один раз для всех выпусков)`, progressPercent: 68 });
-      await service.generateKeyframe({
-        kind: "backdrop",
-        orderId: id,
-        reservationKey: `look3d:portrait:${card.id}:v1`,
-        destPath: tmp,
-        previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
-        inputImages: [{ path: getCharacter2dPortraitPath(card.id), caption: card.id }],
-        ...buildPortrait3dPrompt(card.nameUz),
-        onLog: (m, l = "info") => log(m, l),
-        imageModelId: order.imageModel,
-      });
-      await fs.mkdir(path.dirname(dest), { recursive: true });
-      await fs.copyFile(tmp, dest);
-      log(`3D-портрет ${card.nameRu} готов: ${path.relative(process.cwd(), dest)}.`);
-    }
-    const sheets = new Set(order.scenes.map((s) => environmentSheetFor(s.settingSheet)));
-    for (const sheet of sheets) {
-      const dest = placeSample3dPath(sheet);
-      if (fileReady(dest)) continue;
-      const crop = await withLook("2d", () => getPeopleFreeStyleReference(sheet));
-      const tmp = path.join(visualsDir, `look3d_place_${sheet}.png`);
-      updateOrder(id, { stageMessage: `3D-образец места: ${sheet} (один раз для всех выпусков)`, progressPercent: 68 });
-      await service.generateKeyframe({
-        kind: "backdrop",
-        orderId: id,
-        reservationKey: `look3d:place:${sheet}:v1`,
-        destPath: tmp,
-        previewUrl: `/api/orders/${id}/visuals/${path.basename(tmp)}`,
-        inputImages: [{ path: crop.path, caption: "style_only" }],
-        ...buildPlaceSample3dPrompt(),
-        onLog: (m, l = "info") => log(m, l),
-        imageModelId: order.imageModel,
-      });
-      await fs.mkdir(path.dirname(dest), { recursive: true });
-      await fs.copyFile(tmp, dest);
-      log(`3D-образец места «${sheet}» готов: ${path.relative(process.cwd(), dest)}.`);
-    }
-  }
+  // 0a. 3D look: the 3D twins of the approved portraits and place sheets
+  // the episode needs (once for all orders).
+  if (currentLook() === "3d") await ensureLookAssetsInLook(id, service);
   let extrasChanged = false;
   for (const extra of extras) {
     if (!usedIds.has(extra.id)) continue;
