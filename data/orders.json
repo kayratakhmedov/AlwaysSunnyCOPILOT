@@ -15,10 +15,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "План 4: начальный кадр (новый план)",
+    "stageMessage": "Раскадровка: Claude смотрит все кадры подряд, как зритель",
     "progressPercent": 80,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:50:03.769Z",
+    "updatedAt": "2026-12-03T15:51:21.047Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -427,6 +427,39 @@
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:32:58.463Z"
           },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "sha256": "245eb0e0a43d8a50a105762e096e81da88b9ad2fb8f0074d8a41c67c9a9dda94",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "google/nano-banana-2.1/edit",
+            "prompt": "Image 1 is the master shot of this scene: the room, where every person is and how big each one is relative to the furniture. Image 2 defines the exact face, hair, proportions and outfit of Anvar (70-year-old retired bus driver): silver moustache, dark square skullcap, long striped chapan with a green sash (the portrait also shows a folded newspaper: not part of the outfit, it appears only when the shot lists it). Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 medium realistic 3D-rendered frame centred on Anvar (70-year-old retired bus driver). Framing: medium shot from the knees up; hands and the prop clearly visible. A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears. Must be clearly visible: Anvar (70-year-old retired bus driver). Pose at the start of this shot: Anvar leans forward and puts both hands on his knees. Prop state now: character in natural resting pose in environment. Facial expression in this frame: surprised. A previous attempt was rejected for this reason, avoid it: Кадр слишком тёмный и тусклый (средняя яркость 95 из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены. В кадре только Анвар на тапчане, лишних людей нет. Лицо, седые усы, тюбетейка, полосатый халат и зелёный кушак совпадают с эталоном Anvar. Масштаб соответствует мастер-кадру. Азиз в этом ракурсе не обязателен. Стартовая поза читается: он сидит, слегка подавшись вперёд, одна рука на колене, другой держит газету. Обе руки на коленях не выполнены, это второстепенно. Выражение смотрится скорее внимательным, чем удивлённым, но не противоположно заданному. Следов инструмента нет. Light: late afternoon, warm low sun from the left; bright, clean daylight colours. Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. No borders, no split screens, no generated text.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.039600",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:51:11.953Z"
+          },
+          "keyframeQa": {
+            "passed": true,
+            "extraPeople": false,
+            "identityOk": true,
+            "actionReadable": true,
+            "expressionOk": true,
+            "causalityOk": true,
+            "persistenceOk": true,
+            "scaleOk": true,
+            "propsOk": true,
+            "notes": "В кадре только Анвар (P10), лишних людей нет. Лицо, седые волосы, усы, тюбетейка и полосатый халат с зелёным поясом совпадают с эталоном. Выражение удивлённое, как задано: широко раскрытые глаза, приоткрытый рот. Руки лежат на коленях, корпус слегка подан вперёд, поза читается как стартовая. Волчок в начальном кадре не виден, но по плану он появляется позже. Азиз (P12) не должен попадать в этот ракурс: при более крупном плане он оказывается за правым краем кадра. Газета заткнута за пояс, в мастер-кадре она в руке, но реквизит не задан, это второстепенно. Следов инструмента нет.",
+            "model": "claude-haiku-5-5",
+            "checkedAt": "2026-12-03T15:51:20.859Z",
+            "costUsd": 0.001036
+          },
           "continuity": "new",
           "startAttempts": 1,
           "startRejectNote": "Кадр слишком тёмный и тусклый (средняя яркость 95 из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены. В кадре только Анвар на тапчане, лишних людей нет. Лицо, седые усы, тюбетейка, полосатый халат и зелёный кушак совпадают с эталоном P10. Масштаб соответствует мастер-кадру. Азиз в этом ракурсе не обязателен. Стартовая поза читается: он сидит, слегка подавшись вперёд, одна рука на колене, другой держит газету. Обе руки на коленях не выполнены, это второстепенно. Выражение смотрится скорее внимательным, чем удивлённым, но не противоположно заданному. Следов инструмента нет."
@@ -692,11 +725,25 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:50:03.769Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.039600.",
+        "timestamp": "2026-12-03T15:51:11.953Z"
+      },
+      {
+        "level": "info",
+        "category": "qa",
+        "source": "wavespeed",
+        "message": "План 4, начальный кадр: проверка пройдена (claude-haiku-5-5). В кадре только Анвар (P10), лишних людей нет. Лицо, седые волосы, усы, тюбетейка и полосатый халат с зелёным поясом совпадают с эталоном. Выражение удивлённое, как задано: широко раскрытые глаза, приоткрытый рот. Руки лежат на коленях, корпус слегка подан вперёд, поза читается как стартовая. Волчок в начальном кадре не виден, но по плану он появляется позже. Азиз (P12) не должен попадать в этот ракурс: при более крупном плане он оказывается за правым краем кадра. Газета заткнута за пояс, в мастер-кадре она в руке, но реквизит не задан, это второстепенно. Следов инструмента нет.",
+        "timestamp": "2026-12-03T15:51:21.047Z"
       }
     ],
     "cost": {
       "currency": "USD",
-      "totalUsd": 0.008744,
+      "totalUsd": 0.00978,
       "tierLabel": "Claude · сценарий и проверки",
       "inputTokens": 0,
       "outputTokens": 0,
@@ -709,7 +756,7 @@
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
-      "thinkingUsd": 0.008744
+      "thinkingUsd": 0.00978
     },
     "outputs": {},
     "editHistory": [],
