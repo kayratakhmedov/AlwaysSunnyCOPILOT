@@ -57,7 +57,9 @@ const end = path.join(visuals, `scene_${i}_end.png`);
 const cast: string[] = Array.from(new Set([base.characterId, ...(base.visibleIds ?? [])]));
 const refs = cast.map((c) => getCharacterImageDiskPath(c));
 const { prompt, negativePrompt } = buildWanMotionPrompt({ scene, mode: "wan_first_last", references: cast });
-await fs.writeFile(path.join(outDir, "prompt.txt"), `${prompt}\n\nNEGATIVE: ${negativePrompt}\n`);
+// Exactly the text Pruna receives: it has no negative field, so the list becomes the closing "Avoid:" sentence.
+const sent = ws.withAvoidList({ prompt }, negativePrompt).prompt as string;
+await fs.writeFile(path.join(outDir, "prompt.txt"), `${sent}\n`);
 console.log(`shot ${i + 1}: «${base.ruNarration}» at ${lead} s (${lineSec.toFixed(2)} s), cast ${cast.join(", ")}, clip ${seconds} s`);
 
 if (mode === "quote") {

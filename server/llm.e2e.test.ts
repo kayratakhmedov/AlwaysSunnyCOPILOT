@@ -402,7 +402,7 @@ test("master frame check: portraits of the whole scene cast go along, a giant fa
   assert.match(text, /P08: sits at the head of the table, left/);
   assert.match(text, /Эталон P07/);
   assert.deepEqual(lastBody().output_config.format.schema.required, [
-    "passed", "allPresent", "identityOk", "positionsOk", "scaleOk", "extraPeople", "notes",
+    "passed", "allPresent", "identityOk", "positionsOk", "scaleOk", "extraPeople", "notes", "fixEn",
   ]);
 
   // The model says "passed" but marks the scale wrong: the frame still fails.
@@ -453,4 +453,67 @@ test("billing, auth and refusal stop with clear messages that never contain the 
       return true;
     });
   }
+});
+
+test("Russian in a paid model's input is translated once by Haiku; English input makes no call", async () => {
+  const { englishModelInput } = await import("./promptLanguage");
+  const before = mock.requests.length;
+  const clean = { prompt: "Rustam stands up.", negative_prompt: "色彩暗淡, text", image: "https://cdn.example.test/a.png", duration: 5 };
+  const same = await englishModelInput(clean);
+  assert.equal(same.input, clean, "nothing to translate: the same object, Wan's Chinese negative list included");
+  assert.equal(mock.requests.length, before, "no Claude call");
+
+  mock.responders.push((body) =>
+    body.output_config?.format?.schema?.properties?.english
+      ? { english: ["Zilola is recognisable, no extra people.", "0.74 s → 1.47 s: the plov dish is already lowered."] }
+      : undefined
+  );
+  const input = {
+    prompt: "Keep the dress. A previous attempt was rejected, avoid it: Зилола узнаётся, лишних людей нет. 0,74 с → 1,47 с: блюдо с пловом уже опущено. Camera: static.",
+    image: "https://cdn.example.test/a.png",
+    duration: 5,
+  };
+  const r = await englishModelInput(input);
+  mock.responders.pop();
+  assert.equal(
+    r.input.prompt,
+    "Keep the dress. A previous attempt was rejected, avoid it: Zilola is recognisable, no extra people. 0.74 s → 1.47 s: the plov dish is already lowered. Camera: static."
+  );
+  assert.equal(r.input.image, input.image);
+  assert.equal(r.translated.length, 2);
+  const req = lastBody();
+  assert.equal(req.model, "claude-haiku-5-5", "the translator stays on Haiku");
+  assert.match(JSON.stringify(req.messages), /Зилола → Zilola/, "cast names go in Latin letters");
+
+  // The same fragments again: from the cache, no second call.
+  const n = mock.requests.length;
+  await englishModelInput(input);
+  assert.equal(mock.requests.length, n);
+});
+
+test("frame checks return an English redo instruction; a Russian one is dropped", async () => {
+  const { inspectKeyframe } = await import("./geminiPipeline");
+  const scene = {
+    index: 0,
+    characterId: "P03",
+    visibleIds: ["P03"],
+    action: "держит пиалу",
+    shotPlan: { observableAction: "holds a piala", motionBeats: ["0-2s: lifts"], propStartState: "empty", propEndState: "full", handsAndProps: "piala in both hands" },
+  } as never;
+  const refs = [{ path: "cast/references/P03.png", characterId: "P03" }];
+  mock.responders.push((body) =>
+    body.output_config?.format?.schema?.properties?.propsOk
+      ? { passed: false, notes: "Лишний мужчина слева.", fixEn: "Draw only Zilola; remove the man on the left." }
+      : undefined
+  );
+  const qa = await inspectKeyframe({ keyframePath: "style/courtyard.png", referencePaths: refs, scene, which: "start" });
+  mock.responders.pop();
+  assert.equal(qa?.fixEn, "Draw only Zilola; remove the man on the left.");
+  assert.ok(lastBody().output_config.format.schema.required.includes("fixEn"));
+  mock.responders.push((body) =>
+    body.output_config?.format?.schema?.properties?.propsOk ? { passed: false, notes: "x", fixEn: "Убери мужчину." } : undefined
+  );
+  const ru = await inspectKeyframe({ keyframePath: "style/courtyard.png", referencePaths: refs, scene, which: "start" });
+  mock.responders.pop();
+  assert.equal(ru?.fixEn, undefined);
 });

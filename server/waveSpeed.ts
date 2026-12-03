@@ -8,6 +8,7 @@ import {
   sha256Buffer,
 } from "./gradioSpaces.js";
 import type { SpaceVisualService } from "./gradioSpaces.js";
+import { englishModelInput, PromptLanguageError } from "./promptLanguage.js";
 import { probeMedia } from "./videoRenderer.js";
 import type { VisualAssetRecord } from "./types.js";
 
@@ -101,6 +102,17 @@ export function voiceReferenceEnabled(): boolean {
 const PRUNA_MODE = process.env.WAVESPEED_PRUNA_MODE === "speed" ? "speed" : "cost";
 
 /**
+ * Wan's authors publish its negative list in Chinese, and Wan reads it best
+ * that way. The studio's own lists are English; the Chinese part is added
+ * here, in the Wan adapter, and nowhere else.
+ */
+const WAN_NEGATIVE_ZH = "色彩暗淡, 灰暗, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形";
+
+export function wanNegative(negative?: string): string {
+  return [WAN_NEGATIVE_ZH, negative?.trim()].filter(Boolean).join(", ");
+}
+
+/**
  * Video models checked against the live WaveSpeed catalog (GET /api/v3/models,
  * 2026-12-01). Prices are 5-second quotes from POST /model/price on that date;
  * the code still asks for the live price before every job.
@@ -171,7 +183,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       image: p.image,
       ...(p.lastImage ? { last_image: p.lastImage } : {}),
       prompt: p.prompt,
-      negative_prompt: p.negativePrompt ?? "",
+      negative_prompt: wanNegative(p.negativePrompt),
       duration: 5,
       seed: p.seed,
     }),
@@ -186,7 +198,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       image: p.image,
       ...(p.lastImage ? { last_image: p.lastImage } : {}),
       prompt: p.prompt,
-      negative_prompt: p.negativePrompt ?? "",
+      negative_prompt: wanNegative(p.negativePrompt),
       duration: 5,
       seed: p.seed,
     }),
@@ -901,6 +913,17 @@ async function obtainResult(
       return;
     }
   } else {
+    // Nothing in Russian reaches a paid model, whatever wrote it.
+    try {
+      const checked = await englishModelInput(input);
+      if (checked.translated.length) {
+        console.warn(`[prompt language] ${stage} ${modelId}: переведено на английский — ${checked.translated.map((t) => `«${t.slice(0, 60)}»`).join("; ")}`);
+      }
+      input = checked.input;
+    } catch (error) {
+      if (error instanceof PromptLanguageError) throw new WaveSpeedError(error.message, "configuration");
+      throw error;
+    }
     const amountMicros = await quotePrice(modelId, input);
     const currentLedger = await readLedger(ledgerPath);
     const heldMicros = currentLedger.reservations
@@ -1042,26 +1065,6 @@ async function assetRecord(params: {
   };
 }
 
-/** English for the Wan negative tokens, for models that read the list as text. */
-const NEGATIVE_EN: Record<string, string> = {
-  "色彩暗淡": "dull colours",
-  "灰暗": "grey gloomy picture",
-  "过曝": "overexposed",
-  "静态": "static picture",
-  "细节模糊不清": "blurry details",
-  "字幕": "subtitles",
-  "水印": "watermark",
-  "签名": "signature",
-  "边框": "border",
-  "画框": "picture frame",
-  "多余的手指": "extra fingers",
-  "画得不好的手部": "badly drawn hands",
-  "畸形的脸部": "deformed face",
-  "静止不动的画面": "frozen frame",
-  "杂乱的背景": "cluttered background",
-  "人物变形": "characters changing shape",
-};
-
 /**
  * Nano Banana and Pruna have no negative-prompt field: the list (dim
  * colours, extra people, text, lips moving on silent people) was silently
@@ -1074,7 +1077,6 @@ export function withAvoidList(input: Record<string, unknown>, negative: string |
       negative
         .split(/[,，]/)
         .map((s) => s.trim())
-        .map((s) => (/[\u4e00-\u9fff]/.test(s) ? NEGATIVE_EN[s] ?? "" : s))
         .filter(Boolean)
     )
   );

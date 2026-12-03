@@ -418,8 +418,56 @@ export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longS
     ...detectUnfilmableActions(scenes),
     ...(longShots ? checkCutsAndTiming(scenes) : []),
     ...checkTimeOfDayWords(scenes),
+    ...checkEnglishFields(scenes, maps),
     ...(maps ? checkPropsDiscipline(scenes, maps) : []),
   ];
+}
+
+/** shotPlan fields that go, word for word, into the artist's and the animator's prompts. */
+const ENGLISH_PLAN_FIELDS = [
+  "locationDescription",
+  "timeOfDay",
+  "lightingDirection",
+  "patternScaleNote",
+  "shotSize",
+  "observableAction",
+  "motionBeats",
+  "expressionStart",
+  "expressionEnd",
+  "toolContact",
+  "reactionNote",
+  "handsAndProps",
+  "propStartState",
+  "propEndState",
+  "propsInFrame",
+  "cameraMotion",
+  "envMotion",
+] as const;
+
+const CYRILLIC = /[\u0400-\u04ff]/;
+
+/**
+ * Russian in a field the image and video models read: the critic sends it
+ * back to the writer, so the script itself is right (the paid step would
+ * translate it anyway, but a translation is a second-hand instruction).
+ */
+export function checkEnglishFields(scenes: SceneItem[], maps?: SceneMap[]): string[] {
+  const issues: string[] = [];
+  scenes.forEach((s, i) => {
+    const plan = (s.shotPlan ?? {}) as unknown as Record<string, unknown>;
+    const bad = ENGLISH_PLAN_FIELDS.filter((k) => {
+      const v = plan[k];
+      return (Array.isArray(v) ? v : [v]).some((x) => typeof x === "string" && CYRILLIC.test(x));
+    });
+    if (bad.length) issues.push(`Кадр ${i + 1}: поля shotPlan ${bad.join(", ")} написаны по-русски. Перепиши их по-английски: их дословно читают художник и видеомодель.`);
+  });
+  (maps ?? []).forEach((m) => {
+    const texts = [m.roomLayout, ...m.placements.map((p) => p.position), ...m.keyProps, ...(m.entrances ?? []).map((e) => e.how)];
+    if (texts.some((t) => typeof t === "string" && CYRILLIC.test(t))) {
+      issues.push(`Карта места ${m.locationId ?? "?"}: расстановка, комната, ключевые предметы и входы — по-английски (их читает художник).`);
+    }
+  });
+  return issues;
 }
 
 export function checkScriptFormat(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false): string[] {
@@ -601,7 +649,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - targetSeconds — длина кадра в секундах по формату выпуска: реплика (≈ 2,6 слова в секунду) + действие + около секунды удержания.
 - cutReason — почему монтаж переходит к этому кадру: opening, continue_action, reaction, reveal, scene_change, time_jump (см. «Монтаж»).
 - shotPlan.propsInFrame — какие ключевые предметы места видны в этом кадре (по-английски, теми же словами, что в keyProps; не больше четырёх; пустой список — ничего, кроме того, что держат руки).
-- shotPlan: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay, lightingDirection, patternScaleNote, isNewLocation, shotSize, observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion, envMotion, recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
+- shotPlan — все текстовые поля, кроме locationId, пишутся по-английски: их дословно читают художник и видеомодель, русское слово там — испорченный кадр. Поля: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay (англ.), lightingDirection (англ.), patternScaleNote (англ.), isNewLocation, shotSize (англ.), observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion (англ.), envMotion (англ.), recommendedWanMode ("wan_first_last", если предмет заметно меняется, иначе "wan_fast").
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
 sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь); ambience — фон этого места из того же списка, что ambience выпуска (кухня — home, школьный двор — courtyard или street).
 extras — эпизодические люди, если история без них не работает (иначе пустой список): id ("EX1"…), nameRu, nameUz, gender ("female"/"male"), ageYears, roleRu (кто это), appearanceEn (лицо, волосы, телосложение, одежда — по-английски, конкретно).

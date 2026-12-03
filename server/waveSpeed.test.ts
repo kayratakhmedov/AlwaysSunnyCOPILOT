@@ -363,3 +363,36 @@ test("WaveSpeed serializes double-click requests sharing a reservation key", asy
     }
   });
 });
+
+test("WaveSpeed does not quote or pay for a prompt with Russian it cannot translate", async () => {
+  await withFixture(async ({ root, inputPath, outputBytes }) => {
+    const mock = installMockApi({ outputBytes });
+    const saved = { ws: process.env.WAVESPEED_API_KEY, a: process.env.ANTHROPIC_API_KEY, s: process.env.STUDIO_ANTHROPIC_API_KEY };
+    process.env.WAVESPEED_API_KEY = "fake-server-key";
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.STUDIO_ANTHROPIC_API_KEY;
+    try {
+      const service = new WaveSpeedVisualService({ pollIntervalMs: 0, ledgerPath: path.join(root, "ledger.json") });
+      await assert.rejects(
+        service.generateKeyframe({
+          kind: "start_frame",
+          orderId: "order-ru",
+          reservationKey: "order-ru:scene_0_start_frame",
+          destPath: path.join(root, "start.png"),
+          inputImages: [{ path: inputPath }],
+          prompt: "Paint the kitchen. A previous attempt was rejected for this reason, avoid it: лишний мужчина слева.",
+          negativePrompt: "text",
+        }),
+        (error: unknown) => error instanceof WaveSpeedError && error.kind === "configuration" && /не отправлялось/.test(error.message)
+      );
+      assert.equal(mock.calls.prices, 0, "no price quote");
+      assert.equal(mock.calls.submissions, 0, "no task, no money");
+    } finally {
+      mock.restore();
+      for (const [k, v] of [["WAVESPEED_API_KEY", saved.ws], ["ANTHROPIC_API_KEY", saved.a], ["STUDIO_ANTHROPIC_API_KEY", saved.s]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+});

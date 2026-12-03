@@ -185,7 +185,7 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   const store = await import("./orderStore");
   await store.initOrderStore();
   // The first Claude call of the visual path is the master check: it fails on scale.
-  mock.queue.push({ json: { passed: false, scaleOk: false, notes: "Муборак на переднем плане вдвое больше Рустама" } });
+  mock.queue.push({ json: { passed: false, scaleOk: false, notes: "Муборак на переднем плане вдвое больше Рустама", fixEn: "Muborak in the foreground is twice Rustam's size: draw them at one scale." } });
   const calls: Call[] = [];
   const result = await store.generateWaveSpeedVisuals(ORDER_ID, fakeService(calls) as never);
   assert.equal(result, "paused_storyboard", "frames only: clips wait for the storyboard approval");
@@ -196,7 +196,9 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   assert.match(calls[0].prompt, /Left to right: Muborak[^;]*\(adult woman, about 163 cm\); Rustam[^;]*\(adult man, about 176 cm\)/);
   assert.equal(calls[1].kind, "backdrop", "then the empty room");
   assert.deepEqual(keys.slice(2, 4), ["master_frame", "master_frame_r1"], "master redrawn once with a new key");
-  assert.match(calls[3].prompt, /rejected for this reason, avoid it: Муборак на переднем плане вдвое больше/);
+  // The redraw gets the checker's English instruction, not the Russian notes.
+  assert.match(calls[3].prompt, /rejected for this reason, avoid it: Muborak in the foreground is twice Rustam's size/);
+  assert.doesNotMatch(calls[3].prompt, /[\u0400-\u04ff]/);
   assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "style_palette", "P08", "P07"], "line-up, the approved sheet as palette, then portraits in the order of the scene map");
   assert.match(calls[2].prompt, /Image 3 is the studio's approved style sheet/);
   assert.match(calls[2].prompt, /Image 2 shows everybody of the episode standing side by side at one scale/);

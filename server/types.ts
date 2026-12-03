@@ -184,6 +184,8 @@ export interface KeyframeQaReport {
   identityOk: boolean;
   actionReadable: boolean;
   notes: string;
+  /** If not passed: what to change in the redraw, in English (the image model reads English). */
+  fixEn?: string;
   model: string;
   checkedAt: string;
   /** What this check cost on the Claude API. */

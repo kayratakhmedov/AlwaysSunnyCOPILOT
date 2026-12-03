@@ -40,8 +40,9 @@ export function describeLight(timeOfDay: string, lightingDirection: string): str
 export const NEGATIVE_KEYFRAME_PROMPT =
   "frames, borders, split panels, polaroid border, card mat, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, artist name, filename, logo, photorealistic 3D, anime chibi, dim, dark underexposed, murky, muddy brown palette, sepia monochrome, desaturated, washed out, haze";
 
+// English for every model; the Wan adapter adds Wan's own Chinese list (waveSpeed.ts).
 export const NEGATIVE_MOTION_PROMPT =
-  "色彩暗淡, 灰暗, 过曝, 静态, 细节模糊不清, 字幕, 水印, 签名, 边框, 画框, 多余的手指, 画得不好的手部, 畸形的脸部, 静止不动的画面, 杂乱的背景, 人物变形, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
+  "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly drawn hands, deformed face, cluttered background, characters changing shape, 3D render, photorealistic, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
 
 export function sanitizePublicVisualPrompt(text: string): string {
   return text

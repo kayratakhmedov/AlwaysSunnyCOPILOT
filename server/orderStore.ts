@@ -1782,7 +1782,7 @@ export async function generateWaveSpeedVisuals(
         saveBible();
         if (!qa.passed && (plates.masterAttempts ?? 0) < 1) {
           plates.masterAttempts = (plates.masterAttempts ?? 0) + 1;
-          plates.masterRejectNote = qa.notes;
+          plates.masterRejectNote = qa.fixEn || qa.notes;
           const rejected = plates.masterAsset;
           plates.masterAsset = undefined;
           plates.masterQa = undefined;
@@ -1996,7 +1996,7 @@ export async function generateWaveSpeedVisuals(
       if (assets.keyframeQa && !assets.keyframeQa.passed && (assets.startAttempts ?? 0) < 1) {
         // One automatic redraw with a new seed ($0.02), then pause for the owner.
         assets.startAttempts = (assets.startAttempts ?? 0) + 1;
-        assets.startRejectNote = assets.keyframeQa.notes;
+        assets.startRejectNote = assets.keyframeQa.fixEn || assets.keyframeQa.notes;
         log(`${label}: начальный кадр перерисовывается (попытка ${assets.startAttempts + 1}).`, "warn", "qa");
         const prevFrame = assets.startFrame;
         assets.startFrame = undefined;
@@ -2053,7 +2053,7 @@ export async function generateWaveSpeedVisuals(
         save();
         if (assets.endFrameQa && !assets.endFrameQa.passed && (assets.endAttempts ?? 0) < 1) {
           assets.endAttempts = (assets.endAttempts ?? 0) + 1;
-          assets.endRejectNote = assets.endFrameQa.notes;
+          assets.endRejectNote = assets.endFrameQa.fixEn || assets.endFrameQa.notes;
           log(`${label}: конечный кадр перерисовывается (попытка ${assets.endAttempts + 1}).`, "warn", "qa");
           const prevFrame = assets.endFrame;
           assets.endFrame = undefined;
@@ -2244,12 +2244,12 @@ async function resetShotFrames(
     const assets = { ...(next[i].visualAssets ?? {}) };
     if (mode === "start") {
       await archive(assets.startFrame?.localPath);
-      assets.startRejectNote = note || assets.keyframeQa?.notes || assets.startRejectNote;
+      assets.startRejectNote = note || assets.keyframeQa?.fixEn || assets.keyframeQa?.notes || assets.startRejectNote;
       assets.startFrame = undefined;
       assets.keyframeQa = undefined;
       assets.startAttempts = (assets.startAttempts ?? 0) + 1;
     } else {
-      assets.endRejectNote = note || assets.endFrameQa?.notes || assets.endRejectNote;
+      assets.endRejectNote = note || assets.endFrameQa?.fixEn || assets.endFrameQa?.notes || assets.endRejectNote;
     }
     // The end frame is drawn from the start: it goes too, under a new
     // reservation key — the ledger returns the earlier task's picture for a

@@ -1415,3 +1415,59 @@ test("lips from the voice: Pruna gets the recording as its soundtrack, only when
   assert.equal(synced.ptsScale, 1, "a voice-synced clip is cut, not sped up");
   assert.equal(computeClipTiming(4, 4.6, true).holdSec, 0.6);
 });
+
+test("model prompts carry no Russian or Chinese: people, shots, avoid lists; Wan alone gets its Chinese list", async () => {
+  const { describeCharacterAppearanceForPrompt, buildWanMotionPrompt, NEGATIVE_MOTION_PROMPT, NEGATIVE_KEYFRAME_PROMPT } = await import("./visualStyle");
+  const { STUDIO_CAST } = await import("./cast");
+  const { WAVESPEED_VIDEO_MODELS, withAvoidList, wanNegative } = await import("./waveSpeed");
+  const { hasForeignScript } = await import("./promptLanguage");
+  for (const c of STUDIO_CAST) assert.ok(!hasForeignScript(describeCharacterAppearanceForPrompt(c.id)), `${c.id}: ${describeCharacterAppearanceForPrompt(c.id)}`);
+  assert.ok(!hasForeignScript(NEGATIVE_MOTION_PROMPT) && !hasForeignScript(NEGATIVE_KEYFRAME_PROMPT));
+
+  const { prompt } = buildWanMotionPrompt({
+    scene: {
+      index: 0,
+      characterId: "P08",
+      visibleIds: ["P08", "P07"],
+      ruNarration: "Остынет.",
+      speechType: "dialogue",
+      lineAtSec: 3,
+      action: "встаёт",
+      shotPlan: {
+        observableAction: "Rustam rises from the cushion.",
+        motionBeats: ["0-2s: he rises", "2-5s: he holds"],
+        handsAndProps: "his hands are empty.",
+        propStartState: "the piala is full.",
+        propEndState: "the piala is full.",
+        cameraMotion: "Static.",
+        envMotion: "Steam from the piala.",
+        expressionStart: "Jaw clenched.",
+        expressionEnd: "Jaw loosened.",
+      },
+    } as never,
+    mode: "wan_first_last",
+    references: ["P08", "P07"],
+  });
+  assert.ok(!hasForeignScript(prompt), prompt);
+  assert.doesNotMatch(prompt, /[^.]\.\.(?!\.)/, "no doubled full stops");
+
+  const pruna = withAvoidList(WAVESPEED_VIDEO_MODELS["pruna-ai/p-video-2-pro/reference-to-video"].buildInput({ image: "i", prompt, negativePrompt: NEGATIVE_MOTION_PROMPT, durationSec: 5, seed: 1 } as never), NEGATIVE_MOTION_PROMPT);
+  assert.ok(!hasForeignScript(String(pruna.prompt)));
+  assert.match(String(pruna.prompt), /Avoid: dull colours/);
+  const wan = WAVESPEED_VIDEO_MODELS["wavespeed-ai/wan-2.2/i2v-480p"].buildInput({ image: "i", prompt, negativePrompt: NEGATIVE_MOTION_PROMPT, durationSec: 5, seed: 1 } as never);
+  assert.equal(wan.negative_prompt, wanNegative(NEGATIVE_MOTION_PROMPT));
+  assert.match(String(wan.negative_prompt), /^色彩暗淡, .*人物变形, dull colours/);
+  assert.ok(!hasForeignScript(String(wan.negative_prompt), "negative_prompt"), "Chinese is allowed in Wan's own negative field");
+});
+
+test("script fields the models read must be English: the critic sends Russian back", async () => {
+  const { checkEnglishFields } = await import("./writersRoom");
+  const scene = (shotPlan: Record<string, unknown>) => ({ characterId: "P08", shotPlan }) as never;
+  const issues = checkEnglishFields(
+    [scene({ observableAction: "Rustam rises.", cameraMotion: "Статично", motionBeats: ["0-2s: he rises", "2-5s: держит позу"] }), scene({ observableAction: "He sits.", cameraMotion: "Static" })],
+    [{ locationId: "home", roomLayout: "A small kitchen", placements: [{ characterId: "P08", position: "у окна" }], keyProps: ["a piala"] }]
+  );
+  assert.equal(issues.length, 2, issues.join(" | "));
+  assert.match(issues[0], /Кадр 1: поля shotPlan motionBeats, cameraMotion/);
+  assert.match(issues[1], /Карта места home/);
+});

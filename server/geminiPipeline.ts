@@ -1054,6 +1054,12 @@ ${readable.length > 0 ? `Выше ${readable.length} кадров из реал�
   };
 }
 
+/** The checker's redo instruction, kept only when it is English (it goes to the generation model). */
+function englishFix(fix?: string): { fixEn?: string } {
+  const t = fix?.trim();
+  return t && !/[\u0400-\u04ff]/.test(t) ? { fixEn: t } : {};
+}
+
 const KEYFRAME_QA_SCHEMA = js.obj({
   passed: js.bool,
   extraPeople: js.bool,
@@ -1065,6 +1071,7 @@ const KEYFRAME_QA_SCHEMA = js.obj({
   scaleOk: js.bool,
   propsOk: js.bool,
   notes: js.str,
+  fixEn: js.str,
 });
 
 /**
@@ -1131,6 +1138,7 @@ export async function inspectKeyframe(params: {
       ? "persistenceOk: сравни с начальным кадром этого плана — всё, что по плану не меняется (посуда, еда, пиалы, чайник, мебель), должно остаться на месте; предмет исчез или появился без причины — кадр не проходит: видеомодель доведёт клип именно до этого кадра."
       : "persistenceOk = true (сравнивать не с чем).",
     "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и поза, чтобы аниматор мог показать действие; выражение лица; причинность следа.",
+"fixEn: если passed = false — указание художнику-модели по-английски, одно-два коротких предложения, что нарисовать иначе (например «Draw only Zilola; remove the man on the left. Keep her burgundy floral dress.»); иначе пусто.",
     "Шкала строгости (каждый провал стоит денег и останавливает выпуск): passed=false только при настоящем дефекте — лишний или пропавший герой; лицо, причёска или костюм не узнаются; главный предмет или главное действие плана не читаются или противоречат плану; выражение лица противоположно заданному; след инструмента не под инструментом. Второстепенное (расстановка мелкой посуды, руки героев, не участвующих в действии, направление взгляда, «на пару сантиметров не там») опиши в notes, но не проваливай из-за него кадр. Пар, дым, жидкость, отражения и свет — не след инструмента.",
   ]
     .filter(Boolean)
@@ -1182,6 +1190,7 @@ export async function inspectKeyframe(params: {
     scaleOk: parsed.scaleOk !== false,
     propsOk: parsed.propsOk !== false,
     notes: parsed.notes ?? "",
+    ...englishFix(parsed.fixEn),
     model,
     checkedAt: new Date().toISOString(),
     costUsd: res.usage.usd,
@@ -1196,6 +1205,7 @@ const MASTER_QA_SCHEMA = js.obj({
   scaleOk: js.bool,
   extraPeople: js.bool,
   notes: js.str,
+  fixEn: js.str,
 });
 
 /** Checks the master frame of a scene: everybody present, recognisable, at their place, at a consistent scale. */
@@ -1210,7 +1220,7 @@ export async function inspectMasterFrame(params: {
   const names = params.castIds.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
   const places = (params.map?.placements ?? []).map((p) => `${p.characterId}: ${p.position}`).join("; ");
   const res = await runThinkingJson<{
-    passed?: boolean; allPresent?: boolean; identityOk?: boolean; positionsOk?: boolean; scaleOk?: boolean; extraPeople?: boolean; notes?: string;
+    passed?: boolean; allPresent?: boolean; identityOk?: boolean; positionsOk?: boolean; scaleOk?: boolean; extraPeople?: boolean; notes?: string; fixEn?: string;
   }>({
     role: "master_qa",
     system: "Ты художник-постановщик. Мастер-кадр — основа всех планов сцены: если в нём ошибка, она повторится везде.",
@@ -1221,6 +1231,7 @@ export async function inspectMasterFrame(params: {
       params.map?.keyProps?.length ? `Ключевые предметы: ${params.map.keyProps.join("; ")}.` : "",
       "Проверь: allPresent — все герои на месте; identityOk — каждого узнать по эталону; positionsOk — места совпадают с картой; scaleOk — размеры людей естественны и согласованы с мебелью и друг другом (никого-великана на переднем плане); extraPeople — есть ли лишние люди. Второстепенное опиши в notes, но не проваливай кадр из-за него.",
       params.lineupPath ? "Лист роста (последнее изображение) — все герои выпуска рядом в одном масштабе: scaleOk = false, если соотношение их роста в мастер-кадре заметно другое." : "",
+      "fixEn: если passed = false — указание художнику-модели по-английски, одно-два коротких предложения, что нарисовать иначе (например «Draw only Zilola; remove the man on the left. Keep her burgundy floral dress.»); иначе пусто.",
     ]
       .filter(Boolean)
       .join("\n"),
@@ -1246,6 +1257,7 @@ export async function inspectMasterFrame(params: {
     actionReadable: p.positionsOk !== false,
     scaleOk: p.scaleOk !== false,
     notes: p.notes ?? "",
+    ...englishFix(p.fixEn),
     model: res.model,
     checkedAt: new Date().toISOString(),
     costUsd: res.usage.usd,
@@ -1431,7 +1443,7 @@ export async function inspectClip(params: {
     causalityOk: p.causalityOk !== false,
     extraPeople: p.extraPeople === true,
     notes: p.notes ?? "",
-    ...(p.fixEn?.trim() && !/[а-яё]/i.test(p.fixEn) ? { fixEn: p.fixEn.trim() } : {}),
+    ...englishFix(p.fixEn),
     framesChecked: frames.length,
     model: res.model,
     checkedAt: new Date().toISOString(),
