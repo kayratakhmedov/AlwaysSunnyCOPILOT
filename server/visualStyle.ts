@@ -20,6 +20,14 @@ export const STYLE_PROFILE_VERSION = "sunny-2d-canon-v1";
 export const CANONICAL_STYLE_PROFILE =
   "Modern Uzbekistan 2D hand-drawn animation illustration as in the studio's approved sheets: bright, clean and colourful, natural human proportions, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting with well-lit faces, characters clearly separated from the background, grounded contact shadows. Never dim, murky, hazy or brownish-monochrome.";
 
+/**
+ * The same look for a place with nobody in it. The full profile speaks of
+ * "natural human proportions", "well-lit faces" and "characters clearly
+ * separated", which the empty-room prompt then contradicted ("ZERO people").
+ */
+export const PLACE_STYLE_PROFILE =
+  "Modern Uzbekistan 2D hand-drawn animation background as in the studio's approved sheets: bright, clean and colourful, confident dark warm-brown ink outlines, flat saturated colours with crisp two-tone cel shading, vivid complementary accents (teal, pomegranate red, saffron orange, sky blue, leaf green), strong ikat and textile patterns, faint paper texture, high-key lighting, grounded shadows. Never dim, murky, hazy or brownish-monochrome.";
+
 /** Approved sheet that shows the studio's palette and rendering (passed as a reference image). */
 export function paletteSheetFor(settingSheet: string | undefined): string {
   const id = ["courtyard", "bazaar", "leads", "study", "work", "family"].includes(settingSheet ?? "") ? settingSheet : "courtyard";
@@ -68,20 +76,20 @@ export function sanitizePublicVisualPrompt(text: string): string {
  * asked the model to «keep» an object the shot never had.
  */
 const HERO_LOOK_EN: Record<string, { role: string; look: string; portraitProp?: string }> = {
-  MASHA: { role: "host of the Russian channel", look: "wheat-blonde bob haircut, subtle freckles, teal-green dress with a large bold Uzbek ikat pattern, dark trousers", portraitProp: "small notebook" },
+  MASHA: { role: "host of the Russian channel", look: "wheat-blonde bob haircut, subtle freckles, teal-green dress with a large bold Uzbek ikat pattern, dark trousers", portraitProp: "a small notebook" },
   MADINA: { role: "host of the Uzbek channel", look: "long dark braided hair, expressive eyebrows, pomegranate-red striped chapan robe worn over a light dress" },
-  P01: { role: "16-year-old schoolgirl", look: "two dark braids, plum tunic with a small print, straight dark trousers", portraitProp: "black backpack" },
+  P01: { role: "16-year-old schoolgirl", look: "two dark braids, plum tunic with a small print, straight dark trousers", portraitProp: "a black backpack" },
   P02: { role: "17-year-old schoolboy of sturdy build", look: "dark skullcap, light collared shirt with rolled-up sleeves", portraitProp: "sheets of drawings" },
   P03: { role: "21-year-old design student", look: "thin round glasses, low bun, long dress of colourful adras silk", portraitProp: "sketchbooks" },
-  P04: { role: "23-year-old university student, tall", look: "short dark hair, light striped chapan over a T-shirt", portraitProp: "blue shoulder bag" },
+  P04: { role: "23-year-old university student, tall", look: "short dark hair, light striped chapan over a T-shirt", portraitProp: "a blue shoulder bag" },
   P05: { role: "29-year-old seamstress", look: "dark hair gathered low, blue dress with a small floral print, terracotta apron", portraitProp: "scissors and threads" },
-  P06: { role: "35-year-old literature teacher", look: "rectangular glasses, side parting, olive sleeveless nimcha vest over a light shirt", portraitProp: "small dark notebook" },
-  P07: { role: "43-year-old shopkeeper", look: "crimson adras dress, burgundy lozim trousers, hair gathered at the back of the head", portraitProp: "folded newspaper" },
-  P08: { role: "51-year-old carpenter", look: "dark skullcap, grey in his stubble, short quilted button-up work jacket", portraitProp: "yellow tape measure" },
-  P09: { role: "68-year-old retired kindergarten teacher", look: "floral headscarf, grey temples, velvet nimcha vest, floral dress", portraitProp: "wicker basket" },
-  P10: { role: "70-year-old retired bus driver", look: "silver moustache, dark square skullcap, long striped chapan with a green sash", portraitProp: "folded newspaper" },
+  P06: { role: "35-year-old literature teacher", look: "rectangular glasses, side parting, olive sleeveless nimcha vest over a light shirt", portraitProp: "a small dark notebook" },
+  P07: { role: "43-year-old shopkeeper", look: "crimson adras dress, burgundy lozim trousers, hair gathered at the back of the head", portraitProp: "a folded newspaper" },
+  P08: { role: "51-year-old carpenter", look: "dark skullcap, grey in his stubble, short quilted button-up work jacket", portraitProp: "a yellow tape measure" },
+  P09: { role: "68-year-old retired kindergarten teacher", look: "floral headscarf, grey temples, velvet nimcha vest, floral dress", portraitProp: "a wicker basket" },
+  P10: { role: "70-year-old retired bus driver", look: "silver moustache, dark square skullcap, long striped chapan with a green sash", portraitProp: "a folded newspaper" },
   P11: { role: "9-year-old schoolgirl", look: "two short braids with orange hair ties, coral adras tunic, blue lozim trousers, red sneakers" },
-  P12: { role: "10-year-old schoolboy", look: "tousled dark hair, light yaktak shirt with dark trim, blue trousers", portraitProp: "painted spinning top on a string" },
+  P12: { role: "10-year-old schoolboy", look: "tousled dark hair, light yaktak shirt with dark trim, blue trousers", portraitProp: "a painted spinning top on a string" },
 };
 
 export function describeCharacterAppearanceForPrompt(characterId: string): string {
@@ -93,7 +101,7 @@ export function describeCharacterAppearanceForPrompt(characterId: string): strin
   const hero = getCharacterById(id);
   const en = HERO_LOOK_EN[id];
   if (!en) return `${hero.nameUz}: ${sanitizePublicVisualPrompt(hero.wardrobe)}`;
-  const prop = en.portraitProp ? ` (the ${en.portraitProp} in the portrait is not part of the outfit: only when the shot lists it)` : "";
+  const prop = en.portraitProp ? ` (the portrait also shows ${en.portraitProp}: not part of the outfit, it appears only when the shot lists it)` : "";
   return `${hero.nameUz} (${en.role}): ${en.look}${prop}`;
 }
 
@@ -220,7 +228,7 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
       `Paint a 100% empty vertical 9:16 environment of: ${bible.locationDescription}.`,
       describeLight(bible.timeOfDay, bible.lightingDirection),
       `Pattern and detail scale: ${bible.patternScaleNote}.`,
-      CANONICAL_STYLE_PROFILE,
+      PLACE_STYLE_PROFILE,
       "Empty place with zero people, clear floor or ground ready for staging, no borders, no frames, no text, no signatures.",
       "Furniture and architecture only: tabletops, shelves and the floor clear of small loose objects (no dishes, cups, bags, papers or food) — the story's objects are placed later.",
     ].join(" ")
@@ -265,7 +273,7 @@ export function buildStartKeyframePrompt(params: {
   const hasResultChange =
     plan.propStartState.trim().toLowerCase() !== plan.propEndState.trim().toLowerCase();
   const castNames = referenceRoles.map((r) => describeCharacterAppearanceForPrompt(r.characterId).split(":")[0]);
-  const firstBeat = plan.motionBeats?.[0];
+  const firstBeat = untimed(plan.motionBeats?.[0]);
 
   const prompt = sanitizePublicVisualPrompt(
     [
@@ -280,10 +288,10 @@ export function buildStartKeyframePrompt(params: {
         ? `This is the FIRST frame of the shot, before the action (${plan.observableAction}). Prop state now: ${plan.propStartState}. Pose: ${firstBeat ?? "the moment just before the hand makes contact"}. The prop is clearly visible, untouched and not yet changed.`
         : `First frame of the shot. Pose: ${firstBeat ?? plan.observableAction}. Prop state: ${plan.propStartState}.`,
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
-      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
       plan.reactionNote ? `Second character placement: ${plan.reactionNote}.` : "",
-      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       "Ground the character naturally in the scene with consistent lighting and soft contact shadows on the table/floor.",
       "Keep face, hands, and main prop comfortably inside the central safe crop zone (upper 15% to 75% of the vertical frame, leaving bottom 22% clear for subtitles).",
       CANONICAL_STYLE_PROFILE,
@@ -306,7 +314,7 @@ export function buildEndKeyframePrompt(params: {
   const { scene, bible } = params;
   const plan = buildDefaultShotPlan(scene);
   const heroDesc = describeCharacterAppearanceForPrompt(scene.characterId);
-  const lastBeat = plan.motionBeats?.[plan.motionBeats.length - 1];
+  const lastBeat = untimed(plan.motionBeats?.[plan.motionBeats.length - 1]);
 
   const prompt = sanitizePublicVisualPrompt(
     [
@@ -325,7 +333,7 @@ export function buildEndKeyframePrompt(params: {
         : "",
       plan.handsAndProps ? `Staging of hands and props (keep consistent): ${plan.handsAndProps}` : "",
       plan.reactionNote ? `Second character at the end: ${plan.reactionNote}.` : "",
-      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       "The visible result of the action (mark, pattern, moved object) is crisp and clearly readable. Natural hand contact and contact shadow.",
       "Keep hands and props inside the safe center frame. Do not redraw the room, do not add borders, text, signatures, or extra people.",
     ]
@@ -366,17 +374,35 @@ export function describePropsInMotion(plan: Pick<ShotPlan, "propsInFrame">): str
     : "No loose object appears during the shot; nothing moves unless a hand visibly moves it.";
 }
 
-/** A script phrase placed mid-sentence: no capital, no closing full stop. */
+/**
+ * A script phrase placed mid-sentence: no capital, no closing full stop, no
+ * leading «Malika:» (the writer names the person; the sentence already does).
+ */
 function inline(text?: string): string | undefined {
-  const t = text?.trim().replace(/[.;]+$/, "");
+  const t = text?.trim().replace(/^[A-Z][\w'’-]*(?: [A-Z][\w'’-]*)?:\s+/, "").replace(/[.;]+$/, "");
   return t ? t.charAt(0).toLowerCase() + t.slice(1) : undefined;
 }
 
-export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expressionEnd">): string {
+/** A script phrase as a whole sentence: the next instruction must not run into it. */
+export function sentence(text?: string): string {
+  const t = text?.trim() ?? "";
+  return t && !/[.!?]$/.test(t) ? `${t}.` : t;
+}
+
+/** A motion beat for a still frame: «0-2s: she lifts the teapot» → «she lifts the teapot». */
+export function untimed(beat?: string): string | undefined {
+  return beat?.replace(/^\s*\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?\s*s(?:ec)?\s*:\s*/i, "").trim() || undefined;
+}
+
+export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expressionEnd">, seconds = 5): string {
   const start = inline(plan.expressionStart);
   const end = inline(plan.expressionEnd);
   if (start && end && start.toLowerCase() !== end.toLowerCase()) {
-    return `Facial acting: the shot opens with ${start}; between about 1.5 s and 3.5 s the expression changes gradually and visibly to ${end} (no sudden snap), then holds.`;
+    // The change sits in the middle of the shot, whatever its length (it was 1.5–3.5 s in a 10 s shot too).
+    const half = (x: number) => Math.round(x * 2) / 2;
+    const from = half(seconds * 0.3);
+    const to = Math.max(from + 1, half(seconds * 0.65));
+    return `Facial acting: the shot opens with ${start}; between about ${from} s and ${to} s the expression changes gradually and visibly to ${end} (no sudden snap), then holds.`;
   }
   if (start || end) return `Facial expression stays steady throughout: ${start || end}.`;
   return "";
@@ -550,7 +576,7 @@ export function buildMasterFramePrompt(params: {
       `Exactly ${castIds.length} ${castIds.length === 1 ? "person" : "people"}: ${castIds.map(name).join(", ")}. Nobody else, no partial figures at the edges.`,
       "Everybody at a natural, consistent scale relative to the furniture and to each other: adults taller than children, seated people lower than standing ones, nobody oversized in the foreground.",
       "All faces readable; nobody hidden behind furniture; clear space around each person so closer shots can be cut from this frame.",
-      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       describeLight(bible.timeOfDay, bible.lightingDirection),
       CANONICAL_STYLE_PROFILE,
       "No borders, no split screens, no generated text, no signatures.",
@@ -594,12 +620,12 @@ export function buildShotFromMasterPrompt(params: {
       describeFraming(plan.shotSize),
       "A closer framing only crops the master shot: nobody becomes bigger or smaller relative to the furniture, nobody moves to another place unless this shot says so, everyone of the scene who falls inside this framing stays visible, nobody new appears.",
       `Must be clearly visible: ${visible.join(", ")}.`,
-      `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      `Pose at the start of this shot: ${sentence(untimed(plan.motionBeats?.[0]) ?? plan.observableAction)} Prop state now: ${sentence(plan.propStartState)}`,
       plan.expressionStart ? `Facial expression in this frame: ${plan.expressionStart}.` : "",
-      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
       plan.reactionNote ? `Second character: ${plan.reactionNote}.` : "",
-      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       describeLight(bible.timeOfDay, bible.lightingDirection),
       "Keep faces, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
       CANONICAL_STYLE_PROFILE,
@@ -659,11 +685,11 @@ export function buildContinuityKeyframePrompt(params: {
       `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} 2D hand-drawn frame of the next moment.`,
       describeFraming(plan.shotSize),
       peopleRule(castNames, plan),
-      `Pose at the start of this shot: ${plan.motionBeats?.[0] ?? plan.observableAction}. Prop state now: ${plan.propStartState}.`,
+      `Pose at the start of this shot: ${sentence(untimed(plan.motionBeats?.[0]) ?? plan.observableAction)} Prop state now: ${sentence(plan.propStartState)}`,
       plan.expressionStart ? `Facial expression, unchanged from Image 1: ${plan.expressionStart}.` : "",
-      plan.handsAndProps ? `Hands and props, exactly: ${plan.handsAndProps}` : "",
+      plan.handsAndProps ? `Hands and props, exactly: ${sentence(plan.handsAndProps)}` : "",
       describePropsDiscipline(plan),
-      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous attempt was rejected for this reason, avoid it: ${sentence(params.rejectNote)}` : "",
       `Location: ${bible.locationDescription} (${bible.timeOfDay}, ${bible.lightingDirection}).`,
       "Keep face, hands and the main prop inside the central safe zone; leave the bottom 22% clear for subtitles.",
       CANONICAL_STYLE_PROFILE,
@@ -719,10 +745,10 @@ export function buildWanMotionPrompt(params: {
     [
       "2D hand-drawn cartoon animation with clear, deliberate acting; every movement must read on a phone screen.",
       `${heroName} performs on camera, in this order: ${beats.join("; ")}.`,
-      plan.handsAndProps ? `Staging: ${plan.handsAndProps}` : "",
+      plan.handsAndProps ? `Staging: ${sentence(plan.handsAndProps)}` : "",
       describePropsInMotion(plan),
       plan.reactionNote ? `Reaction: ${plan.reactionNote}.` : "",
-      describeFacialArc(plan),
+      describeFacialArc(plan, scene.shotSeconds ?? scene.targetSeconds ?? 5),
       plan.toolContact
         ? `Cause and effect: new paint or marks appear only at the point where the tool tip touches the prop, growing stroke by stroke with the tool's movement, never ahead of it or away from it; at the end ${plan.toolContact}.`
         : "",
@@ -731,9 +757,11 @@ export function buildWanMotionPrompt(params: {
         : `By the end of the shot: ${plan.propEndState}. The last second holds the final pose and expression almost still.`,
       "No sudden jumps: hands, body and props move continuously between positions, never pop from one place to another.",
       describeSpeech(scene),
-      params.rejectNote ? `A previous version of this shot was rejected, avoid it: ${params.rejectNote}` : "",
+      params.rejectNote ? `A previous version of this shot was rejected, avoid it: ${sentence(params.rejectNote)}` : "",
       "Hands and the prop stay inside the frame; the prop keeps its shape; the visible result stays on screen after it appears.",
-      `Camera: ${plan.cameraMotion}. Background motion: ${plan.envMotion}.`,
+      [plan.cameraMotion?.trim() ? `Camera: ${sentence(plan.cameraMotion)}` : "", plan.envMotion?.trim() ? `Background motion: ${sentence(plan.envMotion)}` : ""]
+        .filter(Boolean)
+        .join(" "),
       ...referenceRoles,
       `Keep ${heroDesc}: same face, hair, outfit pattern, dark ink outlines, two-tone shading and light as in the image.`,
       refs.length ? "No subtitles, no on-screen text, no music." : "",

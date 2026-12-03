@@ -2299,6 +2299,11 @@ async function storyboardGate(
         masterFramePath: bible.masterAsset?.localPath,
         lineupPath: bible.lineupAsset?.localPath,
         map: latest.sceneMap,
+        places: (latest.sceneMaps?.length ? latest.sceneMaps : latest.sceneMap ? [latest.sceneMap] : []).map((m) => {
+          const id = m.locationId ?? bible.locationId;
+          const plates = bible.locations?.[id] ?? (id === bible.locationId ? bible : undefined);
+          return { locationId: id, map: m, masterFramePath: plates?.masterAsset?.localPath };
+        }),
       });
     } catch (err) {
       log(`Раскадровка: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn");
@@ -2705,7 +2710,16 @@ export async function runOrderFromCheckpoint(
           scenes: readyOrder.scenes,
           // Every place of the episode, not only the first one.
           locationDescription:
-            Array.from(new Set(readyOrder.scenes.map((s) => s.shotPlan?.locationDescription).filter((x): x is string => Boolean(x)))).join("; then ") ||
+            // One description per place, in order (shots of one place word it differently: «kitchen; then kitchen»).
+            Array.from(
+              readyOrder.scenes
+                .reduce((m, s) => {
+                  const id = s.shotPlan?.locationId ?? "";
+                  if (s.shotPlan?.locationDescription && !m.has(id)) m.set(id, s.shotPlan.locationDescription);
+                  return m;
+                }, new Map<string, string>())
+                .values()
+            ).join("; then ") ||
             (readyOrder.episodeVisualBible?.locationDescription ?? ""),
           sceneDurations: sharedDurations,
         });

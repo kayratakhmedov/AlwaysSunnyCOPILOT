@@ -517,3 +517,57 @@ test("frame checks return an English redo instruction; a Russian one is dropped"
   mock.responders.pop();
   assert.equal(ru?.fixEn, undefined);
 });
+
+test("storyboard check gets every place's map and master; shots name their place", async () => {
+  const { inspectStoryboard } = await import("./geminiPipeline");
+  const shot = (loc: string, id: string) =>
+    ({
+      characterId: id,
+      visibleIds: [id],
+      speakerRuId: id,
+      ruNarration: "",
+      action: "a",
+      shotPlan: { locationId: loc, shotSize: "medium", observableAction: "x", propsInFrame: [] },
+      visualAssets: { startFrame: { localPath: "style/courtyard.png" }, endFrame: { localPath: "style/courtyard.png" } },
+    }) as never;
+  await inspectStoryboard({
+    scenes: [shot("home", "P08"), shot("school", "P11")],
+    coreMessage: "m",
+    places: [
+      { locationId: "home", masterFramePath: "style/courtyard.png", map: { locationId: "home", roomLayout: "", placements: [{ characterId: "P08", position: "at the table" }], keyProps: [] } },
+      { locationId: "school", masterFramePath: "style/bazaar.png", map: { locationId: "school", roomLayout: "", placements: [{ characterId: "P11", position: "at the gate" }], keyProps: [] } },
+    ],
+  });
+  const text = JSON.stringify(lastBody().messages);
+  assert.match(text, /Мастер-кадр места «home»/);
+  assert.match(text, /Мастер-кадр места «school»/);
+  assert.match(text, /План 2 \(место «school»/);
+  assert.match(text, /«home» — Рустам: at the table\. «school» — Малика: at the gate/);
+});
+
+test("editing a finished episode keeps the picture and can change an answer", async () => {
+  const { applyPartialEdit } = await import("./geminiPipeline");
+  const scene = {
+    index: 0, characterId: "P08", characterNameRu: "Рустам", characterNameUz: "Rustam", visibleIds: ["P08", "P11"], speakerRuId: "P08", speakerUzId: "P08",
+    speechType: "on_screen", settingSheet: "family", sceneTitleRu: "", sceneTitleUz: "", visualDirection: "medium", action: "гладит платье",
+    emotionBefore: "", emotionAfter: "", soundEvent: "", ruNarration: "Сорок лет строгаю.", uzNarration: "Qirq yil.", ruSubtitle: "Сорок лет строгаю.", uzSubtitle: "Qirq yil.",
+    targetSeconds: 7, shotSeconds: 7, replyCharacterId: "P11", replyRu: "Ну и как?", replyUz: "Xo'sh?",
+  };
+  mock.responders.push((body) =>
+    body.output_config?.format?.schema?.properties?.changedScenes
+      ? { summary: "s", changedScenes: [0], titleRu: "T", titleUz: "T", scenes: [{ ...scene, characterId: "P10", action: "танцует", replyRu: "Неплохо!", replyUz: "Yomon emas!" }] }
+      : undefined
+  );
+  const res = await applyPartialEdit({ titleRu: "T", titleUz: "T", topic: "t", verifiedFacts: [], scenes: [scene] } as never, "поменяй ответ дочери");
+  mock.responders.pop();
+  const prompt = JSON.stringify(lastBody().messages);
+  assert.doesNotMatch(prompt, /Листы локаций|settingSheet/);
+  assert.match(prompt, /Картинка выпуска готова/);
+  assert.match(prompt, /Ну и как\?/, "the editor sees the answer");
+  assert.equal(res.scenes[0].characterId, "P08", "the drawn person stays");
+  assert.equal(res.scenes[0].action, "гладит платье");
+  assert.equal(res.scenes[0].replyRu, "Неплохо!");
+  const { diffScenesForPartialEdit } = await import("./editorialRules");
+  const diff = diffScenesForPartialEdit([scene as never], res.scenes, "T", "T", "T", "T");
+  assert.deepEqual(diff.ruAudioChangedScenes, [0], "a new answer is voiced again");
+});

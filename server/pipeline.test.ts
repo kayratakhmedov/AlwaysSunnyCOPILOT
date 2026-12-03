@@ -127,9 +127,15 @@ test("studio bible carries the whole standard and all 14 heroes; concept prompt 
   const standard = await loadEditorialStandardFull();
   assert.ok(standard.length > 14000, `standard length ${standard.length}`);
   const bible = buildStudioBible(standard, STUDIO_CAST.map(buildWriterDossier).join("\n\n"));
-  for (const section of ["До сценария", "Форма выпуска", "Сценарий и монтаж", "Проверка перед выпуском"]) {
+  for (const section of ["До сценария", "Форма выпуска", "Сценарий и монтаж", "Варианты подачи"]) {
     assert.ok(bible.includes(section), `missing section ${section}`);
   }
+  // Sections about footage, screens, app fields and viewer tests stay out of the writers' room.
+  for (const off of ["Проверка перед выпуском", "На чём основана редакция", "Мини-расследование", "Чек за скамейку", "запись экрана", "style/leads.png", "РЕДАКЦИОННЫЙ СТАНДАРТ (полностью)"]) {
+    assert.ok(!bible.includes(off), `still in the bible: ${off}`);
+  }
+  assert.match(bible, /Хроники, съёмок, записи экрана, стоковых кадров, надписей и графики на экране нет/);
+  for (const stale of ["Одна локация на пилот", "плохо синхронизирует губы"]) assert.ok(!bible.includes(stale), stale);
   for (const c of STUDIO_CAST) assert.ok(bible.includes(`### ${c.id} `), `missing ${c.id}`);
   assert.match(bible, /финальная мораль/);
   // Byte-identical for the same inputs, so the cached prefix is reused.
@@ -651,7 +657,8 @@ test("motion and end-frame prompts carry the facial arc, the final hold and the 
     },
   });
   const motion = buildWanMotionPrompt({ scene: s, mode: "wan_first_last", rejectNote: "leaf grew away from the brush" });
-  assert.match(motion.prompt, /opens with brows knitted; between about 1\.5 s and 3\.5 s/);
+  // The change sits in the middle of the shot, whatever its length.
+  assert.match(motion.prompt, /opens with brows knitted; between about \d+(\.5)? s and \d+(\.5)? s the expression changes/);
   assert.match(motion.prompt, /last second holds the final pose and expression/);
   assert.match(motion.prompt, /only at the point where the tool tip touches/);
   assert.match(motion.prompt, /leaf grew away from the brush/);
@@ -1027,7 +1034,7 @@ test("motion prompt gives every reference image an explicit role", async () => {
   assert.match(prompt, /1 — the master shot of this room/);
   assert.match(prompt, /2 — Muborak[^;]*keep this exact face/);
   assert.match(prompt, /3 — Rustam/);
-  assert.match(prompt, /the folded newspaper in the portrait is not part of the outfit/, "portrait props are not «kept»");
+  assert.match(prompt, /the portrait also shows a folded newspaper: not part of the outfit/, "portrait props are not «kept»");
   assert.doesNotMatch(prompt, /[а-яё]{3}/i);
   assert.match(prompt, /Nobody appears, disappears or changes size/);
   const plain = buildWanMotionPrompt({ scene: s, mode: "wan_first_last" }).prompt;
@@ -1470,4 +1477,41 @@ test("script fields the models read must be English: the critic sends Russian ba
   assert.equal(issues.length, 2, issues.join(" | "));
   assert.match(issues[0], /Кадр 1: поля shotPlan motionBeats, cameraMotion/);
   assert.match(issues[1], /Карта места home/);
+});
+
+test("prompt audit: lecture words are caught in Russian; critic, pitches and brief follow the order", async () => {
+  const { detectToneViolations } = await import("./tone");
+  const line = (ruNarration: string) => ({ ruNarration }) as never;
+  assert.equal(detectToneViolations([line("Запомни: так нельзя.")]).length, 1, "«запомни» was never caught (\\b and Cyrillic)");
+  assert.equal(detectToneViolations([line("Ну ты молодец, сынок.")]).length, 1);
+  assert.equal(detectToneViolations([line("Молодёжь сегодня спешит.")]).length, 0);
+
+  const { buildCritiquePrompt, buildPitchPrompt, buildScriptPrompt, editorialStandardForWriters } = await import("./writersRoom");
+  const brief = { topic: "t", theses: "", facts: [], durationMode: "standard", audience: "elders", editorialMode: "documentary" } as never;
+  const concept = { logline: "l", heroId: "P09", want: "", obstacle: "", choice: "", visibleTurn: "", howViewerGetsMessage: "", whyNotPreachy: "", locationIdea: "" } as never;
+  const critique = buildCritiquePrompt(brief, concept, "digest", "dossiers");
+  assert.doesNotMatch(critique, /≤5 с|20-летний|синхрона губ/);
+  assert.match(critique, /Аудитория: Родители 55\+ — она важнее зрителя по умолчанию/);
+  assert.match(critique, /Документально — в рисованной студии это наблюдение/);
+  const pitch = buildPitchPrompt(brief);
+  assert.doesNotMatch(pitch, /Эмоционально, небанально|20-летний/);
+  const script = buildScriptPrompt(brief, concept, "dossiers");
+  assert.doesNotMatch(script, /до 16 слов|до 10–12 слов|не два подряд/);
+
+  const std = editorialStandardForWriters("Шапка\n\nФорма выпуска\n\n• Сценка из жизни. Да.\n• Мини-расследование. Камера идёт к сайту.\n\nПроверка перед выпуском и после него\n\nПробный показ зрителям.\n\nНовый раздел владельца\n\nОн остаётся.");
+  assert.match(std, /Сценка из жизни/);
+  assert.doesNotMatch(std, /Мини-расследование|Пробный показ/);
+  assert.match(std, /Новый раздел владельца\nОн остаётся\./, "unknown sections of the owner's file are kept");
+});
+
+test("prompt audit: image and video prompts read as clean sentences", async () => {
+  const { sentence, untimed, describeFacialArc, buildEpisodeVisualBiblePrompt, PLACE_STYLE_PROFILE } = await import("./visualStyle");
+  assert.equal(sentence("next to the teapot"), "next to the teapot.");
+  assert.equal(sentence("Done!"), "Done!");
+  assert.equal(untimed("0-2s: she lifts the teapot"), "she lifts the teapot");
+  assert.equal(untimed("2.5–5 s: he sits"), "he sits");
+  assert.match(describeFacialArc({ expressionStart: "Malika: eyes wide.", expressionEnd: "Malika: brows raised" }, 10), /opens with eyes wide; between about 3 s and 6\.5 s .* to brows raised/);
+  const { prompt } = buildEpisodeVisualBiblePrompt({ locationId: "k", locationDescription: "a kitchen", timeOfDay: "morning", lightingDirection: "left", patternScaleNote: "large ikat" } as never);
+  assert.ok(prompt.includes(PLACE_STYLE_PROFILE));
+  assert.doesNotMatch(prompt, /faces|human proportions|characters clearly/, "the empty place does not talk about people");
 });

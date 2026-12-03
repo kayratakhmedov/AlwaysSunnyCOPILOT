@@ -110,9 +110,11 @@ export function diffScenesForPartialEdit(
 
     const ruVoiceDiff =
       prev.ruNarration.trim() !== next.ruNarration.trim() ||
+      (prev.replyRu ?? "").trim() !== (next.replyRu ?? "").trim() ||
       prev.speakerRuId !== next.speakerRuId;
     const uzVoiceDiff =
       prev.uzNarration.trim() !== next.uzNarration.trim() ||
+      (prev.replyUz ?? "").trim() !== (next.replyUz ?? "").trim() ||
       prev.speakerUzId !== next.speakerUzId;
 
     const ruSubDiff =

@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
-import { inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
+import { AUDIENCE_LABELS, inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -632,7 +632,6 @@ const EDIT_SCENE_SCHEMA = js.obj({
   characterId: js.str,
   visibleIds: js.arr(js.str),
   speechType: js.str,
-  settingSheet: js.str,
   sceneTitleRu: js.str,
   sceneTitleUz: js.str,
   visualDirection: js.str,
@@ -644,6 +643,8 @@ const EDIT_SCENE_SCHEMA = js.obj({
   uzNarration: js.str,
   ruSubtitle: js.str,
   uzSubtitle: js.str,
+  replyRu: js.str,
+  replyUz: js.str,
   targetSeconds: js.num,
 });
 
@@ -669,7 +670,6 @@ export async function applyPartialEdit(
       characterId: s.characterId,
       visibleIds: s.visibleIds,
       speechType: s.speechType,
-      settingSheet: s.settingSheet,
       sceneTitleRu: s.sceneTitleRu,
       sceneTitleUz: s.sceneTitleUz,
       visualDirection: s.visualDirection,
@@ -681,7 +681,10 @@ export async function applyPartialEdit(
       uzNarration: s.uzNarration,
       ruSubtitle: s.ruSubtitle,
       uzSubtitle: s.uzSubtitle,
-      targetSeconds: s.targetSeconds,
+      replyCharacterId: s.replyCharacterId ?? "",
+      replyRu: s.replyRu ?? "",
+      replyUz: s.replyUz ?? "",
+      targetSeconds: s.shotSeconds ?? s.targetSeconds,
     })),
     null,
     2
@@ -689,21 +692,24 @@ export async function applyPartialEdit(
 
   const prompt = `
 Владелец попросил точечную правку к готовому выпуску.
-ВАЖНО: Измени ТОЛЬКО затронутые поля и ТОЛЬКО затронутые сцены!
-- Если владелец просит поправить только узбекские субтитры (uzSubtitle), НЕ меняй ruNarration, uzNarration, ruSubtitle, characterId, settingSheet, titleRu и остальные поля.
-- Если владелец просит поправить только одну сцену или одного героя, оставь все остальные сцены и поля символ-в-символ без изменений.
 
+ПРАВИЛА
+- Меняй ТОЛЬКО поля и сцены, которых касается правка; всё остальное верни символ-в-символ. Пример: правка только узбекских субтитров (uzSubtitle) не трогает ruNarration, uzNarration, ruSubtitle, titleRu и другие поля.
+- Картинка выпуска готова и в этом режиме не меняется: characterId, visibleIds, action и visualDirection верни как есть (кто в кадре и что делает, уже нарисовано). Если владелец просит другое действие или другого героя, скажи это в summary и не меняй сцены.
+- Ответ второго героя (replyRu / replyUz) можно править, если правка его касается; нового ответа там, где его не было, не добавляй.
+- Новая реплика вместе с ответом укладывается в длину плана targetSeconds: примерно 2,6 слова в секунду, с запасом на действие до реплики.
+
+ВЫПУСК
 Заголовок RU: ${order.titleRu}
 Заголовок UZ: ${order.titleUz}
-Доступные 14 героев (используй точные ID): ${castSummary}
-Листы локаций (settingSheet): courtyard, bazaar, study, work, family, leads
+Герои студии (id, имя, занятие): ${castSummary}
 Проверенные факты:
-${order.verifiedFacts.map((f, i) => `${i + 1}. ${f}`).join("\n")}
+${order.verifiedFacts.map((f, i) => `${i + 1}. ${f}`).join("\n") || "—"}
 
 Текущие сцены:
 ${currentScenesJson}
 
-Инструкция владельца:
+ИНСТРУКЦИЯ ВЛАДЕЛЬЦА
 "${instruction}"
 
 Верни обновлённый массив сцен, краткое резюме правки (summary) и список 0-based индексов изменённых сцен (changedScenes).
@@ -719,7 +725,6 @@ ${currentScenesJson}
       characterId: string;
       visibleIds?: string[];
       speechType?: string;
-      settingSheet?: string;
       sceneTitleRu: string;
       sceneTitleUz: string;
       visualDirection: string;
@@ -731,6 +736,8 @@ ${currentScenesJson}
       uzNarration: string;
       ruSubtitle: string;
       uzSubtitle: string;
+      replyRu?: string;
+      replyUz?: string;
       targetSeconds: number;
     }>;
   }>({
@@ -746,7 +753,8 @@ ${currentScenesJson}
 
   const scenes: SceneItem[] = (parsed.scenes ?? order.scenes).map((s, idx) => {
     const prev = order.scenes[idx];
-    const hero = getCharacterById(s.characterId);
+    // The picture is finished: who is in the shot and what they do stay as drawn.
+    const hero = getCharacterById(prev?.characterId ?? s.characterId);
     const speechType = normalizeSpeechType(s.speechType ?? prev?.speechType);
     const { speakerRuId, speakerUzId } = resolveSpeakersForScene({
       characterId: hero.id,
@@ -754,17 +762,10 @@ ${currentScenesJson}
     });
     const visibleIds = Array.from(
       new Set(
-        (s.visibleIds && s.visibleIds.length > 0
-          ? s.visibleIds
-          : prev?.visibleIds ?? [hero.id]
-        ).map((id) => getCharacterById(id).id)
+        (prev?.visibleIds?.length ? prev.visibleIds : s.visibleIds?.length ? s.visibleIds : [hero.id]).map((id) => getCharacterById(id).id)
       )
     );
-    const settingSheet = normalizeSettingSheet(
-      s.settingSheet ?? prev?.settingSheet,
-      [hero.id, ...visibleIds],
-      order.topic
-    );
+    const settingSheet = normalizeSettingSheet(prev?.settingSheet, [hero.id, ...visibleIds], order.topic);
 
     return {
       index: idx,
@@ -778,8 +779,8 @@ ${currentScenesJson}
       settingSheet,
       sceneTitleRu: s.sceneTitleRu,
       sceneTitleUz: s.sceneTitleUz,
-      visualDirection: s.visualDirection,
-      action: s.action || prev?.action || s.visualDirection,
+      visualDirection: prev?.visualDirection ?? s.visualDirection,
+      action: prev?.action || s.action || s.visualDirection,
       emotionBefore: s.emotionBefore || prev?.emotionBefore || "интерес",
       emotionAfter: s.emotionAfter || prev?.emotionAfter || "ясность",
       soundEvent: s.soundEvent || prev?.soundEvent || "тишина",
@@ -799,8 +800,8 @@ ${currentScenesJson}
       ...(prev?.replyRu
         ? {
             replyCharacterId: prev.replyCharacterId,
-            replyRu: prev.replyRu,
-            replyUz: prev.replyUz,
+            replyRu: s.replyRu?.trim() || prev.replyRu,
+            replyUz: s.replyUz?.trim() || prev.replyUz,
             replyStartRuSec: prev.replyStartRuSec,
             replyStartUzSec: prev.replyStartUzSec,
             replyDeliveryEn: prev.replyDeliveryEn,
@@ -998,7 +999,7 @@ ${readable.length > 0 ? `Выше ${readable.length} кадров из реал�
 3. messageLanded: поймёт ли зритель мысль выпуска из увиденного и услышанного без финальной морали.
 4. factAlignmentNote: соответствуют ли утверждения фактам; строки «НЕ ПРОВЕРЕНО» не должны звучать как факт.
 5. uzbekNaturalnessNote: естественность узбекских реплик; если не уверен — так и напиши, это проверит носитель.
-6. warnings: конкретные дефекты с номером кадра и языком (включая скачки на стыках и след на предмете, появившийся не под инструментом); отдельно отметь, если выпуск звучит как нотация, сюсюкает или держится на плоской шутке — для зрителя 17–25 лет это провал.
+6. warnings: конкретные дефекты с номером кадра и языком (включая скачки на стыках и след на предмете, появившийся не под инструментом); отдельно отметь, если выпуск звучит как нотация, сюсюкает или держится на плоской шутке — для зрителя этого выпуска (${AUDIENCE_LABELS[order.audience] ?? "молодёжь 17–25 лет"}) это провал.
 7. passed: true только если действие видно в кадрах, лишних персонажей нет и мысль понятна.
 `;
 
@@ -1099,9 +1100,13 @@ export async function inspectKeyframe(params: {
   const names = expected.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
 
   const prompt = [
-    params.which === "end"
-      ? "Первое изображение — сгенерированный КОНЕЧНЫЙ кадр плана (момент после действия). Следующие — эталонные портреты героев."
-      : "Первое изображение — сгенерированный НАЧАЛЬНЫЙ кадр плана (момент до действия). Следующие — эталонные портреты героев.",
+    `Первое изображение — сгенерированный ${params.which === "end" ? "КОНЕЧНЫЙ кадр плана (момент после действия)" : "НАЧАЛЬНЫЙ кадр плана (момент до действия)"}. Дальше, по подписям: ${[
+      params.which === "end" && params.startFramePath ? "начальный кадр этого плана" : "",
+      params.masterFramePath ? "мастер-кадр сцены" : "",
+      "эталонные портреты героев",
+    ]
+      .filter(Boolean)
+      .join(", ")}.`,
     params.sceneCastIds?.length
       ? `Обязательно видны: ${names}. Допустимы и другие герои этой сцены, если по ракурсу они попадают в кадр: ${params.sceneCastIds
           .filter((id) => !expected.includes(id))
@@ -1286,12 +1291,24 @@ export async function inspectStoryboard(params: {
   /** Everybody of the episode side by side at one scale. */
   lineupPath?: string;
   map?: SceneMap;
+  /**
+   * Every place of the episode with its map and master frame. Only the first
+   * place used to be sent: shots in the second place were compared with the
+   * first place's map and master.
+   */
+  places?: Array<{ locationId: string; map?: SceneMap; masterFramePath?: string }>;
 }): Promise<StoryboardReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const { scenes } = params;
+  const places = params.places?.length
+    ? params.places
+    : [{ locationId: params.map?.locationId ?? scenes[0]?.shotPlan?.locationId ?? "", map: params.map, masterFramePath: params.masterFramePath }];
+  const many = places.length > 1;
   const images: Array<{ path: string; caption: string; maxSide: number }> = [];
-  if (params.masterFramePath) {
-    images.push({ path: params.masterFramePath, caption: "Мастер-кадр сцены (места и размеры людей):", maxSide: 640 });
+  for (const p of places) {
+    if (p.masterFramePath) {
+      images.push({ path: p.masterFramePath, caption: `Мастер-кадр ${many ? `места «${p.locationId}»` : "сцены"} (места и размеры людей):`, maxSide: 640 });
+    }
   }
   if (params.lineupPath) {
     images.push({ path: params.lineupPath, caption: "Лист роста: все герои выпуска рядом в одном масштабе (рост в каждом кадре должен с ним сходиться):", maxSide: 640 });
@@ -1308,14 +1325,20 @@ export async function inspectStoryboard(params: {
       : "без реплики";
     const what = scene.stagingRu?.trim() || scene.shotPlan?.observableAction || scene.action;
     const props = scene.shotPlan?.propsInFrame ? `; реквизит — только: ${scene.shotPlan.propsInFrame.join(", ") || "ничего"}` : "";
-    const head = `План ${i + 1} (${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what}${props})`;
+    const where = many && scene.shotPlan?.locationId ? `место «${scene.shotPlan.locationId}»; ` : "";
+    const head = `План ${i + 1} (${where}${scene.shotPlan?.shotSize ?? "?"}; в кадре: ${who}; ${line}; действие: ${what}${props})`;
     if (a?.startFrame?.localPath) {
       const inherited = a.startFrame.operation?.startsWith("inherit:") ? " — продолжает предыдущий план тем же кадром" : "";
       images.push({ path: a.startFrame.localPath, caption: `${head} — НАЧАЛО${inherited}:`, maxSide: 512 });
     }
     if (a?.endFrame?.localPath) images.push({ path: a.endFrame.localPath, caption: `План ${i + 1} — КОНЕЦ:`, maxSide: 512 });
   });
-  const places = (params.map?.placements ?? []).map((p) => `${getCharacterById(p.characterId).nameRu}: ${p.position}`).join("; ");
+  const mapLines = places
+    .map((p) => {
+      const who = (p.map?.placements ?? []).map((x) => `${getCharacterById(x.characterId).nameRu}: ${x.position}`).join("; ");
+      return who ? (many ? `«${p.locationId}» — ${who}` : who) : "";
+    })
+    .filter(Boolean);
   const res = await runThinkingJson<{
     storyReadable?: boolean;
     storyNotes?: string;
@@ -1329,7 +1352,7 @@ export async function inspectStoryboard(params: {
     prompt: [
       `Выше раскадровка выпуска: ${scenes.length} планов по порядку, у каждого начальный и конечный кадр; анимация пойдёт от начала к концу плана, планы склеиваются встык.`,
       `Главная мысль, которую должен понять зритель: «${params.coreMessage}».`,
-      places ? `Карта сцены: ${places}.` : "",
+      mapLines.length ? `${many ? "Карты мест (план сверяй с картой своего места; переход в другое место — мостик, а не пропажа людей)" : "Карта сцены"}: ${mapLines.join(". ")}.` : "",
       "Проверь:",
       "1. junctions — стык перед каждым планом со 2-го: конец плана N−1 → начало плана N. Те же люди на тех же местах (кто вне ракурса — может не попасть в кадр, но не исчезает из сцены), те же размеры людей относительно мебели, те же предметы в том же состоянии, одежда и свет те же. Новый человек появляется только если сценарий так говорит. Сам по себе смена крупности или ракурса — норма.",
       "2. shots — внутри плана: понятно ли действие и каждый важный предмет без пояснений (непонятный предмет в руках — проблема), естественны ли движения и пропорции (огромный кусок хлеба у рта — проблема), совпадают ли кадры с описанием и репликой.",
