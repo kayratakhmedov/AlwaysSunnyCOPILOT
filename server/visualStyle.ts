@@ -54,6 +54,8 @@ export function sanitizePublicVisualPrompt(text: string): string {
       }
     })
     .replace(/\s+/g, " ")
+    // Script fields that end with a full stop met the template's own one.
+    .replace(/([^.])\.\.(?!\.)/g, "$1.")
     .trim();
 }
 
@@ -363,9 +365,15 @@ export function describePropsInMotion(plan: Pick<ShotPlan, "propsInFrame">): str
     : "No loose object appears during the shot; nothing moves unless a hand visibly moves it.";
 }
 
+/** A script phrase placed mid-sentence: no capital, no closing full stop. */
+function inline(text?: string): string | undefined {
+  const t = text?.trim().replace(/[.;]+$/, "");
+  return t ? t.charAt(0).toLowerCase() + t.slice(1) : undefined;
+}
+
 export function describeFacialArc(plan: Pick<ShotPlan, "expressionStart" | "expressionEnd">): string {
-  const start = plan.expressionStart?.trim();
-  const end = plan.expressionEnd?.trim();
+  const start = inline(plan.expressionStart);
+  const end = inline(plan.expressionEnd);
   if (start && end && start.toLowerCase() !== end.toLowerCase()) {
     return `Facial acting: the shot opens with ${start}; between about 1.5 s and 3.5 s the expression changes gradually and visibly to ${end} (no sudden snap), then holds.`;
   }
