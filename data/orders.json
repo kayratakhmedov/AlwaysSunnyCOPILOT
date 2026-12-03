@@ -15,10 +15,10 @@
     "pitchFirst": false,
     "styleProfileVersion": "sunny-2d-canon-v1",
     "status": "visual_generating",
-    "stageMessage": "3D-раскадровка из 2D: план 4, начальный кадр",
-    "progressPercent": 70,
+    "stageMessage": "Кадры и анимация: Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с)",
+    "progressPercent": 68,
     "createdAt": "2026-12-03T15:33:35.759Z",
-    "updatedAt": "2026-12-03T15:45:55.402Z",
+    "updatedAt": "2026-12-03T15:47:57.719Z",
     "verifiedFacts": [
       "Готовый сценарий владельца: проверка фактов не нужна (тест стиля)."
     ],
@@ -305,7 +305,8 @@
             "costNote": "WaveSpeed · резерв $0.041400",
             "source": "wavespeed",
             "createdAt": "2026-12-03T15:45:54.461Z"
-          }
+          },
+          "continuity": "reframe"
         }
       },
       {
@@ -378,7 +379,26 @@
             "text": "Camera stays locked. Anvar, the old man seated at left, leans forward and rests both hands on his knees. By 3 seconds he pushes up with both hands and straightens in place, moving smoothly to standing. From about 1.5 seconds he speaks, mouth moving naturally with his words, his face shifting from surprise to a proud laugh. Around 8.5 seconds he closes his mouth and points down at the spinning top. Grape leaves sway gently in the breeze.",
             "model": "claude-haiku-5-5",
             "createdAt": "2026-12-03T15:32:58.463Z"
-          }
+          },
+          "startFrame": {
+            "kind": "start_frame",
+            "localPath": "/home/user/AlwaysSunnyCOPILOT/data/renders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "previewUrl": "/api/orders/sun_mx7psm1b_6a9cbe/visuals/scene_3_start.png",
+            "sha256": "35f0a66e895e70a80e26a976a06e5d9cec5ead761668d904ca8b747f69af1a58",
+            "width": 768,
+            "height": 1376,
+            "originalWidth": 768,
+            "originalHeight": 1376,
+            "model": "google/nano-banana-2.1/edit",
+            "operation": "restyle:sun_mx7p4i2m_6060d6/scene_3_start.png",
+            "prompt": "Image 1 is a finished frame of our hand-drawn storyboard. Re-render exactly this frame as a frame of an ultra-realistic 3D animated feature film: the same camera position, framing and lens, the same people in the same places, sizes, poses, gestures, gaze directions and facial expressions, the same objects in the same places and states, the same room and the same light direction. Images 2 are the 3D portraits of Anvar (image 2): give each person exactly that face, hair, age and clothes. Image 3 shows how this kind of place looks in 3D: use its materials, light and colours. Ultra-realistic 3D animated feature film still: physically based rendering, true-to-life skin with fine natural texture, real cotton, silk ikat, velvet and wool with visible weave, worn wood, painted plaster and packed earth, soft global illumination, warm natural sunlight with soft shadows and contact shadows, gentle cinematic depth of field, natural human proportions, expressive natural faces with clear bright eyes. Bright, clean and colourful Uzbek palette (teal, pomegranate red, saffron orange, sky blue, leaf green), well-lit faces, characters clearly separated from the background. Never dim, murky, hazy or desaturated. Vertical 9:16. Nobody added, nobody removed. No text, no frame, no border.",
+            "negativePrompt": "frames, borders, split panels, polaroid border, collage, duplicate people, extra limbs, extra fingers, deformed hands, text, subtitles, watermark, signature, logo, 2D drawing, flat colours, cel shading, ink outlines, line art, sketch, painting, paper texture, anime, chibi, plastic skin, waxy skin, doll face, dead eyes, cross-eyed, dim, dark underexposed, murky, desaturated, washed out, haze",
+            "paramsSummary": "768×1344",
+            "costNote": "WaveSpeed · резерв $0.041400",
+            "source": "wavespeed",
+            "createdAt": "2026-12-03T15:47:57.423Z"
+          },
+          "continuity": "new"
         }
       }
     ],
@@ -550,6 +570,20 @@
         "source": "wavespeed",
         "message": "WaveSpeed: запрашиваем цену google/nano-banana-2.1/edit перед отправкой задания.",
         "timestamp": "2026-12-03T15:45:55.402Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "WaveSpeed: сохранён start_frame (google/nano-banana-2.1/edit) 768×1376, резерв $0.041400.",
+        "timestamp": "2026-12-03T15:47:57.423Z"
+      },
+      {
+        "level": "info",
+        "category": "space",
+        "source": "wavespeed",
+        "message": "3D-раскадровка: перерисовано из 2D-заказа sun_mx7p4i2m_6060d6 кадров: 7. Каждый кадр проверяется заново в 3D.",
+        "timestamp": "2026-12-03T15:47:57.423Z"
       }
     ],
     "cost": {
@@ -562,7 +596,8 @@
       "ttsCharactersUz": 0,
       "renderSeconds": 0,
       "modelsUsed": [
-        "claude-haiku-5-5"
+        "claude-haiku-5-5",
+        "gemini-3.8-flash-lite-tts"
       ],
       "reusedAssetsCount": 0,
       "gpuCostNote": "Квота ZeroGPU (доп. платные кредиты выкл., $0.00)",
