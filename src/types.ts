@@ -143,6 +143,8 @@ export interface VisualAssetRecord {
   costNote: string;
   source: GenerationSourceKind;
   cached?: boolean;
+  /** A clip whose lips follow the shot's recording: edited at its own speed. */
+  voiceSynced?: boolean;
   createdAt: string;
 }
 

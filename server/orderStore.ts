@@ -100,6 +100,7 @@ import {
   clipSecondsFor,
   estimateClipPriceUsd,
   toWaveSpeedCostUsd,
+  voiceReferenceEnabled,
 } from "./waveSpeed.js";
 
 const execFileAsync = promisify(execFile);
@@ -312,6 +313,30 @@ export function computeSharedShotDuration(params: {
 
 /** Pause between a line and the answer in the same shot. */
 const REPLY_GAP_SEC = 0.35;
+
+/** A shot whose people speak on camera: its recording can drive the lips. */
+export function speaksOnCamera(scene: Pick<SceneItem, "speechType" | "ruNarration">): boolean {
+  return Boolean(scene.ruNarration?.trim()) && scene.speechType !== "narration" && scene.speechType !== "off_screen";
+}
+
+/**
+ * The shot's Russian recording (lead silence, line, answer) stretched to the
+ * clip's length, for a video model that moves the lips to it.
+ */
+async function writeVoiceReference(voicePath: string, seconds: number, outPath: string): Promise<string | undefined> {
+  if (!(await fileExists(voicePath))) return undefined;
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-v",
+    "error",
+    "-i",
+    voicePath,
+    "-af",
+    `aresample=24000,aformat=channel_layouts=mono,apad=whole_dur=${seconds},atrim=0:${seconds}`,
+    outPath,
+  ]);
+  return outPath;
+}
 
 async function writeVoiceOrSilence(params: {
   text: string;
@@ -2078,6 +2103,12 @@ export async function generateWaveSpeedVisuals(
         rejectNote: assets.clipRejectNote,
         references: clipRefs,
       });
+      const clipSeconds = clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds);
+      // Lips from the real line (PRUNA_VOICE_REF=on) when people speak on camera.
+      const voiceAudioPath =
+        voiceReferenceEnabled() && model.supportsVoiceAudio && speaksOnCamera(scene)
+          ? await writeVoiceReference(path.join(path.dirname(visualsDir), `voice_ru_${i}.wav`), clipSeconds, path.join(visualsDir, `scene_${i}_voice_ref.wav`))
+          : undefined;
       updateOrder(id, { stageMessage: `${label}: анимация (${model.label})`, progressPercent: pct(0.7) });
       assets.clipQa = undefined;
       assets.clip = await service.generateMotionClip({
@@ -2090,8 +2121,9 @@ export async function generateWaveSpeedVisuals(
         endFramePath: assets.endFrame?.localPath,
         prompt,
         negativePrompt,
-        durationSeconds: clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds),
+        durationSeconds: clipSeconds,
         referenceImagePaths: clipRefPaths,
+        voiceAudioPath,
         videoModelId: model.id,
         cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
         withAudio: false,
@@ -3045,7 +3077,8 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
       ? Math.min(video.maxReferenceImages, 1 + new Set([scene.characterId, ...(scene.visibleIds ?? [])]).size)
       : 0;
     const frames = video.pricePerReferenceUsd ? (video.supportsLastImage ? 2 : 1) : 0;
-    return sum + estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames);
+    const voice = video.supportsVoiceAudio && voiceReferenceEnabled() && speaksOnCamera(scene) ? 1 : 0;
+    return sum + estimateClipPriceUsd(video, clipSecondsFor(video, scene.shotSeconds ?? scene.targetSeconds), refs + frames + voice);
   }, 0);
   const base = images * image.approxPriceUsd + clips + foleySeconds * 0.001 + ambience + soundUsd + claude;
   const round = (v: number) => Math.round(v * 100) / 100;

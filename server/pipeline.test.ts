@@ -1385,3 +1385,29 @@ test("line timing: the line starts after the action, mouths and captions follow 
   assert.match(tod[0], /^Кадр 1: в реплике «вечер\/ночь»/);
   assert.match(tod[1], /^Кадр 3:/);
 });
+
+test("lips from the voice: Pruna gets the recording as its soundtrack, only when switched on and people speak on camera; the clip keeps its speed", async () => {
+  const ws = await import("./waveSpeed");
+  const { speaksOnCamera } = await import("./orderStore");
+  const pruna = ws.WAVESPEED_VIDEO_MODELS["pruna-ai/p-video-2-pro/reference-to-video"];
+  assert.equal(pruna.supportsVoiceAudio, true);
+  const base = { image: "https://x/s.png", lastImage: "https://x/e.png", referenceImages: ["https://x/p.png"], durationSec: 5, prompt: "p", seed: 1 };
+  const withVoice = pruna.buildInput({ ...base, voiceAudio: "https://x/v.wav" });
+  assert.deepEqual(withVoice.audios, ["https://x/v.wav"]);
+  assert.equal(withVoice.keep_audio, true);
+  const plain = pruna.buildInput(base);
+  assert.equal("audios" in plain, false);
+  assert.equal("keep_audio" in plain, false);
+  delete process.env.PRUNA_VOICE_REF;
+  assert.equal(ws.voiceReferenceEnabled(), false, "off until the live check");
+  process.env.PRUNA_VOICE_REF = "on";
+  assert.equal(ws.voiceReferenceEnabled(), true);
+  delete process.env.PRUNA_VOICE_REF;
+  assert.equal(speaksOnCamera({ speechType: "on_screen", ruNarration: "Остынет." }), true);
+  assert.equal(speaksOnCamera({ speechType: "narration", ruNarration: "Вечером…" }), false, "the host's voice-over moves no lips");
+  assert.equal(speaksOnCamera({ speechType: "off_screen", ruNarration: "Зилола!" }), false);
+  assert.equal(speaksOnCamera({ speechType: "on_screen", ruNarration: "" }), false);
+  const synced = computeClipTiming(5, 4.6, true);
+  assert.equal(synced.ptsScale, 1, "a voice-synced clip is cut, not sped up");
+  assert.equal(computeClipTiming(4, 4.6, true).holdSec, 0.6);
+});

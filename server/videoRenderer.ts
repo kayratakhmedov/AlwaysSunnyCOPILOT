@@ -153,11 +153,17 @@ async function resolveBackgroundSheetForScene(settingSheet: SettingSheetId): Pro
  */
 export function computeClipTiming(
   srcDurationSec: number,
-  slotDurationSec: number
+  slotDurationSec: number,
+  /**
+   * The lips follow the recorded line: a 5 s clip squeezed into a 4.6 s shot
+   * would put the mouth 0.25 s ahead of the voice. Such a clip keeps its
+   * speed and is cut (or held) at the shot's end.
+   */
+  keepSpeed = false
 ): { ptsScale: number; holdSec: number; pushIn: boolean } {
   const src = Math.max(0.5, srcDurationSec);
   const ratio = slotDurationSec / src;
-  const ptsScale = ratio >= 0.9 && ratio <= 1.15 ? ratio : ratio < 0.9 ? 1 : 1.15;
+  const ptsScale = keepSpeed ? 1 : ratio >= 0.9 && ratio <= 1.15 ? ratio : ratio < 0.9 ? 1 : 1.15;
   const holdSec = Math.max(0, slotDurationSec - src * ptsScale);
   return {
     ptsScale: Number(ptsScale.toFixed(4)),
@@ -269,7 +275,7 @@ export async function renderSharedVisualTrack(params: {
 
     if (generatedClipPath && (await fileExists(generatedClipPath))) {
       const clipProbe = await probeMedia(generatedClipPath);
-      const timing = computeClipTiming(clipProbe.durationSec, clipDuration);
+      const timing = computeClipTiming(clipProbe.durationSec, clipDuration, Boolean(scene.visualAssets?.clip?.voiceSynced));
       const totalFrames = Math.max(1, Math.round(clipDuration * 30));
       // No dark band over the picture any more: subtitles carry their own
       // outline/shadow. Upscale with lanczos + light sharpening instead of the

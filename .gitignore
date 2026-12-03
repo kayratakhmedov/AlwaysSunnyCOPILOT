@@ -3,5 +3,6 @@ dist/
 data/renders/
 data/visual-cache/
 data/wavespeed-ledger.json
+data/live_check/
 *.tmp
 data/style-cache/

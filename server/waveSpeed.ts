@@ -44,6 +44,8 @@ export interface VideoModelInputParams {
   seed: number;
   cameraFixed?: boolean;
   withAudio?: boolean;
+  /** Uploaded recording of the shot's line: the clip's lips follow it. */
+  voiceAudio?: string;
 }
 
 export interface WaveSpeedVideoModel {
@@ -64,6 +66,8 @@ export interface WaveSpeedVideoModel {
   /** Per-second and per-reference price, for estimates of variable-length clips. */
   pricePerSecondUsd?: number;
   pricePerReferenceUsd?: number;
+  /** Takes the shot's voice recording and moves the lips to it. */
+  supportsVoiceAudio?: boolean;
   buildInput(p: VideoModelInputParams): Record<string, unknown>;
 }
 
@@ -75,10 +79,20 @@ export function clipSecondsFor(model: WaveSpeedVideoModel, desiredSec?: number):
   return Math.max(min, Math.min(max, want));
 }
 
-/** Estimated price of one clip of the given length with the given number of references. */
+/** Estimated price of one clip of the given length with the given number of references (a voice recording counts as one). */
 export function estimateClipPriceUsd(model: WaveSpeedVideoModel, seconds: number, references = 0): number {
   if (model.pricePerSecondUsd === undefined) return model.approxPriceUsd;
   return model.pricePerSecondUsd * seconds + (model.pricePerReferenceUsd ?? 0) * references;
+}
+
+/**
+ * Lips from the voice (PRUNA_VOICE_REF=on): the shot's recorded line goes to
+ * Pruna as its soundtrack (keep_audio) and the mouth follows the real words
+ * instead of a described time window. One picture serves both languages, so
+ * the lips follow the Russian recording. About +$0.005 a clip.
+ */
+export function voiceReferenceEnabled(): boolean {
+  return process.env.PRUNA_VOICE_REF === "on";
 }
 
 // Pruna's two modes differ only in queue priority and price (docs: "speed"
@@ -105,6 +119,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
     maxReferenceImages: 7,
     pricePerSecondUsd: PRUNA_MODE === "speed" ? 0.035 : 0.025,
     pricePerReferenceUsd: PRUNA_MODE === "speed" ? 0.01 : 0.005,
+    supportsVoiceAudio: true,
     buildInput: (p) => ({
       prompt: p.prompt,
       image: p.image,
@@ -115,6 +130,8 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       aspect_ratio: "9:16",
       mode: PRUNA_MODE,
       prompt_upsampler: "off",
+      // The recorded line as the clip's soundtrack: exactly one file, up to 15 s.
+      ...(p.voiceAudio ? { audios: [p.voiceAudio], keep_audio: true } : {}),
       seed: p.seed,
     }),
   },
@@ -1157,6 +1174,8 @@ export class WaveSpeedVisualService {
       withAudio?: boolean;
       /** Portraits and the master frame, for models that take reference images. */
       referenceImagePaths?: string[];
+      /** The shot's recorded line, already padded to the clip length (models with supportsVoiceAudio). */
+      voiceAudioPath?: string;
     }
   ): Promise<VisualAssetRecord> {
     const model = resolveWaveSpeedVideoModel(params.videoModelId);
@@ -1180,11 +1199,13 @@ export class WaveSpeedVisualService {
           const image = await uploadMedia(params.startFramePath);
           const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
           const referenceImages = await Promise.all(refPaths.map((p) => uploadMedia(p)));
+          const voiceAudio = model.supportsVoiceAudio && params.voiceAudioPath ? await uploadMedia(params.voiceAudioPath) : undefined;
           input = withAvoidList(
             model.buildInput({
               image,
               lastImage,
               referenceImages,
+              voiceAudio,
               durationSec: seconds,
               prompt: params.prompt,
               negativePrompt: params.negativePrompt,
@@ -1195,7 +1216,7 @@ export class WaveSpeedVisualService {
             params.negativePrompt
           );
           params.onLog?.(
-            `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}${refPaths.length ? ` + ${refPaths.length} эталон(ов)` : ""}, ${seconds} с.`
+            `WaveSpeed: запрашиваем цену ${model.id}${useLast ? " (начальный + конечный кадр)" : ""}${refPaths.length ? ` + ${refPaths.length} эталон(ов)` : ""}${voiceAudio ? " + запись реплики" : ""}, ${seconds} с.`
           );
         }
         await obtainResult(
@@ -1226,6 +1247,7 @@ export class WaveSpeedVisualService {
         dimensions: `${model.label} · 9:16`,
         priceMicros: amountMicros,
       });
+      if (model.supportsVoiceAudio && params.voiceAudioPath) record.voiceSynced = true;
       params.onLog?.(
         `WaveSpeed: сохранён клип ${model.id} ${record.width}×${record.height} (${record.durationSec?.toFixed(2)} с${useLast ? ", с конечным кадром" : ""}), резерв $${formatUsd(amountMicros)}.`
       );
