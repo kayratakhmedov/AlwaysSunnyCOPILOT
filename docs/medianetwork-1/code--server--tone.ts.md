@@ -1,0 +1,153 @@
+# server/tone.ts
+
+Тон студии и правила живой речи RU/UZ для сценаристов и критика.
+
+Полный текст файла `server/tone.ts` из репозитория `kayratakhmedov/AlwaysSunnyCOPILOT`, ветка `feature/wavespeed-provider`, коммит `baf896e`, 2026-12-04. 146 строк. Обзор студии — в `sonnet-studio-overview.md`.
+
+```typescript
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { SceneItem } from "./types.js";
+import { normalizeUzbek } from "./uzbekScript.js";
+
+/**
+ * Studio-wide tone and audience guide. Every thinking role (writers' room,
+ * critic, owner revisions, auditor) receives it. The owner can edit it in the
+ * "Регламент" tab; the edited text is stored in data/tone-guide.md.
+ */
+export const DEFAULT_TONE_GUIDE = `ТОН И АУДИТОРИЯ СТУДИИ (действует для каждого выпуска)
+
+Зритель — 17–25 лет: студенты и молодые люди, которые начинают самостоятельную жизнь в современном Узбекистане (Ташкент и областные центры). Живут в телефоне, Telegram и Instagram, подрабатывают, снимают жильё, учатся на курсах, спорят с родителями о будущем. Нравоучение и пропаганду распознают за секунду и пролистывают.
+
+Как с ним говорить:
+- На равных. Герои — взрослые люди со своими интересами, а не примеры для подражания. Они ошибаются, хитрят, стесняются, торгуются, сомневаются.
+- Ставки реальные и сегодняшние: деньги, время, репутация в чате, дружба, место в общежитии, стажировка, отношения с родителями, первая работа.
+- Мир узнаваемый и точный: Telegram-чаты, доставка, такси, HEMIS, кофейня у вуза, маршрутка, базар, махалля, рабочие смены, дедлайны. Без открыточной экзотики.
+- Юмор — из наблюдения: неловкость, ирония, самоирония, сухая реплика, несовпадение ожиданий, пауза перед ответом, реакция второго героя. Смешно, потому что узнаваемо. Ориентир — умный юмор Gravity Falls: шутка работает и для взрослого.
+- Подтекст важнее текста. Зритель умный: часть смысла остаётся несказанной, вывод он делает сам.
+- Финал — поступок, реакция или открытый вопрос, а не вывод вслух. Допустимы острые, тревожные и неоднозначные истории.
+
+Чего не делать:
+- Никаких лекций: взрослый, учитель или ведущая объясняет молодым, что хорошо и что плохо; «вот видишь», «запомни», «важно помнить», «давайте все вместе», «вот почему нужно…»; итоговая мораль; герой-эталон, который всё делает правильно с первой попытки.
+- Никакого плоского юмора: падения и кривляния ради смеха, гримасы, каламбуры ради каламбуров, высмеивание внешности, акцента, возраста или профессии, бородатые анекдоты.
+- Никакого сюсюканья и детской подачи: уменьшительно-ласкательные слова, восторженные восклицания, мультяшно-наивные реакции.
+- Никакого канцелярита и пресс-релиза: госинициативу показываем через то, что она меняет в жизни конкретного героя, с точными условиями.
+- Сленг — дозированно и естественно для конкретного героя, а не «как взрослые думают, что говорит молодёжь».`;
+
+/**
+ * How people actually talk, in both languages. Every line is voiced, and a
+ * written sentence read aloud is heard at once. The Uzbek part names the
+ * concrete marks of spoken Tashkent Uzbek (present tense in -yap-, the
+ * particles) and of its opposite, the newspaper register (-moqda, ushbu),
+ * because "natural Uzbek" alone gave translated Russian.
+ */
+export const LIVE_SPEECH_RULES = `ЖИВАЯ РЕЧЬ (реплику произносит голос: зритель сразу слышит, сказана она или написана)
+Для обоих языков:
+- Люди говорят обрывками: неполная фраза, вопрос вместо утверждения, ответ не на тот вопрос, чужое слово, повторённое с другой интонацией. Идеально полное предложение («Я хочу сказать тебе, что я очень расстроена») — примета написанного текста.
+- Чувство не называют («мне обидно», «я рада»), а выдают ответом, паузой, сменой темы: «Ага. Конечно.»
+- У каждого своя речь по карточке: возраст, профессия, любимые слова. Проверка: закрой имена — узнаётся ли, кто говорит? Девятилетняя Малика и семидесятилетний Анвар не звучат одинаково.
+- Обращения — как в Ташкенте: к старшим по имени с «ака» или «опа» (Рустам-ака, Саодат-опа), к учителю «домла»; так говорят и по-русски, и по-узбекски.
+Русский:
+- Живость дают частицы и связки: «ну», «же», «вот», «-то», «а», «да ладно», «слушай», «погоди», «ой» — одна-две на реплику, не больше.
+- Без канцелярита: «осуществлять», «являться», «данный», «в целях», «в рамках», «в связи с», «в соответствии с». Исключение — герой нарочно передразнивает официальный тон, и это шутка.
+- Сленг точечный, по возрасту героя.
+Узбекский (не перевод русской реплики, а то, что герой сказал бы сам):
+- Сегодняшняя разговорная речь Ташкента, а не язык газеты: настоящее время на -yap- («Nima qilyapsan?», «Kelyapti»), а не книжное -moqda; в речи нет «ushbu», «mazkur», «amalga oshirmoq», «hisoblanadi».
+- Узбекскую речь оживляют частицы и междометия: -chi («Senchi?»), -da («Boʻldi-da»), -ku («Bilasan-ku»), -a («Zoʻr-a?»), axir, mana, qani, voy, ie, obbo.
+- siz — старшим и малознакомым, sen — ровесникам и младшим; обращение не меняется без причины. Ласковое -jon (Malikajon) уместно, но не в каждой реплике.
+- Узбекский порядок слов (глагол в конце) и свои обороты: русскую идиому не переводят по словам, а находят узбекскую.
+- Узбекские слова длиннее русских, а кадр тот же: сокращай мысль, а не переводи каждое слово.
+- Слова, которые в Ташкенте говорят по-узбекски каждый день (telefon, mashina), не заменяй книжными синонимами; но и русское слово туда, где есть обычное узбекское, не вставляй.
+- Пиши сегодняшней латиницей: oʻ, gʻ, sh, ch. В новый алфавит 2027 года субтитры переводит система.`;
+
+const TONE_PATH = path.resolve(process.cwd(), "data/tone-guide.md");
+
+export async function loadToneGuide(): Promise<{ text: string; isDefault: boolean }> {
+  try {
+    const text = (await fs.readFile(TONE_PATH, "utf8")).trim();
+    if (text.length > 40) return { text, isDefault: false };
+  } catch {
+    // no custom guide yet
+  }
+  return { text: DEFAULT_TONE_GUIDE, isDefault: true };
+}
+
+/** Saves the owner's guide; an empty text restores the default. */
+export async function saveToneGuide(text: string): Promise<{ text: string; isDefault: boolean }> {
+  const clean = text.trim().slice(0, 8000);
+  if (!clean) {
+    await fs.rm(TONE_PATH, { force: true });
+    return { text: DEFAULT_TONE_GUIDE, isDefault: true };
+  }
+  await fs.mkdir(path.dirname(TONE_PATH), { recursive: true });
+  await fs.writeFile(TONE_PATH, clean, "utf8");
+  return { text: clean, isDefault: false };
+}
+
+/**
+ * Cheap safety net on top of the critic: phrases that turn a scene into a
+ * lecture. Matches are sent back to the writer as must-fix notes.
+ */
+export const PREACHY_PATTERNS: Array<{ re: RegExp; why: string }> = [
+  { re: /вот видишь/i, why: "«вот видишь» — нотация" },
+  // \b does not see Cyrillic letters: these two never matched.
+  { re: /(?<![а-яё])запомни(те)?(?![а-яё])/i, why: "«запомни» — нотация" },
+  { re: /важно (помнить|понимать|знать)/i, why: "«важно помнить» — лекция" },
+  { re: /давайте (все )?вместе/i, why: "«давайте вместе» — призыв со сцены" },
+  { re: /вот почему (нужно|надо|важно)/i, why: "вывод вслух" },
+  { re: /мораль/i, why: "мораль вслух" },
+  { re: /(нужно|надо) всегда/i, why: "поучение «надо всегда»" },
+  { re: /никогда не (надо|нужно|стоит)/i, why: "поучение «никогда не надо»" },
+  { re: /(?<![а-яё])молод(ец|цы)(?![а-яё])/i, why: "похвала сверху вниз" },
+  { re: /правильно (сделал|поступил)/i, why: "оценка поступка вслух" },
+  { re: /(урок|вывод) (такой|в том)/i, why: "вывод вслух" },
+];
+
+/** The same lecture marks in Uzbek; the text is normalised first (one apostrophe shape). */
+export const PREACHY_PATTERNS_UZ: Array<{ re: RegExp; why: string }> = [
+  { re: /(?<!\p{L})barakalla(?!\p{L})/iu, why: "«barakalla» — похвала сверху вниз" },
+  { re: /to\u02BBg\u02BBri (qilding|qildingiz|qilibsan|qilibsiz)/iu, why: "«to\u02BBg\u02BBri qilding» — оценка поступка вслух" },
+  { re: /(barchamiz|hammamiz) birga/iu, why: "«hammamiz birga» — призыв со сцены" },
+  { re: /(esda|yodda|yodingizda|yodingda) tut/iu, why: "«esda tut» — нотация" },
+  { re: /shuning uchun (ham )?(kerak|lozim|muhim)/iu, why: "вывод вслух" },
+  { re: /xulosa (shu|shuki)/iu, why: "вывод вслух" },
+];
+
+/**
+ * Written, not spoken: officialese that no one says in a kitchen. Kept narrow
+ * (each one is a must-fix note and costs a rewrite): «данные» (data) and nouns
+ * in -moq + -da (tomoqda, qaymoqda) are ordinary speech and do not match.
+ */
+export const BOOKISH_PATTERNS: Array<{ re: RegExp; why: string; lang: "ru" | "uz" }> = [
+  { lang: "ru", re: /(?<![а-яё])(осуществ|являет|являют|посредством|вышеуказанн)/i, why: "канцелярит" },
+  { lang: "ru", re: /(?<![а-яё])данн(ый|ая|ое|ого|ой|ую|ым)(?![а-яё])/i, why: "книжное «данный»" },
+  { lang: "ru", re: /(?<![а-яё])в (целях|рамках|связи с|соответствии с)(?![а-яё])/i, why: "канцелярит" },
+  { lang: "uz", re: /(?<!\p{L})(?!(?:to|qay|qar|chaq)moqda)\p{L}+moqda/iu, why: "книжное время на -moqda (в речи -yap-)" },
+  { lang: "uz", re: /(?<!\p{L})(ushbu|mazkur|hisoblanadi|amalga oshir)/iu, why: "газетное слово" },
+];
+
+export function detectToneViolations(scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  scenes.forEach((s, i) => {
+    const lines: Array<{ text: string; lang: "ru" | "uz" }> = [
+      { text: s.ruNarration ?? "", lang: "ru" },
+      { text: s.replyRu ?? "", lang: "ru" },
+      { text: normalizeUzbek(s.uzNarration ?? ""), lang: "uz" },
+      { text: normalizeUzbek(s.replyUz ?? ""), lang: "uz" },
+    ];
+    for (const { text, lang } of lines) {
+      if (!text.trim()) continue;
+      const preachy = (lang === "ru" ? PREACHY_PATTERNS : PREACHY_PATTERNS_UZ).find((p) => p.re.test(text));
+      if (preachy) {
+        issues.push(`Тон, кадр ${i + 1}: реплика «${text.slice(0, 80)}» — ${preachy.why}. Перепиши: мысль должна быть видна в поступке, а не сказана.`);
+        continue;
+      }
+      const bookish = BOOKISH_PATTERNS.find((p) => p.lang === lang && p.re.test(text));
+      if (bookish) {
+        issues.push(`Речь, кадр ${i + 1}: реплика «${text.slice(0, 80)}» — ${bookish.why}. Так не говорят: перепиши разговорно (см. «Живая речь»).`);
+      }
+    }
+  });
+  return issues;
+}
+```
