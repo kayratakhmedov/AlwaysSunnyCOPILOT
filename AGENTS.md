@@ -37,6 +37,13 @@ npm test              # 128 тестов, без сети и без денег
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
 ```
 
+Смотреть видео (бесплатно, навык `.claude/skills/watch-video`):
+
+```bash
+npx tsx tools/watch_video.mts compare <эталон: ссылка или mp4> <наш mp4> --out <файл.md>   # Gemini: картинка и звук
+python3 tools/video_strip.py <video.mp4> --out <папка> [--threshold 0.12]                # точные склейки и листы кадров
+```
+
 Платный шаг дуэли — только с согласия владельца и всегда с лимитом: `npx tsx tools/style_duel.mts <шаг> --confirm-usd <сумма>`. Сервер студии на время дуэли останавливается.
 
 ## Переменные окружения
