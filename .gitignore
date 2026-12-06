@@ -7,3 +7,4 @@ data/live_check/
 *.tmp
 data/style-cache/
 data/duels/
+__pycache__/
