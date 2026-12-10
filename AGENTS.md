@@ -44,6 +44,12 @@ npx tsx tools/watch_video.mts compare <эталон: ссылка или mp4> <�
 python3 tools/video_strip.py <video.mp4> --out <папка> [--threshold 0.12]                # точные склейки и листы кадров
 ```
 
+Болванка плана в Blender (бесплатно, без экрана; поставить: `apt-get install blender libegl1 libegl-mesa0 libgl1-mesa-dri`):
+
+```bash
+blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blockout_sample.json --out <папка>   # layout.mp4, first/last.png, layout.json
+```
+
 Платный шаг дуэли — только с согласия владельца и всегда с лимитом: `npx tsx tools/style_duel.mts <шаг> --confirm-usd <сумма>`. Сервер студии на время дуэли останавливается.
 
 ## Переменные окружения
@@ -63,6 +69,10 @@ python3 tools/video_strip.py <video.mp4> --out <папка> [--threshold 0.12]  
    - Предложено: ИИ-анимацию героев больше не делать основным форматом.
    - Основные форматы: «голос + живой коллаж» и «герои-куклы» (рот по звуку). ИИ-видео — только как редкие вставки.
    - Пилот форматов (~$10–12, лимит $15) — только с согласия владельца. Задачи 1–3 ниже зависят от этого решения.
+   - Болванка из Blender как управление видеомоделью: `docs/medianetwork-1/blender-previs.md`.
+     - Прототип в облаке работает: ~70 с на план, без видеокарты.
+     - `wavespeed-ai/3d-to-video` стоит $0,04/с — около $4 за ролик 50 с.
+     - Проверка ~$1 (лимит $1,50) — только с согласия владельца.
 
 1. **3D выходит как Pixar, а владелец хочет фотореализм.**
    - Причины: в `server/look.ts` стиль назван «3D animated feature film»; 3D-портрет копирует пропорции рисунка; 3D-кадры перерисованы из 2D один к одному.
