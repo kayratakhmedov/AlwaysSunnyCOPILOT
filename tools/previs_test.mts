@@ -1,0 +1,235 @@
+// Live test: Blender blockout → look frames in our 2D style (Nano Banana) →
+// wavespeed-ai/3d-to-video. Three shots with 1, 2 and 3 characters.
+//
+//   npx tsx tools/previs_test.mts quote  --dir <blockout dir>               # free
+//   npx tsx tools/previs_test.mts run    --dir <blockout dir> --confirm-usd 1.5
+//
+// <blockout dir> holds shot1_masha/, shot2_aziz_anvar/, shot3_bazaar/ made by
+// tools/blender_blockout.py (layout.mp4, first.png, last.png). Every paid call
+// is quoted first (POST /model/price, free) and refused if the running total
+// would pass --confirm-usd. Task ids go to <dir>/previs-ledger.json, so a rerun
+// polls an existing task instead of paying again. In a cloud session add
+// NODE_USE_ENV_PROXY=1 and --proxy-keys.
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const API = "https://api.wavespeed.ai/api/v3";
+const IMAGE_MODEL = "google/nano-banana-2.1/edit";
+const VIDEO_MODEL = "wavespeed-ai/3d-to-video";
+
+const argv = process.argv.slice(2);
+const mode = argv[0];
+const opt = (k: string) => {
+  const i = argv.indexOf(`--${k}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+if (argv.includes("--proxy-keys") && !process.env.WAVESPEED_API_KEY?.trim()) process.env.WAVESPEED_API_KEY = "proxy-injected";
+const KEY = process.env.WAVESPEED_API_KEY?.trim();
+const DIR = opt("dir");
+if (!KEY || !DIR || (mode !== "quote" && mode !== "run")) {
+  console.error("Использование: quote|run --dir <папка болванок> [--confirm-usd N] [--proxy-keys]");
+  process.exit(2);
+}
+const CAP = Number(opt("confirm-usd") ?? 0);
+if (mode === "run" && !(CAP > 0)) {
+  console.error("Для run нужен --confirm-usd (жёсткий лимит в долларах).");
+  process.exit(2);
+}
+const ROOT = path.resolve(".");
+const OUT = path.join(DIR, "out");
+const LEDGER = path.join(DIR, "previs-ledger.json");
+
+const STYLE =
+  "hand-drawn 2D cartoon illustration exactly like the style sheet: clean ink outlines, flat saturated colours, simple two-tone cel shading, warm sunny light, Uzbek setting";
+
+type Shot = {
+  id: string;
+  refs: string[]; // repo paths: portraits first, style sheet last
+  cast: string; // who is which figure in the blockout
+  setting: string;
+  motion: string; // prompt for 3d-to-video, 1–2 sentences
+};
+
+const SHOTS: Shot[] = [
+  {
+    id: "shot1_masha",
+    refs: ["cast/references/MASHA.png", "style/courtyard.png"],
+    cast:
+      "The teal figure is Masha from image 2: young woman, wavy light-brown bob, teal ikat dress with yellow chevrons over dark trousers. She faces the viewer in a medium shot.",
+    setting:
+      "The grey wall becomes a warm ochre courtyard wall with a wooden door and potted flowers, the grey sphere on the left becomes a leafy tree, the box becomes a wooden bench with a red ikat cushion.",
+    motion:
+      "In a sunny Tashkent courtyard, Masha talks straight to the viewer, explaining something with her right hand, then raises her index finger with a smile; the camera slowly pushes in.",
+  },
+  {
+    id: "shot2_aziz_anvar",
+    refs: ["cast/references/P10.png", "cast/references/P12.png", "style/courtyard.png"],
+    cast:
+      "The purple figure on the right is grandfather Anvar from image 2: old man, silver moustache, dark square skullcap, long striped purple chapan with a green sash. The small beige figure on the left is the boy Aziz from image 3: ten years old, short dark hair, white shirt, navy trousers, sneakers. Full figures, both feet on the ground.",
+    setting:
+      "The grey wall becomes a warm ochre courtyard wall with green windows, the grey sphere becomes a leafy tree, the box becomes a wooden bench, the floor becomes sunlit paving.",
+    motion:
+      "In a sunny courtyard, the boy Aziz walks across to grandfather Anvar standing by the bench; Anvar turns to him and waves his raised hand in greeting.",
+  },
+  {
+    id: "shot3_bazaar",
+    refs: ["cast/references/P07.png", "cast/references/P03.png", "cast/references/P04.png", "style/bazaar.png"],
+    cast:
+      "The small red figure behind the counter in the centre is the shopkeeper Muborak from image 2: plump woman, dark hair in a bun, pink-red ikat dress. The mauve figure on the left is Nilufar from image 3: young woman with glasses, short dark hair, ikat dress, holding a folder. The tall olive figure on the right is Kamol from image 4: tall young man, dark curly hair, striped open chapan over a white T-shirt, shoulder bag.",
+    setting:
+      "The grey box becomes a wooden market stall heaped with pomegranates and a scale, the two poles hold a striped awning, the panel above becomes a blank painted wooden sign board without any letters, the back wall becomes other market stalls in evening light.",
+    motion:
+      "At an evening bazaar stall, Nilufar points up at the sign board, the shopkeeper Muborak spreads her hands behind the counter, and Kamol walks up from the right to join them; the camera slowly pulls back.",
+  },
+];
+
+async function api<T>(method: "GET" | "POST", route: string, body?: unknown): Promise<T & { code?: number; message?: string }> {
+  const r = await fetch(`${API}${route}`, {
+    method,
+    headers: { Authorization: `Bearer ${KEY}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(120_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as T & { code?: number; message?: string };
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${route}: ${String(j.message ?? "").slice(0, 200)}`);
+  return j;
+}
+
+async function upload(file: string): Promise<string> {
+  const bytes = await fs.readFile(file);
+  const type = file.endsWith(".mp4") ? "video/mp4" : "image/png";
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(bytes)], { type }), path.basename(file));
+  const r = await fetch(`${API}/media/upload/binary`, { method: "POST", headers: { Authorization: `Bearer ${KEY}` }, body: form, signal: AbortSignal.timeout(300_000) });
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok || !j?.data?.download_url) throw new Error(`Загрузка ${path.basename(file)} не удалась (HTTP ${r.status}).`);
+  return j.data.download_url;
+}
+
+async function quote(model: string, input: Record<string, unknown>): Promise<number> {
+  const j: any = await api("POST", "/model/price", { model_id: model, input });
+  const p = j?.data?.discounted_price ?? j?.data?.price;
+  if (typeof p !== "number") throw new Error(`Нет цены для ${model}.`);
+  return p;
+}
+
+type Entry = { key: string; model: string; usd: number; taskId?: string; status: string; output?: string };
+async function readLedger(): Promise<Entry[]> {
+  try {
+    return JSON.parse(await fs.readFile(LEDGER, "utf8"));
+  } catch {
+    return [];
+  }
+}
+async function writeLedger(l: Entry[]) {
+  await fs.writeFile(LEDGER, JSON.stringify(l, null, 1));
+}
+const spent = (l: Entry[]) => l.filter((e) => e.status !== "rejected").reduce((s, e) => s + e.usd, 0);
+
+async function paid(key: string, model: string, input: Record<string, unknown>, dest: string): Promise<string> {
+  try {
+    await fs.access(dest);
+    return dest; // already have it
+  } catch {}
+  let ledger = await readLedger();
+  let entry = ledger.find((e) => e.key === key);
+  if (!entry || entry.status === "failed" || entry.status === "rejected") {
+    const usd = await quote(model, input);
+    const total = spent(ledger.filter((e) => e !== entry || e.status === "failed")) + usd;
+    if (total > CAP + 1e-9) throw new Error(`Стоп: ${key} стоит $${usd.toFixed(3)}, итог был бы $${total.toFixed(3)} > лимита $${CAP}. Ничего не отправлено.`);
+    const j: any = await api("POST", `/${model}`, input);
+    const taskId = j?.data?.id;
+    if (!taskId) throw new Error(`WaveSpeed не вернул id задания для ${key}.`);
+    if (entry) ledger = ledger.filter((e) => e !== entry);
+    entry = { key, model, usd, taskId, status: "submitted" };
+    ledger.push(entry);
+    await writeLedger(ledger);
+    console.log(`  отправлено ${key}: $${usd.toFixed(3)}, всего $${spent(ledger).toFixed(3)} из $${CAP}`);
+  }
+  for (let i = 0; i < 400; i++) {
+    const j: any = await api("GET", `/predictions/${entry.taskId}/result`);
+    const st = j?.data?.status;
+    if (st === "completed") {
+      const url = j.data.outputs?.[0];
+      const bin = Buffer.from(await (await fetch(url, { signal: AbortSignal.timeout(300_000) })).arrayBuffer());
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.writeFile(dest, bin);
+      entry.status = "completed";
+      entry.output = path.basename(dest);
+      await writeLedger(ledger);
+      return dest;
+    }
+    if (st === "failed") {
+      entry.status = "failed";
+      await writeLedger(ledger);
+      throw new Error(`${key}: задание не удалось: ${String(j.data.error ?? "").slice(0, 200)}`);
+    }
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+  throw new Error(`${key}: не дождались результата, id сохранён в журнале.`);
+}
+
+function framePrompt(s: Shot, which: "first" | "last", anchored: boolean): string {
+  const n = s.refs.length + 1 + (anchored ? 1 : 0);
+  return [
+    `Redraw image 1 (a grey 3D layout frame) as a finished frame in the ${STYLE} of image ${n}.`,
+    "Keep the exact camera angle, framing, positions, sizes, facing directions and arm poses of every figure from image 1. Do not add or remove people.",
+    s.cast,
+    s.setting,
+    anchored
+      ? `Image ${n - 1} is the first frame of the same shot: keep the same faces, clothes, colours, light and background details.`
+      : "",
+    "No text, no letters, no captions, no speech bubbles, no frame border.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+async function main() {
+  await fs.mkdir(OUT, { recursive: true });
+  // dry inputs for quotes: price does not depend on the pictures, only on settings and video length
+  if (mode === "quote") {
+    let total = 0;
+    for (const s of SHOTS) {
+      const layout = path.join(DIR!, s.id, "layout.mp4");
+      const v = await upload(layout); // upload is free
+      const img = await quote(IMAGE_MODEL, { prompt: "x", images: [v.replace(/\.mp4$/, ".png")], aspect_ratio: "9:16", output_format: "png", resolution: "1k" });
+      const vid = await quote(VIDEO_MODEL, { video: v, image: "https://d2h7xmz5gqybh9.cloudfront.net/sample.png", last_image: "https://d2h7xmz5gqybh9.cloudfront.net/sample.png", prompt: "x", target_resolution: "720p" });
+      console.log(`${s.id}: 2 кадра × $${img.toFixed(4)} + видео $${vid.toFixed(3)}`);
+      total += 2 * img + vid;
+    }
+    console.log(`Итого без переделок: $${total.toFixed(3)}`);
+    return;
+  }
+  for (const s of SHOTS) {
+    console.log(`== ${s.id}`);
+    const sd = path.join(DIR!, s.id);
+    const refUrls = await Promise.all(s.refs.map((r) => upload(path.join(ROOT, r))));
+    const firstBlock = await upload(path.join(sd, "first.png"));
+    const lastBlock = await upload(path.join(sd, "last.png"));
+    const firstLook = await paid(`${s.id}:first`, IMAGE_MODEL, {
+      prompt: framePrompt(s, "first", false),
+      images: [firstBlock, ...refUrls],
+      aspect_ratio: "9:16", output_format: "png", resolution: "1k",
+    }, path.join(OUT, `${s.id}_first.png`));
+    const firstUrl = await upload(firstLook);
+    // last frame: first look as an anchor goes right before the style sheet
+    const lastLook = await paid(`${s.id}:last`, IMAGE_MODEL, {
+      prompt: framePrompt(s, "last", true),
+      images: [lastBlock, ...refUrls.slice(0, -1), firstUrl, refUrls[refUrls.length - 1]],
+      aspect_ratio: "9:16", output_format: "png", resolution: "1k",
+    }, path.join(OUT, `${s.id}_last.png`));
+    const lastUrl = await upload(lastLook);
+    const layoutUrl = await upload(path.join(sd, "layout.mp4"));
+    await paid(`${s.id}:video`, VIDEO_MODEL, {
+      video: layoutUrl, image: firstUrl, last_image: lastUrl, prompt: s.motion, target_resolution: "720p",
+    }, path.join(OUT, `${s.id}.mp4`));
+    console.log(`  готово: ${s.id}.mp4`);
+  }
+  console.log(`Потрачено по журналу: $${spent(await readLedger()).toFixed(3)} из $${CAP}`);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});
