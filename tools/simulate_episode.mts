@@ -543,6 +543,7 @@ for (let guard = 0; guard < 6 && o.status !== "completed" && o.status !== "faile
 }
 
 // ---- report
+const { selfCheckOrder } = await import("../server/orderSelfCheck.ts");
 const mine = [...jobs.values()].filter(thisPhase);
 const usd = mine.reduce((s, j) => s + j.usd, 0);
 const byKind = (k: Job["kind"]) => mine.filter((j) => j.kind === k);
@@ -554,13 +555,14 @@ console.log(`Azure: ${azureCalls.length} реплик, ${azureCalls.reduce((s, c
 console.log(`Claude (заглушка): ${mock.requests.length} запросов`);
 if (PREVIS && PHASE !== "budget") {
   // Content: every shot has its blockout, every drawn frame saw it, the director read it.
+  // The studio's own check (server/orderSelfCheck.ts), the same one a live order runs.
   const scenesNow = o.scenes ?? [];
+  const self = selfCheckOrder(o, { previsOn: true, final: o.status === "completed" });
+  for (const f of self) finding(`самопроверка студии: ${f.text}`);
   const noPrevis = scenesNow.filter((sc) => sc.visualAssets?.startFrame && !sc.visualAssets?.previs).map((sc) => sc.index + 1);
-  if (noPrevis.length) finding(`нет болванки у планов: ${noPrevis.join(", ")}`);
   const bibleNow = o.episodeVisualBible;
   const places = [bibleNow, ...Object.values(bibleNow?.locations ?? {})].filter(Boolean);
   const noMaster = places.filter((pl) => !pl!.previsMaster).map((pl) => pl!.locationId);
-  if (noMaster.length) finding(`нет болванки мастер-кадра у мест: ${noMaster.join(", ")}`);
   const imgs = mine.filter((j) => j.kind === "image");
   const withSketch = imgs.filter((j) => /layout sketch/.test(String(j.input.prompt ?? ""))).length;
   const directed = mock.requests.filter((r) => /болванке Blender/.test(JSON.stringify(r.body))).length;

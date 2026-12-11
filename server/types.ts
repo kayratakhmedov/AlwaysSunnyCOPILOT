@@ -408,6 +408,8 @@ export interface SceneVisualAssets {
   previs?: PrevisAsset;
   /** People boxes the framing check found in the start frame (for the background check of the end frame). */
   startPeopleBoxes?: Array<[number, number, number, number]>;
+  /** Why the frames of this shot were not compared with the blockout (no vision key…); the self-check reports it. */
+  previsCheckSkipped?: string;
   defectNote?: string;
 }
 

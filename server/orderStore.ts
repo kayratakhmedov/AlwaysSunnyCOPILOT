@@ -37,6 +37,7 @@ import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
+import { selfCheckOrder } from "./orderSelfCheck.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -2289,8 +2290,10 @@ async function generateWaveSpeedVisualsInLook(
     const v = await checkFrameAgainstBlockout({ framePath: p.framePath, previs: p.previs, which: p.which, cast });
     if (v.skipped) {
       log(`${p.label}: расстановка по болванке не сверялась — ${v.skipped}.`, "info", "qa");
+      if (p.assets) p.assets.previsCheckSkipped = v.skipped;
       return p.qa;
     }
+    if (p.assets) delete p.assets.previsCheckSkipped;
     for (const w of v.warnings) log(`${p.label}: заметка по болванке: ${w}`, "info", "qa");
     let issues = v.issues;
     let fix = v.fixHint;
@@ -3887,6 +3890,18 @@ async function runOrderFromCheckpointInLook(
 
     const elapsedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
     const versionTag = Date.now();
+    // The studio's own check of the finished order (blockout of every shot,
+    // a clip in every shot, spending within the estimate): what it finds goes
+    // to the audit warnings and the defect journal.
+    const selfCheck = selfCheckOrder(
+      { ...latestForAudit, status: "completed", outputs: { ru: { ready: true }, uz: { ready: true } } as VideoOrder["outputs"] },
+      {
+        previsOn: previsEnabled(),
+        spentUsd: latestForAudit.visualProvider === "wavespeed" ? (await getWaveSpeedOrderCostMicros(id).catch(() => 0)) / 1_000_000 : undefined,
+        final: true,
+      }
+    );
+    for (const f of selfCheck) void recordDefect({ orderId: id, stage: `self_check_${f.kind}`, note: f.text });
 
     updateOrder(id, {
       status: "completed",
@@ -3903,6 +3918,7 @@ async function runOrderFromCheckpointInLook(
       audit: {
         ...auditRes.report,
         warnings: [
+          ...selfCheck.map((f) => `Самопроверка студии: ${f.text}`),
           ...collectQaOverrides(latestForAudit),
           ...(latestForAudit.soundReport?.warnings ?? []),
           ...auditRes.report.warnings,
