@@ -163,3 +163,18 @@ test("writer's anchors are kept only from the shared list; the director reads th
   assert.throws(() => m3d.buildInput({ image: "a", prompt: "p", seed: 1 }), /болванки/);
   assert.equal(m3d.buildInput({ image: "a", layoutVideo: "v", prompt: "p", seed: 1 }).video, "v");
 });
+
+test("after a jump in time the shot's own text places people, not the master frame", async () => {
+  const { loadPrevisSets, placeCast, statedPositions } = await import("./previs.js");
+  const set = loadPrevisSets().find((s) => s.id === "courtyard")!;
+  const people = [{ id: "P10", names: ["Anvar", "P10"], heightM: 1.7 }, { id: "G08", names: ["neighbor", "G08"], heightM: 1.7 }];
+  const master = placeCast(set, ["P10", "G08"], { placements: [{ characterId: "P10", position: "sits", anchor: "seat_main" }, { characterId: "G08", position: "stands in the doorway", anchor: "door" }] } as never);
+  assert.equal(master.find((p) => p.id === "G08")!.anchor, "door");
+  const scene = { shotPlan: { observableAction: "The neighbor (G08), sitting at the center of the sofa, leans forward and sets the piala on the table. Anvar (P10), sitting at the right end, stays seated with a quiet smile." } } as never;
+  const after = statedPositions(set, scene, people, master);
+  assert.equal(after.find((p) => p.id === "G08")!.anchor, "seat_main", "the neighbor sits where the text says, not in the door");
+  assert.equal(after.find((p) => p.id === "P10")!.anchor, "seat_side");
+  // A sentence with movement is the shot's action, not its start.
+  const walking = { shotPlan: { observableAction: "The neighbor (G08) walks to the sofa and sits at the center." } } as never;
+  assert.equal(statedPositions(set, walking, people, master).find((p) => p.id === "G08")!.anchor, "door");
+});

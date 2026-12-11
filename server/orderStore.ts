@@ -63,6 +63,7 @@ import {
   placeCast,
   previsEnabled,
   renderBlockout,
+  statedPositions,
   type PrevisPerson,
 } from "./previs.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
@@ -2232,7 +2233,10 @@ async function generateWaveSpeedVisualsInLook(
     for (const prev of order.scenes) {
       if (prev.index >= scene.index) break;
       if (locOf(prev) !== loc) continue;
-      if (prev.cutReason === "time_jump") positions = masterPositions(set, loc);
+      if (prev.cutReason === "time_jump") {
+        const plan = prev.shotPlan ?? buildDefaultShotPlan(prev, order.topic);
+        positions = statedPositions(set, { ...prev, shotPlan: plan }, previsPeople(Array.from(new Set([...ids, prev.characterId, ...(prev.visibleIds ?? [])]))), masterPositions(set, loc));
+      }
       positions = buildBlockoutShot({
         set,
         scene: { ...prev, shotPlan: prev.shotPlan ?? buildDefaultShotPlan(prev, order.topic) },
@@ -2241,7 +2245,10 @@ async function generateWaveSpeedVisualsInLook(
         seconds: Math.max(2, prev.shotSeconds ?? prev.targetSeconds ?? 4),
       }).end;
     }
-    if (scene.cutReason === "time_jump") positions = masterPositions(set, loc);
+    if (scene.cutReason === "time_jump") {
+      const plan = scene.shotPlan ?? buildDefaultShotPlan(scene, order.topic);
+      positions = statedPositions(set, { ...scene, shotPlan: plan }, previsPeople(Array.from(new Set([...ids, scene.characterId, ...(scene.visibleIds ?? [])]))), masterPositions(set, loc));
+    }
     return positions;
   };
   const renderPrevis = async (

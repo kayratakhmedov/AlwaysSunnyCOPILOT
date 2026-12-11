@@ -157,6 +157,61 @@ export function placeCast(set: PrevisSet, ids: string[], map?: SceneMap): Placed
   return out;
 }
 
+const MOVE_WORDS = /\b(walks?|walking|steps?|stepping|slides?|sliding|moves?|moving|rises?|rising|gets? up|stands? up|sits? down|lowers?|enters?|comes?|goes|crosses|crossing|turns? to leave)\b/i;
+
+/**
+ * Where the shot's own text says people are at its start ("The neighbor
+ * already sits at the center of the sofa"). Used after a jump in time, which
+ * reset everybody to the master frame: a neighbor who had come in and sat down
+ * was put back in the doorway, the blockout showed him there, and the artist
+ * drew him twice. Only sentences with a place and no movement count.
+ */
+export function statedPositions(set: PrevisSet, scene: SceneItem, people: PrevisPerson[], positions: Placed[]): Placed[] {
+  const text = scene.shotPlan?.observableAction ?? "";
+  const seats = Object.entries(set.anchors).filter(([, a]) => a.sit !== undefined).sort((x, y) => x[1].at[0] - y[1].at[0]);
+  // 1. What the text asks for, person by person (first statement wins).
+  const wants = new Map<string, { sits: boolean; prefs: string[] }>();
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (MOVE_WORDS.test(sentence)) continue;
+    const sits = SIT_WORDS.test(sentence);
+    if (!sits && !/\b(stands?|standing)\b/i.test(sentence)) continue;
+    const id = actorOf(sentence, people, "");
+    if (!id || wants.has(id) || !positions.some((p) => p.id === id)) continue;
+    const t = sentence.toLowerCase();
+    const byAlias = anchorByText(set, sentence);
+    let prefs: string[];
+    if (sits && seats.length) {
+      const bySide = /\bright\b/.test(t) ? seats[seats.length - 1][0] : /\bleft\b/.test(t) ? seats[0][0] : /\b(center|centre|middle)\b/.test(t) ? (set.anchors.seat_main ? "seat_main" : seats[0][0]) : undefined;
+      prefs = [byAlias && set.anchors[byAlias]?.sit !== undefined ? byAlias : undefined, bySide, ...seats.map(([n]) => n)].filter((n): n is string => Boolean(n));
+    } else prefs = byAlias ? [byAlias] : [];
+    if (prefs.length) wants.set(id, { sits, prefs });
+  }
+  // 2. Those the text places get their spots first; the rest keep theirs unless a placed person took it.
+  const out = positions.map((p) => ({ ...p }));
+  const used = new Set<string>();
+  for (const [id, w] of wants) {
+    const name = w.prefs.find((n) => !used.has(n));
+    const me = out.find((p) => p.id === id)!;
+    if (!name) continue;
+    used.add(name);
+    const a = set.anchors[name];
+    me.anchor = name;
+    me.at = [a.at[0], a.at[1]];
+    if (w.sits && a.sit !== undefined) me.sit = a.sit;
+    else delete me.sit;
+    if (a.face) me.face = a.face;
+  }
+  for (const me of out) {
+    if (wants.has(me.id) || !used.has(me.anchor)) continue;
+    const free = Object.keys(set.anchors).find((n) => !used.has(n) && !out.some((o) => o !== me && o.anchor === n) && set.anchors[n].sit === undefined);
+    if (!free) continue;
+    me.anchor = free;
+    me.at = [set.anchors[free].at[0], set.anchors[free].at[1]];
+    delete me.sit;
+  }
+  return out;
+}
+
 type ArmKey = { t: number; raise: number; bend?: number; side?: "left" | "right" | "both"; dir?: "forward" | "side" };
 type HeadKey = { t: number; turn?: number; tilt?: number };
 type PosKey = { t: number; at: Vec3; face?: Vec2 };
