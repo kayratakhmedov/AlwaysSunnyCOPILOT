@@ -460,7 +460,23 @@ function composeShot(params: BlockoutParams, adj: Adjust): Composed {
     const size = params.master ? "wide" : plan?.shotSize ?? "medium";
     if (size === "wide" || !SHOT_HEIGHT[size]) {
       const k = adj.camScale;
-      return { at: [r2(camLook[0] + (camAt[0] - camLook[0]) * k), r2(camLook[1] + (camAt[1] - camLook[1]) * k), camAt[2]], look: camLook, lens: set.camera.lens };
+      // A wide shot of a few people keeps the place's camera distance, but
+      // slides sideways to the group: people on a sofa at the side of the
+      // place stay in the middle of the picture, not small at its edge.
+      let shift: Vec2 = [0, 0];
+      if (!params.master && list.length) {
+        const c = centroid(list);
+        const dir = norm([camLook[0] - camAt[0], camLook[1] - camAt[1]]);
+        const side: Vec2 = [-dir[1], dir[0]];
+        // A small offset keeps the master angle; a group at the side is followed.
+        const off = (c[0] - camLook[0]) * side[0] + (c[1] - camLook[1]) * side[1];
+        if (Math.abs(off) > 0.6) shift = [r2(side[0] * off), r2(side[1] * off)];
+      }
+      return {
+        at: [r2(camLook[0] + (camAt[0] - camLook[0]) * k + shift[0]), r2(camLook[1] + (camAt[1] - camLook[1]) * k + shift[1]), camAt[2]],
+        look: [r2(camLook[0] + shift[0]), r2(camLook[1] + shift[1]), camLook[2]],
+        lens: set.camera.lens,
+      };
     }
     const c = centroid(list);
     const xs = list.map((v) => v[0]);

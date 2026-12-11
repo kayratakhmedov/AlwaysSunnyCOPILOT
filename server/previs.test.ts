@@ -178,3 +178,17 @@ test("after a jump in time the shot's own text places people, not the master fra
   const walking = { shotPlan: { observableAction: "The neighbor (G08) walks to the sofa and sits at the center." } } as never;
   assert.equal(statedPositions(set, walking, people, master).find((p) => p.id === "G08")!.anchor, "door");
 });
+
+test("a wide shot of people at the side of the place slides the camera to them; the master keeps the place's camera", async () => {
+  const { loadPrevisSets, placeCast, buildBlockoutShot } = await import("./previs.js");
+  const set = loadPrevisSets().find((s) => s.id === "courtyard")!;
+  const people = [{ id: "P10", names: ["Anvar", "P10"], heightM: 1.7 }, { id: "G08", names: ["neighbor", "G08"], heightM: 1.7 }];
+  const positions = placeCast(set, ["G08", "P10"], { placements: [{ characterId: "G08", position: "sits", anchor: "seat_main" }, { characterId: "P10", position: "sits", anchor: "seat_side" }] } as never);
+  const sofa = { characterId: "G08", visibleIds: ["G08", "P10"], shotPlan: { shotSize: "wide", observableAction: "Both seated on the sofa. The neighbor (G08) shakes Anvar's (P10) hand." } } as never;
+  const { shot } = buildBlockoutShot({ set, scene: sofa, positions, people, seconds: 6 });
+  const cam = shot.camera.keys[0];
+  assert.ok(Math.abs(cam.look[0] - 1.375) < 0.05, `the camera looks at the sofa, not at the middle of the place: ${cam.look}`);
+  assert.ok(Math.abs(cam.at[1] - set.camera.at[1]) < 0.05, "same distance as the place's camera");
+  const master = buildBlockoutShot({ set, scene: sofa, positions, people, seconds: 6, master: true }).shot;
+  assert.deepEqual(master.camera.keys[0].look, set.camera.look, "the master frame keeps the place's camera");
+});
