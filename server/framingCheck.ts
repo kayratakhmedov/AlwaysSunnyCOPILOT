@@ -243,7 +243,10 @@ export type Detector = (imagePng: Buffer, cast: CastLook[]) => Promise<Detection
 
 // The free tier allows about 20 requests a day per model (seen 2026-12-11), so
 // the detector walks down a list of vision models when one answers 429.
-export const DETECTOR_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+// gemini-3.5-flash (counted as gemini-3.6-flash) and gemini-3.5-flash-lite are
+// left out on purpose: the fact desk (server/geminiPipeline.ts) uses them, and
+// the framing check must not eat its daily quota.
+export const DETECTOR_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
 
 const isQuota = (e: unknown) => /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(String((e as any)?.status ?? "") + String((e as any)?.message ?? e));
 
