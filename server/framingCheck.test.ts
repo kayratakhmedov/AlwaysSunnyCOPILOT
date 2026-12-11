@@ -139,3 +139,13 @@ test("props: two topchans drawn instead of one, or a topchan in the wrong place,
   const parsed = parseDetection('{"figures":[{"name":"topchan","box_2d":[500,600,650,900]},{"name":"topchan","box_2d":[520,50,660,300]}],"extra_people":0}', [{ name: "topchan", look: "x", kind: "prop" }]);
   assert.equal(parsed.figures[0].count, 2);
 });
+
+test("a prop the detector misses is a warning: presence is the frame check's call", () => {
+  const exp = [
+    { name: "ANVAR", box: [0.1, 0.2, 0.4, 0.9] as [number, number, number, number], inFrameShare: 1, kind: "person" as const },
+    { name: "teapot", box: [0.0, 0.8, 0.1, 0.9] as [number, number, number, number], inFrameShare: 1, kind: "prop" as const, look: "white teapot" },
+  ];
+  const v = compareFraming(exp, { figures: [{ name: "ANVAR", box: exp[0].box }, { name: "teapot", box: null }], extraPeople: 0 });
+  assert.equal(v.issues.length, 0, v.issues.join("; "));
+  assert.ok(v.warnings.some((w) => w.startsWith("teapot")));
+});

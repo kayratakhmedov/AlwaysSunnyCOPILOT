@@ -119,8 +119,17 @@ export function compareFraming(
     if (!d?.box) {
       // a figure barely in the blockout frame may legitimately be missing
       if (e.inFrameShare >= 0.5) {
-        issues.push(`${e.name}: нет в кадре, а в болванке есть`);
-        fix.add(e.name);
+        if (isProp(e)) {
+          // Whether a prop is in the picture is the frame check's call (it
+          // has the prop list and the whole frame). This detector misses small
+          // props at the edge: a teapot cut by the frame edge failed a correct
+          // frame and paused the order. A prop it does find is still checked
+          // for copies and place.
+          warnings.push(`${e.name}: детектор не нашёл предмет из болванки (решает проверка кадра)`);
+        } else {
+          issues.push(`${e.name}: нет в кадре, а в болванке есть`);
+          fix.add(e.name);
+        }
       }
       continue;
     }
