@@ -38,7 +38,7 @@ import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
-import { clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo } from "./mediaMeter.js";
+import { clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote } from "./mediaMeter.js";
 import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
@@ -3058,9 +3058,11 @@ async function generateWaveSpeedVisualsInLook(
       // cut inside the clip, black frames. Claude sees a few stills and can
       // miss these; a take with one is never used.
       const meterDefects = new Map<number, string[]>();
+      const meterMotion = new Map<number, { note: string; smooth: boolean }>();
       for (const t of takes) {
         try {
           const m = await measureVideo(t.clip.localPath);
+          meterMotion.set(t.take, { note: motionNote(m), smooth: measuredSmooth(m) });
           const d = clipDefects(m);
           if (d.length) {
             meterDefects.set(t.take, d);
@@ -3083,7 +3085,8 @@ async function generateWaveSpeedVisualsInLook(
             count: Math.max(8, Math.min(12, Math.round(durationSec * 2))),
           });
           if (frames.length < 3) throw new Error(`дубль ${t.take}: не удалось взять кадры`);
-          takeFrames.push({ take: t.take, durationSec, frames });
+          const mm = meterMotion.get(t.take);
+          takeFrames.push({ take: t.take, durationSec, frames, ...(mm?.note ? { meterNote: mm.note, meterSmooth: mm.smooth } : {}) });
         }
         judged = await judgeTakes({ scene, takes: takeFrames, onScreenSeconds: onScreenSec, wholeClip, look: currentLook() });
       } catch (err) {

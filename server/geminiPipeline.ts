@@ -1706,7 +1706,7 @@ export function clampSegment(want: number, len: number, dur: number): { startSec
  */
 export async function judgeTakes(params: {
   scene: SceneItem;
-  takes: Array<{ take: number; durationSec: number; frames: Array<{ path: string; atSec: number }> }>;
+  takes: Array<{ take: number; durationSec: number; frames: Array<{ path: string; atSec: number }>; meterNote?: string; meterSmooth?: boolean }>;
   /** Seconds that go on screen. */
   onScreenSeconds: number;
   /** The shot ends on a drawn end frame: the whole clip goes on screen. */
@@ -1736,6 +1736,9 @@ export async function judgeTakes(params: {
     speaks
       ? `Речь: в кадре говорит ${speaker}${replier ? `, потом отвечает ${replier}` : ""}; у остальных рот закрыт.`
       : "Речь: в кадре никто не говорит (реплика за кадром или её нет) — у всех рот закрыт.",
+    takes.some((t) => t.meterNote)
+      ? `Замер ffmpeg по всем кадрам клипа (24 в секунду, а не только по показанным): ${takes.filter((t) => t.meterNote).map((t) => `дубль ${t.take} — ${t.meterNote}`).join("; ")}. Где замер говорит «ровное», разница поз и положения между показанными кадрами — движение, которого ты не видишь, а не рывок: smoothOk = true.`
+      : "",
     "",
     "Оцени КАЖДЫЙ дубль по списку (true = в порядке):",
     "- bodyOk: естественная механика тела: ноги не скользят по полу, никто не едет назад «лунной походкой», не всплывает и не проваливается при вставании и посадке, суставы гнутся правильно;",
@@ -1787,12 +1790,18 @@ export async function judgeTakes(params: {
       speaker: v.speakerOk !== false,
       identity: v.identityOk !== false,
       style: v.styleOk !== false,
-      smooth: v.smoothOk !== false,
+      // The judge sees stills 0.7 s apart; ffmpeg measured every frame. A
+      // "jerk" the measurement does not have is motion between the stills:
+      // live takes were redone (paid) for it twice and failed again.
+      smooth: v.smoothOk !== false || t.meterSmooth === true,
     };
+    const overruled = v.smoothOk === false && t.meterSmooth === true;
+    const otherwiseOk = checks.body && checks.hands && checks.faces && checks.speaker && checks.identity && checks.style;
     return {
       take: t.take,
-      // A take the judge did not mention is not usable.
-      usable: v.usable === true && Object.values(checks).every(Boolean),
+      // A take the judge did not mention is not usable. One the judge failed
+      // only for smoothness the meter disproves is usable.
+      usable: (v.usable === true || (overruled && otherwiseOk && p.takes?.some((x) => x.take === t.take) === true)) && Object.values(checks).every(Boolean),
       score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 0))),
       defects: (v.defects ?? "").trim(),
       checks,

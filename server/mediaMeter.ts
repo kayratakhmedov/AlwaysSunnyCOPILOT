@@ -25,7 +25,32 @@ export type VideoMeasure = {
   cuts: number[];
   /** Black intervals, seconds. */
   black: Array<[number, number]>;
+  /** Frame-to-frame change: median, the strongest one and when (every frame, not stills). */
+  motion?: { median: number; peak: number; peakAt: number };
 };
+
+/**
+ * Motion with no jump: the strongest frame-to-frame change is at most this
+ * many times the usual one. Live takes the judge called "jerky" from stills
+ * 0.7 s apart measured 1.8× (smooth); a jump or a cut is far above it.
+ */
+export const SMOOTH_PEAK_RATIO = 3;
+
+/** The whole take moved smoothly: no cut, no jump between neighbouring frames. */
+export function measuredSmooth(m: VideoMeasure): boolean {
+  if (!m.motion || m.cuts.length) return false;
+  const base = Math.max(m.motion.median, 0.5);
+  return m.motion.peak <= base * SMOOTH_PEAK_RATIO;
+}
+
+/** One line for the take judge: what ffmpeg measured on every frame. */
+export function motionNote(m: VideoMeasure): string {
+  if (!m.motion) return "";
+  const ratio = m.motion.peak / Math.max(m.motion.median, 0.5);
+  return measuredSmooth(m)
+    ? `движение ровное на всех кадрах, скачков нет (самый резкий переход в ${ratio.toFixed(1)} раза сильнее обычного)`
+    : `есть резкий переход около ${m.motion.peakAt.toFixed(1)} с (в ${ratio.toFixed(1)} раза сильнее обычного)${m.cuts.length ? `, склейки: ${m.cuts.map((c) => c.toFixed(1)).join(", ")} с` : ""}`;
+}
 
 /** Frame-to-frame change below this (YDIF, 0–255) is the same picture repeated. */
 export const FROZEN_YDIF = 0.08;
@@ -79,7 +104,16 @@ export async function measureVideo(file: string): Promise<VideoMeasure> {
     changes,
     cuts: changes.map(([at]) => Math.round(at * 100) / 100),
     black,
+    motion: motionOf(diffs),
   };
+}
+
+function motionOf(diffs: Array<[number, number]>): VideoMeasure["motion"] {
+  if (diffs.length < 3) return undefined;
+  const sorted = diffs.map(([, v]) => v).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const [peakAt, peak] = diffs.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return { median: Math.round(median * 100) / 100, peak: Math.round(peak * 100) / 100, peakAt: Math.round(peakAt * 100) / 100 };
 }
 
 /** Hard defects of one paid take: each one is a reason to not use it. */
