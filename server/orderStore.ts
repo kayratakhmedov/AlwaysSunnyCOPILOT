@@ -38,6 +38,8 @@ import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
+import { clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo } from "./mediaMeter.js";
+import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
   normalizeAmbience,
@@ -3045,6 +3047,23 @@ async function generateWaveSpeedVisualsInLook(
           : [];
       if (!takes.length) throw new Error(`${label}: нет ни одного клипа для выбора.`);
       const durOf = async (t: ClipTake) => t.clip.durationSec ?? (await probeMedia(t.clip.localPath)).durationSec;
+      // Free meter of every take (server/mediaMeter.ts): a frozen picture, a
+      // cut inside the clip, black frames. Claude sees a few stills and can
+      // miss these; a take with one is never used.
+      const meterDefects = new Map<number, string[]>();
+      for (const t of takes) {
+        try {
+          const m = await measureVideo(t.clip.localPath);
+          const d = clipDefects(m);
+          if (d.length) {
+            meterDefects.set(t.take, d);
+            log(`${label}: дубль ${t.take} — замер: ${d.join("; ")}.`, "warn", "qa");
+          }
+          for (const n of clipNotes(m)) log(`${label}: дубль ${t.take} — замер: ${n}.`, "info", "qa");
+        } catch (err) {
+          log(`${label}: замер дубля ${t.take} не выполнен (${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}).`, "info", "qa");
+        }
+      }
       updateOrder(id, { stageMessage: `${label}: Claude выбирает лучший дубль`, progressPercent: pct(0.85) });
       let judged: Awaited<ReturnType<typeof judgeTakes>>;
       try {
@@ -3071,14 +3090,32 @@ async function generateWaveSpeedVisualsInLook(
         return "paused_review";
       }
       if (!judged) {
-        // No Claude key (tests, simulation): the first take, from its start.
-        const first = takes[0];
+        // No Claude key (tests, simulation): the first take the meter passed, from its start.
+        const first = takes.find((t) => !meterDefects.has(t.take)) ?? takes[0];
+        if (meterDefects.has(first.take)) void recordDefect({ orderId: id, stage: "clip_meter", note: meterDefects.get(first.take)!.join("; ") });
         const dur = await durOf(first);
         assets.clip = first.clip;
         assets.clipSegment = wholeClip ? { startSec: 0, endSec: Number(dur.toFixed(2)) } : clampSegment(0, onScreenSec, dur);
         save();
       } else {
         const j = judged;
+        // The meter overrules the judge: a measured defect makes a take unusable.
+        if (meterDefects.size) {
+          j.verdicts = j.verdicts.map((v) =>
+            meterDefects.has(v.take) ? { ...v, usable: false, defects: [v.defects, ...meterDefects.get(v.take)!].filter(Boolean).join("; ") } : v
+          );
+          if (meterDefects.has(j.bestTake)) {
+            const alt = j.verdicts.filter((v) => v.usable).sort((a, b) => b.score - a.score)[0];
+            if (alt) {
+              const dur = await durOf(takes.find((t) => t.take === alt.take)!);
+              j.bestTake = alt.take;
+              j.segment = wholeClip ? { startSec: 0, endSec: Number(dur.toFixed(2)) } : clampSegment(0, onScreenSec, dur);
+            } else {
+              const d = meterDefects.get(j.bestTake)!;
+              j.report = { ...j.report, passed: false, notes: `Замер: ${d.join("; ")}. ${j.report.notes}`.trim(), fixEn: [clipDefectFixEn(d), j.report.fixEn].filter(Boolean).join(" ") };
+            }
+          }
+        }
         addOrderThinkingCost(id, j.report.costUsd, j.report.model);
         assets.clipTakes = takes.map((t) => {
           const v = j.verdicts.find((x) => x.take === t.take);
@@ -3907,6 +3944,41 @@ async function runOrderFromCheckpointInLook(
     );
     for (const f of selfCheck) void recordDefect({ orderId: id, stage: `self_check_${f.kind}`, note: f.text });
 
+    const log = (message: string, level: "info" | "warn" = "info", _c: "qa" = "qa") =>
+      appendVisualLog(id, { level, category: "qa", source: "gemini", message });
+    // Free technical meter of both finished files (server/mediaMeter.ts):
+    // cuts the plan does not have, black frames, long silence, loudness.
+    const plannedCuts = sharedDurations.slice(0, -1).map((_, i) => sharedDurations.slice(0, i + 1).reduce((a, d) => a + d, 0));
+    const meterWarnings: string[] = [];
+    for (const [lang, file] of [["RU", ruRender.mp4Path], ["UZ", uzRender.mp4Path]] as const) {
+      try {
+        const [v, a] = await Promise.all([measureVideo(file), measureAudio(file)]);
+        for (const w of episodeWarnings(v, a, plannedCuts)) meterWarnings.push(`Замер ${lang}: ${w}`);
+      } catch (err) {
+        log(`Замер готового ролика ${lang} не выполнен: ${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}.`, "info", "qa");
+      }
+    }
+    // Gemini watches the episode with sound against the shot list (free tier).
+    const watchLines: string[] = [];
+    if (!latestForAudit.visualOnly && geminiWatchEnabled()) {
+      updateOrder(id, { stageMessage: "Gemini смотрит готовый ролик со звуком", progressPercent: 97 });
+      const watched = await Promise.all(
+        ([["ru", ruRender.mp4Path], ["uz", uzRender.mp4Path]] as const).map(async ([language, mp4Path]) => {
+          try {
+            const r = await watchEpisode({ mp4Path, scenes: latestForAudit.scenes, durations: sharedDurations, language });
+            log(`Просмотр Gemini ${language.toUpperCase()} (${r.model}): ${r.problems.length} замечаний. ${r.overall}`, "info", "qa");
+            return watchWarnings(language, r);
+          } catch (err) {
+            log(`Просмотр Gemini ${language.toUpperCase()} не выполнен: ${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}.`, "info", "qa");
+            return [];
+          }
+        })
+      );
+      watchLines.push(...watched.flat());
+    }
+    for (const w of [...meterWarnings, ...watchLines.filter((l) => l.includes("серьёзно"))])
+      void recordDefect({ orderId: id, stage: w.startsWith("Замер") ? "episode_meter" : "gemini_watch", note: w });
+
     updateOrder(id, {
       status: "completed",
       uzReview: { status: "pending", updatedAt: new Date().toISOString() },
@@ -3923,6 +3995,8 @@ async function runOrderFromCheckpointInLook(
         ...auditRes.report,
         warnings: [
           ...selfCheck.map((f) => `Самопроверка студии: ${f.text}`),
+          ...meterWarnings,
+          ...watchLines,
           ...collectQaOverrides(latestForAudit),
           ...(latestForAudit.soundReport?.warnings ?? []),
           ...auditRes.report.warnings,

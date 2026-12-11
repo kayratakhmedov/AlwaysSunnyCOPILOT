@@ -30,7 +30,7 @@ before(async () => {
   process.env.STUDIO_ANTHROPIC_API_KEY = "sk-ant-mock-0000000000000000";
   sampleClip = path.join(root, "sample.mp4");
   await execFileAsync("ffmpeg", [
-    "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=270x480:d=5:r=12", "-pix_fmt", "yuv420p", sampleClip,
+    "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=270x480:d=5:r=12", "-pix_fmt", "yuv420p", sampleClip,
   ]);
 });
 

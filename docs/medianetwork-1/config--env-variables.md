@@ -18,6 +18,8 @@
 | `STUDIO_QUALITY` | `server/quality.ts` | `studioQuality()` — `draft` (по умолчанию, пока идут тесты: 480p, 1 дубль, звуки из библиотеки) или `standard` (768p, 3 дубля, шумы по видео) |
 | `STUDIO_PROXY_KEYS` | `server/proxyKeys.ts` | облачная сессия Claude Code: ключи в прокси сессии, студия ставит заглушки сама (по `CCR_AGENT_PROXY_ENABLED`); `1` — включить вручную, `off` — выключить |
 | `STUDIO_PREVIS` | `server/previs.ts` | `previsEnabled()` — `off` выключает болванку Blender в заказах; по умолчанию включена, если Blender установлен |
+| `STUDIO_GEMINI_WATCH` | `server/geminiWatch.ts` | `off` выключает просмотр готового ролика Gemini (картинка и звук); по умолчанию включён, если есть `GEMINI_API_KEY` |
+| `GEMINI_WATCH_MODEL` | `server/geminiWatch.ts` | модель просмотра вместо `gemini-3.5-flash` → `gemini-3.5-pro` |
 | `BLENDER_BIN` | `server/previs.ts` | путь к Blender, по умолчанию `blender` |
 | `TTS_PROVIDER` | `server/azureTts.ts` | `auto` (по умолчанию: Azure, если заданы ключ и регион, иначе Gemini), `azure`, `gemini` |
 | `GEMINI_API_KEY` | `server.ts`, `server/geminiPipeline.ts`, `tools/style_duel.mts`, `tools/wavespeed_live_check.mts` | секрет: значение задаётся только в Secrets, не в git и не в логах |

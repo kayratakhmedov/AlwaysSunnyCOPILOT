@@ -1,0 +1,151 @@
+// Free, local measurements of clips and of the finished episode (ffmpeg only).
+// Claude sees a few still frames of a clip and hears nothing; these meters
+// catch what stills miss:
+//   a clip whose picture freezes (the model returned a still or repeats frames),
+//   a cut inside a clip (the model jumped to another picture),
+//   black frames, an episode cut where the plan has none, a too quiet or too
+//   loud mix.
+// Before: tools/av_meter.py and tools/video_strip.py did this for the agent
+// by hand; now the studio runs it on every take and every episode.
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+
+export type VideoMeasure = {
+  /** Scene-change candidates with their score (≥ CUT_SCORE_EPISODE). */
+  changes: Array<[number, number]>;
+  seconds: number;
+  frames: number;
+  /** Share of frames that repeat the previous one (frozen picture). */
+  frozenShare: number;
+  /** Longest run of repeated frames, seconds. */
+  longestFreezeSec: number;
+  /** Times of hard picture changes (scene cuts). */
+  cuts: number[];
+  /** Black intervals, seconds. */
+  black: Array<[number, number]>;
+};
+
+/** Frame-to-frame change below this (YDIF, 0–255) is the same picture repeated. */
+export const FROZEN_YDIF = 0.08;
+/**
+ * scdet scores (0–100). Calibrated on 69 real clips of earlier orders and
+ * their episodes (2026-12-11): motion inside a good clip peaked at 5.5; real
+ * cuts between shots of one place scored 6–20. A take is thrown away (a paid
+ * redo) only at a clear jump; the band between is a note, not a defect.
+ */
+export const CUT_SCORE_CLIP = 12;
+export const CUT_SCORE_EPISODE = 6;
+
+export async function measureVideo(file: string): Promise<VideoMeasure> {
+  const vf = [
+    "signalstats",
+    "metadata=print:key=lavfi.signalstats.YDIF",
+    `scdet=threshold=${CUT_SCORE_EPISODE}`,
+    "metadata=print:key=lavfi.scd.score",
+    "blackdetect=d=0.15:pix_th=0.10",
+  ].join(",");
+  const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-an", "-vf", vf, "-f", "null", "-"], { maxBuffer: 64 * 1024 * 1024 });
+  const ydif: Array<[number, number]> = [];
+  const changes: Array<[number, number]> = [];
+  const black: Array<[number, number]> = [];
+  let t = 0;
+  for (const line of stderr.split("\n")) {
+    const pts = line.match(/pts_time:([0-9.]+)/);
+    if (pts) t = Number(pts[1]);
+    const y = line.match(/lavfi\.signalstats\.YDIF=([0-9.]+)/);
+    if (y) ydif.push([t, Number(y[1])]);
+    const c = line.match(/lavfi\.scd\.score=([0-9.]+)/);
+    if (c && Number(c[1]) >= CUT_SCORE_EPISODE) changes.push([t, Number(c[1])]);
+    const b = line.match(/black_start:([0-9.]+)\s+black_end:([0-9.]+)/);
+    if (b) black.push([Number(b[1]), Number(b[2])]);
+  }
+  // The first frame has nothing to differ from.
+  const diffs = ydif.slice(1);
+  const frames = ydif.length;
+  const seconds = frames ? ydif[frames - 1][0] + (frames > 1 ? ydif[frames - 1][0] / (frames - 1) : 0) : 0;
+  let run0 = 0, longest = 0;
+  const step = frames > 1 ? ydif[frames - 1][0] / (frames - 1) : 0;
+  for (const [, v] of diffs) {
+    run0 = v < FROZEN_YDIF ? run0 + 1 : 0;
+    longest = Math.max(longest, run0);
+  }
+  return {
+    seconds,
+    frames,
+    frozenShare: diffs.length ? diffs.filter(([, v]) => v < FROZEN_YDIF).length / diffs.length : 0,
+    longestFreezeSec: longest * step,
+    changes,
+    cuts: changes.map(([at]) => Math.round(at * 100) / 100),
+    black,
+  };
+}
+
+/** Hard defects of one paid take: each one is a reason to not use it. */
+export function clipDefects(m: VideoMeasure): string[] {
+  const out: string[] = [];
+  if (m.frames > 4 && (m.frozenShare > 0.8 || m.longestFreezeSec > Math.max(1.5, m.seconds * 0.6)))
+    out.push(`картинка застыла: ${Math.round(m.frozenShare * 100)}% кадров повторяют предыдущий (самая долгая остановка ${m.longestFreezeSec.toFixed(1)} с)`);
+  const inside = m.changes.filter(([c, score]) => score >= CUT_SCORE_CLIP && c > 0.25 && c < m.seconds - 0.25).map(([c]) => c);
+  if (inside.length) out.push(`внутри клипа склейка на ${inside.map((c) => c.toFixed(1)).join(", ")} с — модель перескочила на другую картинку`);
+  const dark = m.black.filter(([a, b]) => b - a >= 0.3);
+  if (dark.length) out.push(`чёрные кадры: ${dark.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)} с`).join(", ")}`);
+  return out;
+}
+
+/** Picture changes too strong for motion, too weak to be sure of a cut: a note for the log. */
+export function clipNotes(m: VideoMeasure): string[] {
+  const maybe = m.changes.filter(([c, score]) => score < CUT_SCORE_CLIP && c > 0.25 && c < m.seconds - 0.25);
+  return maybe.length ? [`резкая смена картинки на ${maybe.map(([c]) => c.toFixed(1)).join(", ")} с (возможно, скачок) — посмотрите`] : [];
+}
+
+/** English fix line for the redo of a take the meter rejected. */
+export function clipDefectFixEn(defects: string[]): string {
+  const parts: string[] = [];
+  if (defects.some((d) => d.startsWith("картинка застыла"))) parts.push("Keep continuous natural motion through the whole clip; never freeze the picture.");
+  if (defects.some((d) => d.startsWith("внутри клипа склейка"))) parts.push("One continuous shot: no cut, no jump to another picture.");
+  if (defects.some((d) => d.startsWith("чёрные кадры"))) parts.push("No fade to black, no black frames.");
+  return parts.join(" ");
+}
+
+export type AudioMeasure = { lufs: number | undefined; silences: Array<[number, number]> };
+
+export async function measureAudio(file: string): Promise<AudioMeasure> {
+  const { stderr } = await run(
+    "ffmpeg",
+    ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "silencedetect=noise=-45dB:d=1.2,ebur128", "-f", "null", "-"],
+    { maxBuffer: 64 * 1024 * 1024 }
+  );
+  const lufs = [...stderr.matchAll(/^\s*I:\s+(-?[0-9.]+) LUFS/gm)].pop();
+  const silences: Array<[number, number]> = [];
+  let start: number | undefined;
+  for (const line of stderr.split("\n")) {
+    const s = line.match(/silence_start: (-?[0-9.]+)/);
+    if (s) start = Math.max(0, Number(s[1]));
+    const e = line.match(/silence_end: ([0-9.]+)/);
+    if (e && start !== undefined) {
+      silences.push([start, Number(e[1])]);
+      start = undefined;
+    }
+  }
+  return { lufs: lufs ? Number(lufs[1]) : undefined, silences };
+}
+
+/**
+ * Warnings about a finished episode: cuts the plan does not have, black
+ * frames, long silence, a mix far from the loudness phones expect (≈ −14 LUFS).
+ * `plannedCuts` are the shot boundaries of the edit, seconds.
+ */
+export function episodeWarnings(v: VideoMeasure, a: AudioMeasure, plannedCuts: number[]): string[] {
+  const out: string[] = [];
+  const near = (t: number) => plannedCuts.some((p) => Math.abs(p - t) <= 0.3);
+  const extra = v.cuts.filter((c) => c > 0.25 && c < v.seconds - 0.25 && !near(c));
+  if (extra.length) out.push(`лишние склейки на ${extra.map((c) => c.toFixed(1)).join(", ")} с — в плане их нет (скачок внутри клипа)`);
+  const dark = v.black.filter(([s, e]) => e - s >= 0.3);
+  if (dark.length) out.push(`чёрные кадры в ролике: ${dark.map(([s, e]) => `${s.toFixed(1)}–${e.toFixed(1)} с`).join(", ")}`);
+  const longSilence = a.silences.filter(([s, e]) => e - s >= 2);
+  if (longSilence.length) out.push(`тишина дольше 2 с: ${longSilence.map(([s, e]) => `${s.toFixed(1)}–${e.toFixed(1)} с`).join(", ")}`);
+  if (a.lufs !== undefined && (a.lufs < -20 || a.lufs > -9)) out.push(`громкость ролика ${a.lufs.toFixed(1)} LUFS — для телефона нужно около −14`);
+  return out;
+}
