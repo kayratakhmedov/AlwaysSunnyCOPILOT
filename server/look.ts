@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { studioLibraryRoot } from "./libraryRoot.js";
 import fsSync from "node:fs";
 import path from "node:path";
 
@@ -68,12 +69,12 @@ export const NEGATIVE_MOTION_3D =
   "dull colours, grey gloomy picture, overexposed, blurry details, subtitles, watermark, signature, border, picture frame, extra fingers, badly formed hands, deformed face, distorted eyes, plastic skin, cluttered background, characters changing shape, 2D drawing, cel shading, ink outlines, static image, frozen pose, only lips moving, only blinking, talking head, slow motion, morphing prop, extra people, camera zoom only";
 
 /** Where the 3D portrait of a studio character lives (made once from the 2D one). */
-export function portrait3dPath(characterId: string, root = process.cwd()): string {
+export function portrait3dPath(characterId: string, root = studioLibraryRoot()): string {
   return path.resolve(root, "cast/references_3d", `${characterId.toUpperCase()}.png`);
 }
 
 /** Where the 3D sample of a kind of place lives (made once from the 2D sheet's people-free crop). */
-export function placeSample3dPath(sheet: "courtyard" | "bazaar", root = process.cwd()): string {
+export function placeSample3dPath(sheet: "courtyard" | "bazaar", root = studioLibraryRoot()): string {
   return path.resolve(root, "style/3d", `${sheet}.png`);
 }
 

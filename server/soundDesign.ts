@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { studioLibraryRoot } from "./libraryRoot.js";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -242,7 +243,10 @@ export function gainToTarget(level: number, target: number): number {
   return Math.round(Math.max(-24, Math.min(30, target - level)) * 10) / 10;
 }
 
-const LIBRARY_DIR = path.resolve(process.cwd(), "sound/library");
+/** The studio's sound library (see studioLibraryRoot: a simulation keeps its own). */
+export function soundLibraryDir(): string {
+  return path.join(studioLibraryRoot(), "sound/library");
+}
 const EXTENSIONS = [".wav", ".mp3", ".ogg", ".flac"];
 
 export function normalizeSfxTags(raw: unknown): SfxTag[] {
@@ -289,7 +293,7 @@ export function normalizeAmbience(raw: unknown): AmbienceTag {
 
 export async function resolveSoundFile(
   tag: string,
-  libraryDir = LIBRARY_DIR
+  libraryDir = soundLibraryDir()
 ): Promise<string | undefined> {
   for (const ext of EXTENSIONS) {
     const candidate = path.join(libraryDir, `${tag}${ext}`);
@@ -338,7 +342,7 @@ export async function renderSoundBed(params: {
   musicPath?: string;
 }): Promise<SoundBedResult> {
   const { orderDir, scenes, sceneDurations } = params;
-  const libraryDir = params.libraryDir ?? LIBRARY_DIR;
+  const libraryDir = params.libraryDir ?? soundLibraryDir();
   const total = sceneDurations.reduce((a, b) => a + b, 0);
   const usedTags: string[] = [];
   const missingTags: string[] = [];
@@ -516,7 +520,7 @@ export function requiredSoundTags(scenes: SceneItem[], ambience: unknown): strin
 }
 
 /** Library tags that are not on disk yet (sync check for cost estimates). */
-export function missingLibraryTagsSync(tags: string[], libraryDir = LIBRARY_DIR): string[] {
+export function missingLibraryTagsSync(tags: string[], libraryDir = soundLibraryDir()): string[] {
   return tags.filter(
     (tag) => !EXTENSIONS.some((ext) => {
       try {

@@ -27,6 +27,7 @@
 | `STUDIO_ACCESS_CODE` | `server.ts` | секрет: значение задаётся только в Secrets, не в git и не в логах |
 | `STUDIO_ANTHROPIC_API_KEY` | `tools/style_duel.mts` | секрет: значение задаётся только в Secrets, не в git и не в логах |
 | `STUDIO_DATA_DIR` | `server/defectJournal.ts`, `server/orderStore.ts`, `server/styleDuel.ts`, `server/waveSpeed.ts` | `server/defectJournal.ts:21` — `const root = process.env.STUDIO_DATA_DIR?.trim() \|\| path.join(process.cwd(), "data");` |
+| `STUDIO_LIBRARY_ROOT` | `server/libraryRoot.ts` (звуки, 3D-портреты, 3D-места) | `server/libraryRoot.ts` — корень сохраняемых библиотек; по умолчанию папка проекта. Симуляция ставит свою папку. |
 | `STUDIO_LOOK` | `server/look.ts` | `server/look.ts:25` — `return lookStore.getStore() ?? parseLook(process.env.STUDIO_LOOK?.trim()) ?? "2d";` |
 | `SUBTITLE_FONT` | `server/videoRenderer.ts` | `server/videoRenderer.ts:643` — `´Style: Caption,${process.env.SUBTITLE_FONT?.replace(/[,\n]/g, " ").trim() \|\| "Noto Sans"},56,&H00FFFFFF,&H000000FF,&H00121820,&H90000000,-1,0,0,0,100,100,0,…` |
 | `TTS_DELIVERY` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:854` — `const how = process.env.TTS_DELIVERY === "off" ? "" : (delivery ?? "").trim();` |

@@ -46,6 +46,7 @@ import {
   SFX_PROMPTS,
   missingLibraryTagsSync,
   resolveSoundFile,
+  soundLibraryDir,
 } from "./soundDesign.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
@@ -1728,7 +1729,7 @@ async function generateEpisodeFoley(params: {
  * for all later episodes; it is never silently dropped.
  */
 async function ensureSfxInLibrary(id: string, scenes: SceneItem[]): Promise<string[]> {
-  const libraryDir = path.resolve(process.cwd(), "sound/library");
+  const libraryDir = soundLibraryDir();
   await fs.mkdir(libraryDir, { recursive: true });
   const failed: string[] = [];
   const tags = requiredSoundTags(scenes, "none");
@@ -1785,7 +1786,7 @@ async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<v
   if (tag === "none") return;
   if (await resolveSoundFile(`ambience_${tag}`)) return;
   if (process.env.WAVESPEED_GENERATE_AMBIENCE === "off") return;
-  const libraryDir = path.resolve(process.cwd(), "sound/library");
+  const libraryDir = soundLibraryDir();
   await fs.mkdir(libraryDir, { recursive: true });
   const dest = path.join(libraryDir, `ambience_${tag}.wav`);
   const res = await defaultWaveSpeedVisualService.generateAmbienceLoop({

@@ -45,6 +45,12 @@ delete process.env.GEMINI_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 process.env.STUDIO_ANTHROPIC_API_KEY = "sk-ant-sim-0000000000000000";
 await fs.mkdir(process.env.STUDIO_DATA_DIR, { recursive: true });
+// Kept libraries (sounds, 3D portraits, 3D places) are copied into OUT: the
+// run sees what a live order would see, and whatever it "generates" stays here.
+process.env.STUDIO_LIBRARY_ROOT = path.join(OUT, "library");
+for (const dir of ["sound/library", "cast/references_3d", "style/3d"]) {
+  await fs.cp(path.resolve(dir), path.join(process.env.STUDIO_LIBRARY_ROOT, dir), { recursive: true }).catch(() => undefined);
+}
 
 const findings: string[] = [];
 const finding = (s: string) => {

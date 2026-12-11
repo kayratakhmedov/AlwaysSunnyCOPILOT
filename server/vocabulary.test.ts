@@ -28,3 +28,18 @@ test("closed vocabularies are enums in the script schema, so the writer cannot i
   assert.ok(Array.isArray(scene.sfxCues.items.properties.tag.enum));
   assert.ok(Array.isArray(props.sceneMaps.items.properties.ambience.enum));
 });
+
+test("kept libraries follow STUDIO_LIBRARY_ROOT, so a simulation never writes into the real ones", async () => {
+  const { soundLibraryDir } = await import("./soundDesign");
+  const { portrait3dPath, placeSample3dPath } = await import("./look");
+  const before = process.env.STUDIO_LIBRARY_ROOT;
+  process.env.STUDIO_LIBRARY_ROOT = "/tmp/sim-lib";
+  try {
+    assert.equal(soundLibraryDir(), "/tmp/sim-lib/sound/library");
+    assert.equal(portrait3dPath("p10"), "/tmp/sim-lib/cast/references_3d/P10.png");
+    assert.equal(placeSample3dPath("bazaar"), "/tmp/sim-lib/style/3d/bazaar.png");
+  } finally {
+    if (before === undefined) delete process.env.STUDIO_LIBRARY_ROOT;
+    else process.env.STUDIO_LIBRARY_ROOT = before;
+  }
+});
