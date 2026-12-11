@@ -19,6 +19,7 @@
 | `STUDIO_PROXY_KEYS` | `server/proxyKeys.ts` | облачная сессия Claude Code: ключи в прокси сессии, студия ставит заглушки сама (по `CCR_AGENT_PROXY_ENABLED`); `1` — включить вручную, `off` — выключить |
 | `STUDIO_PREVIS` | `server/previs.ts` | `previsEnabled()` — `off` выключает болванку Blender в заказах; по умолчанию включена, если Blender установлен |
 | `STUDIO_GEMINI_WATCH` | `server/geminiWatch.ts` | `off` выключает просмотр готового ролика Gemini (картинка и звук); по умолчанию включён, если есть `GEMINI_API_KEY` |
+| `STUDIO_CLAUDE_BUDGET_USD` | `server/llm.ts` | жёсткий лимит расходов на Claude, накопительный по журналу `data/claude-ledger.json`; при достижении запросы не отправляются, заказ останавливается. Без переменной не считается |
 | `GEMINI_WATCH_MODEL` | `server/geminiWatch.ts` | модель просмотра вместо `gemini-3.5-flash` → `gemini-3.5-pro` |
 | `BLENDER_BIN` | `server/previs.ts` | путь к Blender, по умолчанию `blender` |
 | `TTS_PROVIDER` | `server/azureTts.ts` | `auto` (по умолчанию: Azure, если заданы ключ и регион, иначе Gemini), `azure`, `gemini` |

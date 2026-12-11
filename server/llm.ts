@@ -1,10 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { GroundingSource } from "./types.js";
+import { studioDataDir } from "./libraryRoot.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -408,8 +410,54 @@ function isFallbackRejection(err: unknown): boolean {
   );
 }
 
+/**
+ * Hard cap on Claude spending, like WAVESPEED_BUDGET_USD: with
+ * STUDIO_CLAUDE_BUDGET_USD set, every request's price is added to
+ * data/claude-ledger.json, and once the total reaches the cap no request is
+ * sent (a "billing" error: the order stops and can be resumed after the cap
+ * is raised). Without the variable nothing is recorded or capped.
+ */
+export function claudeBudgetUsd(): number | undefined {
+  const v = Number(process.env.STUDIO_CLAUDE_BUDGET_USD);
+  return Number.isFinite(v) && v > 0 ? v : undefined;
+}
+function claudeLedgerPath(): string {
+  return path.join(studioDataDir(), "claude-ledger.json");
+}
+export function claudeSpentUsd(): number {
+  try {
+    return Number(JSON.parse(readFileSync(claudeLedgerPath(), "utf8")).totalUsd) || 0;
+  } catch {
+    return 0;
+  }
+}
+function recordClaudeSpend(role: string, usd: number): void {
+  if (claudeBudgetUsd() === undefined || !usd) return;
+  let led: { totalUsd: number; calls: Array<{ at: string; role: string; usd: number }> } = { totalUsd: 0, calls: [] };
+  try {
+    led = JSON.parse(readFileSync(claudeLedgerPath(), "utf8"));
+  } catch {
+    // first record
+  }
+  led.totalUsd = Math.round((led.totalUsd + usd) * 1e6) / 1e6;
+  led.calls.push({ at: new Date().toISOString(), role, usd });
+  mkdirSync(path.dirname(claudeLedgerPath()), { recursive: true });
+  writeFileSync(claudeLedgerPath(), JSON.stringify(led, null, 1));
+}
+export function assertClaudeBudget(role: string): void {
+  const cap = claudeBudgetUsd();
+  if (cap === undefined) return;
+  const spent = claudeSpentUsd();
+  if (spent >= cap)
+    throw new ThinkingUnavailableError(
+      `Лимит расходов на Claude исчерпан: потрачено $${spent.toFixed(2)} из $${cap.toFixed(2)} (STUDIO_CLAUDE_BUDGET_USD). Шаг «${role}» не запущен; поднимите лимит и продолжите заказ.`,
+      "billing"
+    );
+}
+
 export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult> {
   const client = getClient();
+  assertClaudeBudget(req.role);
   if (req.schema && req.webSearch) {
     throw new Error("runThinking: web search and a JSON schema cannot be combined");
   }
@@ -507,6 +555,16 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
       },
       price
     );
+    recordClaudeSpend(req.role, priceUsage(
+      {
+        inputTokens: message.usage.input_tokens ?? 0,
+        outputTokens: message.usage.output_tokens ?? 0,
+        cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+        webSearches: message.usage.server_tool_use?.web_search_requests ?? 0,
+      },
+      price
+    ));
     usage.inputTokens += message.usage.input_tokens ?? 0;
     usage.outputTokens += message.usage.output_tokens ?? 0;
     usage.cacheReadTokens += message.usage.cache_read_input_tokens ?? 0;

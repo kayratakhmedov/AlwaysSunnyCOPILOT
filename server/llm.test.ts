@@ -223,3 +223,25 @@ test("refusal fallback beta is dropped once if the account rejects it (Sonnet ro
     setThinkingClientForTests(null);
   }
 });
+
+test("Claude budget cap: spend is recorded, and no request is sent once the cap is reached", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { claudeSpentUsd } = await import("./llm");
+  const saved = { d: process.env.STUDIO_DATA_DIR, b: process.env.STUDIO_CLAUDE_BUDGET_USD };
+  process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "claude-cap-"));
+  process.env.STUDIO_CLAUDE_BUDGET_USD = "0.000001";
+  const fake = fakeClient([message([{ type: "text", text: "ok" }])]);
+  setThinkingClientForTests(fake.client);
+  try {
+    await runThinking({ role: "writer", system: "S", prompt: "P" });
+    assert.ok(claudeSpentUsd() > 0);
+    await assert.rejects(runThinking({ role: "critic", system: "S", prompt: "P" }), (e: unknown) => e instanceof ThinkingUnavailableError && e.kind === "billing");
+    assert.equal(fake.calls.length, 1);
+  } finally {
+    setThinkingClientForTests(null);
+    if (saved.d === undefined) delete process.env.STUDIO_DATA_DIR; else process.env.STUDIO_DATA_DIR = saved.d;
+    if (saved.b === undefined) delete process.env.STUDIO_CLAUDE_BUDGET_USD; else process.env.STUDIO_CLAUDE_BUDGET_USD = saved.b;
+  }
+});
