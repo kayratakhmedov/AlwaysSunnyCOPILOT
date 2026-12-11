@@ -444,13 +444,18 @@ function recordClaudeSpend(role: string, usd: number): void {
   mkdirSync(path.dirname(claudeLedgerPath()), { recursive: true });
   writeFileSync(claudeLedgerPath(), JSON.stringify(led, null, 1));
 }
-export function assertClaudeBudget(role: string): void {
+/**
+ * The cap holds with the next request included: its worst case (the whole
+ * output allowance at the role's price) must fit. Checking only what was
+ * already spent let one long request cross a $2.30 cap to $2.59.
+ */
+export function assertClaudeBudget(role: string, worstCaseUsd = 0): void {
   const cap = claudeBudgetUsd();
   if (cap === undefined) return;
   const spent = claudeSpentUsd();
-  if (spent >= cap)
+  if (spent + worstCaseUsd > cap)
     throw new ThinkingUnavailableError(
-      `Лимит расходов на Claude исчерпан: потрачено $${spent.toFixed(2)} из $${cap.toFixed(2)} (STUDIO_CLAUDE_BUDGET_USD). Шаг «${role}» не запущен; поднимите лимит и продолжите заказ.`,
+      `Лимит расходов на Claude исчерпан: потрачено $${spent.toFixed(2)} из $${cap.toFixed(2)}, а шаг «${role}» может стоить до $${worstCaseUsd.toFixed(2)} (STUDIO_CLAUDE_BUDGET_USD). Шаг не запущен; поднимите лимит и продолжите заказ.`,
       "billing"
     );
 }
@@ -483,7 +488,12 @@ const schemaStep = new WeakMap<object, number>();
 
 export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult> {
   const client = getClient();
-  assertClaudeBudget(req.role);
+  {
+    const s = modelForRole(req.role);
+    // Whole output allowance plus the prompt at the full input price (about 3 characters a token).
+    const promptTokens = ((req.sharedContext?.length ?? 0) + req.system.length + req.prompt.length) / 3 + (req.images?.length ?? 0) * 1600;
+    assertClaudeBudget(req.role, (s.price.output * Math.max(req.maxTokens ?? 16000, 32000) + s.price.input * promptTokens) / 1_000_000);
+  }
   if (req.schema && req.webSearch) {
     throw new Error("runThinking: web search and a JSON schema cannot be combined");
   }

@@ -231,7 +231,7 @@ test("Claude budget cap: spend is recorded, and no request is sent once the cap 
   const { claudeSpentUsd } = await import("./llm");
   const saved = { d: process.env.STUDIO_DATA_DIR, b: process.env.STUDIO_CLAUDE_BUDGET_USD };
   process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "claude-cap-"));
-  process.env.STUDIO_CLAUDE_BUDGET_USD = "0.000001";
+  process.env.STUDIO_CLAUDE_BUDGET_USD = "0.017"; // first call fits its worst case (~$0.016), the second does not
   const fake = fakeClient([message([{ type: "text", text: "ok" }])]);
   setThinkingClientForTests(fake.client);
   try {
@@ -268,5 +268,28 @@ test("a schema refused as too large steps down free: plain strings, then the sch
     assert.equal((again.calls[0].output_config as { format?: unknown }).format, undefined);
   } finally {
     setThinkingClientForTests(null);
+  }
+});
+
+test("Claude budget cap counts the next request's worst case, so one long call cannot cross it", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const saved = { d: process.env.STUDIO_DATA_DIR, b: process.env.STUDIO_CLAUDE_BUDGET_USD };
+  process.env.STUDIO_DATA_DIR = mkdtempSync(join(tmpdir(), "claude-cap2-"));
+  // Haiku: 32K output × $0.5/M ≈ $0.016 worst case; a $0.01 cap must refuse before sending.
+  process.env.STUDIO_CLAUDE_BUDGET_USD = "0.01";
+  const fake = fakeClient([message([{ type: "text", text: "ok" }])]);
+  setThinkingClientForTests(fake.client);
+  try {
+    await assert.rejects(runThinking({ role: "writer", system: "S", prompt: "P" }), (e: unknown) => e instanceof ThinkingUnavailableError && e.kind === "billing");
+    assert.equal(fake.calls.length, 0);
+    process.env.STUDIO_CLAUDE_BUDGET_USD = "0.05";
+    await runThinking({ role: "writer", system: "S", prompt: "P" });
+    assert.equal(fake.calls.length, 1);
+  } finally {
+    setThinkingClientForTests(null);
+    if (saved.d === undefined) delete process.env.STUDIO_DATA_DIR; else process.env.STUDIO_DATA_DIR = saved.d;
+    if (saved.b === undefined) delete process.env.STUDIO_CLAUDE_BUDGET_USD; else process.env.STUDIO_CLAUDE_BUDGET_USD = saved.b;
   }
 });
