@@ -11,8 +11,9 @@ interface RawCastIndex {
   characters: Array<{
     id: string;
     name: { ru: string; uz: string };
-    kind: "lead" | "supporting";
+    kind: "lead" | "supporting" | "guest" | "background";
     card: string;
+    pack?: { turnaround: string; emotions: string };
     reference: string;
   }>;
 }
@@ -23,7 +24,7 @@ interface RawCharacterCardJson {
   name: { ru: string; uz: string };
   age_years: number | null;
   occupation: string;
-  kind: "lead" | "supporting";
+  kind: "lead" | "supporting" | "guest" | "background";
   casting: {
     topics: string[];
     preferred_modes: string[];
@@ -39,11 +40,13 @@ interface RawCharacterCardJson {
   animator: {
     reference: string;
     identity_and_wardrobe: string;
+    appearance_en?: string;
     behavior_beats: string;
   };
   sound: {
     delivery: string;
     sync_foley: string;
+    voice_name?: CharacterCard["voiceName"];
     voice_profile: string;
     lines: {
       ordinary: { ru: string; uz: string };
@@ -127,7 +130,7 @@ function loadCastSynchronously(): CharacterCard[] {
       fsSync.readFileSync(cardPath, "utf8")
     ) as RawCharacterCardJson;
 
-    const voiceName = VOICE_MAP[raw.id] ?? "Puck";
+    const voiceName = VOICE_MAP[raw.id] ?? raw.sound.voice_name ?? "Puck";
     const ageSuffix = raw.age_years ? ` (${raw.age_years} лет)` : "";
     return {
       id: raw.id,
@@ -146,6 +149,7 @@ function loadCastSynchronously(): CharacterCard[] {
       constructiveAction: raw.writer.constructive_action,
       harmfulChoiceAndRepair: raw.writer.harmful_choice_and_repair,
       wardrobe: raw.animator.identity_and_wardrobe,
+      appearanceEn: raw.animator.appearance_en,
       behaviorBeats: raw.animator.behavior_beats,
       visualLocation: LOCATION_MAP[raw.id] ?? "Современный Узбекистан",
       voiceName,
@@ -160,6 +164,10 @@ function loadCastSynchronously(): CharacterCard[] {
       partnerId: raw.casting.partner?.id,
       partnerScene: raw.casting.partner?.scene,
       imageUrl: `/cast/${entry.reference}`,
+      pack: entry.pack && {
+        turnaround: `/cast/${entry.pack.turnaround}`,
+        emotions: `/cast/${entry.pack.emotions}`,
+      },
       diskFilename: path.basename(entry.reference),
     };
   });

@@ -61,7 +61,7 @@ export interface CharacterCard {
   nameUz: string;
   ageYears: number | null;
   occupation: string;
-  kind: "lead" | "supporting";
+  kind: "lead" | "supporting" | "guest" | "background";
   roleRu: string;
   roleUz: string;
   topics: string[];
@@ -72,6 +72,8 @@ export interface CharacterCard {
   constructiveAction: string;
   harmfulChoiceAndRepair: string;
   wardrobe: string;
+  appearanceEn?: string;
+  pack?: { turnaround: string; emotions: string };
   behaviorBeats: string;
   visualLocation: string;
   voiceName: string;

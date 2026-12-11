@@ -1,0 +1,48 @@
+{
+  "version": "1.1",
+  "id": "ST02",
+  "name": {
+    "ru": "Прохожая в горчичной блузе",
+    "uz": "Xantalrang koftali yo‘lovchi"
+  },
+  "age_years": 51,
+  "occupation": "Прохожая в горчичной блузе",
+  "kind": "background",
+  "casting": {
+    "topics": [
+      "улица"
+    ],
+    "preferred_modes": [],
+    "functions": [
+      "второй план"
+    ],
+    "choose_when": "Для второго плана в локации «улица». По умолчанию молчит; реплика только по сценарию."
+  },
+  "writer": {
+    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
+    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
+    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+  },
+  "animator": {
+    "reference": "references/ST02.png",
+    "identity_and_wardrobe": "Собранные волосы, горчичная блуза с узором, тёмная юбка.",
+    "appearance_en": "dark bun, mustard patterned blouse, dark skirt",
+    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "pack": {
+      "turnaround": "packs/ST02/turnaround.png",
+      "emotions": "packs/ST02/emotions.png"
+    }
+  },
+  "sound": {
+    "voice_profile": "cast.ST02",
+    "voice_name": "Kore",
+    "delivery": "Естественная разговорная речь по ситуации.",
+    "sync_foley": "Только по видимому действию.",
+    "lines": {
+      "ordinary": {
+        "ru": "Да, конечно.",
+        "uz": "Ha, albatta."
+      }
+    }
+  }
+}

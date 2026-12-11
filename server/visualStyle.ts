@@ -125,7 +125,7 @@ export function describeCharacterAppearanceForPrompt(characterId: string): strin
   }
   const hero = getCharacterById(id);
   const en = HERO_LOOK_EN[id];
-  if (!en) return `${hero.nameUz}: ${sanitizePublicVisualPrompt(hero.wardrobe)}`;
+  if (!en) return `${hero.nameUz}: ${sanitizePublicVisualPrompt(hero.appearanceEn ?? hero.wardrobe)}`;
   const prop = en.portraitProp ? ` (the portrait also shows ${en.portraitProp}: not part of the outfit, it appears only when the shot lists it)` : "";
   return `${hero.nameUz} (${en.role}): ${en.look}${prop}`;
 }

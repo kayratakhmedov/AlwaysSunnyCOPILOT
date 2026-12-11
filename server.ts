@@ -141,6 +141,7 @@ async function startServer(): Promise<void> {
   app.use(express.json({ limit: "1mb" }));
 
   // Serve official studio artwork directories in both dev & production
+  app.use("/cast/packs", express.static(path.resolve(process.cwd(), "cast/packs")));
   app.use(
     "/cast/references",
     express.static(path.resolve(process.cwd(), "cast/references"), {
