@@ -2203,13 +2203,30 @@ async function generateWaveSpeedVisualsInLook(
   // People stay where the previous shot of the same place left them (who came
   // in through the gate is inside in the next shot); a jump in time starts
   // from the scene map again.
+  // The place's start positions are the master frame's, after its geometry
+  // audit moved anyone who stood in another's line or inside furniture:
+  // every shot then starts from what the master frame shows.
+  const masterPositions = (set: NonNullable<ReturnType<typeof previsSetOf>>, loc: string) => {
+    const ids = castOf(loc);
+    const first = scenesAt(loc)[0];
+    const placed = placeCast(set, ids, mapOf(loc));
+    if (!first) return placed;
+    return buildBlockoutShot({
+      set,
+      scene: { ...first, shotPlan: first.shotPlan ?? buildDefaultShotPlan(first, order.topic) },
+      positions: placed,
+      people: previsPeople(ids),
+      seconds: 1,
+      master: true,
+    }).end;
+  };
   const positionsBefore = (set: NonNullable<ReturnType<typeof previsSetOf>>, loc: string, scene: SceneItem) => {
-    let positions = placeCast(set, castOf(loc), mapOf(loc));
+    let positions = masterPositions(set, loc);
     const ids = castOf(loc);
     for (const prev of order.scenes) {
       if (prev.index >= scene.index) break;
       if (locOf(prev) !== loc) continue;
-      if (prev.cutReason === "time_jump") positions = placeCast(set, ids, mapOf(loc));
+      if (prev.cutReason === "time_jump") positions = masterPositions(set, loc);
       positions = buildBlockoutShot({
         set,
         scene: { ...prev, shotPlan: prev.shotPlan ?? buildDefaultShotPlan(prev, order.topic) },
@@ -2218,7 +2235,7 @@ async function generateWaveSpeedVisualsInLook(
         seconds: Math.max(2, prev.shotSeconds ?? prev.targetSeconds ?? 4),
       }).end;
     }
-    if (scene.cutReason === "time_jump") positions = placeCast(set, ids, mapOf(loc));
+    if (scene.cutReason === "time_jump") positions = masterPositions(set, loc);
     return positions;
   };
   const renderPrevis = async (
@@ -2233,7 +2250,7 @@ async function generateWaveSpeedVisualsInLook(
     const castIds = castOf(loc);
     const ids = Array.from(new Set([...castIds, scene.characterId, ...(scene.visibleIds ?? [])]));
     try {
-      const { shot, note } = buildBlockoutShot({
+      const { shot, note, audit } = buildBlockoutShot({
         set,
         scene: { ...scene, shotPlan: scene.shotPlan ?? buildDefaultShotPlan(scene, order.topic) },
         positions: opts.master ? placeCast(set, castIds, mapOf(loc)) : positionsBefore(set, loc, scene),
@@ -2242,6 +2259,11 @@ async function generateWaveSpeedVisualsInLook(
         fps: opts.video ? 24 : 12,
         master: opts.master,
       });
+      if (audit.fixed.length) log(`Болванка «${name}»: исправлено до рендера — ${audit.fixed.join("; ")}.`, "info", "qa");
+      if (audit.left.length) {
+        log(`Болванка «${name}»: не удалось исправить — ${audit.left.map((x) => x.text).join("; ")}.`, "warn", "qa");
+        void recordDefect({ orderId: id, stage: "previs", note: audit.left.map((x) => x.text).join("; ") });
+      }
       const r = await renderBlockout(shot, previsDirOf(name), { video: opts.video });
       // A copy next to the frames, so the storyboard can show it.
       if (opts.preview) await fs.copyFile(r.firstPng, path.join(visualsDir, opts.preview));

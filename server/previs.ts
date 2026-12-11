@@ -24,6 +24,7 @@ import { createHash } from "node:crypto";
 import type { PrevisAsset, SceneItem, SceneMap } from "./types.js";
 import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type Box, type CastLook, type Detection, type ExpectedFigure } from "./framingCheck.js";
 import { checkBackground } from "./backgroundCheck.js";
+import { auditBlockout, isObstacle, projector, routeAround, setSolids, type AuditIssue, type Solid } from "./previsAudit.js";
 
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
@@ -35,6 +36,8 @@ export type PrevisSet = {
   camera: { at: Vec3; look: Vec3; lens: number };
   anchors: Record<string, Anchor>;
   props: Array<{ name: string; look: string }>;
+  /** Furniture, walls and props as boxes: the geometry audit's view of the room. */
+  solids: Solid[];
 };
 
 /** Anchor names every location file uses for its own geometry; the writer picks from these. */
@@ -62,6 +65,7 @@ export function loadPrevisSets(dir = previsSetsDir()): PrevisSet[] {
       camera: raw.camera ?? { at: [0, -4, 1.3], look: [0, 1, 1], lens: 30 },
       anchors: raw.anchors ?? {},
       props: (raw.set ?? []).filter((it: any) => it.name && it.look).map((it: any) => ({ name: it.name, look: it.look })),
+      solids: setSolids(raw.set ?? []),
     });
   }
   setsCache = { dir, sets };
@@ -199,7 +203,7 @@ const SHOT_HEIGHT: Record<string, number> = { medium: 1.55, medium_closeup: 0.95
  * `positions` are the place's start positions (placeCast); the shot's own
  * text moves, turns and gestures its people.
  */
-export function buildBlockoutShot(params: {
+export type BlockoutParams = {
   set: PrevisSet;
   scene: SceneItem;
   positions: Placed[];
@@ -208,18 +212,51 @@ export function buildBlockoutShot(params: {
   fps?: number;
   /** Master frame of the place: everybody, the location's own wide camera. */
   master?: boolean;
-}): { shot: BlockoutShot; note: string; end: Placed[] } {
+};
+/** Repairs the audit asks for: a person moved aside at the start or at the end of a walk, a wider camera. */
+type Adjust = { start: Record<string, Vec2>; end: Record<string, Vec2>; camScale: number; camBack?: number };
+type Composed = { shot: BlockoutShot; note: string; end: Placed[]; framed: string[]; entered: string[] };
+
+function composeShot(params: BlockoutParams, adj: Adjust): Composed {
   const { set, scene, seconds } = params;
   const plan = scene.shotPlan;
   const ids = params.master
     ? params.positions.map((p) => p.id)
     : Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).filter(Boolean);
   const people = params.people.filter((p) => ids.includes(p.id));
-  const pos = new Map(params.positions.map((p) => [p.id, p]));
+  const pos = new Map(
+    params.positions.map((p) => {
+      const d = adj.start[p.id];
+      return [p.id, d ? { ...p, at: [r2(p.at[0] + d[0]), r2(p.at[1] + d[1])] as Vec2 } : p];
+    })
+  );
   const notes: string[] = [];
   // Anyone missing from the place's map gets a free anchor.
   const missing = ids.filter((id) => !pos.has(id));
-  if (missing.length) for (const p of placeCast(set, missing)) pos.set(p.id, p);
+  if (missing.length)
+    for (const p of placeCast(set, missing)) {
+      const d = adj.start[p.id];
+      pos.set(p.id, d ? { ...p, at: [r2(p.at[0] + d[0]), r2(p.at[1] + d[1])] } : p);
+    }
+  const shifted = (id: string, v: Vec2): Vec2 => {
+    const d = adj.end[id];
+    return d ? [r2(v[0] + d[0]), r2(v[1] + d[1])] : v;
+  };
+  // A walk as position keys from t0 to t1, around the furniture; undefined
+  // when there is no way round (the person then stays).
+  const walkKeys = (from: Vec2, to: Vec2, t0: number, t1: number): PosKey[] | undefined => {
+    const via = routeAround(from, to, set.solids);
+    if (!via) return undefined;
+    const pts = [from, ...via, to];
+    const lens = pts.map((q, i) => (i ? Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0));
+    const total = lens.reduce((a, b) => a + b, 0) || 1;
+    let acc = 0;
+    return pts.map((q, i) => {
+      acc += lens[i];
+      return { t: r2(t0 + ((t1 - t0) * acc) / total), at: [r2(q[0]), r2(q[1]), 0] as Vec3 };
+    });
+  };
+  const entered: string[] = [];
 
   const camAt = set.camera.at;
   const camLook = set.camera.look;
@@ -268,17 +305,21 @@ export function buildBlockoutShot(params: {
         const main = partner ? endAt.get(partner) : undefined;
         const c = set.anchors.center?.at ?? [0, 0.5];
         own = main ? [r2(main[0] + (door[0] < main[0] ? -0.7 : 0.7)), r2(main[1] - 0.2)] : c;
-        endAt.set(who, own);
       }
-      a.keys = [{ t: 0, at: [door[0], door[1], 0] }, { t: tMove1, at: [own[0], own[1], 0] }];
+      own = shifted(who, own);
+      const path = walkKeys(door, own, 0, tMove1);
+      if (!path) continue;
+      endAt.set(who, own);
+      a.keys = path;
       walked.add(who);
+      entered.push(who);
       notes.push(`${who} enters from the door to (${own.map(r2).join(", ")})`);
       continue;
     }
     const walk = s.match(/\b(walks?|comes?|runs?|steps?|goes|approaches|crosses|hurries|moves)\b(.*)$/);
     // One walk per person and shot: the beats repeat the action of the summary.
-    // Nobody walks through a counter or a workbench.
-    if (walk && a.sit === undefined && !walked.has(who) && pos.get(who)!.anchor !== "behind_counter") {
+    // The walk goes around furniture (walkKeys), never through it.
+    if (walk && a.sit === undefined && !walked.has(who)) {
       const rest = walk[2];
       const target = namedIn(rest, people, who);
       let to: Vec2 | undefined;
@@ -287,7 +328,20 @@ export function buildBlockoutShot(params: {
         const t = endAt.get(target)!;
         const from = endAt.get(who)!;
         const d = norm([from[0] - t[0], from[1] - t[1]]);
-        to = [r2(t[0] + d[0] * 0.65), r2(t[1] + d[1] * 0.65)];
+        // A free spot next to the person: on the side he comes from, else
+        // turning round the person, never inside furniture or another person.
+        const free = (q: Vec2) =>
+          !set.solids.some((x) => isObstacle(x) && q[0] > x.x0 - 0.22 && q[0] < x.x1 + 0.22 && q[1] > x.y0 - 0.22 && q[1] < x.y1 + 0.22) &&
+          ![...endAt].some(([o, at]) => o !== who && o !== target && Math.hypot(at[0] - q[0], at[1] - q[1]) < 0.5);
+        for (const ang of [0, 35, -35, 70, -70, 110, -110, 150, -150, 180]) {
+          const r = (ang * Math.PI) / 180;
+          const v: Vec2 = [d[0] * Math.cos(r) - d[1] * Math.sin(r), d[0] * Math.sin(r) + d[1] * Math.cos(r)];
+          const q: Vec2 = [r2(t[0] + v[0] * 0.65), r2(t[1] + v[1] * 0.65)];
+          if (free(q)) {
+            to = q;
+            break;
+          }
+        }
         label = target;
       } else {
         const anchor = anchorByText(set, rest);
@@ -296,9 +350,11 @@ export function buildBlockoutShot(params: {
           label = anchor;
         }
       }
-      if (to) {
-        const from = endAt.get(who)!;
-        a.keys = [a.keys[0], { t: tMove0, at: [from[0], from[1], 0] }, { t: tMove1, at: [to[0], to[1], 0] }];
+      const from = endAt.get(who)!;
+      if (to) to = shifted(who, to);
+      const path = to ? walkKeys(from, to, tMove0, tMove1) : undefined;
+      if (to && path) {
+        a.keys = [a.keys[0], ...path];
         // Ends facing the one he came to, else the camera.
         const endFace = target ? norm([endAt.get(target)![0] - to[0], endAt.get(target)![1] - to[1]]) : toCam(to);
         a.keys.push({ t: r2(Math.min(seconds, tMove1 + 0.4)), at: [to[0], to[1], 0], face: [r2(endFace[0]), r2(endFace[1])] });
@@ -347,7 +403,10 @@ export function buildBlockoutShot(params: {
   const topOf = (a: BlockoutActor) => (a.sit !== undefined ? a.sit + heightOf(a.name) * 0.5 : heightOf(a.name));
   const camKeyFor = (list: Vec2[], lensScale = 1): { at: Vec3; look: Vec3; lens: number } => {
     const size = params.master ? "wide" : plan?.shotSize ?? "medium";
-    if (size === "wide" || !SHOT_HEIGHT[size]) return { at: camAt, look: camLook, lens: set.camera.lens };
+    if (size === "wide" || !SHOT_HEIGHT[size]) {
+      const k = adj.camScale;
+      return { at: [r2(camLook[0] + (camAt[0] - camLook[0]) * k), r2(camLook[1] + (camAt[1] - camLook[1]) * k), camAt[2]], look: camLook, lens: set.camera.lens };
+    }
     const c = centroid(list);
     const xs = list.map((v) => v[0]);
     const spread = Math.max(...xs) - Math.min(...xs) + 0.6;
@@ -357,20 +416,50 @@ export function buildBlockoutShot(params: {
     const top = Math.max(...(framed.length ? framed : actors).map(topOf));
     // A wide group shot centres on the bodies; a close shot keeps the head near the top.
     const lookZ = H > top * 1.2 ? top * 0.55 : Math.max(0.4, top - H * 0.42);
-    const lens = set.camera.lens;
-    const d = (H * lens) / 36 * lensScale;
+    // Stepping back with a longer lens keeps the size of the shot (a close-up
+    // across a counter): camBack moves the camera out of the furniture.
+    const back = adj.camBack ?? 1;
+    const lens = r2(set.camera.lens * back);
+    const d = (H * lens) / 36 * lensScale * adj.camScale;
     const dir = norm([camLook[0] - camAt[0], camLook[1] - camAt[1]]);
     return { at: [r2(c[0] - dir[0] * d), r2(c[1] - dir[1] * d), r2(lookZ + 0.05)], look: [r2(c[0]), r2(c[1]), r2(lookZ)], lens };
   };
   // Close shots frame the main person; a medium shot frames everybody of the shot.
   const framedIds = plan?.shotSize === "closeup" || plan?.shotSize === "medium_closeup" ? ids.filter((id) => id === scene.characterId) : ids;
-  const startList = (framedIds.length ? framedIds : ids).map((id) => pos.get(id)!.at);
-  const endList = (framedIds.length ? framedIds : ids).map((id) => endAt.get(id)!);
-  // A locked camera must hold the whole walk of the people it frames.
+  // Where the framed people really are at the first moment: someone who
+  // comes in starts at the door, not at the place he walks to.
+  const firstAt = (id: string): Vec2 => {
+    const k = actorBy(id).keys[0].at;
+    return [k[0], k[1]];
+  };
+  const framedNow = framedIds.length ? framedIds : ids;
+  const startList = framedNow.map(firstAt);
+  const endList = framedNow.map((id) => endAt.get(id)!);
+  // A locked camera must hold the whole walk of the people it frames; a close
+  // shot cannot hold a long walk, so there the camera follows the walker.
+  const walkLen = Math.max(0, ...framedNow.map((id) => Math.hypot(endAt.get(id)![0] - firstAt(id)[0], endAt.get(id)![1] - firstAt(id)[1])));
+  const closeWalk = !params.master && (plan?.shotSize === "closeup" || plan?.shotSize === "medium_closeup") && walkLen > 0.8;
   const both = [...startList, ...endList];
-  const cam0 = camKeyFor(both.length ? both : [c0]);
+  // The formula above knows the width of the group, not its depth: measure
+  // the picture and back off until every framed head is inside it.
+  const fit = (k: { at: Vec3; look: Vec3; lens: number }, ats: Vec2[]) => {
+    const tops = framedNow.map((id) => topOf(actorBy(id)));
+    for (const scale of [1, 1.15, 1.3, 1.5, 1.75, 2, 2.4]) {
+      const c = { ...k, at: [r2(k.look[0] + (k.at[0] - k.look[0]) * scale), r2(k.look[1] + (k.at[1] - k.look[1]) * scale), k.at[2]] as Vec3 };
+      const pr = projector(c);
+      const ok = ats.every((p, i) => {
+        const top = tops[i % tops.length];
+        const b = pr.box(p[0] - 0.12, p[0] + 0.12, p[1] - 0.12, p[1] + 0.12, top - 0.28, top);
+        return b && b.box[0] > 0.02 && b.box[2] < 0.98 && b.box[1] > 0.01 && b.box[3] < 0.99;
+      });
+      if (ok) return c;
+    }
+    return k;
+  };
+  const cam0 = fit(camKeyFor(closeWalk ? startList : both.length ? both : [c0]), closeWalk ? startList : [...startList, ...endList]);
   let cam1 = cam0;
-  const motion = (params.master ? "" : plan?.cameraMotion ?? "").toLowerCase();
+  let motion = (params.master ? "" : plan?.cameraMotion ?? "").toLowerCase();
+  if (closeWalk && !/pan|track|follow|push|pull|dolly|zoom/.test(motion)) motion = "follow";
   const toward = (k: typeof cam0, scale: number) => ({
     ...k,
     at: [r2(k.look[0] + (k.at[0] - k.look[0]) * scale), r2(k.look[1] + (k.at[1] - k.look[1]) * scale), k.at[2]] as Vec3,
@@ -382,7 +471,7 @@ export function buildBlockoutShot(params: {
     cam1 = toward(cam0, 1.25);
     notes.push("camera pulls back");
   } else if (/pan|track|follow/.test(motion)) {
-    cam1 = camKeyFor(endList.length ? endList : [c0]);
+    cam1 = fit(camKeyFor(endList.length ? endList : [c0]), endList);
     notes.push("camera follows the action");
   }
   const shot: BlockoutShot = {
@@ -395,7 +484,78 @@ export function buildBlockoutShot(params: {
   const placesNote = ids.map((id) => `${id} ${pos.get(id)!.sit !== undefined ? "sits" : "stands"} at ${pos.get(id)!.anchor}`).join(", ");
   // Where everybody is when the shot ends: the next shot of the place starts there.
   const end = [...pos.values()].map((p) => (endAt.has(p.id) ? { ...p, at: endAt.get(p.id)!, ...(walked.has(p.id) ? { anchor: "moved" } : {}) } : p));
-  return { shot, note: [`${set.id}: ${placesNote}`, ...notes].join("; "), end };
+  return { shot, note: [`${set.id}: ${placesNote}`, ...notes].join("; "), end, framed: framedIds.length ? framedIds : ids, entered };
+}
+
+const auditOf = (set: PrevisSet, c: Composed) =>
+  auditBlockout({ shot: c.shot, solids: set.solids, framed: c.framed, entered: c.entered, door: set.anchors.door?.at });
+
+/**
+ * One shot as a Blender shot file, checked against the room before Blender
+ * runs (server/previsAudit.ts). What the audit finds is repaired here: a
+ * hidden or bumped person steps aside (never the main person or the one
+ * behind the counter, when someone else can), a person who cannot be framed
+ * gets a wider camera. `audit` lists the repairs and whatever is left.
+ */
+export function buildBlockoutShot(params: BlockoutParams): {
+  shot: BlockoutShot;
+  note: string;
+  end: Placed[];
+  audit: { fixed: string[]; left: AuditIssue[] };
+} {
+  const { set, scene } = params;
+  let adj: Adjust = { start: {}, end: {}, camScale: 1 };
+  let best = composeShot(params, adj);
+  let issues = auditOf(set, best);
+  const fixed: string[] = [];
+  const keep = (id: string) => id === scene.characterId || params.positions.find((p) => p.id === id)?.anchor === "behind_counter";
+  for (let round = 0; round < 8 && issues.length; round++) {
+    const issue = issues[0];
+    const tries: Adjust[] = [];
+    if (issue.kind === "camera_inside") {
+      for (const k of [1.4, 1.8, 2.3, 3]) tries.push({ ...adj, camBack: k });
+      for (const k of [1.2, 1.45]) tries.push({ ...adj, camScale: adj.camScale * k });
+    }
+    if (issue.kind === "out_of_frame" || (issue.kind === "hidden_by_set" && keep(issue.who))) {
+      for (const k of [1.2, 1.45, 1.75]) tries.push({ ...adj, camScale: adj.camScale * k });
+    }
+    if (issue.kind !== "out_of_frame" && issue.kind !== "stuck_at_door" && issue.kind !== "camera_inside") {
+      // Move whoever is not the main person (or the one blocking, if the hidden one is the main person).
+      const pair = [issue.who, issue.other].filter((x): x is string => Boolean(x) && best.shot.actors.some((a) => a.name === x));
+      const movers = issue.kind === "hidden_by_person" ? [issue.other!, issue.who] : pair;
+      const ordered = [...movers.filter((m) => !keep(m)), ...movers.filter((m) => keep(m))];
+      for (const who of ordered) {
+        const actor = best.shot.actors.find((a) => a.name === who);
+        const moved = actor && actor.keys.length > 1 && issue.at === "end";
+        for (const dx of [0.45, -0.45, 0.9, -0.9, 1.35, -1.35])
+          for (const dy of [0, -0.35, 0.35]) {
+            const key = moved ? "end" : "start";
+            const prev = adj[key][who] ?? [0, 0];
+            tries.push({ ...adj, [key]: { ...adj[key], [who]: [prev[0] + dx, prev[1] + dy] } });
+          }
+      }
+    }
+    if (issue.kind === "stuck_at_door") {
+      for (const dy of [-0.6, -1.0]) tries.push({ ...adj, end: { ...adj.end, [issue.who]: [0, dy] } });
+    }
+    let found: { adj: Adjust; c: Composed; issues: AuditIssue[] } | undefined;
+    for (const t of tries) {
+      const c = composeShot(params, t);
+      const left = auditOf(set, c);
+      if (left.length < issues.length && (!found || left.length < found.issues.length)) found = { adj: t, c, issues: left };
+      if (found && found.issues.length === 0) break;
+    }
+    if (!found) break;
+    fixed.push(issue.text);
+    adj = found.adj;
+    best = found.c;
+    issues = found.issues;
+  }
+  const auditNote = [
+    ...(fixed.length ? [`auto-fixed: ${fixed.join(", ")}`] : []),
+    ...(issues.length ? [`left: ${issues.map((i) => i.text).join(", ")}`] : []),
+  ];
+  return { shot: best.shot, note: [best.note, ...auditNote].join("; "), end: best.end, audit: { fixed, left: issues } };
 }
 
 export function shotSignature(shot: BlockoutShot, video: boolean): string {
