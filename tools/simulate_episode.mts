@@ -13,6 +13,19 @@
  *   Gemini      any call is recorded as a finding (it should not be needed).
  *
  *   npx tsx tools/simulate_episode.mts [--out <dir>] [--keep]
+ *   npx tsx tools/simulate_episode.mts --hard --out <dir>
+ *
+ * --hard: the same episode under trouble, in three processes sharing one
+ * data folder (as a real server would):
+ *   crash   WaveSpeed loses answers of tasks it did create (charged), fails
+ *           clips, refuses uploads; Azure answers 429/500; Claude rejects
+ *           frames, clips and every take of a shot; the owner double-clicks
+ *           «утвердить»; the server dies in the middle of the clips;
+ *   resume  a new process starts after the crash, the owner presses
+ *           «Продолжить сборку»;
+ *   budget  a second order with only $2 left in the WaveSpeed budget.
+ * The report counts money paid twice and money spent on work that cannot
+ * be finished.
  *
  * Prints what each service was asked, what it cost in the price table, and
  * every inconsistency the run exposed. The finished MP4s stay in --out.
@@ -30,11 +43,53 @@ process.chdir(ROOT);
 const argOut = process.argv.indexOf("--out");
 const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sim-"));
 const KEEP = process.argv.includes("--keep") || argOut > 0;
+const HARD = process.argv.includes("--hard");
+const argPhase = process.argv.indexOf("--phase");
+const PHASE: "normal" | "crash" | "resume" | "budget" = argPhase > 0 ? (process.argv[argPhase + 1] as any) : "normal";
+
+if (HARD && PHASE === "normal") {
+  // Orchestrator: each phase is its own process, like a server restart.
+  const { spawnSync } = await import("node:child_process");
+  await fs.mkdir(OUT, { recursive: true });
+  await fs.writeFile(path.join(OUT, "sim_jobs.json"), "[]");
+  for (const phase of ["crash", "resume", "budget"]) {
+    console.log(`\n######## фаза: ${phase}`);
+    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--out", OUT, "--hard", "--phase", phase], { stdio: "inherit", env: process.env });
+    console.log(`######## фаза ${phase}: код выхода ${r.status}`);
+  }
+  const all: Array<[string, any]> = JSON.parse(await fs.readFile(path.join(OUT, "sim_jobs.json"), "utf8").catch(() => "[]"));
+  const paid = all.filter(([, j]) => !j.failed);
+  const sum = (xs: Array<[string, any]>) => xs.reduce((a, [, j]) => a + j.usd, 0);
+  const norm = (j: any) => j.model + JSON.stringify(j.input).replace(/https:\/\/cdn\.sim\/up_\d+_/g, "U:"); // takes differ by seed
+  const seen = new Map<string, string>();
+  const twice: string[] = [];
+  for (const [id, j] of paid) {
+    const k = j.key ?? norm(j);
+    if (seen.has(k)) twice.push(`${id} = ${seen.get(k)} (${j.model}, ${j.phase}, $${j.usd.toFixed(3)})`);
+    else seen.set(k, id);
+  }
+  console.log("\n======== ИТОГ ЖЁСТКОЙ СИМУЛЯЦИИ");
+  for (const ph of ["crash", "resume", "budget"]) {
+    const xs = paid.filter(([, j]) => j.phase === ph);
+    const by = (k: string) => xs.filter(([, j]) => j.kind === k);
+    console.log(`${ph}: оплачено $${sum(xs).toFixed(2)}: картинок ${by("image").length}, клипов ${by("video").length}, звук ${by("audio").length}; потерянных ответов ${xs.filter(([, j]) => j.ghost).length}`);
+  }
+  console.log(`провалено WaveSpeed (не оплачено): ${all.filter(([, j]) => j.failed).length}`);
+  console.log(`всего оплачено: $${sum(paid).toFixed(2)}`);
+  console.log(twice.length ? `ОПЛАЧЕНО ДВАЖДЫ с одинаковым заданием (${twice.length}):\n  ${twice.join("\n  ")}` : "одинаковых оплаченных заданий нет");
+  process.exit(0);
+}
 
 // ---- environment: everything inside OUT, every limit open, keys are placeholders
 process.env.STUDIO_DATA_DIR = path.join(OUT, "data");
 process.env.WAVESPEED_API_KEY = "sim-key";
 process.env.WAVESPEED_BUDGET_USD = "20";
+const priorJobs: Array<[string, any]> = HARD ? JSON.parse(await fs.readFile(path.join(OUT, "sim_jobs.json"), "utf8").catch(() => "[]")) : [];
+if (PHASE === "budget") {
+  const spent = priorJobs.filter(([, j]) => !j.failed).reduce((a, [, j]) => a + j.usd, 0);
+  process.env.WAVESPEED_BUDGET_USD = (spent + 2).toFixed(2);
+  console.log(`бюджет WaveSpeed: потрачено $${spent.toFixed(2)}, лимит $${process.env.WAVESPEED_BUDGET_USD} (осталось $2)`);
+}
 process.env.WAVESPEED_MAX_QWEN_CALLS = "200";
 process.env.WAVESPEED_MAX_VIDEO_CALLS = "100";
 process.env.WAVESPEED_MAX_AUDIO_CALLS = "200";
@@ -87,6 +142,10 @@ async function fakeWav(seconds: number, freq = 220): Promise<Buffer> {
   return fs.readFile(f);
 }
 
+// Studio modules are imported only now, after the environment points at OUT.
+const { estimateClipPriceUsd, resolveWaveSpeedVideoModel, ledgerPathNow } = await import("../server/waveSpeed.ts");
+if (!ledgerPathNow().startsWith(OUT)) throw new Error(`симуляция пишет журнал WaveSpeed вне своей папки: ${ledgerPathNow()}`);
+
 // ---- price table (USD), close to the live prices of December 2026
 // Video prices come from the studio's own model table (per second + per
 // input image), so the simulated bill matches the live one. Audio per second,
@@ -109,8 +168,14 @@ function priceOf(model: string, kind: Job["kind"], input: Record<string, any>): 
   const refs = (input.image ? 1 : 0) + (input.last_image ? 1 : 0) + (Array.isArray(input.reference_images) ? input.reference_images.length : 0) + (input.audio ? 1 : 0);
   return estimateClipPriceUsd(spec, seconds, refs);
 }
-type Job = { model: string; input: Record<string, any>; kind: "image" | "video" | "audio"; usd: number; out: string[] };
-const jobs = new Map<string, Job>();
+type Job = { model: string; input: Record<string, any>; kind: "image" | "video" | "audio"; usd: number; out: string[]; key?: string; phase?: string; created?: string; failed?: boolean; ghost?: boolean; polls?: number };
+const jobs = new Map<string, Job>(priorJobs.map(([jid, j]) => [jid, j as Job]));
+const thisPhase = (j: Job) => !HARD || j.phase === PHASE;
+async function saveJobs(): Promise<void> {
+  if (HARD) await fs.writeFile(path.join(OUT, "sim_jobs.json"), JSON.stringify([...jobs.entries()]));
+}
+// Chaos counters (deterministic, so a fix can be checked by the same run)
+const chaos = { videoPosts: 0, uploads: 0, azure: 0 };
 const uploads: string[] = [];
 const cdn = new Map<string, Buffer>();
 const geminiCalls: string[] = [];
@@ -155,6 +220,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.hostname === "api.wavespeed.ai") {
     const p = url.pathname.replace(/^\/api\/v3\//, "");
     if (p === "media/upload/binary") {
+      if (HARD && PHASE !== "budget" && ++chaos.uploads % 15 === 7) return json({ code: 503, message: "sim: upload service busy" }, 503);
       const form = init?.body as FormData;
       const file = form?.get("file") as File | null;
       const name = file?.name ?? "upload.bin";
@@ -170,11 +236,24 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       return json({ code: 200, data: { currency: "USD", unit_price: usd, discounted_price: usd } });
     }
     if (p === "balance") return json({ code: 200, data: { balance: 100 } });
-    if (p === "predictions") return json({ code: 200, data: { items: [] } });
+    if (p === "predictions") {
+      const q = JSON.parse(String(init?.body ?? "{}"));
+      const items = [...jobs.entries()]
+        .filter(([, j]) => j.model === q.model && (!q.created_after || (j.created ?? "") >= q.created_after))
+        .map(([jid, j]) => ({ id: jid, model: j.model, created_at: j.created, status: j.failed ? "failed" : "completed" }));
+      return json({ code: 200, data: { items } });
+    }
     const res = p.match(/^predictions\/([^/]+)\/result$/);
     if (res) {
       const job = jobs.get(res[1]);
       if (!job) return json({ code: 404, message: "no such task" }, 404);
+      if (HARD && (job.polls = (job.polls ?? 0) + 1) === 1) return json({ code: 200, data: { id: res[1], status: "processing", outputs: [] } });
+      if (job.failed) return json({ code: 200, data: { id: res[1], status: "failed", error: "sim: generation failed", outputs: [] } });
+      // a task created before a crash: its files are made again on demand
+      for (const u of job.out ?? []) {
+        const link = typeof u === "string" ? u : (u as any).url;
+        if (link && !cdn.has(link)) cdn.set(link, job.kind === "video" ? await fakeMp4(Number(job.input.duration ?? 5)) : job.kind === "image" ? await fakePng() : await fakeWav(Number(job.input.duration ?? 20)));
+      }
       return json({ code: 200, data: { id: res[1], status: "completed", outputs: job.out } });
     }
     if (init?.method === "POST") {
@@ -182,9 +261,25 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const kind = kindOf(p, input);
       const usd = priceOf(p, kind, input);
       const id = `sim_${jobs.size + 1}`;
-      const job: Job = { model: p, input, kind, usd, out: [] };
+      const { createHash } = await import("node:crypto");
+      const key = p + JSON.stringify(input).replace(/https:\/\/cdn\.sim\/up_[^"]+/g, (u) => createHash("sha1").update(cdn.get(u) ?? u).digest("hex").slice(0, 12));
+      const job: Job = { model: p, input, kind, usd, out: [], key, phase: PHASE, created: new Date().toISOString() };
       job.out = (await outputsFor(job)) as string[];
       jobs.set(id, job);
+      let ghost = false;
+      if (HARD && kind === "video" && PHASE !== "budget") {
+        const n = ++chaos.videoPosts;
+        // every 5th clip fails at WaveSpeed (not charged); every 7th is created but its answer is lost
+        if (n % 5 === 4) { job.failed = true; job.usd = 0; }
+        if (n % 7 === 3) ghost = job.ghost = true;
+        if (PHASE === "crash" && n === 9) {
+          console.log("  💥 сервер падает посреди клипов (9-й клип отправлен)");
+          await saveJobs();
+          setTimeout(() => process.exit(137), 30);
+        }
+      }
+      await saveJobs();
+      if (ghost) return json({ code: 502, message: "sim: bad gateway" }, 502);
       return json({ code: 200, data: { id, status: "created" } });
     }
     return json({ code: 404, message: `sim: unknown ${p}` }, 404);
@@ -198,6 +293,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const voice = ssml.match(/<voice name="([^"]+)"/)?.[1] ?? "?";
     const text = ssml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const breaks = [...ssml.matchAll(/<break time="(\d+)ms"/g)].reduce((s, m) => s + Number(m[1]), 0) / 1000;
+    if (HARD && PHASE !== "budget") {
+      const n = ++chaos.azure;
+      if (n % 6 === 5) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "1" } });
+      if (n === 11) return new Response("sim: internal error", { status: 500 });
+    }
     azureCalls.push({ voice, chars: text.length, ssml });
     // ~14 characters a second, as in the voice director's tempo
     return new Response(new Uint8Array(await fakeWav(text.length / 14 + breaks, 180)), { headers: { "Content-Type": "audio/wav" } });
@@ -213,10 +313,35 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { startMockClaude } = await import("../server/mockClaudeApi.ts");
 const mock = await startMockClaude();
 process.env.CLAUDE_API_BASE_URL = mock.url;
+if (HARD && PHASE !== "budget") {
+  const props = (b: any) => Object.keys(b.output_config?.format?.schema?.properties ?? {});
+  const count = { frame: 0, clip: 0, judge: 0, board: 0 };
+  mock.responders.push((b) => {
+    const k = props(b);
+    if (k.includes("scaleOk") && k.includes("causalityOk")) {
+      const n = ++count.frame;
+      if (n === 2 || n === 5 || n === 6) return { passed: false, extraPeople: n === 5, identityOk: n !== 2, actionReadable: true, expressionOk: true, causalityOk: true, persistenceOk: true, scaleOk: true, propsOk: true, notes: "sim: rejected", fixEn: "Keep exactly the listed people; match the portrait's face." };
+    }
+    if (k.includes("noTeleport")) {
+      if (++count.clip === 3) return { passed: false, expressionSmooth: true, noTeleport: false, causalityOk: true, extraPeople: false, notes: "sim: the boy jumps across the frame", fixEn: "He stays on the topchan." };
+    }
+    if (k.includes("bestTake")) {
+      // Like the real judge: verdicts for the take numbers it was shown («дубль N»).
+      const shown = [...new Set([...JSON.stringify(b.messages ?? []).matchAll(/дубль (\d+)/g)].map((m) => Number(m[1])))];
+      const numbers = shown.length ? shown : [1];
+      const bad = ++count.judge === 2;
+      const takes = numbers.map((t) => ({ take: t, usable: !bad, score: bad ? 2 : 8, bodyOk: !bad, handsOk: !bad, facesOk: true, speakerOk: true, identityOk: true, styleOk: true, smoothOk: true, defects: bad ? "sim: melted hands" : "" }));
+      return { takes, bestTake: numbers[0], segmentStartSec: 0, notes: bad ? "sim: no usable take" : "sim: ok", fixEn: bad ? "Keep both hands visible and whole." : "" };
+    }
+    if (k.includes("junctions")) {
+      if (++count.board === 1) return { storyReadable: true, storyNotes: "", junctions: [], shots: [{ shot: 3, ok: false, blocking: true, problem: "sim: Anvar is on the wrong side of the topchan" }], notes: "" };
+    }
+    return undefined;
+  });
+}
 
 // ---- the episode: «Мастер волчков», two places, four heroes, narration, a reply, turned heroes
 import type { SceneItem, SceneMap, ShotPlan } from "../server/types.ts";
-import { estimateClipPriceUsd, resolveWaveSpeedVideoModel } from "../server/waveSpeed.ts";
 const yard = "old Tashkent courtyard with a vine trellis, a wooden topchan and a blue gate";
 function plan(p: Partial<ShotPlan> & Pick<ShotPlan, "participants" | "observableAction">, place: "yard" | "bazaar"): ShotPlan {
   return {
@@ -327,7 +452,10 @@ const sceneMaps: SceneMap[] = [
 const store = await import("../server/orderStore.ts");
 const t0 = Date.now();
 console.log(`Симуляция: ${OUT}`);
-const order = await store.createScriptedOrder({
+await store.initOrderStore();
+const resumed = PHASE === "resume" ? store.listOrders()[0] : undefined;
+if (PHASE === "resume") console.log(`после перезапуска: ${resumed?.status} · ${resumed?.stageMessage}`);
+const order = resumed ?? await store.createScriptedOrder({
   topic: "Ремесло во дворе: как дети учатся у мастеров",
   coreMessage: "Мастерство передаётся из рук в руки — и это видно в каждом дворе.",
   titleRu: "Мастер волчков",
@@ -347,7 +475,14 @@ const step = async (label: string) => {
   console.log(`[${label}] ${o.status} · ${o.stageMessage}${o.errorMessage ? ` · ОШИБКА: ${o.errorMessage}` : ""}`);
   return o;
 };
-let o = await step("1");
+let o: ReturnType<typeof status>;
+if (resumed) {
+  console.log("  владелец нажимает «Продолжить сборку»");
+  await store.resumeOrder(id).catch((e: Error) => finding(`resume: ${e.message}`));
+  o = status();
+} else {
+  o = await step("1");
+}
 const STOPS = new Set(["storyboard_ready", "completed", "failed", "waiting_visual_review", "script_ready", "concepts_ready"]);
 const waitStop = async (label: string) => {
   // approve/resume start the run in the background
@@ -360,10 +495,17 @@ const waitStop = async (label: string) => {
   console.log(`[${label}] ${cur.status} · ${cur.stageMessage}${cur.errorMessage ? ` · ОШИБКА: ${cur.errorMessage}` : ""}`);
   return cur;
 };
+if (resumed) o = await waitStop("после перезапуска");
 for (let guard = 0; guard < 6 && o.status !== "completed" && o.status !== "failed"; guard++) {
   if (o.status === "storyboard_ready") {
     console.log("  владелец утверждает раскадровку");
-    await store.approveStoryboard(id);
+    if (HARD && PHASE === "crash") {
+      console.log("  …и нажимает кнопку дважды");
+      const r = await Promise.allSettled([store.approveStoryboard(id), store.approveStoryboard(id)]);
+      if (r.every((x) => x.status === "fulfilled")) finding("двойное нажатие «утвердить» принято дважды");
+    } else {
+      await store.approveStoryboard(id);
+    }
   } else if (o.status === "waiting_visual_review") {
     console.log("  владелец нажимает «Продолжить»");
     await store.resumeOrder(id).catch((e: Error) => finding(`resume: ${e.message}`));
@@ -377,8 +519,9 @@ for (let guard = 0; guard < 6 && o.status !== "completed" && o.status !== "faile
 }
 
 // ---- report
-const usd = [...jobs.values()].reduce((s, j) => s + j.usd, 0);
-const byKind = (k: Job["kind"]) => [...jobs.values()].filter((j) => j.kind === k);
+const mine = [...jobs.values()].filter(thisPhase);
+const usd = mine.reduce((s, j) => s + j.usd, 0);
+const byKind = (k: Job["kind"]) => mine.filter((j) => j.kind === k);
 console.log("\n== Что заказано");
 for (const k of ["image", "video", "audio"] as const) console.log(`  ${k}: $${byKind(k).reduce((a, j) => a + j.usd, 0).toFixed(2)}`);
 console.log(`WaveSpeed: картинок ${byKind("image").length}, клипов ${byKind("video").length} (${byKind("video").reduce((s, j) => s + Number(j.input.duration ?? 5), 0)} с), звук ${byKind("audio").length}; по прайсу ≈ $${usd.toFixed(2)}`);

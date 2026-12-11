@@ -10,6 +10,7 @@ import {
 import type { SpaceVisualService } from "./gradioSpaces.js";
 import { englishModelInput, PromptLanguageError } from "./promptLanguage.js";
 import { probeMedia } from "./videoRenderer.js";
+import { studioDataDir } from "./libraryRoot.js";
 import type { VisualAssetRecord } from "./types.js";
 
 export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
@@ -344,7 +345,7 @@ export function resolveWaveSpeedVideoModel(requested?: string): WaveSpeedVideoMo
 
 // Same data folder as the orders (STUDIO_DATA_DIR in tests and simulations),
 // so a scratch run never writes reservations into the real ledger.
-const LEDGER_PATH = path.resolve(process.env.STUDIO_DATA_DIR?.trim() || path.join(process.cwd(), "data"), "wavespeed-ledger.json");
+export const ledgerPathNow = (): string => path.join(studioDataDir(), "wavespeed-ledger.json");
 const API_ROOT = "https://api.wavespeed.ai/api/v3";
 const DEFAULT_MAX_QWEN_CALLS = 4;
 const DEFAULT_MAX_WAN_CALLS = 3;
@@ -427,7 +428,8 @@ interface ApiEnvelope<T> {
 export class WaveSpeedError extends Error {
   constructor(
     message: string,
-    readonly kind: "configuration" | "price" | "budget" | "balance" | "task" | "unknown"
+    /** failed: WaveSpeed ran the task and it ended failed (no result); the reservation is kept, nothing is resubmitted. */
+    readonly kind: "configuration" | "price" | "budget" | "balance" | "task" | "unknown" | "failed"
   ) {
     super(message);
     this.name = "WaveSpeedError";
@@ -460,7 +462,7 @@ function formatUsd(micros: number): string {
 
 async function writeLedger(
   ledger: WaveSpeedLedger,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = ledgerPathNow()
 ): Promise<void> {
   await fs.mkdir(path.dirname(ledgerPath), { recursive: true });
   const tmpPath = `${ledgerPath}.${process.pid}.tmp`;
@@ -468,7 +470,7 @@ async function writeLedger(
   await fs.rename(tmpPath, ledgerPath);
 }
 
-async function readLedger(ledgerPath = LEDGER_PATH): Promise<WaveSpeedLedger> {
+async function readLedger(ledgerPath = ledgerPathNow()): Promise<WaveSpeedLedger> {
   try {
     const raw = await fs.readFile(ledgerPath, "utf8");
     const parsed = JSON.parse(raw) as WaveSpeedLedger;
@@ -502,7 +504,7 @@ async function readLedger(ledgerPath = LEDGER_PATH): Promise<WaveSpeedLedger> {
  * limit sets WAVESPEED_BUDGET_USD = held + its cap (and the call caps alike).
  */
 export async function ledgerSummary(
-  ledgerPath = LEDGER_PATH
+  ledgerPath = ledgerPathNow()
 ): Promise<{ heldUsd: number; calls: Record<CallClass, number>; byOrderUsd: Record<string, number> }> {
   const ledger = await readLedger(ledgerPath);
   const live = ledger.reservations.filter((item) => item.status !== "rejected");
@@ -513,6 +515,25 @@ export async function ledgerSummary(
     byOrderUsd[item.orderId] = (byOrderUsd[item.orderId] ?? 0) + item.amountMicros / 1_000_000;
   }
   return { heldUsd: live.reduce((sum, item) => sum + item.amountMicros, 0) / 1_000_000, calls, byOrderUsd };
+}
+
+/** Dollars still free under WAVESPEED_BUDGET_USD (all orders), or undefined when no budget is set. */
+export async function budgetLeftUsd(ledgerPath = ledgerPathNow()): Promise<number | undefined> {
+  const cap = getConfiguredBudgetMicros();
+  if (cap === undefined) return undefined;
+  return cap / 1_000_000 - (await ledgerSummary(ledgerPath)).heldUsd;
+}
+
+/**
+ * Whether an order can be finished with the money left. The ledger stops any
+ * single call over the limit, but only at that call: with $2 left an episode
+ * of ~$5 paid all its frames and the first clips, then stopped: money spent
+ * on an episode that could not be finished (hard simulation).
+ */
+export function budgetShortfall(p: { estimateUsd: number; spentByOrderUsd: number; leftUsd: number | undefined }): { needUsd: number; leftUsd: number } | undefined {
+  if (p.leftUsd === undefined) return undefined;
+  const needUsd = Math.max(0, p.estimateUsd - p.spentByOrderUsd);
+  return needUsd > p.leftUsd + 1e-6 ? { needUsd, leftUsd: Math.max(0, p.leftUsd) } : undefined;
 }
 
 let waveSpeedQueue: Promise<void> = Promise.resolve();
@@ -604,7 +625,7 @@ async function reserve(
   stage: string,
   modelId: string,
   amountMicros: number,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = ledgerPathNow()
 ): Promise<WaveSpeedReservation> {
   const ledger = await readLedger(ledgerPath);
   const existing = ledger.reservations.find((item) => item.key === key);
@@ -651,7 +672,7 @@ async function reserve(
 async function updateReservation(
   key: string,
   patch: Partial<WaveSpeedReservation>,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = ledgerPathNow()
 ): Promise<WaveSpeedReservation> {
   const ledger = await readLedger(ledgerPath);
   const index = ledger.reservations.findIndex((item) => item.key === key);
@@ -670,7 +691,7 @@ async function updateReservation(
 
 export async function getWaveSpeedOrderCostMicros(
   orderId: string,
-  ledgerPath = LEDGER_PATH
+  ledgerPath = ledgerPathNow()
 ): Promise<number> {
   const ledger = await readLedger(ledgerPath);
   return ledger.reservations
@@ -717,7 +738,24 @@ export function clearUploadCache(): void {
   uploadedByContent.clear();
 }
 
+// An upload is free and changes nothing on WaveSpeed's side, so a busy or
+// failing service is simply asked again; one refused file used to stop the
+// whole order (hard simulation).
+const UPLOAD_WAITS_MS = [1_000, 4_000];
+
 async function uploadBytes(filePath: string, bytes: Buffer): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await uploadBytesOnce(filePath, bytes);
+    } catch (err) {
+      const transient = !(err instanceof WaveSpeedError) || /HTTP (429|5\d\d)\)/.test(err.message);
+      if (!transient || attempt >= UPLOAD_WAITS_MS.length) throw err;
+      await new Promise((r) => setTimeout(r, UPLOAD_WAITS_MS[attempt]));
+    }
+  }
+}
+
+async function uploadBytesOnce(filePath: string, bytes: Buffer): Promise<string> {
   const form = new FormData();
   form.append(
     "file",
@@ -750,8 +788,18 @@ async function uploadBytes(filePath: string, bytes: Buffer): Promise<string> {
 }
 
 async function findUnknownTask(
-  reservation: WaveSpeedReservation
+  reservation: WaveSpeedReservation,
+  ledgerPath = ledgerPathNow()
 ): Promise<string | undefined> {
+  // Takes of one shot go out seconds apart on the same model, so model and
+  // time alone matched several tasks and every lost answer stopped the order
+  // (hard simulation). Tasks whose id another reservation already holds are
+  // not the lost one.
+  const known = new Set(
+    (await readLedger(ledgerPath)).reservations
+      .filter((item) => item.key !== reservation.key && item.taskId)
+      .map((item) => item.taskId as string)
+  );
   const createdAfter = new Date(
     new Date(reservation.createdAt).getTime() - 2_000
   ).toISOString();
@@ -775,6 +823,7 @@ async function findUnknownTask(
     return (
       item.model === reservation.modelId &&
       Boolean(item.id) &&
+      !known.has(item.id as string) &&
       Number.isFinite(createdMs) &&
       createdMs >= startMs - 2_000 &&
       createdMs <= startMs + 120_000
@@ -808,7 +857,7 @@ async function pollAndSave(
   reservation: WaveSpeedReservation,
   destPath: string,
   pollIntervalMs = 2_000,
-  ledgerPath = LEDGER_PATH,
+  ledgerPath = ledgerPathNow(),
   pickOutput?: OutputPicker
 ): Promise<void> {
   if (!reservation.taskId) {
@@ -873,7 +922,7 @@ async function pollAndSave(
       }, ledgerPath);
       throw new WaveSpeedError(
         `Задание WaveSpeed завершилось статусом ${status}; новый платный повтор не выполнялся.`,
-        "task"
+        "failed"
       );
     }
     if (status === "completed") {
@@ -923,7 +972,7 @@ async function obtainResult(
   input: Record<string, unknown>,
   destPath: string,
   pollIntervalMs = 2_000,
-  ledgerPath = LEDGER_PATH,
+  ledgerPath = ledgerPathNow(),
   pickOutput?: OutputPicker
 ): Promise<void> {
   const ledger = await readLedger(ledgerPath);
@@ -942,7 +991,7 @@ async function obtainResult(
   if (reservation) {
     if (reservation.status === "submitting" || reservation.status === "unknown") {
       try {
-        const taskId = await findUnknownTask(reservation);
+        const taskId = await findUnknownTask(reservation, ledgerPath);
         reservation = await updateReservation(reservationKey, {
           taskId,
           status: "submitted",
@@ -1020,22 +1069,17 @@ async function obtainResult(
         status: "unknown",
         lastError: `Неизвестный ответ отправки: HTTP ${response.status}`,
       }, ledgerPath);
-      throw new WaveSpeedError(
-        `Неизвестен результат отправки WaveSpeed для ${stage}; резерв сохранён и история проверяется перед любым повтором.`,
-        "unknown"
-      );
+      taskId = await recoverLostTask(reservationKey, stage, ledgerPath);
+    } else {
+      taskId = payload.data.id;
     }
-    taskId = payload.data.id;
   } catch (error) {
     if (error instanceof WaveSpeedError) throw error;
     await updateReservation(reservationKey, {
       status: "unknown",
       lastError: "Соединение прервалось до получения ID задания",
     }, ledgerPath);
-    throw new WaveSpeedError(
-      `Соединение прервалось при отправке WaveSpeed для ${stage}; резерв сохранён и дубль запрещён до сверки истории.`,
-      "unknown"
-    );
+    taskId = await recoverLostTask(reservationKey, stage, ledgerPath);
   }
 
   reservation = await updateReservation(reservationKey, {
@@ -1044,6 +1088,36 @@ async function obtainResult(
     lastError: undefined,
   }, ledgerPath);
   await pollAndSave(reservation, destPath, pollIntervalMs, ledgerPath, pickOutput);
+}
+
+/**
+ * The answer to a submission was lost (5xx, dropped connection) but WaveSpeed
+ * may have created and charged the task. It is looked up in the history at
+ * once, a few times while the history catches up; never submitted again.
+ */
+const LOST_TASK_WAITS_MS = [2_000, 5_000, 10_000];
+
+async function recoverLostTask(reservationKey: string, stage: string, ledgerPath: string): Promise<string> {
+  let lastError: unknown;
+  for (const wait of LOST_TASK_WAITS_MS) {
+    await new Promise((r) => setTimeout(r, wait));
+    const reservation = (await readLedger(ledgerPath)).reservations.find((item) => item.key === reservationKey);
+    if (!reservation) break;
+    try {
+      const taskId = await findUnknownTask(reservation, ledgerPath);
+      if (taskId) return taskId;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  await updateReservation(reservationKey, {
+    status: "unknown",
+    lastError: lastError instanceof Error ? lastError.message : "История не подтвердила задание",
+  }, ledgerPath);
+  throw new WaveSpeedError(
+    `Неизвестен результат отправки WaveSpeed для ${stage}: в истории задание не найдено однозначно. Резерв сохранён, повтор запрещён до сверки.`,
+    "unknown"
+  );
 }
 
 async function assetRecord(params: {

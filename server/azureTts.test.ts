@@ -68,7 +68,17 @@ test("REST call: right host and headers, WAV back; errors are explained", async 
   assert.equal(out.length, wav.length);
   assert.equal(seen!.url, "https://switzerlandwest.tts.speech.microsoft.com/cognitiveservices/v1");
   assert.equal(seen!.headers["X-Microsoft-OutputFormat"], "riff-24khz-16bit-mono-pcm");
-  const bad = (async () => new Response("quota", { status: 429 })) as unknown as typeof fetch;
+  let tries = 0;
+  const bad = (async () => (tries++, new Response("quota", { status: 429, headers: { "Retry-After": "0" } }))) as unknown as typeof fetch;
   await assert.rejects(synthesizeAzure("<speak/>", { AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "r" }, bad), /HTTP 429/);
+  assert.equal(tries, 3, "a busy service is asked three times before giving up");
+  // One refused line (hard simulation): asked again, the line is voiced.
+  let n = 0;
+  const flaky = (async () => (++n === 1 ? new Response("busy", { status: 503, headers: { "Retry-After": "0" } }) : new Response(wav, { status: 200 }))) as unknown as typeof fetch;
+  assert.equal((await synthesizeAzure("<speak/>", { AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "r" }, flaky)).length, wav.length);
+  let denied = 0;
+  const wrongKey = (async () => (denied++, new Response("bad key", { status: 401 }))) as unknown as typeof fetch;
+  await assert.rejects(synthesizeAzure("<speak/>", { AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "r" }, wrongKey), /HTTP 401/);
+  assert.equal(denied, 1, "a wrong key is not asked again");
   await assert.rejects(synthesizeAzure("<speak/>", {}, ok), /не настроен/);
 });

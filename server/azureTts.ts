@@ -200,7 +200,12 @@ export function buildSsml(text: string, language: "ru" | "uz", voice: AzureVoice
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice.name}">${inner}</voice></speak>`;
 }
 
-export class AzureTtsError extends Error {}
+export class AzureTtsError extends Error {
+  /** retryable: worth asking again (busy, server error); retryAfterMs: the service's own wait. */
+  constructor(message: string, readonly retryable = false, readonly retryAfterMs?: number) {
+    super(message);
+  }
+}
 
 /** One line through Azure REST. Returns a 24 kHz mono 16-bit WAV. */
 export async function synthesizeAzure(
@@ -211,6 +216,23 @@ export async function synthesizeAzure(
   const region = env.AZURE_SPEECH_REGION?.trim();
   const key = env.AZURE_SPEECH_KEY?.trim();
   if (!region || !key) throw new AzureTtsError("Azure Speech не настроен (нужны AZURE_SPEECH_KEY и AZURE_SPEECH_REGION).");
+  // A busy or briefly failing service (429, 5xx, timeout) is asked again
+  // before giving up: one refused line used to drop straight to the backup
+  // engine, and without a backup key the whole order stopped.
+  const waits = [1_000, 3_000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await synthesizeAzureOnce(ssml, region, key, fetchImpl);
+    } catch (err) {
+      const retryable = err instanceof AzureTtsError ? err.retryable : true;
+      if (!retryable || attempt >= waits.length) throw err;
+      const after = err instanceof AzureTtsError && err.retryAfterMs !== undefined ? Math.min(10_000, err.retryAfterMs) : waits[attempt];
+      await new Promise((r) => setTimeout(r, after));
+    }
+  }
+}
+
+async function synthesizeAzureOnce(ssml: string, region: string, key: string, fetchImpl: typeof fetch): Promise<Buffer> {
   const r = await fetchImpl(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {
@@ -224,7 +246,12 @@ export async function synthesizeAzure(
   });
   if (!r.ok) {
     const detail = (await r.text().catch(() => "")).slice(0, 200);
-    throw new AzureTtsError(`Azure Speech: HTTP ${r.status}${detail ? ` — ${detail}` : ""}`);
+    const retryAfter = Number(r.headers.get("retry-after"));
+    throw new AzureTtsError(
+      `Azure Speech: HTTP ${r.status}${detail ? ` — ${detail}` : ""}`,
+      r.status === 429 || r.status >= 500,
+      Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : undefined,
+    );
   }
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length < 1000 || buf.subarray(0, 4).toString("ascii") !== "RIFF") throw new AzureTtsError("Azure Speech вернул не WAV.");

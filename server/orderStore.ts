@@ -48,6 +48,7 @@ import {
   resolveSoundFile,
   soundLibraryDir,
 } from "./soundDesign.js";
+import { studioDataDir } from "./libraryRoot.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
@@ -117,6 +118,9 @@ import {
   WaveSpeedVisualService,
   defaultWaveSpeedVisualService,
   getWaveSpeedOrderCostMicros,
+  budgetLeftUsd,
+  budgetShortfall,
+  WaveSpeedError,
   isWaveSpeedVideoModel,
   DEFAULT_ORDER_IMAGE_MODEL,
   resolveWaveSpeedImageModel,
@@ -136,10 +140,11 @@ type VisualGenerationService = Pick<
 >;
 
 // STUDIO_DATA_DIR lets tests run the pipeline in a scratch folder without touching data/.
-const DATA_ROOT = path.resolve(process.env.STUDIO_DATA_DIR?.trim() || path.join(process.cwd(), "data"));
-const ORDERS_FILE = path.join(DATA_ROOT, "orders.json");
-const RENDERS_DIR = path.join(DATA_ROOT, "renders");
-const SETTINGS_FILE = path.join(DATA_ROOT, "studio-settings.json");
+// Resolved at use (see studioDataDir): never captured when the module loads.
+const dataRoot = () => studioDataDir();
+const ordersFile = () => path.join(studioDataDir(), "orders.json");
+const rendersDir = () => path.join(studioDataDir(), "renders");
+const settingsFile = () => path.join(studioDataDir(), "studio-settings.json");
 
 const ordersMap = new Map<string, VideoOrder>();
 const activeRuns = new Set<string>();
@@ -163,10 +168,10 @@ async function persistOrders(): Promise<void> {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
   writeQueue = writeQueue.then(async () => {
-    await fs.mkdir(DATA_ROOT, { recursive: true });
-    const tmp = `${ORDERS_FILE}.tmp`;
+    await fs.mkdir(dataRoot(), { recursive: true });
+    const tmp = `${ordersFile()}.tmp`;
     await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf8");
-    await fs.rename(tmp, ORDERS_FILE);
+    await fs.rename(tmp, ordersFile());
   });
   return writeQueue;
 }
@@ -198,16 +203,16 @@ function scheduleQuotaResume(orderId: string, resetAtIso?: string): void {
 
 export async function initOrderStore(): Promise<void> {
   if (initialized) return;
-  await fs.mkdir(RENDERS_DIR, { recursive: true });
+  await fs.mkdir(rendersDir(), { recursive: true });
   try {
-    const rawSettings = await fs.readFile(SETTINGS_FILE, "utf8");
+    const rawSettings = await fs.readFile(settingsFile(), "utf8");
     const parsedSettings = JSON.parse(rawSettings) as { studioPaused?: boolean };
     studioPaused = Boolean(parsedSettings.studioPaused);
   } catch {
     studioPaused = false;
   }
   try {
-    const raw = await fs.readFile(ORDERS_FILE, "utf8");
+    const raw = await fs.readFile(ordersFile(), "utf8");
     const parsed = JSON.parse(raw) as VideoOrder[];
     for (const order of parsed) {
       registerEpisodeExtras(order.extras);
@@ -262,9 +267,9 @@ export function isStudioPaused(): boolean {
 
 export async function setStudioPaused(paused: boolean): Promise<boolean> {
   studioPaused = paused;
-  await fs.mkdir(DATA_ROOT, { recursive: true });
+  await fs.mkdir(dataRoot(), { recursive: true });
   await fs.writeFile(
-    SETTINGS_FILE,
+    settingsFile(),
     JSON.stringify({ studioPaused }, null, 2),
     "utf8"
   );
@@ -308,7 +313,7 @@ export function findOrderByIdempotencyKey(key: string): VideoOrder | undefined {
 }
 
 export function getOrderDir(id: string): string {
-  return path.join(RENDERS_DIR, id);
+  return path.join(rendersDir(), id);
 }
 
 export function getOrderVisualsDir(id: string): string {
@@ -2760,7 +2765,13 @@ async function generateWaveSpeedVisualsInLook(
           stageMessage: `${label}: анимация${nTakes > 1 ? `, дубль ${k} из ${nTakes}` : ""} (${model.label})`,
           progressPercent: pct(0.7),
         });
-        const clip = await service.generateMotionClip({
+        // One take that WaveSpeed failed is a missing take, not the end of the
+        // episode: the shot goes on with the others (hard simulation: one
+        // failed clip stopped the whole order, and «Продолжить» hit it again).
+        // Its reservation stays, so it is never paid twice.
+        let clip: Awaited<ReturnType<typeof service.generateMotionClip>>;
+        try {
+          clip = await service.generateMotionClip({
           mode,
           orderId: id,
           reservationKey: `${id}:scene_${i}_clip:${model.id}${suffix}`,
@@ -2778,6 +2789,11 @@ async function generateWaveSpeedVisualsInLook(
           withAudio: false,
           onLog: (m, l = "info") => log(m, l),
         });
+        } catch (err) {
+          if (!(err instanceof WaveSpeedError && err.kind === "failed") || nTakes === 1) throw err;
+          log(`${label}: дубль ${k} не получился у WaveSpeed (${err.message}); выбираем из остальных.`, "warn");
+          continue;
+        }
         takes = [...takes.filter((t) => t.take !== k), { take: k, videoModel: model.id, clip }].sort((a, b) => a.take - b.take);
         assets.clipTakes = takes;
         scene.visualMode = mode;
@@ -3365,6 +3381,26 @@ async function runOrderFromCheckpointInLook(
     });
 
     // 4. Visual Generation
+    // Before any paid picture or clip: is there money to finish the episode?
+    if (visualProvider === "wavespeed") {
+      const est = estimateOrderCost(ordersMap.get(id)!);
+      const short = budgetShortfall({
+        estimateUsd: est.baseUsd,
+        spentByOrderUsd: (await getWaveSpeedOrderCostMicros(id)) / 1_000_000,
+        leftUsd: await budgetLeftUsd(),
+      });
+      if (short) {
+        const need = short.needUsd.toFixed(2);
+        const left = short.leftUsd.toFixed(2);
+        updateOrder(id, {
+          status: "failed",
+          costEstimate: est,
+          stageMessage: "Не хватает бюджета WaveSpeed на весь ролик: оплата не начиналась",
+          errorMessage: `Чтобы закончить ролик, нужно около ${need} USD, а в лимите WAVESPEED_BUDGET_USD осталось ${left} USD. Поднимите лимит и нажмите «Продолжить сборку»: уже сделанное не оплачивается заново.`,
+        });
+        return;
+      }
+    }
     const visualStatus =
       visualProvider === "wavespeed"
         ? await generateWaveSpeedVisuals(id)

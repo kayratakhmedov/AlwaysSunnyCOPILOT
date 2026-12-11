@@ -870,7 +870,13 @@ export async function synthesizeSceneSpeechWithEngine(
       const how = process.env.TTS_DELIVERY === "off" ? undefined : delivery;
       return { audio: await synthesizeAzure(buildSsml(spoken, language, voice, how)), engine: "azure-tts" };
     } catch (err) {
-      console.warn(`[voice] Azure не озвучил (${speakerCharacterId}, ${language}): ${err instanceof Error ? err.message : err}. Озвучиваю через Gemini.`);
+      const why = err instanceof Error ? err.message : String(err);
+      // The backup is useful only when it is configured: otherwise say what
+      // really failed (Azure), not «no Gemini key».
+      if (!process.env.GEMINI_API_KEY?.trim()) {
+        throw new Error(`Azure не озвучил реплику (${speakerCharacterId}, ${language}) после повторов: ${why}. Запасная озвучка Gemini не настроена.`);
+      }
+      console.warn(`[voice] Azure не озвучил (${speakerCharacterId}, ${language}): ${why}. Озвучиваю через Gemini.`);
     }
   }
   const ai = getTtsClient();

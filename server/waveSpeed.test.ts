@@ -294,7 +294,7 @@ test("WaveSpeed resumes a persisted task ID after restart without submitting a d
   });
 });
 
-test("WaveSpeed checks history after an unknown submit and never resubmits the generation", async () => {
+test("WaveSpeed finds a lost submission in the history at once and never resubmits the generation", async () => {
   await withFixture(async ({ root, inputPath, outputBytes }) => {
     const ledgerPath = path.join(root, "ledger.json");
     const mock = installMockApi({
@@ -314,13 +314,10 @@ test("WaveSpeed checks history after an unknown submit and never resubmits the g
       negativePrompt: "text",
     };
     try {
-      const firstProcess = new WaveSpeedVisualService({ ledgerPath });
-      await assert.rejects(firstProcess.generateKeyframe(parameters));
-      const recovered = new WaveSpeedVisualService({
-        ledgerPath,
-        pollIntervalMs: 0,
-      });
-      const result = await recovered.generateKeyframe(parameters);
+      // The lost answer is looked up in the history at once: the order goes
+      // on without the owner and the task is never submitted again.
+      const service = new WaveSpeedVisualService({ ledgerPath, pollIntervalMs: 0 });
+      const result = await service.generateKeyframe(parameters);
       assert.equal(result.source, "wavespeed");
       assert.equal(mock.calls.submissions, 1);
       assert.equal(mock.calls.prices, 1);

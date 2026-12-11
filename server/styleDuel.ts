@@ -4,6 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { getCharacter2dPortraitPath, getCharacterById } from "./cast.js";
 import { fileReady, placeSample3dPath, portrait3dPath } from "./look.js";
+import { studioDataDir } from "./libraryRoot.js";
 import {
   approveStoryboard,
   cloneOrderForLook,
@@ -397,7 +398,7 @@ export interface DuelState {
   notes: string[];
 }
 
-const dataRoot = () => path.resolve(process.env.STUDIO_DATA_DIR?.trim() || path.join(process.cwd(), "data"));
+const dataRoot = () => studioDataDir();
 export const duelDir = (id: string) => path.join(dataRoot(), "duels", id);
 
 async function saveDuel(d: DuelState): Promise<DuelState> {
