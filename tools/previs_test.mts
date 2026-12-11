@@ -24,6 +24,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type Box, type CastLook, type Detection } from "../server/framingCheck.ts";
 import { checkBackground } from "../server/backgroundCheck.ts";
+import { applyProxyKeys, ensureProxyRuntime } from "../server/proxyKeys.ts";
 import { lastFrameEditPrompt, propsPrompt, type PromptLayout } from "../server/previsPrompt.ts";
 import { packCrop, type PackView } from "../server/castPack.ts";
 
@@ -37,8 +38,8 @@ const opt = (k: string) => {
   const i = argv.indexOf(`--${k}`);
   return i >= 0 ? argv[i + 1] : undefined;
 };
-if (argv.includes("--proxy-keys") && !process.env.WAVESPEED_API_KEY?.trim()) process.env.WAVESPEED_API_KEY = "proxy-injected";
-if (argv.includes("--proxy-keys") && !process.env.GEMINI_API_KEY?.trim()) process.env.GEMINI_API_KEY = "proxy-injected";
+await ensureProxyRuntime();
+applyProxyKeys(process.env, argv);
 const CHECK = !argv.includes("--no-framing-check");
 const FRAME_TRIES = Math.max(1, Number(opt("frame-tries") ?? 3));
 if (mode === "run" && CHECK && !process.env.GEMINI_API_KEY?.trim()) {

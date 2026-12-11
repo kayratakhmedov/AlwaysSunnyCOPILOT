@@ -35,7 +35,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 178 тестов, без сети и без денег
+npm test              # 180 тестов, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
@@ -76,7 +76,7 @@ GitHub Codespaces: `.devcontainer/devcontainer.json` и инструкция `do
 
 Качество роликов: по умолчанию `STUDIO_QUALITY=draft` — самое дешёвое (клипы 480p, один дубль, звуки из библиотеки, ~$1.7 за ролик 40 с вместо ~$5). Обычное качество: `STUDIO_QUALITY=standard`.
 
-`NODE_USE_ENV_PROXY=1` и `--proxy-keys` нужны только в облачной среде Claude Code. Там прокси сессии подставляет ключи. В других средах они не нужны.
+Облачная среда Claude Code: ключи хранятся в прокси сессии (Network secrets среды), а не в переменных. Сервер и инструменты сами это видят (`server/proxyKeys.ts`): ставят заглушки ключей и перезапускаются с `NODE_USE_ENV_PROXY=1`, прокси подставляет настоящие ключи. Флаги не нужны; выключить — `STUDIO_PROXY_KEYS=off`. В других средах (ноутбук, Codespaces) задаются настоящие ключи, механизм не включается.
 
 ## Открытые задачи (декабрь 2026)
 

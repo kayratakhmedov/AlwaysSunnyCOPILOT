@@ -13,6 +13,7 @@ import {
   getAssetsVerificationStatus,
 } from "./server/cast.js";
 import { probeGeminiModels } from "./server/geminiPipeline.js";
+import { applyProxyKeys, ensureProxyRuntime } from "./server/proxyKeys.js";
 import { hasThinkingKey } from "./server/llm.js";
 import { loadToneGuide, saveToneGuide } from "./server/tone.js";
 import {
@@ -50,6 +51,10 @@ import type {
   VisualProvider,
 } from "./server/types.js";
 
+// Cloud session: keys live in the network proxy; stand-ins let the studio see the services.
+if (await ensureProxyRuntime()) process.exit(0);
+const proxiedKeys = applyProxyKeys();
+if (proxiedKeys.length) console.log(`Ключи через прокси сессии: ${proxiedKeys.join(", ")}`);
 const execFileAsync = promisify(execFile);
 const PORT = 3000;
 const SESSION_COOKIE = "sunny_owner_session";

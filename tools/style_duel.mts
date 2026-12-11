@@ -36,15 +36,9 @@ const takes = Math.max(1, Math.min(4, Number(opt("takes") ?? 3) || 3));
 
 const duel = await import("../server/styleDuel.ts");
 
-const proxied: string[] = [];
-if (flag("proxy-keys")) {
-  for (const n of ["WAVESPEED_API_KEY", "GEMINI_API_KEY"]) {
-    if (!process.env[n]?.trim()) {
-      process.env[n] = "proxy-injected";
-      proxied.push(n);
-    }
-  }
-}
+const { applyProxyKeys, ensureProxyRuntime } = await import("../server/proxyKeys.ts");
+await ensureProxyRuntime();
+const proxied: string[] = applyProxyKeys(process.env, flag("proxy-keys") ? ["--proxy-keys"] : []);
 
 /**
  * Free reachability check before a paid step: listing and balance requests

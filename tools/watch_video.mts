@@ -13,6 +13,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI, type Part } from "@google/genai";
+import { applyProxyKeys, ensureProxyRuntime } from "../server/proxyKeys.ts";
 
 const argv = process.argv.slice(2);
 const mode = argv[0];
@@ -30,7 +31,8 @@ for (let i = 1; i < argv.length; i++) {
   } else positional.push(a);
 }
 
-if (opts.has("proxy-keys") && !process.env.GEMINI_API_KEY?.trim()) process.env.GEMINI_API_KEY = "proxy-injected";
+await ensureProxyRuntime();
+applyProxyKeys(process.env, opts.has("proxy-keys") ? ["--proxy-keys"] : []);
 if (!process.env.GEMINI_API_KEY?.trim()) {
   console.error("GEMINI_API_KEY не задан (в облачной сессии: NODE_USE_ENV_PROXY=1 и --proxy-keys).");
   process.exit(2);
