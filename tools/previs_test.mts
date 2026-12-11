@@ -10,8 +10,15 @@
 // would pass --confirm-usd. Task ids go to <dir>/previs-ledger.json, so a rerun
 // polls an existing task instead of paying again. In a cloud session add
 // NODE_USE_ENV_PROXY=1 and --proxy-keys.
+//
+// Framing check (free, Gemini vision): before the clip is paid, each look frame
+// is compared with the blockout (layout.json). A frame with a figure in the
+// wrong place is redrawn with a fix hint (~$0.04) up to --frame-tries times in
+// total (default 3); if none passes, that shot's clip is not paid at all.
+// --no-framing-check turns it off.
 import fs from "node:fs/promises";
 import path from "node:path";
+import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type CastLook } from "../server/framingCheck.ts";
 
 const API = "https://api.wavespeed.ai/api/v3";
 const IMAGE_MODEL = "google/nano-banana-2.1/edit";
@@ -24,10 +31,17 @@ const opt = (k: string) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 if (argv.includes("--proxy-keys") && !process.env.WAVESPEED_API_KEY?.trim()) process.env.WAVESPEED_API_KEY = "proxy-injected";
+if (argv.includes("--proxy-keys") && !process.env.GEMINI_API_KEY?.trim()) process.env.GEMINI_API_KEY = "proxy-injected";
+const CHECK = !argv.includes("--no-framing-check");
+const FRAME_TRIES = Math.max(1, Number(opt("frame-tries") ?? 3));
+if (mode === "run" && CHECK && !process.env.GEMINI_API_KEY?.trim()) {
+  console.error("Проверке кадров нужен GEMINI_API_KEY (в облаке: --proxy-keys). Без проверки: --no-framing-check.");
+  process.exit(2);
+}
 const KEY = process.env.WAVESPEED_API_KEY?.trim();
 const DIR = opt("dir");
 if (!KEY || !DIR || (mode !== "quote" && mode !== "run")) {
-  console.error("Использование: quote|run --dir <папка болванок> [--confirm-usd N] [--proxy-keys]");
+  console.error("Использование: quote|run --dir <папка болванок> [--confirm-usd N] [--proxy-keys] [--frame-tries 3] [--no-framing-check]");
   process.exit(2);
 }
 const CAP = Number(opt("confirm-usd") ?? 0);
@@ -46,6 +60,7 @@ type Shot = {
   id: string;
   refs: string[]; // repo paths: portraits first, style sheet last
   cast: string; // who is which figure in the blockout
+  figures: CastLook[]; // blockout actor names + short look, for the framing check
   setting: string;
   motion: string; // prompt for 3d-to-video, 1–2 sentences
 };
@@ -54,6 +69,7 @@ const SHOTS: Shot[] = [
   {
     id: "shot1_masha",
     refs: ["cast/references/MASHA.png", "style/courtyard.png"],
+    figures: [{ name: "MASHA", look: "young woman, light-brown bob, teal ikat dress" }],
     cast:
       "The teal figure is Masha from image 2: young woman, wavy light-brown bob, teal ikat dress with yellow chevrons over dark trousers. She faces the viewer in a medium shot.",
     setting:
@@ -64,6 +80,10 @@ const SHOTS: Shot[] = [
   {
     id: "shot2_aziz_anvar",
     refs: ["cast/references/P10.png", "cast/references/P12.png", "style/courtyard.png"],
+    figures: [
+      { name: "ANVAR", look: "old man, silver moustache, dark skullcap, purple striped robe" },
+      { name: "AZIZ", look: "boy about ten, white shirt, navy trousers" },
+    ],
     cast:
       "The purple figure on the right is grandfather Anvar from image 2: old man, silver moustache, dark square skullcap, long striped purple chapan with a green sash. The small beige figure on the left is the boy Aziz from image 3: ten years old, short dark hair, white shirt, navy trousers, sneakers. Full figures, both feet on the ground.",
     setting:
@@ -74,6 +94,11 @@ const SHOTS: Shot[] = [
   {
     id: "shot3_bazaar",
     refs: ["cast/references/P07.png", "cast/references/P03.png", "cast/references/P04.png", "style/bazaar.png"],
+    figures: [
+      { name: "MUBORAK", look: "plump woman in a pink-red dress behind the stall" },
+      { name: "NILUFAR", look: "young woman with glasses in a long ikat dress" },
+      { name: "KAMOL", look: "tall young man, curly hair, striped open robe, shoulder bag" },
+    ],
     cast:
       "The small red figure behind the counter in the centre is the shopkeeper Muborak from image 2: plump woman, dark hair in a bun, pink-red ikat dress. The mauve figure on the left is Nilufar from image 3: young woman with glasses, short dark hair, ikat dress, holding a folder. The tall olive figure on the right is Kamol from image 4: tall young man, dark curly hair, striped open chapan over a white T-shirt, shoulder bag.",
     setting:
@@ -169,7 +194,7 @@ async function paid(key: string, model: string, input: Record<string, unknown>, 
   throw new Error(`${key}: не дождались результата, id сохранён в журнале.`);
 }
 
-function framePrompt(s: Shot, which: "first" | "last", anchored: boolean): string {
+function framePrompt(s: Shot, which: "first" | "last", anchored: boolean, fixHint = ""): string {
   const n = s.refs.length + 1 + (anchored ? 1 : 0);
   return [
     `Redraw image 1 (a grey 3D layout frame) as a finished frame in the ${STYLE} of image ${n}.`,
@@ -180,9 +205,36 @@ function framePrompt(s: Shot, which: "first" | "last", anchored: boolean): strin
       ? `Image ${n - 1} is the first frame of the same shot: keep the same faces, clothes, colours, light and background details.`
       : "",
     "No text, no letters, no captions, no speech bubbles, no frame border.",
+    fixHint,
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+const detect = geminiDetector();
+
+/** Paid look frame + free framing check; redraws with a fix hint. Returns the
+ *  path of the first frame that passes, or null if none did. */
+async function checkedLook(
+  s: Shot, which: "first" | "last", layout: BlockoutLayout,
+  input: (fixHint: string) => Record<string, unknown>,
+): Promise<string | null> {
+  const expected = expectedFromLayout(layout, which);
+  let hint = "";
+  for (let t = 1; t <= FRAME_TRIES; t++) {
+    const suffix = t === 1 ? "" : `_${t}`;
+    const file = await paid(`${s.id}:${which}${t === 1 ? "" : "#" + t}`, IMAGE_MODEL, input(hint), path.join(OUT, `${s.id}_${which}${suffix}.png`));
+    if (!CHECK) return file;
+    const v = await checkFraming(await fs.readFile(file), expected, s.figures, detect);
+    for (const w of v.warnings) console.log(`  заметка ${which}: ${w}`);
+    if (v.ok) {
+      console.log(`  кадр ${which} (попытка ${t}): расстановка совпала с болванкой`);
+      return file;
+    }
+    console.log(`  кадр ${which} (попытка ${t}) — брак: ${v.issues.join("; ")}`);
+    hint = v.fixHint;
+  }
+  return null;
 }
 
 async function main() {
@@ -199,26 +251,41 @@ async function main() {
       total += 2 * img + vid;
     }
     console.log(`Итого без переделок: $${total.toFixed(3)}`);
+    if (CHECK) console.log(`Проверка кадров бесплатна; каждая переделка кадра — ещё один кадр, не больше ${FRAME_TRIES - 1} на кадр. Лимит --confirm-usd действует на всё.`);
     return;
   }
   for (const s of SHOTS) {
     console.log(`== ${s.id}`);
+    try {
+      await fs.access(path.join(OUT, `${s.id}.mp4`));
+      console.log(`  готово раньше: ${s.id}.mp4`);
+      continue; // never redraw frames for a clip that is already paid
+    } catch {}
     const sd = path.join(DIR!, s.id);
     const refUrls = await Promise.all(s.refs.map((r) => upload(path.join(ROOT, r))));
     const firstBlock = await upload(path.join(sd, "first.png"));
     const lastBlock = await upload(path.join(sd, "last.png"));
-    const firstLook = await paid(`${s.id}:first`, IMAGE_MODEL, {
-      prompt: framePrompt(s, "first", false),
+    const layout: BlockoutLayout = JSON.parse(await fs.readFile(path.join(sd, "layout.json"), "utf8"));
+    const firstLook = await checkedLook(s, "first", layout, (hint) => ({
+      prompt: framePrompt(s, "first", false, hint),
       images: [firstBlock, ...refUrls],
       aspect_ratio: "9:16", output_format: "png", resolution: "1k",
-    }, path.join(OUT, `${s.id}_first.png`));
+    }));
+    if (!firstLook) {
+      console.log(`  Стоп плана: первый кадр не совпал с болванкой за ${FRAME_TRIES} попытки, клип не оплачен.`);
+      continue;
+    }
     const firstUrl = await upload(firstLook);
     // last frame: first look as an anchor goes right before the style sheet
-    const lastLook = await paid(`${s.id}:last`, IMAGE_MODEL, {
-      prompt: framePrompt(s, "last", true),
+    const lastLook = await checkedLook(s, "last", layout, (hint) => ({
+      prompt: framePrompt(s, "last", true, hint),
       images: [lastBlock, ...refUrls.slice(0, -1), firstUrl, refUrls[refUrls.length - 1]],
       aspect_ratio: "9:16", output_format: "png", resolution: "1k",
-    }, path.join(OUT, `${s.id}_last.png`));
+    }));
+    if (!lastLook) {
+      console.log(`  Стоп плана: последний кадр не совпал с болванкой за ${FRAME_TRIES} попытки, клип не оплачен.`);
+      continue;
+    }
     const lastUrl = await upload(lastLook);
     const layoutUrl = await upload(path.join(sd, "layout.mp4"));
     await paid(`${s.id}:video`, VIDEO_MODEL, {
