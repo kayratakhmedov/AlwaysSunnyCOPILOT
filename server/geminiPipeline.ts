@@ -513,7 +513,9 @@ export async function factCheckTopic(
   // retried: the fact desk answers once, every claim stays «НЕ ПРОВЕРЕНО»,
   // and the writers build a scene without factual statements.
   const unverified = (why: string): FactCheckResult => ({
-    facts: [`НЕ ПРОВЕРЕНО: ${why}; сценарий строится как игровая сцена без цифр, дат и названий законов.`],
+    facts: [
+      `НЕ ПРОВЕРЕНО: ${why}; ${theses.trim() ? "факты из тезисов владельца используй как данные владельца, других цифр, дат и названий законов не добавляй" : "сценарий строится как игровая сцена без цифр, дат и названий законов"}.`,
+    ],
     sources: wiki.sources,
     inputTokens: 0,
     outputTokens: 0,
@@ -558,9 +560,12 @@ export async function factCheckTopic(
       timeoutMs: 300_000,
     });
   } catch (err) {
-    // No money or no access on the Claude side: the episode goes on without facts.
-    if (err instanceof ThinkingUnavailableError && (err.kind === "billing" || err.kind === "auth" || err.kind === "no_key")) {
-      return unverified(`поиск недоступен (${err.kind === "billing" ? "на счёте Anthropic нет средств" : "нет доступа к Claude"})`);
+    // No money or no access is temporary: the order stops with the reason and
+    // checks the facts again on resume. Going on without facts once wrote a
+    // topical episode with no fact in it, and the stand-in answer was kept as
+    // the order's facts. Only a studio without a Claude key goes on without them.
+    if (err instanceof ThinkingUnavailableError && err.kind === "no_key") {
+      return unverified("поиск недоступен (нет ключа Claude)");
     }
     // Web search can be switched off for an organisation in the Claude Console.
     // Without it every line is marked НЕ ПРОВЕРЕНО instead of failing the order.

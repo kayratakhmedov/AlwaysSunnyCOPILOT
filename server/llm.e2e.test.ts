@@ -161,15 +161,13 @@ test("fact desk: Claude Haiku by default; with FACTCHECK_PROVIDER=auto Google fi
     assert.ok((lastBody().tools ?? []).some((t: any) => String(t.type).startsWith("web_search")));
     assert.equal(c.model, "claude-haiku-5-5");
 
-    // Google unavailable and the Anthropic balance is empty: one answer, no
-    // retries, the episode goes on as a scene without factual claims.
+    // Google unavailable and the Anthropic balance is empty: one attempt, and
+    // the order stops with the reason. It used to go on without facts and keep
+    // that stand-in as the facts: a topical episode came out with none in it.
     mock.queue.push({ status: 402, body: { type: "error", error: { type: "billing_error", message: "Your credit balance is too low." } } });
     const n = mock.requests.length;
-    const b = await factCheckTopic("Равные права", "", "Забота — общее дело");
+    await assert.rejects(factCheckTopic("Равные права", "", "Забота — общее дело"), (e: unknown) => (e as { kind?: string }).kind === "billing");
     assert.equal(mock.requests.length, n + 1, "exactly one attempt");
-    assert.equal(b.searchUnavailable, true);
-    assert.match(b.facts[0], /^НЕ ПРОВЕРЕНО: поиск недоступен \(на счёте Anthropic нет средств\)/);
-    assert.equal(b.usage.usd, 0);
 
     // FACTCHECK_PROVIDER=google: the paid search is never called.
     process.env.FACTCHECK_PROVIDER = "google";
@@ -338,6 +336,7 @@ test("the chosen story is scripted with the owner's note; a converged script nee
   assert.equal(typeof res.converged, "boolean");
   assert.equal(scriptGate({ pitchFirst: true, scriptConverged: true }), "auto");
   assert.equal(scriptGate({ pitchFirst: true, scriptConverged: false }), "owner_unconverged");
+  assert.equal(scriptGate({ pitchFirst: false, scriptConverged: false }), "owner_unconverged", "an unconverged script never goes to paid frames by itself");
   assert.equal(scriptGate({ pitchFirst: true, scriptConverged: true, approveScriptBeforeVisuals: true }), "owner_requested");
   assert.equal(scriptGate({ scriptApproved: true, scriptConverged: false, pitchFirst: true }), "approved");
 });

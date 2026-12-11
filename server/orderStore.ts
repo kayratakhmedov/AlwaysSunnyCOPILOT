@@ -3448,7 +3448,10 @@ async function runOrderFromCheckpointInLook(
       visualProvider === "wavespeed" ? defaultWaveSpeedVisualService : spaceService;
 
     // 1. Fact check
-    if (initial.verifiedFacts.length === 0) {
+    // A fact check that could not search (no money or access at the time) is
+    // done again on resume, not kept as the order's facts.
+    const factsMissing = initial.verifiedFacts.length === 0 || initial.verifiedFacts.every((f) => /^НЕ ПРОВЕРЕНО: поиск недоступен \((на счёте|нет доступа)/.test(f));
+    if (factsMissing) {
       updateOrder(id, {
         status: "fact_checking",
         stageMessage: "Проверяем факты по Узбекистану и подбираем источники",
@@ -4200,7 +4203,9 @@ export function scriptGate(
   order: Pick<VideoOrder, "scriptApproved" | "pitchFirst" | "scriptConverged" | "approveScriptBeforeVisuals">
 ): "approved" | "auto" | "owner_unconverged" | "owner_requested" {
   if (order.scriptApproved) return "approved";
-  if (order.pitchFirst && order.scriptConverged === false) return "owner_unconverged";
+  // Notes left after the rounds: the owner looks before any picture is paid,
+  // whether or not he chose the pitch (an unconverged script went to frames once).
+  if (order.scriptConverged === false) return "owner_unconverged";
   if (order.approveScriptBeforeVisuals) return "owner_requested";
   return "auto";
 }
