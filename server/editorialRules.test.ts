@@ -95,3 +95,15 @@ test("the studio speaks to adults whatever the drawing style", async () => {
   assert.doesNotMatch(DEFAULT_TONE_GUIDE, /17–25|Gravity Falls/);
   for (const label of Object.values(AUDIENCE_LABELS)) assert.doesNotMatch(label, /школьн|старшеклассн|дет/i);
 });
+
+test("a line that states what the fact desk marked НЕ ПРОВЕРЕНО is caught", async () => {
+  const { checkUnverifiedClaims } = await import("./writersRoom.js");
+  const facts = [
+    "ФАКТ: он стал 19-м чемпионом мира.",
+    "НЕ ПРОВЕРЕНО: формулировка «первый чемпион мира из Узбекистана» требует оговорки: Касымджанов был чемпионом ФИДЕ в 2004 году.",
+  ];
+  const scene = (ru: string, reply = "") => ({ ruNarration: ru, replyRu: reply }) as never;
+  assert.equal(checkUnverifiedClaims([scene("Чемпион мира. Первый — из Узбекистана.")], facts).length, 1);
+  assert.deepEqual(checkUnverifiedClaims([scene("Чемпион мира. В двадцать один год.", "Я говорил — считать умеет.")], facts), []);
+  assert.deepEqual(checkUnverifiedClaims([scene("Первый — из Узбекистана.")], ["ФАКТ: первый чемпион мира из Узбекистана."]), []);
+});

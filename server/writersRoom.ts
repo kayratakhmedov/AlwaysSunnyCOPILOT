@@ -413,9 +413,42 @@ export function checkTimeOfDayWords(scenes: SceneItem[]): string[] {
   return issues;
 }
 
-/** Every deterministic check of a script: format, tone, dialogue, filmability, cuts, props. */
-export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false, maps?: SceneMap[]): string[] {
+const CLAIM_STOP = new Set(["и", "в", "во", "на", "из", "с", "со", "к", "по", "за", "о", "об", "от", "до", "не", "что", "как", "это", "его", "её", "он", "она", "они", "а", "но", "же", "ли", "бы"]);
+const claimWords = (t: string) =>
+  t.toLowerCase().replace(/ё/g, "е").split(/[^a-zа-я0-9ʻ']+/i).filter((w) => w.length > 2 && !CLAIM_STOP.has(w)).map((w) => w.slice(0, 6));
+
+/**
+ * A line that says what the fact desk marked НЕ ПРОВЕРЕНО is a factual error
+ * on screen: «Первый — из Узбекистана» went into a script although the desk
+ * had flagged «первый чемпион мира из Узбекистана» (Kasimdzhanov held a FIDE
+ * title in 2004). The quoted wording of each unverified line is compared with
+ * every spoken line by word stems.
+ */
+export function checkUnverifiedClaims(scenes: SceneItem[], facts: string[] = []): string[] {
+  const claims = facts
+    .filter((f) => /^НЕ ПРОВЕРЕНО/i.test(f.trim()))
+    .flatMap((f) => [...f.matchAll(/«([^»]{6,120})»/g)].map((m) => m[1]));
+  const issues: string[] = [];
+  for (const claim of claims) {
+    const cw = new Set(claimWords(claim));
+    if (cw.size < 2) continue;
+    scenes.forEach((sc, i) => {
+      for (const line of [sc.ruNarration, sc.replyRu]) {
+        if (!line?.trim()) continue;
+        const hit = claimWords(line).filter((w) => cw.has(w));
+        if (new Set(hit).size >= Math.min(3, cw.size) && new Set(hit).size / cw.size >= 0.6) {
+          issues.push(`Факты, кадр ${i + 1}: реплика «${line.slice(0, 80)}» утверждает то, что фактчек пометил НЕ ПРОВЕРЕНО («${claim}»). Убери утверждение или замени проверенным фактом.`);
+        }
+      }
+    });
+  }
+  return issues;
+}
+
+/** Every deterministic check of a script: format, tone, dialogue, filmability, cuts, props, unverified claims. */
+export function scriptIssues(kind: EpisodeFormatKind, scenes: SceneItem[], longShots = false, maps?: SceneMap[], facts?: string[]): string[] {
   return [
+    ...checkUnverifiedClaims(scenes, facts),
     ...checkScriptFormat(kind, scenes, longShots),
     ...detectToneViolations(scenes),
     ...checkDialogueDensity(kind, scenes),
@@ -1563,7 +1596,7 @@ export async function generateScriptAndCast(
   const maxSeconds = maxShotSeconds(brief);
   // Props are checked against the maps of the script being checked (set below).
   let mapsRaw: unknown;
-  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc));
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc), brief.facts);
 
   // 1. Concepts — or the story the owner chose among pitches.
   const conceptParsed: { concepts?: StoryConcept[]; chosenIndex?: number; choiceReason?: string } = chosen.pitch
@@ -1898,7 +1931,7 @@ ${dossiers}`;
     return r;
   };
   let mapsRaw: unknown = params.sceneMaps ?? (params.sceneMap ? [params.sceneMap] : undefined);
-  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(params.brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc));
+  const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(params.brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc), params.brief.facts);
   // Extras already in the episode keep their ids; new ones get episode ids.
   const readParsed = (p: Parsed) => {
     const kept = (Array.isArray(p.extras) ? (p.extras as EpisodeExtra[]) : []).filter((e) => params.extras?.some((x) => x.id === e?.id));
