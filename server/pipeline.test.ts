@@ -118,7 +118,7 @@ test("motion prompt describes ordered beats instead of 'subtle' motion", () => {
 test("writer dossier carries motivation, gestures, voice and foley from the card", () => {
   const d = buildWriterDossier(getCharacterById("P05"));
   assert.match(d, /Перехватывает|перехватывает/);
-  assert.match(d, /Расправляет ткань/);
+  assert.match(d, /Пластика и жесты: .*протягивает руку/);
   assert.match(d, /Синхронные шумы/);
   assert.match(d, /Давай ты сам/);
 });

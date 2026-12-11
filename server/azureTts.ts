@@ -52,6 +52,37 @@ export const AZURE_VOICES: Record<string, { ru: AzureVoice; uz: AzureVoice }> = 
     P10: both(hd("en-US-Steffan:DragonHDLatestNeural", "70 лет, ровный и тихий: mature (пожилых HD-голосов нет)")),
     P11: both({ name: "zh-CN-XiaoyouMultilingualNeural", why: "9 лет, девочка: детский голос, говорит по-русски и по-узбекски" }),
     P12: both({ name: "en-US-DustinMultilingualNeural", pitch: "+12%", rate: "+6%", why: "10 лет, мальчик: детских мужских нет — молодой голос, выше и быстрее" }),
+    // второй план: женщины, по возрасту
+    UN03: both(hd("en-US-Tessa:DragonHDLatestNeural", "20 лет, студентка")),
+    UN01: both(hd("en-US-Tiana:DragonHDLatestNeural", "21 год, однокурсница")),
+    UN05: both(hd("zh-CN-Xiaochen:DragonHDLatestNeural", "21 год: friendly, casual, upbeat")),
+    MK06: both(hd("en-US-Nova:DragonHDLatestNeural", "24 года, девушка на базаре")),
+    ST03: both(hd("fr-FR-Vivienne:DragonHDLatestNeural", "24 года, прохожая")),
+    G01: both(hd("en-GB-Ada:DragonHDLatestNeural", "26 лет, посетительница")),
+    OF04: both(hd("en-US-Bree:DragonHDLatestNeural", "29 лет, коллега: sincere, calm")),
+    MK01: both(hd("it-IT-Isabella:DragonHDLatestNeural", "34 года, продавщица: тёплая, живая")),
+    MK03: both(hd("es-ES-Ximena:DragonHDLatestNeural", "34 года, покупательница")),
+    OF01: both(hd("en-US-Jane:DragonHDLatestNeural", "34 года, сотрудница")),
+    MK05: both(hd("pt-BR-Thalita:DragonHDLatestNeural", "38 лет: confident, warm")),
+    G03: both(hd("en-GB-Sonia:DragonHDLatestNeural", "42 года, соседка")),
+    G05: both(hd("fr-CA-Sylvie:DragonHDLatestNeural", "50 лет, жительница махалли")),
+    // второй план: мужчины, по возрасту
+    UN04: both(hd("en-US-Tyler:DragonHDLatestNeural", "21 год, студент в очках")),
+    UN02: both(hd("en-US-Jimmie:DragonHDLatestNeural", "22 года, однокурсник")),
+    UN06: both(hd("en-US-Juno:DragonHDLatestNeural", "22 года, студент")),
+    G02: both(hd("ja-JP-Masaru:DragonHDLatestNeural", "26 лет, посетитель: bright, warm")),
+    MK02: both(hd("fr-FR-Remy:DragonHDLatestNeural", "26 лет, покупатель")),
+    ST01: both(hd("it-IT-Alessio:DragonHDLatestNeural", "28 лет, прохожий")),
+    OF03: both(hd("en-GB-Ryan:DragonHDLatestNeural", "29 лет, сотрудник")),
+    G04: both(hd("en-US-Vance:DragonHDLatestNeural", "32 года, сосед")),
+    OF02: both(hd("de-DE-Florian:DragonHDLatestNeural", "50 лет, коллега")),
+    G06: both(hd("es-ES-Tristan:DragonHDLatestNeural", "53 года, житель махалли")),
+    // пожилые второго плана: обычные голоса, чтобы работали высота и темп
+    ST02: both({ name: "zh-CN-XiaoyuMultilingualNeural", why: "51 год, прохожая: deep, confident" }),
+    G07: both({ name: "en-US-LolaMultilingualNeural", pitch: "-6%", rate: "-6%", why: "70 лет, пожилая соседка: sincere, calm, warm; ниже и медленнее" }),
+    MK04: both({ name: "fr-FR-LucienMultilingualNeural", pitch: "-6%", rate: "-5%", why: "68 лет, пожилой покупатель: warm, formal; ниже и медленнее" }),
+    ST04: both({ name: "it-IT-MarcelloMultilingualNeural", pitch: "-6%", rate: "-5%", why: "67 лет, пожилой прохожий: friendly, warm; ниже и медленнее" }),
+    G08: both({ name: "en-US-LewisMultilingualNeural", pitch: "-8%", rate: "-6%", why: "73 года, пожилой сосед: formal, confident; ниже и медленнее" }),
   };
 })();
 
