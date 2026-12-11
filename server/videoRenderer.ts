@@ -48,14 +48,29 @@ export async function measureImageTone(filePath: string): Promise<{ luma: number
 
 /** Below this mean luma a master or shot frame counts as dull and is redrawn. */
 export const MIN_FRAME_LUMA = 95;
+/**
+ * Evening and night shots: the approved evening sheets measure 90–110, so the
+ * day threshold failed a correctly lit evening master twice (94 and 95) and
+ * paused the order; the redraw note «draw brighter» fought the script's
+ * «late evening». Dull is still dull: below this the evening frame is redrawn.
+ */
+export const MIN_EVENING_FRAME_LUMA = 78;
+export function minFrameLuma(timeOfDay?: string): number {
+  return /evening|night|dusk|sunset|twilight|dark|вечер|ноч|сумер|закат/i.test(timeOfDay ?? "") ? MIN_EVENING_FRAME_LUMA : MIN_FRAME_LUMA;
+}
 
 /** Adds a «too dark» failure to a check report (or makes one when no check ran). */
 export function applyToneGate(
   qa: import("./types.js").KeyframeQaReport | undefined,
-  tone: { luma: number; saturation: number } | undefined
+  tone: { luma: number; saturation: number } | undefined,
+  timeOfDay?: string
 ): import("./types.js").KeyframeQaReport | undefined {
-  if (!tone || tone.luma >= MIN_FRAME_LUMA) return qa;
-  const note = `Кадр слишком тёмный и тусклый (средняя яркость ${Math.round(tone.luma)} из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены.`;
+  const min = minFrameLuma(timeOfDay);
+  if (!tone || tone.luma >= min) return qa;
+  const note =
+    min < MIN_FRAME_LUMA
+      ? `Кадр слишком тёмный даже для вечера (средняя яркость ${Math.round(tone.luma)} из 255, у вечерних листов студии 90–110): оставь вечер, но лица и герои ярко освещены лампами.`
+      : `Кадр слишком тёмный и тусклый (средняя яркость ${Math.round(tone.luma)} из 255, у утверждённых листов студии 110–165): нарисуй светлее, чище и ярче, лица хорошо освещены.`;
   return {
     extraPeople: false,
     identityOk: true,

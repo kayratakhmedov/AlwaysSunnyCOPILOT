@@ -1350,6 +1350,10 @@ test("brightness gate: a frame much darker than the approved sheets fails and is
   const noCheck = applyToneGate(undefined, tone)!;
   assert.equal(noCheck.passed, false, "even without a Claude check a dark frame is caught");
   assert.equal(applyToneGate(undefined, sheet), undefined);
+  // An evening shot is judged by the evening sheets (90–110), not the day ones.
+  assert.equal(applyToneGate(passed, { luma: 94, saturation: 40 }, "late evening, deep blue sky in the window"), passed);
+  assert.equal(applyToneGate(passed, { luma: 94, saturation: 40 }, "sunny afternoon")!.passed, false);
+  assert.match(applyToneGate(passed, { luma: 60, saturation: 40 }, "night")!.notes, /даже для вечера/);
   await fs.rm(dir, { recursive: true, force: true });
 });
 

@@ -2496,7 +2496,7 @@ async function generateWaveSpeedVisualsInLook(
         });
         // A dull master would make every shot dull: measured, free, redrawn once.
         const tone = await measureImageTone(plates.masterAsset.localPath);
-        const gated = applyToneGate(qa, tone);
+        const gated = applyToneGate(qa, tone, scenesAt(loc)[0]?.shotPlan?.timeOfDay);
         qa = gated ? { ...gated, passed: gated.passed && (qa?.passed ?? true) } : qa;
         if (qa?.passed && plates.previsMaster)
           qa = await withBlockoutCheck({ ids: castIds, framePath: plates.masterAsset.localPath, previs: plates.previsMaster, which: "start", qa, label: `Мастер-кадр${where}` });
@@ -2561,7 +2561,7 @@ async function generateWaveSpeedVisualsInLook(
         masterFramePath: (await masterOf(locOf(scene)))?.localPath,
         setElements: mapOf(locOf(scene))?.keyProps,
         ...(await qaPackRefs(scene, which)),
-      }).then(async (r) => applyToneGate(r, await measureImageTone(framePath)));
+      }).then(async (r) => applyToneGate(r, await measureImageTone(framePath), scene.shotPlan?.timeOfDay));
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       const previs = scene.visualAssets?.previs;
       if (qa?.passed && previs)
