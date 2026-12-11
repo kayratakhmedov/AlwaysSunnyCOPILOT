@@ -31,7 +31,7 @@ import {
   inspectStoryboard,
   inspectTwinPortrait,
   listenToTrack,
-  synthesizeSceneSpeech,
+  synthesizeSceneSpeechWithEngine,
 } from "./geminiPipeline.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
@@ -454,11 +454,18 @@ async function writeVoiceOrSilence(params: {
   voice?: string;
   /** Silence before the line: the action comes first (scene.lineAtSec). */
   leadSec?: number;
-}): Promise<{ chars: number; replyStartSec?: number }> {
+}): Promise<{ chars: number; replyStartSec?: number; engines: string[] }> {
   if (!params.text.trim()) {
     await createSilenceWav(params.outPath, params.targetSeconds);
-    return { chars: 0 };
+    return { chars: 0, engines: [] };
   }
+  // Every engine that voiced a take is recorded: Azure may fall back to Gemini line by line.
+  const engines = new Set<string>();
+  const synthesizeSceneSpeech = async (...args: Parameters<typeof synthesizeSceneSpeechWithEngine>) => {
+    const line = await synthesizeSceneSpeechWithEngine(...args);
+    engines.add(line.engine);
+    return line.audio;
+  };
   const wav = await keepSpeechInPace(
     await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery, params.voice),
     params.text,
@@ -470,13 +477,13 @@ async function writeVoiceOrSilence(params: {
   if (!params.reply?.text.trim()) {
     if (!lead) {
       await fs.writeFile(params.outPath, wav);
-      return { chars: params.text.length };
+      return { chars: params.text.length, engines: [...engines] };
     }
     const rawPath = `${params.outPath}.line.wav`;
     await fs.writeFile(rawPath, wav);
     await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", rawPath, "-af", `aresample=24000,aformat=channel_layouts=mono${lead}`, params.outPath]);
     await fs.unlink(rawPath).catch(() => undefined);
-    return { chars: params.text.length };
+    return { chars: params.text.length, engines: [...engines] };
   }
   // Line, a short pause, the answer: one recording for the shot.
   const firstPath = `${params.outPath}.line.wav`;
@@ -511,6 +518,7 @@ async function writeVoiceOrSilence(params: {
   return {
     chars: params.text.length + params.reply.text.length,
     replyStartSec: Number((leadMs / 1000 + firstSec + REPLY_GAP_SEC).toFixed(2)),
+    engines: [...engines],
   };
 }
 
@@ -541,7 +549,9 @@ async function voiceScene(
   scene: SceneItem,
   language: "ru" | "uz",
   outPath: string,
-  voices: Record<string, string> = {}
+  voices: Record<string, string> = {},
+  /** Collects the speech engines that really voiced the shot (for cost.modelsUsed). */
+  engines?: Set<string>
 ): Promise<number> {
   const ru = language === "ru";
   const replyText = (ru ? scene.replyRu : scene.replyUz)?.trim();
@@ -562,6 +572,7 @@ async function voiceScene(
   });
   if (ru) scene.replyStartRuSec = res.replyStartSec;
   else scene.replyStartUzSec = res.replyStartSec;
+  for (const e of res.engines) engines?.add(e);
   return res.chars;
 }
 
@@ -2445,7 +2456,7 @@ async function generateWaveSpeedVisualsInLook(
             namesOf: (cid) => [getCharacterById(cid).nameRu, getCharacterById(cid).nameUz],
           });
           for (const r of refs) {
-            inputImages.push({ path: r.path, caption: r.kind === "portrait" ? r.characterId : `${r.characterId}_${r.view ?? r.emotion}` });
+            inputImages.push({ path: r.path, caption: r.kind === "portrait" ? r.characterId : `${r.characterId}_${r.kind === "identity" ? "front" : r.view ?? r.emotion}` });
             roles.push({ imageIndex: inputImages.length, characterId: r.characterId, kind: r.kind, view: r.view, emotion: r.emotion });
           }
         };
@@ -3285,6 +3296,7 @@ async function runOrderFromCheckpointInLook(
       uz: episodeVoicesFor(scenesCopy, "uz", current.episodeVoices?.uz),
     };
     updateOrder(id, { episodeVoices: voices });
+    const speechEngines = new Set<string>();
 
     for (let i = 0; i < scenesCopy.length; i++) {
       const scene = { ...scenesCopy[i] };
@@ -3296,7 +3308,7 @@ async function runOrderFromCheckpointInLook(
           stageMessage: `Озвучка RU сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameRu})`,
           progressPercent: 52 + Math.round(((i + 0.3) / scenesCopy.length) * 14),
         });
-        ttsCharsRu += await voiceScene(scene, "ru", ruPath, voices.ru);
+        ttsCharsRu += await voiceScene(scene, "ru", ruPath, voices.ru, speechEngines);
         if (scene.ruNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -3305,7 +3317,7 @@ async function runOrderFromCheckpointInLook(
           stageMessage: `Озвучка UZ сцены ${i + 1} из ${scenesCopy.length} (${scene.characterNameUz})`,
           progressPercent: 52 + Math.round(((i + 0.7) / scenesCopy.length) * 14),
         });
-        ttsCharsUz += await voiceScene(scene, "uz", uzPath, voices.uz);
+        ttsCharsUz += await voiceScene(scene, "uz", uzPath, voices.uz, speechEngines);
         if (scene.uzNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -3346,11 +3358,8 @@ async function runOrderFromCheckpointInLook(
         ...afterVoice.cost,
         ttsCharactersRu: afterVoice.cost.ttsCharactersRu + ttsCharsRu,
         ttsCharactersUz: afterVoice.cost.ttsCharactersUz + ttsCharsUz,
-        modelsUsed: current.visualOnly
-          ? afterVoice.cost.modelsUsed
-          : Array.from(
-              new Set([...afterVoice.cost.modelsUsed, "gemini-3.8-flash-lite-tts"])
-            ),
+        // The engines that really voiced the lines, not an assumed one.
+        modelsUsed: Array.from(new Set([...afterVoice.cost.modelsUsed, ...speechEngines])),
       },
     });
 
@@ -4248,6 +4257,7 @@ async function runPartialEditPipeline(
     let addedTtsRu = 0;
     let addedTtsUz = 0;
     let reusedAssetsCount = 0;
+    const speechEngines = new Set<string>();
     const voices = {
       ru: episodeVoicesFor(editRes.scenes, "ru", current.episodeVoices?.ru),
       uz: episodeVoicesFor(editRes.scenes, "uz", current.episodeVoices?.uz),
@@ -4278,10 +4288,10 @@ async function runPartialEditPipeline(
       }
 
       if (needRuSynth) {
-        addedTtsRu += await voiceScene(scene, "ru", ruPath, voices.ru);
+        addedTtsRu += await voiceScene(scene, "ru", ruPath, voices.ru, speechEngines);
       }
       if (needUzSynth) {
-        addedTtsUz += await voiceScene(scene, "uz", uzPath, voices.uz);
+        addedTtsUz += await voiceScene(scene, "uz", uzPath, voices.uz, speechEngines);
       }
 
       const [ruDur, uzDur] = await Promise.all([
@@ -4521,6 +4531,7 @@ async function runPartialEditPipeline(
         renderSeconds: latest.cost.renderSeconds + elapsedSec,
         reusedAssetsCount:
           (latest.cost.reusedAssetsCount ?? 0) + reusedAssetsCount,
+        modelsUsed: Array.from(new Set([...latest.cost.modelsUsed, ...speechEngines])),
       },
       outputs: {
         ru: {

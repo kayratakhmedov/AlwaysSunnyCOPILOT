@@ -33,7 +33,8 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 155 тестов, без сети и без денег
+npm test              # 159 тестов, без сети и без денег
+npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
 ```
 

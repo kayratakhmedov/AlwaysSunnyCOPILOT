@@ -693,8 +693,31 @@ function guessContentType(filePath: string): string {
  * flow also works, but it sends the file to a separate S3 host; this keeps all
  * uploads on the API host.
  */
-async function uploadMedia(filePath: string): Promise<string> {
+// The same portraits, crops and frames go into every take of every shot:
+// a full episode uploaded ~250 files, most of them identical. The link is
+// reused by content (not by name, so a redrawn frame uploads again) for an
+// hour, well inside the life of a WaveSpeed media link.
+const UPLOAD_REUSE_MS = 60 * 60 * 1000;
+const uploadedByContent = new Map<string, { url: Promise<string>; at: number }>();
+
+export async function uploadMedia(filePath: string): Promise<string> {
   const bytes = await fs.readFile(filePath);
+  const key = crypto.createHash("sha256").update(bytes).digest("hex");
+  const known = uploadedByContent.get(key);
+  if (known && Date.now() - known.at < UPLOAD_REUSE_MS) return known.url;
+  const url = uploadBytes(filePath, bytes);
+  uploadedByContent.set(key, { url, at: Date.now() });
+  // A failed upload is not remembered: the next call tries again.
+  url.catch(() => uploadedByContent.delete(key));
+  return url;
+}
+
+/** Forget reused upload links (tests, or after a key change). */
+export function clearUploadCache(): void {
+  uploadedByContent.clear();
+}
+
+async function uploadBytes(filePath: string, bytes: Buffer): Promise<string> {
   const form = new FormData();
   form.append(
     "file",

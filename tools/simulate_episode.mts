@@ -1,0 +1,370 @@
+/**
+ * Full run of one episode with every paid service simulated: no key, no
+ * money, nothing in data/. The studio's own code runs as in production —
+ * voicing, line-up, plates, master frames, start/end frames, art-director
+ * checks, animation director, takes and the judge, sound, music, the edit,
+ * subtitles, the audit — only the network answers are fake:
+ *
+ *   WaveSpeed   fetch to api.wavespeed.ai: uploads, prices, jobs, results
+ *               (pictures, clips and audio made locally with ffmpeg);
+ *   Azure TTS   fetch to *.tts.speech.microsoft.com: a WAV as long as the
+ *               text would take to say;
+ *   Claude      the local mock (server/mockClaudeApi.ts): schema answers;
+ *   Gemini      any call is recorded as a finding (it should not be needed).
+ *
+ *   npx tsx tools/simulate_episode.mts [--out <dir>] [--keep]
+ *
+ * Prints what each service was asked, what it cost in the price table, and
+ * every inconsistency the run exposed. The finished MP4s stay in --out.
+ */
+import { execFile } from "node:child_process";
+import fs from "node:fs/promises";
+import fsSync from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+process.chdir(ROOT);
+const argOut = process.argv.indexOf("--out");
+const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sim-"));
+const KEEP = process.argv.includes("--keep") || argOut > 0;
+
+// ---- environment: everything inside OUT, every limit open, keys are placeholders
+process.env.STUDIO_DATA_DIR = path.join(OUT, "data");
+process.env.WAVESPEED_API_KEY = "sim-key";
+process.env.WAVESPEED_BUDGET_USD = "20";
+process.env.WAVESPEED_MAX_QWEN_CALLS = "200";
+process.env.WAVESPEED_MAX_VIDEO_CALLS = "100";
+process.env.WAVESPEED_MAX_AUDIO_CALLS = "200";
+process.env.AZURE_SPEECH_KEY = "sim-key";
+process.env.AZURE_SPEECH_REGION = "switzerlandwest";
+process.env.TTS_PROVIDER = "azure";
+delete process.env.GEMINI_API_KEY;
+delete process.env.ANTHROPIC_API_KEY;
+process.env.STUDIO_ANTHROPIC_API_KEY = "sk-ant-sim-0000000000000000";
+await fs.mkdir(process.env.STUDIO_DATA_DIR, { recursive: true });
+
+const findings: string[] = [];
+const finding = (s: string) => {
+  findings.push(s);
+  console.log(`  ⚠ ${s}`);
+};
+
+// ---- fake media
+const MEDIA = path.join(OUT, "fake_media");
+await fs.mkdir(MEDIA, { recursive: true });
+let mediaN = 0;
+async function fakePng(w = 768, h = 1344): Promise<Buffer> {
+  const f = path.join(MEDIA, `img_${++mediaN}.png`);
+  const hue = (mediaN * 47) % 360;
+  await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${hsl(hue)}:s=${w}x${h}:d=0.1`, "-vf", "drawbox=x=iw/3:y=ih/3:w=iw/3:h=ih/3:color=white@0.6:t=fill", "-frames:v", "1", f]);
+  return fs.readFile(f);
+}
+function hsl(h: number): string {
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const v = 0.55 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, "0");
+  };
+  return f(0) + f(8) + f(4);
+}
+async function fakeMp4(seconds: number, w = 720, h = 1280): Promise<Buffer> {
+  const f = path.join(MEDIA, `clip_${++mediaN}.mp4`);
+  await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=s=${w}x${h}:d=${seconds}:r=24`, "-pix_fmt", "yuv420p", f]);
+  return fs.readFile(f);
+}
+async function fakeWav(seconds: number, freq = 220): Promise<Buffer> {
+  const f = path.join(MEDIA, `audio_${++mediaN}.wav`);
+  await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=${freq}:duration=${Math.max(0.3, seconds)}`, "-ar", "24000", "-ac", "1", f]);
+  return fs.readFile(f);
+}
+
+// ---- price table (USD), close to the live prices of December 2026
+const PRICE = { image: 0.039, videoPerSec: 0.05, audioJob: 0.02 };
+type Job = { model: string; input: Record<string, any>; kind: "image" | "video" | "audio"; usd: number; out: string[] };
+const jobs = new Map<string, Job>();
+const uploads: string[] = [];
+const cdn = new Map<string, Buffer>();
+const geminiCalls: string[] = [];
+const azureCalls: Array<{ voice: string; chars: number; ssml: string }> = [];
+
+function kindOf(model: string, input: Record<string, any>): Job["kind"] {
+  if (/tts|music|audio|sfx|sound|speech|separate|ace-step|sonilo|mmaudio|foley/i.test(model)) return "audio";
+  if (input.images && !input.duration && !input.image) return "image";
+  if (/image-to-video|video|i2v|seedance|wan|kling|pruna|hailuo|vidu|3d-to-video/i.test(model)) return "video";
+  return "image";
+}
+
+async function outputsFor(job: Job): Promise<unknown[]> {
+  if (job.kind === "image") {
+    const url = `https://cdn.sim/${++mediaN}.png`;
+    cdn.set(url, await fakePng());
+    return [url];
+  }
+  if (job.kind === "video") {
+    const secs = Number(job.input.duration ?? 5);
+    const url = `https://cdn.sim/${++mediaN}.mp4`;
+    cdn.set(url, await fakeMp4(secs));
+    return [url];
+  }
+  const secs = Number(job.input.duration ?? 20);
+  if (/separate/i.test(job.model)) {
+    const a = `https://cdn.sim/${++mediaN}.wav`;
+    const b = `https://cdn.sim/${++mediaN}.wav`;
+    cdn.set(a, await fakeWav(secs, 300));
+    cdn.set(b, await fakeWav(secs, 90));
+    return [{ name: "voices", url: a }, { name: "effects", url: b }];
+  }
+  const url = `https://cdn.sim/${++mediaN}.wav`;
+  cdn.set(url, await fakeWav(secs, 140));
+  return [url];
+}
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+  if (url.hostname === "api.wavespeed.ai") {
+    const p = url.pathname.replace(/^\/api\/v3\//, "");
+    if (p === "media/upload/binary") {
+      const form = init?.body as FormData;
+      const file = form?.get("file") as File | null;
+      const name = file?.name ?? "upload.bin";
+      uploads.push(name);
+      const u = `https://cdn.sim/up_${uploads.length}_${name}`;
+      if (file) cdn.set(u, Buffer.from(await file.arrayBuffer()));
+      return json({ code: 200, data: { download_url: u } });
+    }
+    if (p === "model/price") {
+      const body = JSON.parse(String(init?.body));
+      const kind = kindOf(body.model_id, body.input ?? {});
+      const usd = kind === "image" ? PRICE.image : kind === "video" ? PRICE.videoPerSec * Number(body.input?.duration ?? 5) : PRICE.audioJob;
+      return json({ code: 200, data: { currency: "USD", unit_price: usd, discounted_price: usd } });
+    }
+    if (p === "balance") return json({ code: 200, data: { balance: 100 } });
+    if (p === "predictions") return json({ code: 200, data: { items: [] } });
+    const res = p.match(/^predictions\/([^/]+)\/result$/);
+    if (res) {
+      const job = jobs.get(res[1]);
+      if (!job) return json({ code: 404, message: "no such task" }, 404);
+      return json({ code: 200, data: { id: res[1], status: "completed", outputs: job.out } });
+    }
+    if (init?.method === "POST") {
+      const input = JSON.parse(String(init.body ?? "{}"));
+      const kind = kindOf(p, input);
+      const usd = kind === "image" ? PRICE.image : kind === "video" ? PRICE.videoPerSec * Number(input.duration ?? 5) : PRICE.audioJob;
+      const id = `sim_${jobs.size + 1}`;
+      const job: Job = { model: p, input, kind, usd, out: [] };
+      job.out = (await outputsFor(job)) as string[];
+      jobs.set(id, job);
+      return json({ code: 200, data: { id, status: "created" } });
+    }
+    return json({ code: 404, message: `sim: unknown ${p}` }, 404);
+  }
+  if (url.hostname === "cdn.sim") {
+    const b = cdn.get(url.href);
+    return b ? new Response(new Uint8Array(b)) : new Response("missing", { status: 404 });
+  }
+  if (url.hostname.endsWith("tts.speech.microsoft.com")) {
+    const ssml = String(init?.body ?? "");
+    const voice = ssml.match(/<voice name="([^"]+)"/)?.[1] ?? "?";
+    const text = ssml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const breaks = [...ssml.matchAll(/<break time="(\d+)ms"/g)].reduce((s, m) => s + Number(m[1]), 0) / 1000;
+    azureCalls.push({ voice, chars: text.length, ssml });
+    // ~14 characters a second, as in the voice director's tempo
+    return new Response(new Uint8Array(await fakeWav(text.length / 14 + breaks, 180)), { headers: { "Content-Type": "audio/wav" } });
+  }
+  if (url.hostname.includes("generativelanguage.googleapis.com")) {
+    geminiCalls.push(url.pathname);
+    return json({ error: { code: 403, message: "simulation: Gemini is not available" } }, 403);
+  }
+  return realFetch(input as RequestInfo, init);
+}) as typeof fetch;
+
+// ---- Claude mock
+const { startMockClaude } = await import("../server/mockClaudeApi.ts");
+const mock = await startMockClaude();
+process.env.CLAUDE_API_BASE_URL = mock.url;
+
+// ---- the episode: «Мастер волчков», two places, four heroes, narration, a reply, turned heroes
+import type { SceneItem, SceneMap, ShotPlan } from "../server/types.ts";
+const yard = "old Tashkent courtyard with a vine trellis, a wooden topchan and a blue gate";
+function plan(p: Partial<ShotPlan> & Pick<ShotPlan, "participants" | "observableAction">, place: "yard" | "bazaar"): ShotPlan {
+  return {
+    locationId: place === "yard" ? "courtyard_home" : "bazaar_toys",
+    locationDescription: place === "yard" ? yard : "evening bazaar row with a wooden toy stall under a striped awning",
+    timeOfDay: place === "yard" ? "morning" : "evening",
+    lightingDirection: place === "yard" ? "low sun from the right" : "warm lamps above the stall",
+    patternScaleNote: "",
+    isNewLocation: false,
+    shotSize: "medium",
+    propStartState: "",
+    propEndState: "",
+    cameraMotion: "locked",
+    envMotion: place === "yard" ? "vine leaves sway" : "lamps sway slightly",
+    recommendedWanMode: "wan_first_last",
+    ...p,
+  };
+}
+const NAMES: Record<string, [string, string]> = { P12: ["Азиз", "Aziz"], P10: ["Анвар", "Anvar"], P07: ["Муборак", "Muborak"], P11: ["Малика", "Malika"], MASHA: ["Маша", "Masha"] };
+function shot(i: number, s: Partial<SceneItem> & { characterId: string; visibleIds: string[]; shotPlan: ShotPlan; settingSheet: SceneItem["settingSheet"] }): SceneItem {
+  return {
+    index: i,
+    characterNameRu: NAMES[s.characterId][0],
+    characterNameUz: NAMES[s.characterId][1],
+    speakerRuId: s.characterId,
+    speakerUzId: s.characterId,
+    speechType: "on_screen",
+    sceneTitleRu: "",
+    sceneTitleUz: "",
+    visualDirection: "",
+    action: s.shotPlan.observableAction,
+    emotionBefore: "",
+    emotionAfter: "",
+    soundEvent: "",
+    ruNarration: "",
+    uzNarration: "",
+    ruSubtitle: "",
+    uzSubtitle: "",
+    targetSeconds: 5,
+    ...s,
+  } as SceneItem;
+}
+const scenes: SceneItem[] = [
+  shot(0, {
+    characterId: "P12", visibleIds: ["P12"], settingSheet: "courtyard", cutReason: "opening",
+    speechType: "narration", speakerRuId: "MASHA", speakerUzId: "MADINA",
+    ruNarration: "В каждом ташкентском дворе есть свой мастер. В этом — ему десять лет.",
+    uzNarration: "Har bir Toshkent hovlisida o‘z ustasi bor. Bu hovlida — u o‘n yoshda.",
+    stagingRu: "Азиз сидит на топчане в профиль и строгает ножиком деревянный волчок.",
+    shotPlan: plan({ participants: ["P12"], shotSize: "wide", observableAction: "Aziz sits on the topchan in profile, carving a small wooden top with a pocket knife", motionBeats: ["0-3s: he turns the top and shaves a thin curl of wood", "3-5s: he holds still and looks at it"], handsAndProps: "top in his left hand, small knife in his right, wood shavings on the topchan", propStartState: "rough wooden top", propEndState: "rough wooden top with one smooth side", expressionStart: "calm: eyes on the wood, lips pressed", expressionEnd: "calm: eyes on the wood, lips pressed", propsInFrame: ["wooden top", "pocket knife"] }, "yard"),
+  }),
+  shot(1, {
+    characterId: "P12", visibleIds: ["P12"], settingSheet: "courtyard", cutReason: "continue_action",
+    ruNarration: "Ну давай… крутись!", uzNarration: "Qani… aylan!", ruSubtitle: "Ну давай… крутись!", uzSubtitle: "Qani… aylan!",
+    deliveryEn: "hopeful, under his breath", lineAtSec: 1,
+    shotPlan: plan({ participants: ["P12"], shotSize: "medium_closeup", observableAction: "Aziz spins the top on the topchan; it wobbles and falls over", motionBeats: ["0-1s: he holds the top between thumb and finger", "1-3s: he twists it, it wobbles", "3-5s: it falls on its side, he stares"], handsAndProps: "the top spins on the topchan board, his right hand hovers above it", propStartState: "top held upright", propEndState: "top lying on its side", expressionStart: "calm: focused", expressionEnd: "sad: brows raised in the middle, mouth turned down", propsInFrame: ["wooden top"] }, "yard"),
+  }),
+  shot(2, {
+    characterId: "P10", visibleIds: ["P10", "P12"], settingSheet: "courtyard", cutReason: "reaction",
+    ruNarration: "Мастер, а мастер… Волчок любит центр.", uzNarration: "Usta, ey usta… Pirildoq markazni yaxshi ko‘radi.",
+    ruSubtitle: "Мастер, а мастер… Волчок любит центр.", uzSubtitle: "Usta, ey usta… Pirildoq markazni yaxshi ko‘radi.",
+    deliveryEn: "warm, teasing, slow", replyCharacterId: "P12", replyRu: "Какой ещё центр?", replyUz: "Qanaqa markaz?", replyDeliveryEn: "surprised, a bit offended",
+    stagingRu: "Дед Анвар подходит от ворот, становится слева от топчана, Азиз поворачивается к нему в три четверти.",
+    shotPlan: plan({ participants: ["P10", "P12"], shotSize: "medium", observableAction: "Grandfather Anvar walks up from the gate and stops left of the topchan; Aziz turns to him in three-quarter view", motionBeats: ["0-2s: Anvar walks in from the left", "2-4s: he points at the fallen top", "4-5s: Aziz looks up at him"], handsAndProps: "Anvar's right index finger points at the top on the board", propStartState: "top lying on its side", propEndState: "top lying on its side", expressionStart: "joy: a sly smile under the moustache", expressionEnd: "joy: a sly smile under the moustache", reactionNote: "Aziz looks up, surprised", propsInFrame: ["wooden top"] }, "yard"),
+  }),
+  shot(3, {
+    characterId: "P10", visibleIds: ["P10"], settingSheet: "courtyard", cutReason: "reveal",
+    speechType: "off_screen", speakerRuId: "P10", speakerUzId: "P10",
+    ruNarration: "Ось кривая. Пойдём к Муборак — у неё глаз как циркуль.", uzNarration: "O‘qi qiyshiq. Muborakning oldiga boramiz — ko‘zi pargardek.",
+    ruSubtitle: "Ось кривая. Пойдём к Муборак — у неё глаз как циркуль.", uzSubtitle: "O‘qi qiyshiq. Muborakning oldiga boramiz — ko‘zi pargardek.",
+    deliveryEn: "calm, knowing",
+    shotPlan: plan({ participants: ["P10"], shotSize: "closeup", observableAction: "close-up of Anvar's hands turning the top against the sun, eye narrowed", motionBeats: ["0-3s: he turns the top slowly", "3-5s: he holds it up to the light"], handsAndProps: "the top between Anvar's thumb and two fingers", propStartState: "top in his fingers", propEndState: "top held up to the sun", expressionStart: "calm: one eye narrowed", expressionEnd: "calm: one eye narrowed", propsInFrame: ["wooden top"] }, "yard"),
+  }),
+  shot(4, {
+    characterId: "P07", visibleIds: ["P07", "P10", "P12"], settingSheet: "bazaar", cutReason: "scene_change",
+    ruNarration: "Анвар-ака, опять волчок? Дайте-ка сюда.", uzNarration: "Anvar aka, yana pirildoqmi? Qani, bering-chi.",
+    ruSubtitle: "Анвар-ака, опять волчок? Дайте-ка сюда.", uzSubtitle: "Anvar aka, yana pirildoqmi? Qani, bering-chi.",
+    deliveryEn: "laughing, quick",
+    stagingRu: "Вечерний базар. Муборак за прилавком с игрушками, дед и Азиз подходят справа, Азиз спиной к камере.",
+    shotPlan: plan({ participants: ["P07", "P10", "P12"], shotSize: "wide", observableAction: "At the toy stall Muborak leans over the counter; Anvar and Aziz come up from the right, Aziz from behind", motionBeats: ["0-2s: they walk up to the stall", "2-5s: Muborak reaches out her hand"], handsAndProps: "Muborak's right hand open over the counter; the top in Anvar's hand", propStartState: "top in Anvar's hand", propEndState: "top in Anvar's hand", expressionStart: "talking: open smile", expressionEnd: "joy: warm smile", propsInFrame: ["wooden top", "row of painted tops on the counter"], isNewLocation: true }, "bazaar"),
+  }),
+  shot(5, {
+    characterId: "P07", visibleIds: ["P07", "P12"], settingSheet: "bazaar", cutReason: "continue_action",
+    ruNarration: "Смотри: тонкий гвоздик, точно посередине. Теперь ты.", uzNarration: "Qara: ingichka mixcha, rosa o‘rtasiga. Endi sen.",
+    ruSubtitle: "Смотри: тонкий гвоздик, точно посередине. Теперь ты.", uzSubtitle: "Qara: ingichka mixcha, rosa o‘rtasiga. Endi sen.",
+    deliveryEn: "patient, explaining", lineAtSec: 0.5,
+    shotPlan: plan({ participants: ["P07", "P12"], shotSize: "medium_closeup", observableAction: "Muborak taps a thin nail into the centre of the top and hands it to Aziz", motionBeats: ["0-3s: she taps the nail with a small hammer", "3-5s: she holds the top out to Aziz"], handsAndProps: "small hammer in her right hand, the top in her left; Aziz's open palm below", propStartState: "top without a nail", propEndState: "top with a thin nail in the centre", expressionStart: "calm: focused on the nail", expressionEnd: "joy: encouraging smile", toolContact: "the hammer head on the nail head", propsInFrame: ["wooden top", "small hammer"] }, "bazaar"),
+  }),
+  shot(6, {
+    characterId: "P12", visibleIds: ["P12", "P07", "P10"], settingSheet: "bazaar", cutReason: "continue_action",
+    ruNarration: "Крутится! Деда, крутится!", uzNarration: "Aylanyapti! Bobo, aylanyapti!", ruSubtitle: "Крутится! Деда, крутится!", uzSubtitle: "Aylanyapti! Bobo, aylanyapti!",
+    deliveryEn: "excited, shouting with joy", lineAtSec: 2,
+    shotPlan: plan({ participants: ["P12", "P07", "P10"], shotSize: "medium", observableAction: "Aziz sets the top spinning on the counter; it spins steadily; he looks up at grandfather", motionBeats: ["0-2s: the top already spins on the counter", "2-4s: Aziz laughs and looks up", "4-5s: holds"], handsAndProps: "both of Aziz's hands open above the spinning top", propStartState: "top spinning", propEndState: "top spinning steadily", expressionStart: "surprised: brows up, eyes wide", expressionEnd: "talking: open smile", propsInFrame: ["wooden top"] }, "bazaar"),
+  }),
+  shot(7, {
+    characterId: "P12", visibleIds: ["P12"], settingSheet: "courtyard", cutReason: "time_jump",
+    speechType: "narration", speakerRuId: "MASHA", speakerUzId: "MADINA",
+    ruNarration: "Теперь у двора два мастера. И очередь из соседских детей.", uzNarration: "Endi hovlida ikki usta bor. Va qo‘shni bolalar navbati.",
+    shotPlan: plan({ participants: ["P12"], shotSize: "wide", observableAction: "Next morning Aziz on the topchan carves a new top in three-quarter view, three finished tops spin beside him", motionBeats: ["0-3s: he carves", "3-5s: he smiles at the spinning tops"], handsAndProps: "knife and a new top in his hands; three tops spin on the board", propStartState: "three tops spinning", propEndState: "three tops spinning", expressionStart: "calm: focused", expressionEnd: "joy: proud smile", propsInFrame: ["wooden top", "pocket knife"] }, "yard"),
+  }),
+];
+const sceneMaps: SceneMap[] = [
+  { locationId: "courtyard_home", roomLayout: `${yard}; camera faces the topchan, the gate on the left`, placements: [{ characterId: "P12", position: "sits on the topchan, centre right" }, { characterId: "P10", position: "comes from the gate on the left" }], keyProps: ["wooden top", "pocket knife", "topchan with a red quilt"], entrances: [{ characterId: "P10", shot: 2, how: "through the blue gate on the left" }], ambience: "courtyard_morning" },
+  { locationId: "bazaar_toys", roomLayout: "toy stall in the centre under a striped awning, the aisle on the right; camera in the aisle", placements: [{ characterId: "P07", position: "behind the counter, centre" }, { characterId: "P10", position: "at the right end of the counter" }, { characterId: "P12", position: "in front of the counter, right of centre" }], keyProps: ["wooden top", "row of painted tops on the counter", "small hammer"], ambience: "bazaar_evening" },
+];
+
+// ---- run
+const store = await import("../server/orderStore.ts");
+const t0 = Date.now();
+console.log(`Симуляция: ${OUT}`);
+const order = await store.createScriptedOrder({
+  topic: "Ремесло во дворе: как дети учатся у мастеров",
+  coreMessage: "Мастерство передаётся из рук в руки — и это видно в каждом дворе.",
+  titleRu: "Мастер волчков",
+  titleUz: "Pirildoq ustasi",
+  hookRu: "Ему десять, и он уже мастер.",
+  hookUz: "U o‘n yoshda, lekin allaqachon usta.",
+  scenes,
+  sceneMaps,
+  ambience: "courtyard_morning",
+  start: false,
+});
+const id = order.id;
+const status = () => store.getOrder(id)!;
+const step = async (label: string) => {
+  await store.runOrderFromCheckpoint(id);
+  const o = status();
+  console.log(`[${label}] ${o.status} · ${o.stageMessage}${o.errorMessage ? ` · ОШИБКА: ${o.errorMessage}` : ""}`);
+  return o;
+};
+let o = await step("1");
+const STOPS = new Set(["storyboard_ready", "completed", "failed", "waiting_visual_review", "script_ready", "concepts_ready"]);
+const waitStop = async (label: string) => {
+  // approve/resume start the run in the background
+  for (let k = 0; k < 2400; k++) {
+    await new Promise((r) => setTimeout(r, 250));
+    const cur = status();
+    if (STOPS.has(cur.status) && k > 2) break;
+  }
+  const cur = status();
+  console.log(`[${label}] ${cur.status} · ${cur.stageMessage}${cur.errorMessage ? ` · ОШИБКА: ${cur.errorMessage}` : ""}`);
+  return cur;
+};
+for (let guard = 0; guard < 6 && o.status !== "completed" && o.status !== "failed"; guard++) {
+  if (o.status === "storyboard_ready") {
+    console.log("  владелец утверждает раскадровку");
+    await store.approveStoryboard(id);
+  } else if (o.status === "waiting_visual_review") {
+    console.log("  владелец нажимает «Продолжить»");
+    await store.resumeOrder(id).catch((e: Error) => finding(`resume: ${e.message}`));
+  } else if (o.status === "script_ready") {
+    await store.approveScript(id);
+  } else {
+    finding(`неожиданная остановка: ${o.status} · ${o.stageMessage}`);
+    break;
+  }
+  o = await waitStop(String(guard + 2));
+}
+
+// ---- report
+const usd = [...jobs.values()].reduce((s, j) => s + j.usd, 0);
+const byKind = (k: Job["kind"]) => [...jobs.values()].filter((j) => j.kind === k);
+console.log("\n== Что заказано");
+console.log(`WaveSpeed: картинок ${byKind("image").length}, клипов ${byKind("video").length} (${byKind("video").reduce((s, j) => s + Number(j.input.duration ?? 5), 0)} с), звук ${byKind("audio").length}; по прайсу ≈ $${usd.toFixed(2)}`);
+console.log(`Загрузок файлов: ${uploads.length}`);
+console.log(`Azure: ${azureCalls.length} реплик, ${azureCalls.reduce((s, c) => s + c.chars, 0)} знаков; голоса: ${[...new Set(azureCalls.map((c) => c.voice))].join(", ")}`);
+console.log(`Claude (заглушка): ${mock.requests.length} запросов`);
+if (geminiCalls.length) finding(`Gemini вызван ${geminiCalls.length} раз: ${[...new Set(geminiCalls)].join(", ")}`);
+const est = o.costEstimate;
+if (est) console.log(`Смета заказа: $${JSON.stringify(est).slice(0, 300)}`);
+console.log(`Статус: ${o.status}; выходы: ${o.outputs?.ru?.ready ? `RU ${o.outputs.ru.durationSec} с` : "нет"}, ${o.outputs?.uz?.ready ? `UZ ${o.outputs.uz.durationSec} с` : "нет"}`);
+console.log(`Время: ${Math.round((Date.now() - t0) / 1000)} с`);
+await fs.writeFile(path.join(OUT, "sim_report.json"), JSON.stringify({ order: o, jobs: [...jobs.entries()], azureCalls, claude: mock.requests.map((r) => ({ path: r.path, system: String(r.body.system?.[0]?.text ?? r.body.system ?? "").slice(0, 200), roleHint: JSON.stringify(r.body).slice(0, 400) })), findings }, null, 1));
+console.log(`\nНаходок: ${findings.length}. Отчёт: ${path.join(OUT, "sim_report.json")}`);
+await mock.close();
+await new Promise((r) => setTimeout(r, 500));
+if (!KEEP) await fs.rm(OUT, { recursive: true, force: true });
+process.exit(0);

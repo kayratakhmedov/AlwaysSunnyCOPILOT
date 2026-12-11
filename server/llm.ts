@@ -201,6 +201,11 @@ export const js = {
   int: { type: "integer" } as JsonSchema,
   num: { type: "number" } as JsonSchema,
   bool: { type: "boolean" } as JsonSchema,
+  /**
+   * A closed vocabulary. The model can only answer one of these; a free
+   * string let «courtyard_morning» through, which the code then had to drop.
+   */
+  oneOf: (values: readonly string[]): JsonSchema => ({ type: "string", enum: [...values] }),
   arr: (items: JsonSchema): JsonSchema => ({ type: "array", items }),
   obj: (properties: Record<string, JsonSchema>): JsonSchema => ({
     type: "object",

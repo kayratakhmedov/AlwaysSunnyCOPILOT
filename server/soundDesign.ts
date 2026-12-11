@@ -257,11 +257,34 @@ export function normalizeSfxTags(raw: unknown): SfxTag[] {
   ).slice(0, 3) as SfxTag[];
 }
 
+/** Words a script or an older order uses for a place, mapped to the ambience vocabulary. */
+// Checked in order: "workshop" before "shop", which it contains.
+const AMBIENCE_SYNONYMS: Array<[RegExp, AmbienceTag]> = [
+  [/workshop|carpent|garage|мастерск|гараж/, "workshop"],
+  [/kitchen|living|house|flat|apartment|bedroom|dining|home|кухн|дом|квартир/, "home"],
+  [/market|bazaar|bozor|базар|рын/, "bazaar"],
+  [/yard|courtyard|mahall|hovli|двор|махал/, "courtyard"],
+  [/class|school|lesson|класс|школ|урок/, "classroom"],
+  [/corridor|hall|коридор/, "corridor"],
+  [/library|библиот/, "library"],
+  [/street|road|park|square|bus|улиц|дорог|парк/, "street"],
+  [/atelier|sewing|tailor|ателье|швей/, "atelier"],
+  [/shop|store|kiosk|магаз|лавк/, "shop"],
+];
+
+/**
+ * The ambience tag for a place. Exact vocabulary words pass; a longer or
+ * looser name («courtyard_morning», «Bazaar evening», «kitchen») is mapped to
+ * the nearest tag instead of being dropped — a dropped tag left whole places
+ * silent («звучит как вакуум»).
+ */
 export function normalizeAmbience(raw: unknown): AmbienceTag {
   const value = String(raw ?? "").trim().toLowerCase();
-  return (AMBIENCE_VOCABULARY as readonly string[]).includes(value)
-    ? (value as AmbienceTag)
-    : "none";
+  if ((AMBIENCE_VOCABULARY as readonly string[]).includes(value)) return value as AmbienceTag;
+  if (!value) return "none";
+  const word = value.split(/[^a-zа-яё']+/i).find((w) => (AMBIENCE_VOCABULARY as readonly string[]).includes(w) && w !== "none");
+  if (word) return word as AmbienceTag;
+  return AMBIENCE_SYNONYMS.find(([re]) => re.test(value))?.[1] ?? "none";
 }
 
 export async function resolveSoundFile(

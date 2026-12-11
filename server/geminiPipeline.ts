@@ -592,14 +592,15 @@ export async function factCheckTopic(
   };
 }
 
-const ALLOWED_SETTING_SHEETS = new Set<SettingSheetId>([
+export const SETTING_SHEET_IDS: readonly SettingSheetId[] = [
   "courtyard",
   "bazaar",
   "study",
   "work",
   "family",
   "leads",
-]);
+];
+const ALLOWED_SETTING_SHEETS = new Set<SettingSheetId>(SETTING_SHEET_IDS);
 
 export function normalizeSettingSheet(
   raw: string | undefined,
@@ -841,7 +842,16 @@ ${currentScenesJson}
   };
 }
 
+/** A line of speech and the engine that actually voiced it (Azure, or the Gemini model after a fallback). */
+export type SpokenLine = { audio: Buffer; engine: string };
+
 export async function synthesizeSceneSpeech(
+  ...args: Parameters<typeof synthesizeSceneSpeechWithEngine>
+): Promise<Buffer> {
+  return (await synthesizeSceneSpeechWithEngine(...args)).audio;
+}
+
+export async function synthesizeSceneSpeechWithEngine(
   text: string,
   speakerCharacterId: string,
   language: "ru" | "uz",
@@ -849,7 +859,7 @@ export async function synthesizeSceneSpeech(
   delivery?: string,
   /** The episode's voice for this speaker when it differs from the card (see episodeVoiceMap). */
   voiceOverride?: string
-): Promise<Buffer> {
+): Promise<SpokenLine> {
   // Azure first when configured (own voice per hero, native RU/UZ hosts);
   // any Azure failure falls back to Gemini so a line is never lost.
   if (ttsProvider() === "azure") {
@@ -858,7 +868,7 @@ export async function synthesizeSceneSpeech(
       const voice = azureVoiceFor(speakerCharacterId, language, extra ? { gender: extra.gender, ageYears: extra.ageYears } : undefined);
       const spoken = language === "uz" ? uzbekForSpeech(text) : text;
       const how = process.env.TTS_DELIVERY === "off" ? undefined : delivery;
-      return await synthesizeAzure(buildSsml(spoken, language, voice, how));
+      return { audio: await synthesizeAzure(buildSsml(spoken, language, voice, how)), engine: "azure-tts" };
     } catch (err) {
       console.warn(`[voice] Azure не озвучил (${speakerCharacterId}, ${language}): ${err instanceof Error ? err.message : err}. Озвучиваю через Gemini.`);
     }
@@ -910,6 +920,7 @@ export async function synthesizeSceneSpeech(
     );
 
   let response;
+  let engine = TTS_MODEL;
   try {
     response = await callTts(TTS_MODEL);
   } catch (err) {
@@ -921,9 +932,10 @@ export async function synthesizeSceneSpeech(
       msg.includes("high demand")
     ) {
       response = await callTts(TTS_FALLBACK_MODEL);
+      engine = TTS_FALLBACK_MODEL;
     } else if (voiceOverride && voiceOverride !== hero.voiceName) {
       // A spare voice the model does not know: the card's voice rather than no line.
-      return synthesizeSceneSpeech(text, speakerCharacterId, language, delivery);
+      return synthesizeSceneSpeechWithEngine(text, speakerCharacterId, language, delivery);
     } else {
       throw err;
     }
@@ -937,7 +949,7 @@ export async function synthesizeSceneSpeech(
     );
   }
 
-  return Buffer.from(base64Audio, "base64");
+  return { audio: Buffer.from(base64Audio, "base64"), engine };
 }
 
 const AUDIT_SCHEMA = js.obj({

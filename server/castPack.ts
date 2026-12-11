@@ -109,17 +109,45 @@ const VIEW_WORDS: Array<[PackView, RegExp]> = [
 ];
 
 /**
- * How a hero is turned to the camera, from the sentences of the shot that
- * name him or her (names in any language). Front when not said.
+ * How each hero is turned to the camera, from the text of the shot (names in
+ * any language). A facing phrase belongs to the hero named closest before it
+ * in the same sentence, or, when none is, the closest after it: «Anvar and
+ * Aziz come up, Aziz from behind» turns only Aziz. A sentence-wide match
+ * once turned all three people of a bazaar shot away from the camera.
  */
-export function viewFor(text: string | undefined, names: string[]): PackView {
-  if (!text) return "front";
-  const sentences = text.split(/(?<=[.!?;])\s+/);
-  const own = sentences.filter((s) => names.some((n) => n && s.toLowerCase().includes(n.toLowerCase())));
-  for (const s of own) {
-    for (const [view, re] of VIEW_WORDS) if (re.test(s)) return view;
+export function viewsFor(text: string | undefined, namesById: Record<string, string[]>): Record<string, PackView> {
+  const out: Record<string, PackView> = {};
+  if (!text) return out;
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const low = sentence.toLowerCase();
+    const mentions: Array<{ at: number; id: string }> = [];
+    for (const [id, names] of Object.entries(namesById)) {
+      for (const n of names) {
+        if (!n) continue;
+        let at = low.indexOf(n.toLowerCase());
+        while (at >= 0) {
+          mentions.push({ at, id });
+          at = low.indexOf(n.toLowerCase(), at + 1);
+        }
+      }
+    }
+    if (!mentions.length) continue;
+    for (const [view, re] of VIEW_WORDS) {
+      for (const m of sentence.matchAll(new RegExp(re.source, "gi"))) {
+        const at = m.index ?? 0;
+        const before = mentions.filter((x) => x.at < at).sort((a, b) => b.at - a.at)[0];
+        const after = mentions.filter((x) => x.at > at).sort((a, b) => a.at - b.at)[0];
+        const who = (before ?? after)?.id;
+        if (who && !out[who]) out[who] = view;
+      }
+    }
   }
-  return "front";
+  return out;
+}
+
+/** One hero's facing (front when the text does not say). */
+export function viewFor(text: string | undefined, names: string[]): PackView {
+  return viewsFor(text, { hero: names }).hero ?? "front";
 }
 
 /** Blender turns the same answer into numbers: the angle between the face and the camera. */
@@ -163,7 +191,8 @@ export async function packCrop(
 export type HeroReference = {
   path: string;
   characterId: string;
-  kind: "portrait" | "view" | "face";
+  /** identity: the front portrait of a hero already shown turned (same person, for the face). */
+  kind: "portrait" | "view" | "face" | "identity";
   view?: PackView;
   emotion?: PackEmotion;
 };
@@ -193,13 +222,26 @@ export async function heroReferences(params: {
   const { ids, slots, look } = params;
   const people = ids.slice(0, Math.max(0, slots));
   const out: HeroReference[] = [];
+  const fromText = viewsFor(params.stagingText, Object.fromEntries(people.map((id) => [id, params.namesOf?.(id) ?? []])));
   for (const id of people) {
-    const view = params.views?.[id] ?? viewFor(params.stagingText, params.namesOf?.(id) ?? []);
+    const view = params.views?.[id] ?? fromText[id] ?? "front";
     const crop = look === "2d" && view !== "front" ? await packCrop(id, "view", view, params.root) : undefined;
     out.push(crop ? { path: crop, characterId: id, kind: "view", view } : { path: params.portraitOf(id), characterId: id, kind: "portrait" });
   }
   // No expression written for the shot: the portrait's own face will do.
-  if (look !== "2d" || !params.expression?.trim()) return out;
+  if (look !== "2d") return out;
+  if (params.expression?.trim()) await addFace();
+  // Spare slots: the front portrait too for a hero shown half-turned — the
+  // turnaround view keeps the body, the portrait keeps the face readable.
+  // Seen from behind there is no face to keep, and a front portrait would
+  // pull the figure round to the camera.
+  for (const r of [...out]) {
+    if (out.length >= slots) break;
+    if (r.kind === "view" && r.view !== "back") out.push({ path: params.portraitOf(r.characterId), characterId: r.characterId, kind: "identity" });
+  }
+  return out;
+
+  async function addFace() {
   const emotion = emotionFor(params.expression);
   const order = [params.mainId, ...people.filter((id) => id !== params.mainId)];
   for (const id of order) {
@@ -212,7 +254,7 @@ export async function heroReferences(params: {
     // Only the main hero's expression is written in the shot plan.
     break;
   }
-  return out;
+  }
 }
 
 /** The emotions a director may ask for, one line for prompts. */

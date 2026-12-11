@@ -14,7 +14,7 @@ import {
   EDITORIAL_MODE_LABELS,
   resolveSpeakersForScene,
 } from "./editorialRules.js";
-import { normalizeSettingSheet, normalizeSpeechType } from "./geminiPipeline.js";
+import { SETTING_SHEET_IDS, normalizeSettingSheet, normalizeSpeechType } from "./geminiPipeline.js";
 import {
   ZERO_USAGE,
   addUsage,
@@ -835,7 +835,7 @@ const SHOT_PLAN_SCHEMA = js.obj({
   lightingDirection: js.str,
   patternScaleNote: js.str,
   isNewLocation: js.bool,
-  shotSize: js.str,
+  shotSize: js.oneOf(["wide", "medium", "medium_closeup", "closeup"]),
   observableAction: js.str,
   motionBeats: js.arr(js.str),
   reactionNote: js.str,
@@ -848,8 +848,10 @@ const SHOT_PLAN_SCHEMA = js.obj({
   propsInFrame: js.arr(js.str),
   cameraMotion: js.str,
   envMotion: js.str,
-  recommendedWanMode: js.str,
+  recommendedWanMode: js.oneOf(["wan_fast", "wan_first_last"]),
 });
+
+export const CUT_REASONS = ["opening", "continue_action", "reaction", "reveal", "scene_change", "time_jump"] as const;
 
 const SCENE_MAP_SCHEMA = js.obj({
   locationId: js.str,
@@ -857,20 +859,20 @@ const SCENE_MAP_SCHEMA = js.obj({
   placements: js.arr(js.obj({ characterId: js.str, position: js.str })),
   keyProps: js.arr(js.str),
   entrances: js.arr(js.obj({ characterId: js.str, shot: js.int, how: js.str })),
-  ambience: js.str,
+  ambience: js.oneOf(AMBIENCE_VOCABULARY),
 });
 
 const EXTRA_SCHEMA = js.obj({
   id: js.str,
   nameRu: js.str,
   nameUz: js.str,
-  gender: js.str,
+  gender: js.oneOf(["female", "male"]),
   ageYears: js.int,
   roleRu: js.str,
   appearanceEn: js.str,
 });
 
-const SCRIPT_SCHEMA = js.obj({
+export const SCRIPT_SCHEMA = js.obj({
   sceneMaps: js.arr(SCENE_MAP_SCHEMA),
   extras: js.arr(EXTRA_SCHEMA),
   titleRu: js.str,
@@ -878,13 +880,13 @@ const SCRIPT_SCHEMA = js.obj({
   hookRu: js.str,
   hookUz: js.str,
   openingOptions: js.arr(js.str),
-  ambience: js.str,
+  ambience: js.oneOf(AMBIENCE_VOCABULARY),
   scenes: js.arr(
     js.obj({
       characterId: js.str,
       visibleIds: js.arr(js.str),
-      speechType: js.str,
-      settingSheet: js.str,
+      speechType: js.oneOf(["on_screen", "off_screen", "narration"]),
+      settingSheet: js.oneOf(SETTING_SHEET_IDS),
       sceneTitleRu: js.str,
       sceneTitleUz: js.str,
       visualDirection: js.str,
@@ -893,8 +895,8 @@ const SCRIPT_SCHEMA = js.obj({
       emotionAfter: js.str,
       soundEvent: js.str,
       stagingRu: js.str,
-      cutReason: js.str,
-      sfxCues: js.arr(js.obj({ tag: js.str, atSec: js.num })),
+      cutReason: js.oneOf(CUT_REASONS),
+      sfxCues: js.arr(js.obj({ tag: js.oneOf(SFX_VOCABULARY), atSec: js.num })),
       ruNarration: js.str,
       uzNarration: js.str,
       ruSubtitle: js.str,
@@ -912,7 +914,7 @@ const SCRIPT_SCHEMA = js.obj({
 });
 
 const CRITIQUE_SCHEMA = js.obj({
-  verdict: js.str,
+  verdict: js.oneOf(["approve", "revise"]),
   scores: js.obj({
     story: js.int,
     messageWithoutMoral: js.int,
@@ -925,7 +927,7 @@ const CRITIQUE_SCHEMA = js.obj({
     readability: js.int,
     feasibility: js.int,
   }),
-  shotIssues: js.arr(js.obj({ shot: js.int, axis: js.str, problem: js.str })),
+  shotIssues: js.arr(js.obj({ shot: js.int, axis: js.oneOf(["content", "feasibility"]), problem: js.str })),
   mustFix: js.arr(js.str),
 });
 
@@ -1091,7 +1093,6 @@ export function cleanDelivery(raw: unknown): string {
   return text.split(" ").slice(0, 8).join(" ");
 }
 
-export const CUT_REASONS = ["opening", "continue_action", "reaction", "reveal", "scene_change", "time_jump"] as const;
 
 function normalizeScenesRaw(rawScenes: RawScene[], topic: string, maxSeconds: number): SceneItem[] {
   return rawScenes.map((s, idx) => {

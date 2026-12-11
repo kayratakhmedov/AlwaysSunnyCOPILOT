@@ -67,6 +67,15 @@ function sample(schema: any, key = ""): unknown {
     case "boolean":
       return key !== "extraPeople";
     default:
+      // A closed vocabulary: the first value, like a model bound by the schema.
+      if (Array.isArray(schema?.enum) && schema.enum.length) {
+        if (key === "speechType") return "on_screen";
+        if (key === "verdict") return "approve";
+        if (key === "cutReason") return "reaction";
+        if (key === "shotSize") return "medium";
+        if (key === "recommendedWanMode") return "wan_first_last";
+        return schema.enum[0];
+      }
       if (key === "characterId" || key === "heroId") return "P03";
       if (key === "partnerId") return "";
       if (key === "speechType") return "on_screen";

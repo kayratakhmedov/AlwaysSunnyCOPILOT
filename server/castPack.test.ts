@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { emotionFor, heroReferences, packCrop, packFor, viewFor, viewForAngle } from "./castPack";
+import { emotionFor, heroReferences, packCrop, packFor, viewFor, viewForAngle, viewsFor } from "./castPack";
 import { describeReferenceRole } from "./visualStyle";
 import { STUDIO_CAST } from "./cast";
 
@@ -35,6 +35,14 @@ test("facing: only the sentence that names the hero counts; the blockout angle m
   assert.deepEqual([0, 45, 90, 170, -100].map(viewForAngle), ["front", "three_quarter", "side", "back", "side"]);
 });
 
+test("facing in one sentence with several heroes goes to the nearest name, not to everyone in it", () => {
+  // Simulation «Мастер волчков»: all three heroes got the back view from this sentence.
+  const names = { P12: ["Aziz", "Азиз"], P10: ["Anvar", "Анвар"], P07: ["Dilnoza"] };
+  assert.deepEqual(viewsFor("Anvar and Dilnoza come up from the right, Aziz from behind.", names), { P12: "back" });
+  assert.deepEqual(viewsFor("Aziz, in three-quarter view, holds the top; Anvar faces him in profile.", names), { P12: "three_quarter", P10: "side" });
+  assert.deepEqual(viewsFor("In profile, Anvar listens.", names), { P10: "side" }, "a facing word before any name goes to the next name");
+});
+
 test("references: turned hero gets the turnaround view, spare slot gets the main hero's face; 3D keeps portraits", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pack-"));
   // a copy of the repo cast folder is not needed: crops go to <root>/data/cache, sheets come from <root>/cast
@@ -62,7 +70,9 @@ test("references: turned hero gets the turnaround view, spare slot gets the main
   const threeD = await heroReferences({ ids: ["P12"], mainId: "P12", slots: 3, portraitOf, look: "3d", expression: "joy", stagingText: "Aziz in profile", namesOf: () => ["Aziz"], root });
   assert.deepEqual(threeD.map((r) => r.kind), ["portrait"]);
   const back = await heroReferences({ ids: ["P04"], mainId: "P04", slots: 3, portraitOf, look: "2d", expression: "joy", stagingText: "Kamol walks away from behind.", namesOf: () => ["Kamol"], root });
-  assert.deepEqual(back.map((r) => r.kind), ["view"], "no face for a hero seen from behind");
+  assert.deepEqual(back.map((r) => r.kind), ["view"], "no face and no front portrait for a hero seen from behind");
+  const half = await heroReferences({ ids: ["P12"], mainId: "P12", slots: 3, portraitOf, look: "2d", stagingText: "Aziz in profile", namesOf: () => ["Aziz"], root });
+  assert.deepEqual(half.map((r) => [r.kind, r.path]), [["view", half[0].path], ["identity", "/portraits/P12.png"]], "a spare slot keeps the front face of a half-turned hero");
   assert.equal(await packCrop("NOPE", "view", "side", root), undefined);
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -71,4 +81,7 @@ test("prompt roles say what each image is", () => {
   assert.match(describeReferenceRole({ imageIndex: 2, characterId: "P12", kind: "view", view: "side" }), /^Image 2 defines .*in profile/);
   assert.match(describeReferenceRole({ imageIndex: 4, characterId: "P12", kind: "face", emotion: "surprised" }), /^Image 4 is ONLY a close-up of .*face.*not another person/);
   assert.match(describeReferenceRole({ imageIndex: 3, characterId: "P10" }), /^Image 3 defines the exact face/);
+  const face = describeReferenceRole({ imageIndex: 4, characterId: "P10", kind: "face", emotion: "joy" });
+  assert.doesNotMatch(face, /Anvar \(/, "the face line names the hero once, without the role in brackets");
+  assert.match(describeReferenceRole({ imageIndex: 5, characterId: "P12", kind: "identity" }), /SAME .* not another person/);
 });

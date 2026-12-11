@@ -118,6 +118,12 @@ const HERO_LOOK_EN: Record<string, { role: string; look: string; portraitProp?: 
   P12: { role: "10-year-old schoolboy", look: "tousled dark hair, light yaktak shirt with dark trim, blue trousers", portraitProp: "a painted spinning top on a string" },
 };
 
+/** Just the name ("Anvar"), for a second mention after the full description. */
+export function shortCharacterName(characterId: string): string {
+  const id = characterId.trim().toUpperCase();
+  return getEpisodeExtra(id)?.nameUz ?? getCharacterById(id).nameUz;
+}
+
 export function describeCharacterAppearanceForPrompt(characterId: string): string {
   const id = characterId.trim().toUpperCase();
   const extra = getEpisodeExtra(id);
@@ -272,16 +278,19 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
 export type ReferenceRole = {
   imageIndex: number;
   characterId: string;
-  kind?: "portrait" | "view" | "face";
+  kind?: "portrait" | "view" | "face" | "identity";
   view?: PackView;
   emotion?: PackEmotion;
 };
 
 export function describeReferenceRole(r: ReferenceRole): string {
   const who = describeCharacterAppearanceForPrompt(r.characterId);
-  const name = who.split(":")[0];
+  const name = shortCharacterName(r.characterId);
   if (r.kind === "view" && r.view) {
     return `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${who}; it shows this person ${VIEW_EN[r.view]}, the way they are turned in this shot.`;
+  }
+  if (r.kind === "identity") {
+    return `Image ${r.imageIndex} is the SAME ${name} seen from the front, only to keep the face recognisable; it is not another person, and ${name} stays turned as in this shot.`;
   }
   if (r.kind === "face" && r.emotion) {
     return `Image ${r.imageIndex} is ONLY a close-up of ${name}'s face with the expression of this moment (${EMOTION_EN[r.emotion]}): give ${name} exactly this expression; it is not another person and not a separate panel.`;

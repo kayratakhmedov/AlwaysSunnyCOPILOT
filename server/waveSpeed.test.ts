@@ -10,7 +10,9 @@ import {
   WAVESPEED_QWEN_MODEL,
   WaveSpeedError,
   WaveSpeedVisualService,
+  clearUploadCache,
   getWaveSpeedOrderCostMicros,
+  uploadMedia,
 } from "./waveSpeed.js";
 
 const execFileAsync = promisify(execFile);
@@ -44,6 +46,7 @@ function installMockApi(params: {
   historyMatches?: boolean;
 }) {
   const originalFetch = globalThis.fetch;
+  clearUploadCache();
   const calls = { prices: 0, submissions: 0, polls: 0, uploads: 0 };
   globalThis.fetch = (async (input, init) => {
     const url = new URL(String(input));
@@ -395,4 +398,27 @@ test("WaveSpeed does not quote or pay for a prompt with Russian it cannot transl
       }
     }
   });
+});
+
+test("the same file content is uploaded once and its link reused; a redrawn file uploads again", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ws-upload-"));
+  const a = path.join(dir, "portrait.png");
+  const b = path.join(dir, "copy.png");
+  await createPng(a);
+  await fs.copyFile(a, b);
+  const mock = installMockApi({ outputBytes: Buffer.alloc(0) });
+  const previousKey = process.env.WAVESPEED_API_KEY;
+  process.env.WAVESPEED_API_KEY = "fake-server-key";
+  try {
+    await Promise.all([uploadMedia(a), uploadMedia(a), uploadMedia(b)]);
+    assert.equal(mock.calls.uploads, 1, "three takes of one portrait: one upload");
+    await fs.writeFile(b, Buffer.concat([await fs.readFile(b), Buffer.from([0])]));
+    await uploadMedia(b);
+    assert.equal(mock.calls.uploads, 2, "changed content is a new upload");
+  } finally {
+    mock.restore();
+    if (previousKey === undefined) delete process.env.WAVESPEED_API_KEY;
+    else process.env.WAVESPEED_API_KEY = previousKey;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
