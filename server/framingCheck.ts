@@ -114,6 +114,17 @@ export function compareFraming(
   const fix = new Set<string>();
   const cx = (b: Box) => (b[0] + b[2]) / 2;
   const found: { e: ExpectedFigure; d: Box }[] = [];
+  // The detector sometimes answers with nobody at all on a frame where the
+  // people are plainly there (both men on the sofa, a correct frame paused
+  // the order). Nobody found of several expected is its failure, not the
+  // frame's: the frame check, which sees the whole frame with the reference
+  // sheets, decides who is in it. One person missing among others found is
+  // still an issue.
+  const peopleExpected = expected.filter((e) => !isProp(e) && e.inFrameShare >= 0.5);
+  const detectorBlind =
+    peopleExpected.length > 0 &&
+    peopleExpected.every((e) => !detection.figures.find((f) => f.name.toUpperCase() === e.name.toUpperCase())?.box);
+  if (detectorBlind) warnings.push("детектор не нашёл ни одного героя из болванки (решает проверка кадра)");
   for (const e of expected) {
     const d = detection.figures.find((f) => f.name.toUpperCase() === e.name.toUpperCase());
     if (!d?.box) {
@@ -126,7 +137,7 @@ export function compareFraming(
           // frame and paused the order. A prop it does find is still checked
           // for copies and place.
           warnings.push(`${e.name}: детектор не нашёл предмет из болванки (решает проверка кадра)`);
-        } else {
+        } else if (!detectorBlind) {
           issues.push(`${e.name}: нет в кадре, а в болванке есть`);
           fix.add(e.name);
         }

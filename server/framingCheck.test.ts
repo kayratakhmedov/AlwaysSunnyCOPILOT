@@ -149,3 +149,13 @@ test("a prop the detector misses is a warning: presence is the frame check's cal
   assert.equal(v.issues.length, 0, v.issues.join("; "));
   assert.ok(v.warnings.some((w) => w.startsWith("teapot")));
 });
+
+test("a detector that finds nobody of the blockout is blind, not the frame: a warning, the frame check decides", () => {
+  const exp = expectedFromLayout(layout, "first");
+  const blind = compareFraming(exp, { figures: [{ name: "ANVAR", box: null }, { name: "AZIZ", box: null }], extraPeople: 0 });
+  assert.equal(blind.issues.length, 0, blind.issues.join("; "));
+  assert.ok(blind.warnings.some((w) => w.includes("ни одного героя")));
+  // one person found and another missing is still a defect
+  const one = compareFraming(exp, { figures: [{ name: "ANVAR", box: exp[0].box }, { name: "AZIZ", box: null }], extraPeople: 0 });
+  assert.ok(one.issues.some((i) => i.startsWith("AZIZ: нет")));
+});
