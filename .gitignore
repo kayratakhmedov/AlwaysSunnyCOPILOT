@@ -8,3 +8,4 @@ data/live_check/
 data/style-cache/
 data/duels/
 __pycache__/
+data/cache/

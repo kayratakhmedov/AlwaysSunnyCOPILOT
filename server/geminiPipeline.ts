@@ -1112,6 +1112,10 @@ export async function inspectKeyframe(params: {
   sceneCastIds?: string[];
   /** Master frame of the scene, to compare the size of people with the furniture. */
   masterFramePath?: string;
+  /** The main hero's face with the expected expression, from the emotion sheet. */
+  expressionFacePath?: string;
+  /** The main hero's turnaround sheet (front, 3/4, side, back), to recognise him or her turned away. */
+  turnaroundPath?: string;
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const { scene } = params;
@@ -1124,6 +1128,8 @@ export async function inspectKeyframe(params: {
       params.which === "end" && params.startFramePath ? "начальный кадр этого плана" : "",
       params.masterFramePath ? "мастер-кадр сцены" : "",
       "эталонные портреты героев",
+      params.turnaroundPath ? "лист поворота главного героя (спереди, 3/4, сбоку, со спины)" : "",
+      params.expressionFacePath ? "эталон выражения лица главного героя в этот момент (лист эмоций)" : "",
     ]
       .filter(Boolean)
       .join(", ")}.`,
@@ -1187,6 +1193,12 @@ export async function inspectKeyframe(params: {
         caption: `Эталон ${ref.characterId} (${getCharacterById(ref.characterId).nameRu}):`,
         maxSide: 768,
       })),
+      ...(params.turnaroundPath
+        ? [{ path: params.turnaroundPath, caption: `Лист поворота ${scene.characterId} — тот же человек с четырёх сторон:`, maxSide: 768 }]
+        : []),
+      ...(params.expressionFacePath
+        ? [{ path: params.expressionFacePath, caption: `Эталон выражения лица ${scene.characterId} в этот момент — сравни для expressionOk:`, maxSide: 384 }]
+        : []),
     ],
     schema: KEYFRAME_QA_SCHEMA,
     effort: "medium",

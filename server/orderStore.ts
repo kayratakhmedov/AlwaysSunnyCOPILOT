@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
+import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
 import {
   LOOK_LABEL_RU,
   buildPlaceSample3dPrompt,
@@ -109,6 +110,7 @@ import {
   pickStyleSheetForBackdrop,
   midSentence,
   needsEndFrame,
+  type ReferenceRole,
 } from "./visualStyle.js";
 import {
   WaveSpeedVisualService,
@@ -233,6 +235,24 @@ export async function initOrderStore(): Promise<void> {
     // No existing orders file yet
   }
   initialized = true;
+}
+
+/**
+ * The art director's extra references from the hero's pack (2D look only):
+ * the turnaround sheet and the face of the expression the shot asks for.
+ */
+async function qaPackRefs(
+  scene: SceneItem,
+  which: "start" | "end"
+): Promise<{ turnaroundPath?: string; expressionFacePath?: string }> {
+  if (currentLook() !== "2d") return {};
+  const pack = packFor(scene.characterId);
+  if (!pack) return {};
+  const expression = which === "end" ? scene.shotPlan?.expressionEnd : scene.shotPlan?.expressionStart;
+  return {
+    turnaroundPath: path.resolve(process.cwd(), "cast", pack.turnaround),
+    expressionFacePath: expression ? await packCrop(scene.characterId, "emotion", emotionFor(expression)) : undefined,
+  };
 }
 
 export function isStudioPaused(): boolean {
@@ -2341,6 +2361,7 @@ async function generateWaveSpeedVisualsInLook(
         startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
         sceneCastIds: castOf(locOf(scene)),
         masterFramePath: (await masterOf(locOf(scene)))?.localPath,
+        ...(await qaPackRefs(scene, which)),
       }).then(async (r) => applyToneGate(r, await measureImageTone(framePath)));
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
       if (qa) {
@@ -2408,7 +2429,26 @@ async function generateWaveSpeedVisualsInLook(
         const maxRefs = Math.max(1, Math.min(4, resolveWaveSpeedImageModel(order.imageModel).maxImages - 1));
         const charIds = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])).slice(0, maxRefs);
         const inputImages: Array<{ path: string; caption?: string }> = [];
-        const roles: Array<{ imageIndex: number; characterId: string }> = [];
+        const roles: ReferenceRole[] = [];
+        // Each person: the portrait, or the same person from the turnaround
+        // when the shot turns them away; then, if a slot is left, the face of
+        // the shot's expression from the emotion sheet (2D look only).
+        const pushHeroes = async (ids: string[], slots: number) => {
+          const refs = await heroReferences({
+            ids,
+            mainId: scene.characterId,
+            slots,
+            portraitOf: getCharacterImageDiskPath,
+            look: currentLook(),
+            expression: scene.shotPlan?.expressionStart,
+            stagingText: [scene.shotPlan?.observableAction, scene.shotPlan?.handsAndProps, scene.shotPlan?.motionBeats?.[0], scene.stagingRu].filter(Boolean).join(" "),
+            namesOf: (cid) => [getCharacterById(cid).nameRu, getCharacterById(cid).nameUz],
+          });
+          for (const r of refs) {
+            inputImages.push({ path: r.path, caption: r.kind === "portrait" ? r.characterId : `${r.characterId}_${r.view ?? r.emotion}` });
+            roles.push({ imageIndex: inputImages.length, characterId: r.characterId, kind: r.kind, view: r.view, emotion: r.emotion });
+          }
+        };
         let prompt: string;
         let negativePrompt: string;
         // The master frame of the shot's own place (each place has one).
@@ -2425,10 +2465,7 @@ async function generateWaveSpeedVisualsInLook(
           inputImages.push({ path: master.localPath, caption: "master_shot" });
           if (prevSameRoom) inputImages.push({ path: prevSameRoom.localPath, caption: "previous_moment" });
           const slots = Math.max(1, Math.min(4, imageModelSpec.maxImages - inputImages.length));
-          for (const cid of charIds.slice(0, slots)) {
-            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
-            roles.push({ imageIndex: inputImages.length, characterId: cid });
-          }
+          await pushHeroes(charIds.slice(0, slots), Math.min(slots + 1, imageModelSpec.maxImages - inputImages.length));
           ({ prompt, negativePrompt } = buildShotFromMasterPrompt({
             scene,
             bible: plates as EpisodeVisualBible,
@@ -2439,10 +2476,7 @@ async function generateWaveSpeedVisualsInLook(
           }));
         } else if (continuity === "reframe" && prevEnd?.localPath && (await fileExists(prevEnd.localPath))) {
           inputImages.push({ path: prevEnd.localPath, caption: "previous_moment" });
-          for (const cid of charIds) {
-            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
-            roles.push({ imageIndex: inputImages.length, characterId: cid });
-          }
+          await pushHeroes(charIds, Math.min(charIds.length + 1, imageModelSpec.maxImages - inputImages.length));
           ({ prompt, negativePrompt } = buildContinuityKeyframePrompt({
             scene,
             previous: prev!,
@@ -2451,10 +2485,8 @@ async function generateWaveSpeedVisualsInLook(
             rejectNote: assets.startRejectNote,
           }));
         } else {
-          for (const cid of charIds) {
-            inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
-            roles.push({ imageIndex: inputImages.length, characterId: cid });
-          }
+          // One slot stays for the backdrop.
+          await pushHeroes(charIds, Math.min(charIds.length + 1, imageModelSpec.maxImages - 1));
           inputImages.push({ path: (plates.backdropAsset ?? bible.backdropAsset)!.localPath, caption: "fixed_location_backdrop" });
           ({ prompt, negativePrompt } = buildStartKeyframePrompt({
             scene,
@@ -2516,10 +2548,17 @@ async function generateWaveSpeedVisualsInLook(
     if (model.supportsLastImage && needsEndFrame(scene)) {
       const endPath = path.join(visualsDir, `scene_${i}_end.png`);
       if (!assets.endFrame?.localPath || !(await fileExists(assets.endFrame.localPath))) {
+        // The face of the last moment from the emotion sheet (2D, when the model takes a third image).
+        const endFace =
+          currentLook() === "2d" && imageModelSpec.maxImages >= 3 && scene.shotPlan.expressionEnd
+            ? emotionFor(scene.shotPlan.expressionEnd)
+            : undefined;
+        const endFacePath = endFace ? await packCrop(scene.characterId, "emotion", endFace) : undefined;
         const { prompt, negativePrompt } = buildEndKeyframePrompt({
           scene,
           bible: platesOf(scene.shotPlan.locationId) as EpisodeVisualBible,
           hasIdentityReference: true,
+          endFace: endFacePath ? endFace : undefined,
           rejectNote: assets.endRejectNote,
         });
         updateOrder(id, { stageMessage: `${label}: конечный кадр действия`, progressPercent: pct(0.4) });
@@ -2532,6 +2571,7 @@ async function generateWaveSpeedVisualsInLook(
           inputImages: [
             { path: assets.startFrame!.localPath, caption: "start_frame" },
             { path: getCharacterImageDiskPath(scene.characterId), caption: scene.characterId },
+            ...(endFacePath ? [{ path: endFacePath, caption: `${scene.characterId}_${endFace}` }] : []),
           ],
           prompt,
           negativePrompt,
@@ -2629,6 +2669,17 @@ async function generateWaveSpeedVisualsInLook(
           if (clipRefs.length >= model.maxReferenceImages) break;
           clipRefs.push(cid);
           clipRefPaths.push(getCharacterImageDiskPath(cid));
+        }
+        // Spare slots: the main hero from the turnaround (3/4, then side), so
+        // the face and outfit hold when he or she turns during the clip.
+        if (currentLook() === "2d") {
+          for (const view of ["three_quarter", "side"] as const) {
+            if (clipRefs.length >= model.maxReferenceImages) break;
+            const crop = await packCrop(scene.characterId, "view", view);
+            if (!crop) break;
+            clipRefs.push(`${scene.characterId}@${view}`);
+            clipRefPaths.push(crop);
+          }
         }
       }
       // A continuous shot starts from the real frame where the part of the

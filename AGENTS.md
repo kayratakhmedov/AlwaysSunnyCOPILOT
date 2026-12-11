@@ -33,7 +33,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 150 тестов, без сети и без денег
+npm test              # 155 тестов, без сети и без денег
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
 ```
 
@@ -51,6 +51,10 @@ blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blocko
 ```
 
 Платный шаг дуэли — только с согласия владельца и всегда с лимитом: `npx tsx tools/style_duel.mts <шаг> --confirm-usd <сумма>`. Сервер студии на время дуэли останавливается.
+
+## Модельные листы героев
+
+Листы `cast/packs/<ID>/` (4 вида, 7 эмоций) подключены ко всем шагам: кадры, проверка, видеомодель, Blender, сценарист. Как именно — `docs/medianetwork-1/cast-packs.md`. После смены листа: `python3 tools/cast_pack_index.py`.
 
 ## Переменные окружения
 

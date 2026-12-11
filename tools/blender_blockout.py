@@ -9,7 +9,9 @@ Writes:
   <dir>/layout.mp4     the moving blockout (camera move, who stands where, who moves)
   <dir>/first.png, <dir>/last.png   first and last frame (to be redrawn in our style)
   <dir>/layout.json    per frame and per actor: in frame or not, screen box, height
-                       as a share of the frame height — the studio checks these numbers
+                       as a share of the frame height, and "view" — how the actor
+                       is turned to the camera (front, three_quarter, side, back),
+                       the same four views as the hero's turnaround sheet — the studio checks these numbers
                        instead of asking a model whether someone "disappeared".
 
 The shot description is what a writer/director model would produce:
@@ -23,6 +25,9 @@ The shot description is what a writer/director model would produce:
             layout.json, so the studio can check that it stays put;
   actors  — name, height in metres, colour, position keys (t in seconds),
             optional facing keys, arm keys, head keys and lean keys;
+            "cast": "P12" takes the height and the hair, top and bottom
+            colours from cast/pack_index.json (the hero's model sheet), so
+            the mannequin already reads as that person; given values win;
   camera  — position/look-at keys with lens in mm.
 Actors are jointed mannequins: hips, body, neck + head with a nose (so the
 facing reads), two arms with elbows.
@@ -153,10 +158,26 @@ def build_set(items, grey):
     return props
 
 
+PACK_INDEX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cast", "pack_index.json")
+
+
+def cast_entry(cid):
+    try:
+        return json.load(open(PACK_INDEX, encoding="utf8"))["characters"].get(cid.upper())
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def build_actor(a, grey, fps):
-    h = a["height"]
-    rgb = (0.75, 0.75, 0.75) if grey else tuple(a.get("color", (0.8, 0.6, 0.5)))
+    hero = cast_entry(a["cast"]) if a.get("cast") else None
+    cols = (hero or {}).get("colours") or {}
+    h = a.get("height") or (hero or {}).get("height_m") or 1.7
+    a["height"] = h
+    rgb = (0.75, 0.75, 0.75) if grey else tuple(a.get("color") or cols.get("top") or (0.8, 0.6, 0.5))
     mat = material(a["name"], rgb)
+    # Legs and hair in the costume colours of the model sheet (clay keeps grey).
+    legs = mat if grey or not cols.get("bottom") else material(a["name"] + "_legs", tuple(cols["bottom"]))
+    hair = mat if grey or not cols.get("hair") else material(a["name"] + "_hair", tuple(cols["hair"]))
     root = bpy.data.objects.new(a["name"], None)
     bpy.context.collection.objects.link(root)
     hips = bpy.data.objects.new(f"{a['name']}_hips", None)  # lean pivots at the feet
@@ -165,16 +186,22 @@ def build_actor(a, grey, fps):
     head_r = h * 0.075
     body_h = h - 2 * head_r
     body_r = h * 0.11
-    bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=body_h - body_r, location=(0, 0, (body_h + body_r) / 2))
+    waist = body_h * 0.52
+    bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=body_h - waist, location=(0, 0, (body_h + waist) / 2))
     add(bpy.context.object, mat, hips)
+    bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=waist - body_r, location=(0, 0, (waist + body_r) / 2))
+    add(bpy.context.object, legs, hips)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=body_r, location=(0, 0, body_r))
-    add(bpy.context.object, mat, hips)
+    add(bpy.context.object, legs, hips)
     neck = bpy.data.objects.new(f"{a['name']}_neck", None)
     bpy.context.collection.objects.link(neck)
     neck.parent = hips
     neck.location = (0, 0, body_h)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=head_r, location=(0, 0, head_r))
     add(bpy.context.object, mat, neck)
+    # A hair cap on the back of the head: from behind the head reads dark.
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=head_r * 1.04, location=(0, head_r * 0.12, head_r * 1.08))
+    add(bpy.context.object, hair, neck)
     bpy.ops.mesh.primitive_cone_add(radius1=head_r * 0.25, depth=head_r * 0.6, location=(0, -head_r * 1.1, head_r))
     nose = bpy.context.object
     nose.rotation_euler = (math.radians(90), 0, 0)
@@ -296,6 +323,25 @@ def screen_box(scene, cam, obj, deps):
     }
 
 
+def actor_view(cam, root):
+    """How the actor is turned to the camera: front, three_quarter, side or back.
+    The nose points along the neck's local -Y (head turn included)."""
+    neck = bpy.data.objects.get(f"{root.name}_neck") or root
+    fwd = neck.matrix_world.to_3x3() @ Vector((0, -1, 0))
+    to_cam = cam.matrix_world.translation - neck.matrix_world.translation
+    f2, c2 = Vector((fwd.x, fwd.y)), Vector((to_cam.x, to_cam.y))
+    if f2.length < 1e-6 or c2.length < 1e-6:
+        return "front"
+    deg = math.degrees(f2.angle(c2))
+    if deg < 30:
+        return "front"
+    if deg < 65:
+        return "three_quarter"
+    if deg < 125:
+        return "side"
+    return "back"
+
+
 def measure(scene, cam, actors, props, frames):
     """Screen box of each actor and named prop in each frame (0..1, origin
     bottom-left), plus the camera."""
@@ -307,6 +353,7 @@ def measure(scene, cam, actors, props, frames):
         row = {"frame": f, "t": round((f - 1) / scene.render.fps, 3), "actors": {}, "props": {}}
         for root in actors:
             row["actors"][root.name] = screen_box(scene, cam, root, deps)
+            row["actors"][root.name]["view"] = actor_view(cam, root)
         for name, obj, _ in props:
             row["props"][name] = screen_box(scene, cam, obj, deps)
         row["camera"] = {"at": [round(v, 3) for v in cam.matrix_world.translation],
@@ -385,11 +432,14 @@ def main():
             "frames_out": sum(1 for s in shares if s == 0),
             "height_share_min": min(heights),
             "height_share_max": max(heights),
+            "view_first": layout[0]["actors"][name].get("view"),
+            "view_last": layout[-1]["actors"][name].get("view"),
         }
     meta = {"engine": a.engine, "frames": len(frames), "fps": fps, "size": [a.width, a.height],
             "render_seconds": round(render_s, 1), "seconds_per_frame": round(render_s / len(frames), 3),
             "summary": summary,
             "props": {name: look for name, _, look in props},
+            "cast": {x["name"]: x["cast"] for x in shot.get("actors", []) if x.get("cast")},
             "camera_moves": camera_moves(layout)}
     json.dump({"meta": meta, "frames": layout}, open(os.path.join(a.out, "layout.json"), "w"), indent=1)
 

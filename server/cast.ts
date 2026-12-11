@@ -1,5 +1,6 @@
 import fsSync from "node:fs";
 import { currentLook, fileReady, portrait3dPath } from "./look.js";
+import { packFor } from "./castPack.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 // @ts-expect-error ESM script without .d.ts
@@ -446,6 +447,9 @@ export function buildWriterDossier(card: CharacterCard): string {
     `Ошибка и исправление (пример): ${card.harmfulChoiceAndRepair}`,
     `Пластика и жесты: ${card.behaviorBeats}`,
     `Внешность: ${card.wardrobe}`,
+    packFor(card.id)
+      ? `Модельный лист: рост около ${packFor(card.id)!.height_m.toFixed(2).replace(".", ",")} м; есть 4 ракурса (анфас, три четверти, профиль, спина) и 7 лиц (joy, sad, angry, surprised, afraid, calm, talking) — художник берёт их по словам shotPlan.`
+      : "",
     card.speechDelivery ? `Манера речи: ${card.speechDelivery}` : "",
     `Пример реплики: RU «${card.sampleLineRu}» / UZ «${card.sampleLineUz}»`,
     card.afterMistakeLineRu

@@ -176,7 +176,11 @@ export function composeDirectedPrompt(params: {
     params.hasEndFrame ? "The opening keyframe is the first frame and the ending keyframe is the last frame of the shot." : "",
     refs.length
       ? `Reference images in order: ${refs
-          .map((r, k) => (r === "master" ? `${k + 1} — master shot of this room (places and sizes)` : `${k + 1} — ${nameOf(r)}`))
+          .map((r, k) => {
+            if (r === "master") return `${k + 1} — master shot of this room (places and sizes)`;
+            const [id, view] = r.split("@");
+            return view ? `${k + 1} — ${nameOf(id)}, ${view.replace("_", "-")} view` : `${k + 1} — ${nameOf(id)}`;
+          })
           .join("; ")}.`
       : "",
   ]

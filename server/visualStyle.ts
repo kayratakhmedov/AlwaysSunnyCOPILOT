@@ -1,5 +1,6 @@
 import { FEMALE_VOICES, getCharacterById, getEpisodeExtra } from "./cast.js";
 import { NEGATIVE_KEYFRAME_3D, NEGATIVE_MOTION_3D, PLACE_3D_PROFILE, STYLE_3D_PROFILE, currentLook, frameMedium } from "./look.js";
+import { EMOTION_EN, VIEW_EN, type PackEmotion, type PackView } from "./castPack.js";
 import type {
   SceneMap,
   EpisodeVisualBible,
@@ -267,12 +268,33 @@ export function buildEpisodeVisualBiblePrompt(bible: EpisodeVisualBible): {
   };
 }
 
+/** One input image of a person: the approved portrait, the same person in another view, or only a face to copy the expression from. */
+export type ReferenceRole = {
+  imageIndex: number;
+  characterId: string;
+  kind?: "portrait" | "view" | "face";
+  view?: PackView;
+  emotion?: PackEmotion;
+};
+
+export function describeReferenceRole(r: ReferenceRole): string {
+  const who = describeCharacterAppearanceForPrompt(r.characterId);
+  const name = who.split(":")[0];
+  if (r.kind === "view" && r.view) {
+    return `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${who}; it shows this person ${VIEW_EN[r.view]}, the way they are turned in this shot.`;
+  }
+  if (r.kind === "face" && r.emotion) {
+    return `Image ${r.imageIndex} is ONLY a close-up of ${name}'s face with the expression of this moment (${EMOTION_EN[r.emotion]}): give ${name} exactly this expression; it is not another person and not a separate panel.`;
+  }
+  return `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${who}.`;
+}
+
 export function buildStartKeyframePrompt(params: {
   scene: SceneItem;
   bible: EpisodeVisualBible;
   hasBackdropImage: boolean;
   hasStyleSheetImage: boolean;
-  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  referenceRoles: ReferenceRole[];
   rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible, hasBackdropImage, hasStyleSheetImage, referenceRoles } = params;
@@ -281,7 +303,7 @@ export function buildStartKeyframePrompt(params: {
   const roleInstructions: string[] = [];
   for (const r of referenceRoles) {
     roleInstructions.push(
-      `Image ${r.imageIndex} defines the exact face, hair, proportions, and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+      describeReferenceRole(r)
     );
   }
   let nextIdx = referenceRoles.length + 1;
@@ -301,7 +323,7 @@ export function buildStartKeyframePrompt(params: {
 
   const hasResultChange =
     plan.propStartState.trim().toLowerCase() !== plan.propEndState.trim().toLowerCase();
-  const castNames = referenceRoles.map((r) => describeCharacterAppearanceForPrompt(r.characterId).split(":")[0]);
+  const castNames = Array.from(new Set(referenceRoles.map((r) => r.characterId))).map((id) => describeCharacterAppearanceForPrompt(id).split(":")[0]);
   const firstBeat = untimed(plan.motionBeats?.[0]);
 
   const prompt = sanitizePublicVisualPrompt(
@@ -339,6 +361,8 @@ export function buildEndKeyframePrompt(params: {
   scene: SceneItem;
   bible: EpisodeVisualBible;
   hasIdentityReference?: boolean;
+  /** Image 3: the hero's face with the expression of the last moment (emotion sheet). */
+  endFace?: PackEmotion;
   rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, bible } = params;
@@ -354,6 +378,9 @@ export function buildEndKeyframePrompt(params: {
       shotPortraitPropsLeftOut(scene, plan),
       params.hasIdentityReference
         ? "Image 2 is the character's reference portrait: keep the face, hair and outfit exactly like it."
+        : "",
+      params.hasIdentityReference && params.endFace
+        ? `Image 3 is ONLY a close-up of the same character's face with the expression of this last moment (${EMOTION_EN[params.endFace]}): give the face exactly this expression; it is not another person and not a separate panel.`
         : "",
       `Keep ${heroDesc} recognizable and anchored in the same place in ${bible.locationDescription}.`,
       `Show the LAST moment of the shot, after the action: ${lastBeat ?? plan.observableAction}.`,
@@ -550,13 +577,13 @@ export function heightNoteFor(characterId: string): string {
  * whole episode, not only inside one room.
  */
 export function buildLineupPrompt(params: {
-  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  referenceRoles: ReferenceRole[];
 }): { prompt: string; negativePrompt: string } {
   const roles = params.referenceRoles;
   const name = (id: string) => describeCharacterAppearanceForPrompt(id).split(":")[0];
   const prompt = sanitizePublicVisualPrompt(
     [
-      ...roles.map((r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`),
+      ...roles.map(describeReferenceRole),
       `Draw ONE character line-up sheet: these ${roles.length} people standing side by side, full body, front view, feet on one floor line, all at the same distance from the camera and at one consistent scale, against a plain warm light wall.`,
       `Left to right: ${roles.map((r) => `${name(r.characterId)} (${heightNoteFor(r.characterId)})`).join("; ")}.`,
       "Relative heights and body sizes must be natural and exactly as listed; nobody is enlarged or shrunk.",
@@ -615,7 +642,7 @@ export function buildMasterFramePrompt(params: {
   map?: SceneMap;
   castIds: string[];
   /** 1-based index of each character's portrait among the input images (Image 1 is the empty room). */
-  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  referenceRoles: ReferenceRole[];
   rejectNote?: string;
   /** 1-based index of the episode's line-up sheet among the input images, if sent. */
   lineupImageIndex?: number;
@@ -638,7 +665,7 @@ export function buildMasterFramePrompt(params: {
         ? `Image ${params.paletteImageIndex} is the studio's approved style sheet: match its brightness, colour saturation, line quality and rendering exactly — not its people, objects or layout.`
         : "",
       ...referenceRoles.map(
-        (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+        describeReferenceRole
       ),
       `Draw the MASTER SHOT of this scene: a vertical 9:16 wide ${frameMedium()} frame from the usual camera position that shows the whole acting area and every person of the scene at their place.`,
       map?.roomLayout ? `Room layout: ${map.roomLayout}.` : `Location: ${bible.locationDescription}.`,
@@ -670,7 +697,7 @@ export function buildShotFromMasterPrompt(params: {
   scene: SceneItem;
   bible: EpisodeVisualBible;
   previousRole?: "same_moment" | "moment_before";
-  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  referenceRoles: ReferenceRole[];
   rejectNote?: string;
   /** Everybody of the scene: a closer framing of the master can catch any of them at the edge. */
   castIds?: string[];
@@ -690,7 +717,7 @@ export function buildShotFromMasterPrompt(params: {
           ? "Image 2 is the moment just before this shot: keep the current state from it — who sits or stands where now and every object on the table."
           : "",
       ...referenceRoles.map(
-        (r) => `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
+        describeReferenceRole
       ),
       `Now draw the FIRST frame of this shot in the same room with the same people: a vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame centred on ${hero}.`,
       describeFraming(plan.shotSize),
@@ -747,21 +774,18 @@ export function buildContinuityKeyframePrompt(params: {
   scene: SceneItem;
   previous: SceneItem;
   bible: EpisodeVisualBible;
-  referenceRoles: Array<{ imageIndex: number; characterId: string }>;
+  referenceRoles: ReferenceRole[];
   rejectNote?: string;
 }): { prompt: string; negativePrompt: string } {
   const { scene, previous, bible, referenceRoles } = params;
   const plan = buildDefaultShotPlan(scene);
   const prevPlan = buildDefaultShotPlan(previous);
-  const castNames = referenceRoles.map((r) => describeCharacterAppearanceForPrompt(r.characterId).split(":")[0]);
+  const castNames = Array.from(new Set(referenceRoles.map((r) => r.characterId))).map((id) => describeCharacterAppearanceForPrompt(id).split(":")[0]);
   const prompt = sanitizePublicVisualPrompt(
     [
       "Image 1 is the previous moment of this same scene. Keep exactly the same room, light, colours, the characters' faces and outfits, and every prop in its current state.",
       `The prop carries over unchanged from the previous shot: ${prevPlan.propEndState}. Keep its shape, colour and any pattern or mark exactly as in Image 1.`,
-      ...referenceRoles.map(
-        (r) =>
-          `Image ${r.imageIndex} defines the exact face, hair, proportions and outfit of ${describeCharacterAppearanceForPrompt(r.characterId)}.`
-      ),
+      ...referenceRoles.map(describeReferenceRole),
       `Now reframe as a vertical 9:16 ${plan.shotSize.replace("_", " ")} ${frameMedium()} frame of the next moment.`,
       describeFraming(plan.shotSize),
       peopleRule(castNames, plan),
@@ -803,7 +827,9 @@ export function buildWanMotionPrompt(params: {
           .map((r, k) =>
             r === "master"
               ? `${k + 1} — the master shot of this room: everybody keeps the place and the size relative to the furniture shown there`
-              : `${k + 1} — ${describeCharacterAppearanceForPrompt(r).split(":")[0]}: keep this exact face, hair, outfit and body proportions`
+              : r.includes("@")
+                ? `${k + 1} — ${describeCharacterAppearanceForPrompt(r.split("@")[0]).split(":")[0]} ${VIEW_EN[r.split("@")[1] as PackView] ?? ""}: the same person, so the face and outfit hold when they turn`
+                : `${k + 1} — ${describeCharacterAppearanceForPrompt(r).split(":")[0]}: keep this exact face, hair, outfit and body proportions`
           )
           .join("; ")}.`,
         `Only these people: ${Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))

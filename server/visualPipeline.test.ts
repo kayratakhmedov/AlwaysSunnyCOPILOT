@@ -303,13 +303,15 @@ test("Pruna clips last as long as the shot and see the master frame and every vi
   assert.equal(clips.length, 3, "a new model means new clips; frames are kept");
   assert.equal(calls.filter((c) => c.kind !== "clip").length, 0);
   assert.deepEqual(clips.map((c) => c.seconds), [8, 5, 6]);
-  assert.deepEqual(clips[0].refs, ["master_home_living_room.png", "P07.png", "P08.png"]);
-  assert.deepEqual(clips[1].refs, ["master_home_living_room.png", "P07.png"]);
+  // Spare slots carry the main hero from the turnaround (3/4 and side).
+  assert.deepEqual(clips[0].refs, ["master_home_living_room.png", "P07.png", "P08.png", "view_three_quarter.png", "view_side.png"]);
+  assert.deepEqual(clips[1].refs, ["master_home_living_room.png", "P07.png", "view_three_quarter.png", "view_side.png"]);
   // The animation director's motion text, then only the order of the references.
   assert.match(clips[0].prompt, /^Muborak, the woman on the left, lifts the white teapot/);
   assert.match(clips[0].prompt, /The opening keyframe is the first frame and the ending keyframe is the last frame/);
-  assert.match(clips[0].prompt, /Reference images in order: 1 — master shot of this room \(places and sizes\); 2 — Muborak; 3 — Rustam\.$/);
-  assert.ok(clips[0].prompt.split(/\s+/).length < 110, "short task, not the old 250-word template");
+  assert.match(clips[0].prompt, /Reference images in order: 1 — master shot of this room \(places and sizes\); 2 — Muborak; 3 — Rustam; 4 — Muborak, three-quarter view; 5 — Muborak, side view\.$/);
+  // The reference list grew by two turnaround views; still far from the old template.
+  assert.ok(clips[0].prompt.split(/\s+/).length < 125, "short task, not the old 250-word template");
   assert.match(clips[0].reservationKey, /pruna-ai\/p-video-2-pro/);
 });
 
@@ -409,7 +411,7 @@ test("two places and an extra: a portrait for the extra, one line-up, plates and
   const clipCalls: Call[] = [];
   assert.equal(await store.generateWaveSpeedVisuals(id, fakeService(clipCalls) as never), "ready");
   const clips = clipCalls.filter((c) => c.kind === "clip");
-  assert.deepEqual(clips[1].refs, ["master_street_bakery.png", "P07.png", "extra_EX1_TWOPL.png"], "the street clip sees the street master and the extra");
+  assert.deepEqual(clips[1].refs, ["master_street_bakery.png", "P07.png", "extra_EX1_TWOPL.png", "view_three_quarter.png", "view_side.png"], "the street clip sees the street master and the extra");
   const est = store.estimateOrderCost({ ...order, episodeVisualBible: undefined, extras: [{ ...extra, portraitPath: undefined }] } as VideoOrder);
   assert.match(est.note, /2 план/);
 });

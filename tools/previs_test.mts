@@ -25,6 +25,7 @@ import path from "node:path";
 import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type Box, type CastLook, type Detection } from "../server/framingCheck.ts";
 import { checkBackground } from "../server/backgroundCheck.ts";
 import { lastFrameEditPrompt, propsPrompt, type PromptLayout } from "../server/previsPrompt.ts";
+import { packCrop, type PackView } from "../server/castPack.ts";
 
 const API = "https://api.wavespeed.ai/api/v3";
 const IMAGE_MODEL = "google/nano-banana-2.1/edit";
@@ -197,6 +198,22 @@ async function paid(key: string, model: string, input: Record<string, unknown>, 
   throw new Error(`${key}: не дождались результата, id сохранён в журнале.`);
 }
 
+/** Repo portraits → absolute paths, with the turnaround view for heroes the layout shows turned away. */
+async function turnedRefs(refs: string[], layout: BlockoutLayout, which: "first" | "last"): Promise<string[]> {
+  const meta = (layout as unknown as { meta: { cast?: Record<string, string> } }).meta;
+  const frames = (layout as unknown as { frames: Array<{ actors: Record<string, { view?: string }> }> }).frames;
+  const row = which === "first" ? frames[0] : frames[frames.length - 1];
+  return Promise.all(
+    refs.map(async (r) => {
+      const id = r.match(/cast\/references\/([A-Z0-9]+)\.png$/)?.[1];
+      const actor = id && Object.entries(meta.cast ?? {}).find(([, c]) => c === id)?.[0];
+      const view = actor ? row?.actors[actor]?.view : undefined;
+      if (!id || !view || view === "front") return path.join(ROOT, r);
+      return (await packCrop(id, "view", view as PackView, ROOT)) ?? path.join(ROOT, r);
+    })
+  );
+}
+
 const castFor = (s: Shot, firstPortraitImage: number) => s.cast.replace(/\{(\d+)\}/g, (_, n) => `image ${firstPortraitImage + Number(n) - 1}`);
 
 /** First frame: redraw the grey layout frame (image 1) with portraits 2.. and the style sheet last. */
@@ -282,10 +299,17 @@ async function main() {
       continue; // never redraw frames for a clip that is already paid
     } catch {}
     const sd = path.join(DIR!, s.id);
-    const refUrls = await Promise.all(s.refs.map((r) => upload(path.join(ROOT, r))));
     const firstBlock = await upload(path.join(sd, "first.png"));
     const lastBlock = await upload(path.join(sd, "last.png"));
     const layout: BlockoutLayout = JSON.parse(await fs.readFile(path.join(sd, "layout.json"), "utf8"));
+    // A hero the blockout turns away from the camera gets the same view from
+    // his or her turnaround sheet instead of the front portrait.
+    const refsAt = async (which: "first" | "last") => {
+      const paths = await turnedRefs(s.refs, layout, which);
+      for (const [i, p] of paths.entries()) if (p !== path.join(ROOT, s.refs[i])) console.log(`  ${which}: ${path.basename(s.refs[i])} → ${path.relative(ROOT, p)}`);
+      return Promise.all(paths.map((p) => upload(p)));
+    };
+    const refUrls = await refsAt("first");
     const firstLook = await checkedLook(s, "first", layout, (hint) => ({
       prompt: framePrompt(s, layout as PromptLayout, hint),
       images: [firstBlock, ...refUrls],
@@ -297,12 +321,13 @@ async function main() {
     }
     const firstUrl = await upload(firstLook.file);
     // last frame = edit of the finished first frame: only the people move
-    const portraits = refUrls.slice(0, -1);
+    const lastRefUrls = await refsAt("last");
+    const portraits = lastRefUrls.slice(0, -1);
     const lastLook = await checkedLook(
       s, "last", layout,
       (hint) => ({
         prompt: lastFrameEditPrompt({ layout: layout as PromptLayout, portraits: portraits.length, cast: castFor(s, 3), fixHint: hint }),
-        images: [firstUrl, lastBlock, ...portraits, refUrls[refUrls.length - 1]],
+        images: [firstUrl, lastBlock, ...portraits, lastRefUrls[lastRefUrls.length - 1]],
         aspect_ratio: "9:16", output_format: "png", resolution: "1k",
       }),
       async (file, people) => {
