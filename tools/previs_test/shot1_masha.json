@@ -1,49 +1,8 @@
 {
  "_comment": "План 1, один герой: Маша во дворе говорит в камеру и жестикулирует, камера медленно наезжает.",
+ "set_file": "sets/courtyard.json",
  "fps": 24,
  "seconds": 5,
- "set": [
-  {
-   "type": "ground"
-  },
-  {
-   "type": "box",
-   "name": "wall",
-   "size": [
-    8,
-    0.3,
-    3
-   ],
-   "at": [
-    0,
-    2.6,
-    1.5
-   ]
-  },
-  {
-   "type": "box",
-   "name": "bench",
-   "size": [
-    1.6,
-    0.45,
-    0.45
-   ],
-   "at": [
-    1.4,
-    1.9,
-    0.225
-   ]
-  },
-  {
-   "type": "tree",
-   "at": [
-    -1.8,
-    2.0,
-    0
-   ],
-   "height": 4.2
-  }
- ],
  "actors": [
   {
    "name": "MASHA",
@@ -82,31 +41,55 @@
    "arm": [
     {
      "t": 0,
-     "raise": 0
+     "raise": 0.15,
+     "bend": 0.5,
+     "side": "right"
     },
     {
-     "t": 1.4,
-     "raise": 0
+     "t": 1.2,
+     "raise": 0.35,
+     "bend": 0.7,
+     "side": "right"
     },
     {
      "t": 2.0,
-     "raise": 0.35
+     "raise": 0.2,
+     "bend": 0.5,
+     "side": "right"
     },
     {
-     "t": 3.2,
-     "raise": 0.35
+     "t": 3.4,
+     "raise": 0.55,
+     "bend": 0.85,
+     "side": "right"
     },
     {
-     "t": 3.7,
-     "raise": 0.1
+     "t": 5,
+     "raise": 0.55,
+     "bend": 0.85,
+     "side": "right"
+    }
+   ],
+   "head": [
+    {
+     "t": 0,
+     "turn": 0,
+     "tilt": 0
     },
     {
-     "t": 4.2,
-     "raise": 0.1
+     "t": 1.5,
+     "turn": 8,
+     "tilt": -4
     },
     {
-     "t": 4.7,
-     "raise": 0.8
+     "t": 3.4,
+     "turn": 0,
+     "tilt": 4
+    },
+    {
+     "t": 5,
+     "turn": 0,
+     "tilt": 0
     }
    ]
   }

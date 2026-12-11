@@ -17,9 +17,11 @@ export type ExpectedFigure = {
   name: string;
   box: Box; // clipped to the frame, top-left origin
   inFrameShare: number;
+  kind?: "person" | "prop"; // default person
+  look?: string; // props: English description from the location file
 };
 
-export type DetectedFigure = { name: string; box: Box | null };
+export type DetectedFigure = { name: string; box: Box | null; count?: number };
 
 export type Detection = { figures: DetectedFigure[]; extraPeople: number };
 
@@ -53,32 +55,53 @@ export type FramingVerdict = {
 };
 
 type LayoutActor = { in_frame_share: number; box: number[]; height_share: number };
-export type BlockoutLayout = { frames: { frame: number; actors: Record<string, LayoutActor> }[] };
+export type BlockoutLayout = {
+  frames: { frame: number; actors: Record<string, LayoutActor>; props?: Record<string, LayoutActor> }[];
+  meta?: { props?: Record<string, string>; camera_moves?: boolean };
+};
 
 const clip01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Expected figures for the first or last frame of a blockout layout. */
-export function expectedFromLayout(layout: BlockoutLayout, which: "first" | "last"): ExpectedFigure[] {
+export const MAX_PROPS_CHECKED = 4;
+const toBox = (b: number[]): Box => [clip01(b[0]), clip01(1 - b[3]), clip01(b[2]), clip01(1 - b[1])]; // bottom-left → top-left, clipped
+const area = (b: Box) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+function overlap(a: Box, b: Box): number {
+  return area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+}
+
+/** Expected figures for the first or last frame of a blockout layout: the
+ *  actors, and (with props) the named props worth checking: visible, not a
+ *  wall-sized backdrop, not tiny, not mostly hidden behind people. */
+export function expectedFromLayout(layout: BlockoutLayout, which: "first" | "last", opts: { props?: boolean } = {}): ExpectedFigure[] {
   const row = which === "first" ? layout.frames[0] : layout.frames[layout.frames.length - 1];
   if (!row) return [];
-  return Object.entries(row.actors)
+  const people: ExpectedFigure[] = Object.entries(row.actors)
     .filter(([, a]) => a.in_frame_share > 0)
-    .map(([name, a]) => {
-      const [x0, y0, x1, y1] = a.box;
-      // bottom-left → top-left, clipped to what the camera sees
-      const box: Box = [clip01(x0), clip01(1 - y1), clip01(x1), clip01(1 - y0)];
-      return { name, box, inFrameShare: a.in_frame_share };
-    });
+    .map(([name, a]) => ({ name, box: toBox(a.box), inFrameShare: a.in_frame_share, kind: "person" as const }));
+  if (!opts.props || !row.props) return people;
+  const props: ExpectedFigure[] = [];
+  for (const [name, a] of Object.entries(row.props)) {
+    const box = toBox(a.box);
+    const ar = area(box);
+    if (a.in_frame_share < 0.5 || ar > 0.35 || box[3] - box[1] < 0.03 || box[2] - box[0] < 0.03) continue;
+    const hidden = people.reduce((s, p) => s + overlap(box, p.box), 0) / Math.max(ar, 1e-9);
+    if (hidden > 0.6) continue;
+    props.push({ name, box, inFrameShare: a.in_frame_share, kind: "prop", look: layout.meta?.props?.[name] ?? "" });
+  }
+  // the biggest few are what a viewer notices jumping; more names only confuse the detector
+  props.sort((x, y) => area(y.box) - area(x.box));
+  return [...people, ...props.slice(0, MAX_PROPS_CHECKED)];
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const human = (name: string) => name.charAt(0) + name.slice(1).toLowerCase();
 
-function where(box: Box): string {
+function where(box: Box, top = "head"): string {
   const cx = (box[0] + box[2]) / 2;
   const side = cx < 0.33 ? "left" : cx > 0.67 ? "right" : "centre";
-  return `${side} of the frame (box centre at ${pct(cx)} of the width, head at ${pct(box[1])} from the top, visible height ${pct(box[3] - box[1])} of the frame)`;
+  return `${side} of the frame (box centre at ${pct(cx)} of the width, ${top} at ${pct(box[1])} from the top, visible height ${pct(box[3] - box[1])} of the frame)`;
 }
+const isProp = (e: ExpectedFigure) => e.kind === "prop";
 
 /** Compare detected figures with the blockout. Pure, no network. */
 export function compareFraming(
@@ -97,6 +120,19 @@ export function compareFraming(
       // a figure barely in the blockout frame may legitimately be missing
       if (e.inFrameShare >= 0.5) {
         issues.push(`${e.name}: нет в кадре, а в болванке есть`);
+        fix.add(e.name);
+      }
+      continue;
+    }
+    const twin = expected.some((o) => o !== e && isProp(o) && o.look && o.look === e.look); // two posts look alike
+    if (isProp(e) && !twin && (d.count ?? 1) > 1) {
+      issues.push(`${e.name}: нарисовано ${d.count} вместо одного`);
+      fix.add(e.name);
+    }
+    if (isProp(e)) {
+      // props: place and size; their scale follows the camera like the people's
+      if (e.inFrameShare >= 0.95 && Math.abs(cx(d.box) - cx(e.box)) > tol.centerX) {
+        issues.push(`${e.name}: по горизонтали ${pct(cx(d.box))} вместо ${pct(cx(e.box))}`);
         fix.add(e.name);
       }
       continue;
@@ -136,7 +172,13 @@ export function compareFraming(
       fix.add(b.e.name);
     }
   if (detection.extraPeople > 0) issues.push(`лишние люди на переднем плане: ${detection.extraPeople}`);
-  const hints = expected.filter((e) => fix.has(e.name)).map((e) => `${human(e.name)} must be at the ${where(e.box)}.`);
+  const hints = expected
+    .filter((e) => fix.has(e.name))
+    .map((e) =>
+      isProp(e)
+        ? `Exactly one ${e.look || e.name.toLowerCase()}, at the ${where(e.box, "top edge")}.`
+        : `${human(e.name)} must be at the ${where(e.box)}.`,
+    );
   if (detection.extraPeople > 0) hints.push(`No other people in the foreground besides ${expected.map((e) => human(e.name)).join(", ")}.`);
   const fixHint = hints.length
     ? `The previous attempt broke the layout of image 1. Fix it exactly: ${hints.join(" ")} Keep the left-to-right order and the distances between the people from image 1.`
@@ -144,14 +186,23 @@ export function compareFraming(
   return { ok: issues.length === 0, issues, warnings, fixHint };
 }
 
-export type CastLook = { name: string; look: string };
+export type CastLook = { name: string; look: string; kind?: "person" | "prop" };
 
 /** Detection prompt for a vision model. English, names only as labels. */
 export function detectionPrompt(cast: CastLook[]): string {
+  const people = cast.filter((c) => c.kind !== "prop");
+  const props = cast.filter((c) => c.kind === "prop");
   return [
     "Find these people in the image and return their bounding boxes.",
-    ...cast.map((c) => `- ${c.name}: ${c.look}`),
+    ...people.map((c) => `- ${c.name}: ${c.look}`),
     "Each box covers the whole visible body including hair and feet, only the part inside the image.",
+    ...(props.length
+      ? [
+          "Also find these objects:",
+          ...props.map((c) => `- ${c.name}: ${c.look}`),
+          "An object box covers only its visible part. If a listed object appears more than once, give one entry per copy with the same name.",
+        ]
+      : []),
     'Answer only JSON: {"figures":[{"name":"<label>","box_2d":[ymin,xmin,ymax,xmax]}],"extra_people":<number>}.',
     "extra_people counts other people not in the list whose height is at least a quarter of the image height; ignore small background passers-by.",
     "Coordinates are integers 0..1000 with the origin at the top-left. Use \"box_2d\": null for a listed person who is not in the image.",
@@ -174,11 +225,13 @@ export function parseDetection(text: string, cast: CastLook[]): Detection {
       Array.isArray(b) && b.length === 4 && b.every((v: unknown) => typeof v === "number")
         ? [clip01(b[1] / 1000), clip01(b[0] / 1000), clip01(b[3] / 1000), clip01(b[2] / 1000)]
         : null;
-    figures.push({ name: c.name, box });
+    const count = list.filter((f) => String(f?.name ?? f?.label ?? "").toUpperCase() === c.name.toUpperCase() && Array.isArray(f?.box_2d)).length;
+    figures.push({ name: c.name, box, count: Math.max(count, box ? 1 : 0) });
   }
   // unlisted entries count only when they are big (foreground)
+  const propNames = new Set(cast.filter((c) => c.kind === "prop").map((c) => c.name.toUpperCase()));
   const unknown = list.filter((f) => {
-    if (names.has(String(f?.name ?? f?.label ?? "").toUpperCase())) return false;
+    if (names.has(String(f?.name ?? f?.label ?? "").toUpperCase()) || propNames.size) return false; // with objects listed, strangers come only from extra_people
     const b = f?.box_2d;
     return Array.isArray(b) && b.length === 4 && (b[2] - b[0]) / 1000 >= 0.25;
   }).length;
@@ -188,22 +241,40 @@ export function parseDetection(text: string, cast: CastLook[]): Detection {
 
 export type Detector = (imagePng: Buffer, cast: CastLook[]) => Promise<Detection>;
 
+// The free tier allows about 20 requests a day per model (seen 2026-12-11), so
+// the detector walks down a list of vision models when one answers 429.
+export const DETECTOR_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+
+const isQuota = (e: unknown) => /\b429\b|RESOURCE_EXHAUSTED|quota/i.test(String((e as any)?.status ?? "") + String((e as any)?.message ?? e));
+
 /** Gemini vision detector (free tier). Key comes from the environment only. */
-export function geminiDetector(model = process.env.FRAMING_CHECK_MODEL || "gemini-3.5-flash"): Detector {
+export function geminiDetector(models = process.env.FRAMING_CHECK_MODEL ? [process.env.FRAMING_CHECK_MODEL] : DETECTOR_MODELS): Detector {
+  const exhausted = new Set<string>();
   return async (imagePng, cast) => {
     const { GoogleGenAI } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const res = await ai.models.generateContent({
-      model,
-      contents: [
-        {
-          role: "user",
-          parts: [{ inlineData: { mimeType: "image/png", data: imagePng.toString("base64") } }, { text: detectionPrompt(cast) }],
-        },
-      ],
-      config: { temperature: 0, responseMimeType: "application/json" },
-    });
-    return parseDetection(res.text ?? "", cast);
+    let last: unknown;
+    for (const model of models) {
+      if (exhausted.has(model)) continue;
+      try {
+        const res = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts: [{ inlineData: { mimeType: "image/png", data: imagePng.toString("base64") } }, { text: detectionPrompt(cast) }],
+            },
+          ],
+          config: { temperature: 0, responseMimeType: "application/json" },
+        });
+        return parseDetection(res.text ?? "", cast);
+      } catch (e) {
+        last = e;
+        if (!isQuota(e)) throw e;
+        exhausted.add(model); // daily limit: skip this model for the rest of the run
+      }
+    }
+    throw new Error(`Бесплатный лимит Gemini исчерпан на всех моделях зрения: ${String((last as any)?.message ?? last).slice(0, 160)}`);
   };
 }
 
@@ -216,7 +287,10 @@ export async function checkFraming(
   detect: Detector,
   tol: FramingTolerance = DEFAULT_TOLERANCE,
 ): Promise<FramingVerdict & { detection: Detection }> {
-  const listed = cast.filter((c) => expected.some((e) => e.name.toUpperCase() === c.name.toUpperCase()));
+  const listed = [
+    ...cast.filter((c) => expected.some((e) => !isProp(e) && e.name.toUpperCase() === c.name.toUpperCase())),
+    ...expected.filter(isProp).map((e) => ({ name: e.name, look: e.look || e.name.toLowerCase(), kind: "prop" as const })),
+  ];
   const missing = (d: Detection) =>
     expected.some((e) => e.inFrameShare >= 0.5 && !d.figures.find((f) => f.name.toUpperCase() === e.name.toUpperCase())?.box);
   let detection = await detect(imagePng, listed);

@@ -112,3 +112,30 @@ test("a missed figure is asked once more before it counts", async () => {
   assert.equal(calls, 2);
   assert.equal(v.ok, true);
 });
+
+test("props: two topchans drawn instead of one, or a topchan in the wrong place, are defects", () => {
+  const lay: BlockoutLayout = {
+    meta: { props: { topchan: "exactly one wooden topchan", wall: "ochre wall" } },
+    frames: [{
+      frame: 1,
+      actors: { ANVAR: { in_frame_share: 1, box: [0.45, 0.2, 0.6, 0.6], height_share: 0.4 } },
+      props: {
+        topchan: { in_frame_share: 1, box: [0.65, 0.35, 0.95, 0.5], height_share: 0.15 },
+        wall: { in_frame_share: 0.4, box: [-0.5, 0.4, 1.5, 0.8], height_share: 0.4 }, // backdrop: not checked
+      },
+    }],
+  };
+  const exp = expectedFromLayout(lay, "first", { props: true });
+  assert.deepEqual(exp.map((e) => e.name), ["ANVAR", "topchan"]);
+  const anvar = { name: "ANVAR", box: exp[0].box };
+  const two = compareFraming(exp, { figures: [anvar, { name: "topchan", box: exp[1].box, count: 2 }], extraPeople: 0 });
+  assert.ok(two.issues.some((i) => i.includes("нарисовано 2")));
+  assert.match(two.fixHint, /Exactly one exactly one wooden topchan|Exactly one .*topchan/);
+  const moved = compareFraming(exp, { figures: [anvar, { name: "topchan", box: [0.05, 0.5, 0.35, 0.65], count: 1 }], extraPeople: 0 });
+  assert.ok(moved.issues.some((i) => i.startsWith("topchan: по горизонтали")));
+  const fine = compareFraming(exp, { figures: [anvar, { name: "topchan", box: [0.62, 0.48, 0.93, 0.66], count: 1 }], extraPeople: 0 });
+  assert.equal(fine.ok, true, fine.issues.join("; "));
+  assert.match(detectionPrompt([{ name: "ANVAR", look: "old man" }, { name: "topchan", look: "wooden topchan", kind: "prop" }]), /one entry per copy/);
+  const parsed = parseDetection('{"figures":[{"name":"topchan","box_2d":[500,600,650,900]},{"name":"topchan","box_2d":[520,50,660,300]}],"extra_people":0}', [{ name: "topchan", look: "x", kind: "prop" }]);
+  assert.equal(parsed.figures[0].count, 2);
+});

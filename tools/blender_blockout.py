@@ -13,12 +13,24 @@ Writes:
                        instead of asking a model whether someone "disappeared".
 
 The shot description is what a writer/director model would produce:
-  set     — ground, boxes (walls, tables, stalls), trees;
+  set_file — optional path (relative to the shot file) to a location file with
+            {"set": [...]}: every shot of one scene uses the same file, so the
+            same sofa, table and piala stand in the same place with the same
+            colour in every shot; the shot's own "set" adds to it;
+  set     — ground, box, cylinder, sphere, tree, group (several parts);
+            an item with a "name" is a prop: it gets its "color", its "look"
+            (English, used in the redraw prompt) and its screen box in
+            layout.json, so the studio can check that it stays put;
   actors  — name, height in metres, colour, position keys (t in seconds),
-            optional facing keys and arm raises (0..1);
+            optional facing keys, arm keys, head keys and lean keys;
   camera  — position/look-at keys with lens in mm.
-Actors are capsules with a head, a nose (so the facing reads) and two arms;
-arm keys: {"t", "raise": 0..1, "side": "left|right|both", "dir": "forward|side"}.
+Actors are jointed mannequins: hips, body, neck + head with a nose (so the
+facing reads), two arms with elbows.
+  arm keys:  {"t", "raise": 0..1, "bend": 0..1 (elbow), "side": "left|right|both",
+              "dir": "forward|side"}
+  head keys: {"t", "turn": degrees (+ = to the actor's left), "tilt": degrees (+ = nod down)}
+  lean keys: {"t", "lean": degrees (+ = forward)}
+Group parts: {"type": "box|cylinder|sphere", "at": offset, "size"/"radius"/"depth", "color"?}.
 """
 import argparse
 import json
@@ -64,29 +76,81 @@ def add(obj, mat, parent=None):
     return obj
 
 
+def primitive(kind, it, at):
+    """One mesh: box (size), cylinder (radius, depth), sphere (radius)."""
+    if kind == "box":
+        sx, sy, sz = it["size"]
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+        o = bpy.context.object
+        o.scale = (sx, sy, sz)
+    elif kind == "cylinder":
+        bpy.ops.mesh.primitive_cylinder_add(radius=it.get("radius", 0.5), depth=it.get("depth", 1.0), location=at,
+                                            vertices=it.get("vertices", 32))
+        o = bpy.context.object
+    elif kind == "sphere":
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=it.get("radius", 0.5), location=at)
+        o = bpy.context.object
+    else:
+        raise ValueError(f"unknown part type: {kind}")
+    if "rotate" in it:  # degrees around Z
+        o.rotation_euler = (0, 0, math.radians(it["rotate"]))
+    return o
+
+
+def load_set(shot, shot_path):
+    items = []
+    if shot.get("set_file"):
+        f = os.path.join(os.path.dirname(os.path.abspath(shot_path)), shot["set_file"])
+        items += json.load(open(f, encoding="utf8")).get("set", [])
+    return items + shot.get("set", [])
+
+
 def build_set(items, grey):
+    """Returns named props: [(name, object whose meshes count, look)]."""
     floor = material("floor", (0.55, 0.55, 0.55))
     solid = material("set", (0.72, 0.72, 0.72))
     leaf = material("leaf", (0.62, 0.66, 0.62) if not grey else (0.7, 0.7, 0.7))
+    mats = {}
+
+    def mat_for(rgb):
+        if grey or rgb is None:
+            return solid
+        key = tuple(round(v, 3) for v in rgb)
+        if key not in mats:
+            mats[key] = material(f"prop_{len(mats)}", key)
+        return mats[key]
+
+    props = []
     for it in items:
         kind = it.get("type")
         at = Vector(it.get("at", (0, 0, 0)))
+        name = it.get("name")
         if kind == "ground":
             bpy.ops.mesh.primitive_plane_add(size=it.get("size", 40), location=at)
-            add(bpy.context.object, floor)
-        elif kind == "box":
-            sx, sy, sz = it["size"]
-            bpy.ops.mesh.primitive_cube_add(size=1, location=at)
-            o = bpy.context.object
-            o.scale = (sx, sy, sz)
-            o.name = it.get("name", "box")
-            add(o, solid)
-        elif kind == "tree":
+            add(bpy.context.object, mat_for(it.get("color")) if it.get("color") else floor)
+            continue
+        if kind == "tree":
             h = it.get("height", 4.0)
+            root = bpy.data.objects.new(name or "tree", None)
+            bpy.context.collection.objects.link(root)
             bpy.ops.mesh.primitive_cylinder_add(radius=0.15, depth=h * 0.55, location=at + Vector((0, 0, h * 0.275)))
-            add(bpy.context.object, solid)
+            add(bpy.context.object, solid, root)
             bpy.ops.mesh.primitive_uv_sphere_add(radius=h * 0.3, location=at + Vector((0, 0, h * 0.7)))
-            add(bpy.context.object, leaf)
+            add(bpy.context.object, leaf if not it.get("color") else mat_for(it["color"]), root)
+            obj = root
+        elif kind == "group":
+            obj = bpy.data.objects.new(name or "group", None)
+            bpy.context.collection.objects.link(obj)
+            for part in it.get("parts", []):
+                o = primitive(part["type"], part, at + Vector(part.get("at", (0, 0, 0))))
+                add(o, mat_for(part.get("color", it.get("color"))), obj)
+        else:
+            obj = primitive(kind, it, at)
+            obj.name = name or kind
+            add(obj, mat_for(it.get("color")))
+        if name:
+            props.append((name, obj, it.get("look", "")))
+    return props
 
 
 def build_actor(a, grey, fps):
@@ -95,29 +159,45 @@ def build_actor(a, grey, fps):
     mat = material(a["name"], rgb)
     root = bpy.data.objects.new(a["name"], None)
     bpy.context.collection.objects.link(root)
+    hips = bpy.data.objects.new(f"{a['name']}_hips", None)  # lean pivots at the feet
+    bpy.context.collection.objects.link(hips)
+    hips.parent = root
     head_r = h * 0.075
     body_h = h - 2 * head_r
     body_r = h * 0.11
     bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=body_h - body_r, location=(0, 0, (body_h + body_r) / 2))
-    add(bpy.context.object, mat, root)
+    add(bpy.context.object, mat, hips)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=body_r, location=(0, 0, body_r))
-    add(bpy.context.object, mat, root)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=head_r, location=(0, 0, h - head_r))
-    add(bpy.context.object, mat, root)
-    bpy.ops.mesh.primitive_cone_add(radius1=head_r * 0.25, depth=head_r * 0.6, location=(0, -head_r * 1.1, h - head_r))
+    add(bpy.context.object, mat, hips)
+    neck = bpy.data.objects.new(f"{a['name']}_neck", None)
+    bpy.context.collection.objects.link(neck)
+    neck.parent = hips
+    neck.location = (0, 0, body_h)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=head_r, location=(0, 0, head_r))
+    add(bpy.context.object, mat, neck)
+    bpy.ops.mesh.primitive_cone_add(radius1=head_r * 0.25, depth=head_r * 0.6, location=(0, -head_r * 1.1, head_r))
     nose = bpy.context.object
     nose.rotation_euler = (math.radians(90), 0, 0)
-    add(nose, mat, root)
-    arms = []
+    add(nose, mat, neck)
+    arms = []  # (shoulder, elbow)
+    upper = h * 0.18
+    fore = h * 0.18
     for side in (-1, 1):
         shoulder = bpy.data.objects.new(f"{a['name']}_shoulder_{side}", None)
         bpy.context.collection.objects.link(shoulder)
-        shoulder.parent = root
+        shoulder.parent = hips
         shoulder.location = (side * (body_r + h * 0.03), 0, body_h * 0.92)
-        arm_len = h * 0.36
-        bpy.ops.mesh.primitive_cylinder_add(radius=h * 0.025, depth=arm_len, location=(0, 0, -arm_len / 2))
+        bpy.ops.mesh.primitive_cylinder_add(radius=h * 0.025, depth=upper, location=(0, 0, -upper / 2))
         add(bpy.context.object, mat, shoulder)
-        arms.append(shoulder)
+        elbow = bpy.data.objects.new(f"{a['name']}_elbow_{side}", None)
+        bpy.context.collection.objects.link(elbow)
+        elbow.parent = shoulder
+        elbow.location = (0, 0, -upper)
+        bpy.ops.mesh.primitive_cylinder_add(radius=h * 0.022, depth=fore, location=(0, 0, -fore / 2))
+        add(bpy.context.object, mat, elbow)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=h * 0.03, location=(0, 0, -fore))  # hand
+        add(bpy.context.object, mat, elbow)
+        arms.append((shoulder, elbow))
     # position keys; facing follows movement unless given
     keys = sorted(a.get("keys", [{"t": 0, "at": [0, 0, 0]}]), key=lambda k: k["t"])
     prev = None
@@ -139,14 +219,26 @@ def build_actor(a, grey, fps):
     for k in a.get("arm", []):
         f = round(k["t"] * fps) + 1
         raise_ = float(k.get("raise", 0))
+        bend = float(k.get("bend", 0))
         side = k.get("side", "right")
         targets = arms if side == "both" else [arms[1] if side == "right" else arms[0]]
-        for s in targets:
+        for shoulder, elbow in targets:
+            right = shoulder is arms[1][0]
             if k.get("dir", "forward") == "side":
-                s.rotation_euler = (0, math.radians(-170 * raise_) * (1 if s is arms[1] else -1), 0)
+                shoulder.rotation_euler = (0, math.radians(-170 * raise_) * (1 if right else -1), 0)
             else:  # forward: towards the nose (-Y), up at raise = 1
-                s.rotation_euler = (math.radians(-170 * raise_), 0, 0)
-            s.keyframe_insert("rotation_euler", frame=f)
+                shoulder.rotation_euler = (math.radians(-170 * raise_), 0, 0)
+            shoulder.keyframe_insert("rotation_euler", frame=f)
+            elbow.rotation_euler = (math.radians(-140 * bend), 0, 0)  # forearm folds forward
+            elbow.keyframe_insert("rotation_euler", frame=f)
+    for k in a.get("head", []):
+        f = round(k["t"] * fps) + 1
+        neck.rotation_euler = (math.radians(-float(k.get("tilt", 0))), 0, math.radians(-float(k.get("turn", 0))))
+        neck.keyframe_insert("rotation_euler", frame=f)
+    for k in a.get("lean", []):
+        f = round(k["t"] * fps) + 1
+        hips.rotation_euler = (math.radians(-float(k.get("lean", 0))), 0, 0)
+        hips.keyframe_insert("rotation_euler", frame=f)
     return root
 
 
@@ -182,37 +274,54 @@ def smooth_all():
                     kp.easing = "EASE_IN_OUT"
 
 
-def measure(scene, cam, actors, frames):
-    """Screen box of each actor in each frame (0..1, origin bottom-left)."""
+def screen_box(scene, cam, obj, deps):
+    meshes = [obj] if obj.type == "MESH" else []
+    meshes += [c for c in obj.children_recursive if c.type == "MESH"]
+    pts = []
+    for m in meshes:
+        ev = m.evaluated_get(deps)
+        for corner in ev.bound_box:
+            pts.append(world_to_camera_view(scene, cam, ev.matrix_world @ Vector(corner)))
+    xs = [p.x for p in pts]
+    ys = [p.y for p in pts]
+    in_front = all(p.z > 0 for p in pts)
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    vis_w = max(0.0, min(x1, 1) - max(x0, 0))
+    vis_h = max(0.0, min(y1, 1) - max(y0, 0))
+    area = max((x1 - x0) * (y1 - y0), 1e-9)
+    return {
+        "in_frame_share": round(vis_w * vis_h / area, 3) if in_front else 0.0,
+        "box": [round(v, 3) for v in (x0, y0, x1, y1)],
+        "height_share": round(y1 - y0, 3),
+    }
+
+
+def measure(scene, cam, actors, props, frames):
+    """Screen box of each actor and named prop in each frame (0..1, origin
+    bottom-left), plus the camera."""
     out = []
     deps = bpy.context.evaluated_depsgraph_get()
+    target = bpy.data.objects["cam_target"]
     for f in frames:
         scene.frame_set(f)
-        row = {"frame": f, "t": round((f - 1) / scene.render.fps, 3), "actors": {}}
+        row = {"frame": f, "t": round((f - 1) / scene.render.fps, 3), "actors": {}, "props": {}}
         for root in actors:
-            pts = []
-            for child in root.children_recursive:
-                if child.type != "MESH":
-                    continue
-                ev = child.evaluated_get(deps)
-                for corner in ev.bound_box:
-                    w = ev.matrix_world @ Vector(corner)
-                    p = world_to_camera_view(scene, cam, w)
-                    pts.append(p)
-            xs = [p.x for p in pts]
-            ys = [p.y for p in pts]
-            in_front = all(p.z > 0 for p in pts)
-            x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-            vis_w = max(0.0, min(x1, 1) - max(x0, 0))
-            vis_h = max(0.0, min(y1, 1) - max(y0, 0))
-            area = max((x1 - x0) * (y1 - y0), 1e-9)
-            row["actors"][root.name] = {
-                "in_frame_share": round(vis_w * vis_h / area, 3) if in_front else 0.0,
-                "box": [round(v, 3) for v in (x0, y0, x1, y1)],
-                "height_share": round(y1 - y0, 3),
-            }
+            row["actors"][root.name] = screen_box(scene, cam, root, deps)
+        for name, obj, _ in props:
+            row["props"][name] = screen_box(scene, cam, obj, deps)
+        row["camera"] = {"at": [round(v, 3) for v in cam.matrix_world.translation],
+                         "look": [round(v, 3) for v in target.matrix_world.translation],
+                         "lens": round(cam.data.lens, 2)}
         out.append(row)
     return out
+
+
+def camera_moves(layout):
+    """True when the camera position, aim or lens changes noticeably."""
+    a, b = layout[0]["camera"], layout[-1]["camera"]
+    d = sum((x - y) ** 2 for x, y in zip(a["at"], b["at"])) ** 0.5
+    dl = sum((x - y) ** 2 for x, y in zip(a["look"], b["look"])) ** 0.5
+    return d > 0.1 or dl > 0.15 or abs(a["lens"] - b["lens"]) > 1
 
 
 def main():
@@ -253,7 +362,7 @@ def main():
         world.use_nodes = True
         world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
 
-    build_set(shot.get("set", []), a.clay)
+    props = build_set(load_set(shot, a.shot), a.clay)
     actors = [build_actor(x, a.clay, fps) for x in shot.get("actors", [])]
     cam = build_camera(shot["camera"], fps)
     smooth_all()
@@ -265,7 +374,7 @@ def main():
     render_s = time.time() - t0
 
     frames = list(range(scene.frame_start, scene.frame_end + 1))
-    layout = measure(scene, cam, actors, frames)
+    layout = measure(scene, cam, actors, props, frames)
     summary = {}
     for name in [r.name for r in actors]:
         shares = [row["actors"][name]["in_frame_share"] for row in layout]
@@ -279,7 +388,9 @@ def main():
         }
     meta = {"engine": a.engine, "frames": len(frames), "fps": fps, "size": [a.width, a.height],
             "render_seconds": round(render_s, 1), "seconds_per_frame": round(render_s / len(frames), 3),
-            "summary": summary}
+            "summary": summary,
+            "props": {name: look for name, _, look in props},
+            "camera_moves": camera_moves(layout)}
     json.dump({"meta": meta, "frames": layout}, open(os.path.join(a.out, "layout.json"), "w"), indent=1)
 
     fdir = os.path.join(a.out, "frames")

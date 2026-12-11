@@ -15,10 +15,16 @@
 // is compared with the blockout (layout.json). A frame with a figure in the
 // wrong place is redrawn with a fix hint (~$0.04) up to --frame-tries times in
 // total (default 3); if none passes, that shot's clip is not paid at all.
-// --no-framing-check turns it off.
+// The last frame is an EDIT of the finished first frame (only the people move),
+// and a background check compares the two frames outside the people, with the
+// camera move the blockout shows; a changed set is redrawn the same way.
+// Objects come from the location file the blockout used (layout.json meta).
+// --no-framing-check turns all checks off.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type CastLook } from "../server/framingCheck.ts";
+import { checkFraming, expectedFromLayout, geminiDetector, type BlockoutLayout, type Box, type CastLook, type Detection } from "../server/framingCheck.ts";
+import { checkBackground } from "../server/backgroundCheck.ts";
+import { lastFrameEditPrompt, propsPrompt, type PromptLayout } from "../server/previsPrompt.ts";
 
 const API = "https://api.wavespeed.ai/api/v3";
 const IMAGE_MODEL = "google/nano-banana-2.1/edit";
@@ -59,7 +65,7 @@ const STYLE =
 type Shot = {
   id: string;
   refs: string[]; // repo paths: portraits first, style sheet last
-  cast: string; // who is which figure in the blockout
+  cast: string; // who is which figure in the blockout; {1}, {2}… = portrait 1, 2… (image numbers are filled per prompt)
   figures: CastLook[]; // blockout actor names + short look, for the framing check
   setting: string;
   motion: string; // prompt for 3d-to-video, 1–2 sentences
@@ -71,9 +77,8 @@ const SHOTS: Shot[] = [
     refs: ["cast/references/MASHA.png", "style/courtyard.png"],
     figures: [{ name: "MASHA", look: "young woman, light-brown bob, teal ikat dress" }],
     cast:
-      "The teal figure is Masha from image 2: young woman, wavy light-brown bob, teal ikat dress with yellow chevrons over dark trousers. She faces the viewer in a medium shot.",
-    setting:
-      "The grey wall becomes a warm ochre courtyard wall with a wooden door and potted flowers, the grey sphere on the left becomes a leafy tree, the box becomes a wooden bench with a red ikat cushion.",
+      "The teal figure is Masha from {1}: young woman, wavy light-brown bob, teal ikat dress with yellow chevrons over dark trousers. She faces the viewer in a medium shot.",
+    setting: "A sunny Tashkent courtyard in warm daylight, sunlit sandy ground, a little sky above the wall.",
     motion:
       "In a sunny Tashkent courtyard, Masha talks straight to the viewer, explaining something with her right hand, then raises her index finger with a smile; the camera slowly pushes in.",
   },
@@ -85,9 +90,8 @@ const SHOTS: Shot[] = [
       { name: "AZIZ", look: "boy about ten, white shirt, navy trousers" },
     ],
     cast:
-      "The purple figure on the right is grandfather Anvar from image 2: old man, silver moustache, dark square skullcap, long striped purple chapan with a green sash. The small beige figure on the left is the boy Aziz from image 3: ten years old, short dark hair, white shirt, navy trousers, sneakers. Full figures, both feet on the ground.",
-    setting:
-      "The grey wall becomes a warm ochre courtyard wall with green windows, the grey sphere becomes a leafy tree, the box becomes a wooden bench, the floor becomes sunlit paving.",
+      "The purple figure on the right is grandfather Anvar from {1}: old man, silver moustache, dark square skullcap, long striped purple chapan with a green sash. The small beige figure on the left is the boy Aziz from {2}: ten years old, short dark hair, white shirt, navy trousers, sneakers. Full figures, both feet on the ground.",
+    setting: "A sunny Tashkent courtyard in warm daylight, sunlit sandy ground, a little sky above the wall.",
     motion:
       "In a sunny courtyard, the boy Aziz walks across to grandfather Anvar standing by the bench; Anvar turns to him and waves his raised hand in greeting.",
   },
@@ -100,9 +104,8 @@ const SHOTS: Shot[] = [
       { name: "KAMOL", look: "tall young man, curly hair, striped open robe, shoulder bag" },
     ],
     cast:
-      "The small red figure behind the counter in the centre is the shopkeeper Muborak from image 2: plump woman, dark hair in a bun, pink-red ikat dress. The mauve figure on the left is Nilufar from image 3: young woman with glasses, short dark hair, ikat dress, holding a folder. The tall olive figure on the right is Kamol from image 4: tall young man, dark curly hair, striped open chapan over a white T-shirt, shoulder bag.",
-    setting:
-      "The grey box becomes a wooden market stall heaped with pomegranates and a scale, the two poles hold a striped awning, the panel above becomes a blank painted wooden sign board without any letters, the back wall becomes other market stalls in evening light.",
+      "The small red figure behind the counter in the centre is the shopkeeper Muborak from {1}: plump woman, dark hair in a bun, pink-red ikat dress. The mauve figure on the left is Nilufar from {2}: young woman with glasses, short dark hair, ikat dress, holding a folder. The tall olive figure on the right is Kamol from {3}: tall young man, dark curly hair, striped open chapan over a white T-shirt, shoulder bag.",
+    setting: "An evening bazaar in warm lamp light; no big people in the foreground besides the three.",
     motion:
       "At an evening bazaar stall, Nilufar points up at the sign board, the shopkeeper Muborak spreads her hands behind the counter, and Kamol walks up from the right to join them; the camera slowly pulls back.",
   },
@@ -194,16 +197,17 @@ async function paid(key: string, model: string, input: Record<string, unknown>, 
   throw new Error(`${key}: не дождались результата, id сохранён в журнале.`);
 }
 
-function framePrompt(s: Shot, which: "first" | "last", anchored: boolean, fixHint = ""): string {
-  const n = s.refs.length + 1 + (anchored ? 1 : 0);
+const castFor = (s: Shot, firstPortraitImage: number) => s.cast.replace(/\{(\d+)\}/g, (_, n) => `image ${firstPortraitImage + Number(n) - 1}`);
+
+/** First frame: redraw the grey layout frame (image 1) with portraits 2.. and the style sheet last. */
+function framePrompt(s: Shot, layout: PromptLayout, fixHint = ""): string {
+  const n = s.refs.length + 1;
   return [
-    `Redraw image 1 (a grey 3D layout frame) as a finished frame in the ${STYLE} of image ${n}.`,
-    "Keep the exact camera angle, framing, positions, sizes, facing directions and arm poses of every figure from image 1. Do not add or remove people.",
-    s.cast,
+    `Redraw image 1 (a 3D layout frame with coloured blocks) as a finished frame in the ${STYLE} of image ${n}.`,
+    "Keep the exact camera angle, framing, positions, sizes, facing directions and arm and head poses of every figure from image 1. Do not add or remove people.",
+    castFor(s, 2),
     s.setting,
-    anchored
-      ? `Image ${n - 1} is the first frame of the same shot: keep the same faces, clothes, colours, light and background details.`
-      : "",
+    propsPrompt(layout, "first"),
     "No text, no letters, no captions, no speech bubbles, no frame border.",
     fixHint,
   ]
@@ -213,26 +217,42 @@ function framePrompt(s: Shot, which: "first" | "last", anchored: boolean, fixHin
 
 const detect = geminiDetector();
 
-/** Paid look frame + free framing check; redraws with a fix hint. Returns the
- *  path of the first frame that passes, or null if none did. */
+type Look = { file: string; people: Box[] };
+const peopleBoxes = (d: Detection, s: Shot) =>
+  d.figures.filter((f) => f.box && s.figures.some((c) => c.name.toUpperCase() === f.name.toUpperCase())).map((f) => f.box!) as Box[];
+
+/** Paid look frame + free checks; redraws with a fix hint. `extra` runs after
+ *  the framing check passes (the background check for the last frame).
+ *  Returns the first frame that passes, or null if none did. */
 async function checkedLook(
   s: Shot, which: "first" | "last", layout: BlockoutLayout,
   input: (fixHint: string) => Record<string, unknown>,
-): Promise<string | null> {
-  const expected = expectedFromLayout(layout, which);
+  extra?: (file: string, people: Box[]) => Promise<{ ok: boolean; issues: string[]; fixHint: string }>,
+): Promise<Look | null> {
+  const expected = expectedFromLayout(layout, which, { props: true });
   let hint = "";
   for (let t = 1; t <= FRAME_TRIES; t++) {
     const suffix = t === 1 ? "" : `_${t}`;
     const file = await paid(`${s.id}:${which}${t === 1 ? "" : "#" + t}`, IMAGE_MODEL, input(hint), path.join(OUT, `${s.id}_${which}${suffix}.png`));
-    if (!CHECK) return file;
+    if (!CHECK) return { file, people: [] };
     const v = await checkFraming(await fs.readFile(file), expected, s.figures, detect);
     for (const w of v.warnings) console.log(`  заметка ${which}: ${w}`);
-    if (v.ok) {
-      console.log(`  кадр ${which} (попытка ${t}): расстановка совпала с болванкой`);
-      return file;
+    if (!v.ok) {
+      console.log(`  кадр ${which} (попытка ${t}) — брак расстановки: ${v.issues.join("; ")}`);
+      hint = v.fixHint;
+      continue;
     }
-    console.log(`  кадр ${which} (попытка ${t}) — брак: ${v.issues.join("; ")}`);
-    hint = v.fixHint;
+    const people = peopleBoxes(v.detection, s);
+    if (extra) {
+      const e = await extra(file, people);
+      if (!e.ok) {
+        console.log(`  кадр ${which} (попытка ${t}) — брак фона: ${e.issues.join("; ")}`);
+        hint = e.fixHint;
+        continue;
+      }
+    }
+    console.log(`  кадр ${which} (попытка ${t}): расстановка${extra ? " и фон" : ""} совпали с болванкой`);
+    return { file, people };
   }
   return null;
 }
@@ -267,7 +287,7 @@ async function main() {
     const lastBlock = await upload(path.join(sd, "last.png"));
     const layout: BlockoutLayout = JSON.parse(await fs.readFile(path.join(sd, "layout.json"), "utf8"));
     const firstLook = await checkedLook(s, "first", layout, (hint) => ({
-      prompt: framePrompt(s, "first", false, hint),
+      prompt: framePrompt(s, layout as PromptLayout, hint),
       images: [firstBlock, ...refUrls],
       aspect_ratio: "9:16", output_format: "png", resolution: "1k",
     }));
@@ -275,18 +295,27 @@ async function main() {
       console.log(`  Стоп плана: первый кадр не совпал с болванкой за ${FRAME_TRIES} попытки, клип не оплачен.`);
       continue;
     }
-    const firstUrl = await upload(firstLook);
-    // last frame: first look as an anchor goes right before the style sheet
-    const lastLook = await checkedLook(s, "last", layout, (hint) => ({
-      prompt: framePrompt(s, "last", true, hint),
-      images: [lastBlock, ...refUrls.slice(0, -1), firstUrl, refUrls[refUrls.length - 1]],
-      aspect_ratio: "9:16", output_format: "png", resolution: "1k",
-    }));
+    const firstUrl = await upload(firstLook.file);
+    // last frame = edit of the finished first frame: only the people move
+    const portraits = refUrls.slice(0, -1);
+    const lastLook = await checkedLook(
+      s, "last", layout,
+      (hint) => ({
+        prompt: lastFrameEditPrompt({ layout: layout as PromptLayout, portraits: portraits.length, cast: castFor(s, 3), fixHint: hint }),
+        images: [firstUrl, lastBlock, ...portraits, refUrls[refUrls.length - 1]],
+        aspect_ratio: "9:16", output_format: "png", resolution: "1k",
+      }),
+      async (file, people) => {
+        const v = await checkBackground(firstLook.file, file, firstLook.people, people, layout as PromptLayout);
+        console.log(`  фон: изменённых участков ${v.changedCells}, камера в кадрах ×${v.found.scale.toFixed(2)} сдвиг ${(v.found.dx * 100).toFixed(0)}%/${(v.found.dy * 100).toFixed(0)}%`);
+        return v;
+      },
+    );
     if (!lastLook) {
-      console.log(`  Стоп плана: последний кадр не совпал с болванкой за ${FRAME_TRIES} попытки, клип не оплачен.`);
+      console.log(`  Стоп плана: последний кадр не прошёл проверки за ${FRAME_TRIES} попытки, клип не оплачен.`);
       continue;
     }
-    const lastUrl = await upload(lastLook);
+    const lastUrl = await upload(lastLook.file);
     const layoutUrl = await upload(path.join(sd, "layout.mp4"));
     await paid(`${s.id}:video`, VIDEO_MODEL, {
       video: layoutUrl, image: firstUrl, last_image: lastUrl, prompt: s.motion, target_resolution: "720p",
