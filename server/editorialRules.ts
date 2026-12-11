@@ -7,7 +7,7 @@ import type {
 } from "./types.js";
 
 export const AUDIENCE_LABELS: Record<AudienceType, string> = {
-  youth: "Старшеклассники и студенты",
+  youth: "Молодые взрослые 18–25",
   adults: "Работающие взрослые",
   elders: "Родители 55+",
 };

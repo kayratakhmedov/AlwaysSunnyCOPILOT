@@ -622,7 +622,7 @@ export const App: React.FC = () => {
                           onChange={(e) => setAudience(e.target.value as AudienceType)}
                           className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
                         >
-                          <option value="youth">Старшеклассники и студенты</option>
+                          <option value="youth">Молодые взрослые 18–25</option>
                           <option value="adults">Работающие взрослые</option>
                           <option value="elders">Родители 55+</option>
                         </select>

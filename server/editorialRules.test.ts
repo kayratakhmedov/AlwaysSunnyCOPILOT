@@ -86,3 +86,12 @@ test("wrapSubtitleLines wraps neatly without splitting words", () => {
   const lines = wrapped.split("\n");
   assert.ok(lines.every((l) => l.length <= 20));
 });
+
+test("the studio speaks to adults whatever the drawing style", async () => {
+  const { DEFAULT_TONE_GUIDE } = await import("./tone.js");
+  const { AUDIENCE_LABELS } = await import("./editorialRules.js");
+  assert.match(DEFAULT_TONE_GUIDE, /всегда взрослый/);
+  assert.match(DEFAULT_TONE_GUIDE, /не детское кино/);
+  assert.doesNotMatch(DEFAULT_TONE_GUIDE, /17–25|Gravity Falls/);
+  for (const label of Object.values(AUDIENCE_LABELS)) assert.doesNotMatch(label, /школьн|старшеклассн|дет/i);
+});
