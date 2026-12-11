@@ -33,6 +33,7 @@
 | P11, 9, девочка | zh-CN-XiaoyouMultilingualNeural | детский голос |
 | P12, 10, мальчик | en-US-DustinMultilingualNeural, выше на 12% и быстрее на 6% | детских мужских нет |
 
+- **Второй план (28 героев: G, MK, UN, OF, ST).** У каждого свой голос, без повторов с главными. Молодые и средние — Dragon HD: Tessa, Tiana, Xiaochen, Nova, Vivienne, Ada, Bree, Isabella, Ximena, Jane, Thalita, Sonia, Sylvie; Tyler, Jimmie, Juno, Masaru, Remy, Alessio, Ryan, Vance, Florian, Tristan. Пожилые — обычные многоязычные, ниже и медленнее: Lola, Lucien, Marcello, Lewis; Xiaoyu — для 51-летней. Полный список с причинами — в `server/azureTts.ts`.
 - **Гости эпизода.** Свободный голос по полу и возрасту из запасного списка, голоса героев не берутся.
 - **Источник описаний.** Характер голосов взят из списка голосов Azure (поле VoicePersonalities). Возраст в Azure не указан, поэтому подбор предварительный: нужна проба на слух.
 
