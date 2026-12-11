@@ -16,18 +16,18 @@
     "functions": [
       "участвует в эпизоде"
     ],
-    "choose_when": "Для одной короткой встречи или реплики. Профессию и отношения задаёт выпуск."
+    "choose_when": "Когда нужна короткая тактичная реакция на разногласие."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Дорожит соседскими отношениями и хорошо улавливает настроение разговора.",
+    "constructive_action": "Подбирает более мягкую формулировку, сохраняя смысл просьбы.",
+    "harmful_choice_and_repair": "Когда старается всех примирить, может сгладить важное возражение. Возвращает собеседнику слово."
   },
   "animator": {
     "reference": "references/G05.png",
     "identity_and_wardrobe": "Тёмные волосы, бирюзовая туника с вышитыми манжетами, тёмная юбка.",
     "appearance_en": "dark hair, teal tunic with embroidered cuffs and dark skirt",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Внимательно смотрит на лицо говорящего, чуть склоняет голову.",
     "pack": {
       "turnaround": "packs/G05/turnaround.png",
       "emotions": "packs/G05/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.G05",
     "voice_name": "Kore",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Тёплый низковатый голос, плавный ритм. Важную просьбу выделяет паузой.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Я вас слушаю.",
+        "uz": "Sizni eshityapman."
       }
-    }
+    },
+    "style_en": "mature woman, warm lower register, smooth pace with space for an answer"
   }
 }

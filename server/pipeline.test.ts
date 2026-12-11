@@ -7,6 +7,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import {
   STUDIO_CAST,
+  buildWriterCastCatalog,
   buildWriterDossier,
   getCharacterById,
   loadEditorialStandardFull,
@@ -126,18 +127,27 @@ test("motion prompt describes ordered beats instead of 'subtle' motion", () => {
   assert.match(negativePrompt, /only lips moving/);
 });
 
-test("writer dossier carries motivation, gestures, voice and foley from the card", () => {
-  const d = buildWriterDossier(getCharacterById("P05"));
-  assert.match(d, /Перехватывает|перехватывает/);
-  assert.match(d, /Пластика и жесты: .*протягивает руку/);
-  assert.match(d, /Синхронные шумы/);
-  assert.match(d, /Давай ты сам/);
+test("writer dossiers carry individual acting notes and leave audition lines out of the story", () => {
+  for (const card of STUDIO_CAST) {
+    const dossier = buildWriterDossier(card);
+    for (const note of [card.personality, card.constructiveAction, card.harmfulChoiceAndRepair, card.behaviorBeats, card.speechDelivery, card.syncFoley]) {
+      assert.ok(note && dossier.includes(note), card.id);
+    }
+    assert.match(dossier, /Модельный лист/);
+    assert.ok(!dossier.includes(card.sampleLineRu), card.id);
+  }
+  const anvar = getCharacterById("P10");
+  assert.doesNotMatch(buildWriterDossier(anvar), /остановк|за аптекой|старую дорогу/i);
+  assert.match(buildWriterCastCatalog([anvar]), /Персонажей в каталоге: 1\./);
 });
 
-test("studio bible carries the whole standard and all 14 heroes; concept prompt the core message", async () => {
+test("studio bible carries the editorial standard and the current roster", async () => {
   const standard = await loadEditorialStandardFull();
   assert.ok(standard.length > 14000, `standard length ${standard.length}`);
-  const bible = buildStudioBible(standard, STUDIO_CAST.map(buildWriterDossier).join("\n\n"));
+  const catalog = buildWriterCastCatalog(STUDIO_CAST);
+  const bible = buildStudioBible(standard, catalog);
+  assert.ok(bible.includes(`Персонажей в каталоге: ${STUDIO_CAST.length}.`));
+  assert.doesNotMatch(bible, /КАРТОЧКИ ВСЕХ 14 ГЕРОЕВ/);
   for (const section of ["До сценария", "Форма выпуска", "Сценарий и монтаж", "Варианты подачи"]) {
     assert.ok(bible.includes(section), `missing section ${section}`);
   }
@@ -150,7 +160,7 @@ test("studio bible carries the whole standard and all 14 heroes; concept prompt 
   for (const c of STUDIO_CAST) assert.ok(bible.includes(`### ${c.id} `), `missing ${c.id}`);
   assert.match(bible, /финальная мораль/);
   // Byte-identical for the same inputs, so the cached prefix is reused.
-  assert.equal(bible, buildStudioBible(standard, STUDIO_CAST.map(buildWriterDossier).join("\n\n")));
+  assert.equal(bible, buildStudioBible(standard, catalog));
   const prompt = buildConceptPrompt({
     topic: "Слух в студенческом чате",
     theses: "",

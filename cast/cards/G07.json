@@ -16,18 +16,18 @@
     "functions": [
       "участвует в эпизоде"
     ],
-    "choose_when": "Для одной короткой встречи или реплики. Профессию и отношения задаёт выпуск."
+    "choose_when": "Для короткой реплики с теплом и самостоятельным мнением."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Ценит внимание, но любит отвечать за себя.",
+    "constructive_action": "Замечает мелкую перемену в настроении и может разрядить паузу.",
+    "harmful_choice_and_repair": "Если за неё уже ответили, спокойно возвращает разговор к собственному мнению."
   },
   "animator": {
     "reference": "references/G07.png",
     "identity_and_wardrobe": "Седые волосы, бордовый кардиган, цветочная блуза, тёмная юбка.",
     "appearance_en": "silver hair, burgundy cardigan, floral blouse, dark skirt",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Улыбается глазами, перед возражением чуть поднимает подбородок.",
     "pack": {
       "turnaround": "packs/G07/turnaround.png",
       "emotions": "packs/G07/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.G07",
     "voice_name": "Kore",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Мягкий зрелый голос, короткая живая интонация. У несогласия ясное, спокойное окончание.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Я сама скажу.",
+        "uz": "O‘zim aytaman."
       }
-    }
+    },
+    "style_en": "older woman, warm lively inflection, steady unhurried finish"
   }
 }

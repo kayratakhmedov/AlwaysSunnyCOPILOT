@@ -16,18 +16,18 @@
     "functions": [
       "участвует в эпизоде"
     ],
-    "choose_when": "Для одной короткой встречи или реплики. Профессию и отношения задаёт выпуск."
+    "choose_when": "Когда в бытовой беседе надо прояснить одно условие."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Хочет понять общий порядок, прежде чем к нему присоединиться.",
+    "constructive_action": "Задаёт короткий вопрос об условии, которое остальные приняли как очевидное.",
+    "harmful_choice_and_repair": "Может задержать разговор лишним уточнением. Получив ясный ответ, сразу уступает очередь."
   },
   "animator": {
     "reference": "references/G06.png",
     "identity_and_wardrobe": "Седеющие волосы, очки, бежевый пиджак, коричневые брюки.",
     "appearance_en": "greying hair, glasses, tan blazer, brown trousers",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Приподнимает брови и слегка наклоняет голову.",
     "pack": {
       "turnaround": "packs/G06/turnaround.png",
       "emotions": "packs/G06/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.G06",
     "voice_name": "Puck",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Сдержанный мужской голос, ровная громкость. Ударение на одном уточняющем слове.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Это для всех одинаково?",
+        "uz": "Bu hamma uchun bir xilmi?"
       }
-    }
+    },
+    "style_en": "mature man, measured volume, stress one qualifying word"
   }
 }

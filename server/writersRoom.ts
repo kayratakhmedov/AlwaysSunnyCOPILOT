@@ -57,7 +57,7 @@ import { buildDefaultShotPlan } from "./visualStyle.js";
  *   3. an independent critic call with explicit scores;
  *   4. at most one revision with the critic's must-fix list.
  * All four calls share one cached "studio bible" (full editorial standard,
- * all 14 cast cards, tone guide, craft and filmability rules), so the large
+ * the casting catalog, tone guide, craft and filmability rules), so the large
  * context is paid for once per episode.
  */
 
@@ -654,8 +654,8 @@ ${lessons.length ? `
 ОПЫТ ПРОШЛЫХ ВЫПУСКОВ — что проверка уже забраковала на готовых кадрах и клипах; не пиши кадров, которые к этому ведут:
 ${lessons.map((l) => `- ${l}`).join("\n")}
 ` : ""}
-КАРТОЧКИ ВСЕХ 14 ГЕРОЕВ СТУДИИ (используй только их и только точные ID)
-Примеры поступков и реплик в карточках показывают характер, а не готовый сюжет. Многие из них держатся на бумаге и надписях (афиша, список, дата в чате, строка в объявлении): видеомодель надписей не рисует, поэтому такой ход переводи в действие, предмет крупно и реплику, которая называет главное вслух. Предметы из «Внешности» (блокнот, рюкзак, газета) — не обязательный реквизит.
+СОСТАВ СТУДИИ ДЛЯ ВЫБОРА ГЕРОЕВ
+Для персонажа из каталога используй его точный ID. Сначала определи, чего он хочет именно в этом выпуске. Черты и манера речи подсказывают, как он может действовать. Повод, место, реквизит и слова реплики задаёт текущая сцена. Привычный жест или ошибка уместны только там, где их объясняет ситуация. Гости появляются для короткого взаимодействия. Массовка обычно реагирует молча. Отдельная реплика должна менять действие.
 ${catalog}
 
 ${editorialStandardForWriters(standard)}`;
@@ -1601,7 +1601,7 @@ export async function generateScriptAndCast(
   const concept = concepts[chosenIndex];
   // Only the people of this story: the section is titled "cards of this
   // episode's heroes". The hosts' cards (and their voices for narration) are
-  // in the full catalog of the bible; repeating them here told the writer and
+  // in the casting catalog of the bible; repeating them here told the writer and
   // the critic that Masha and Madina were in an episode they were not in.
   const castIds = [concept.heroId, concept.partnerId].filter(
     (x): x is string => Boolean(x)

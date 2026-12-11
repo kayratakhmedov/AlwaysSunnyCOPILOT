@@ -16,18 +16,18 @@
     "functions": [
       "второй план"
     ],
-    "choose_when": "Для второго плана в локации «офис». По умолчанию молчит; реплика только по сценарию."
+    "choose_when": "Когда в офисе нужна сдержанная практическая реакция. По умолчанию реагирует молча."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Сначала оценивает, что изменится на практике.",
+    "constructive_action": "Сопоставляет услышанное с тем, что делает сам.",
+    "harmful_choice_and_repair": "Может принять привычный порядок за общий. После уточнения кивает и перестраивается."
   },
   "animator": {
     "reference": "references/OF02.png",
     "identity_and_wardrobe": "Седина в волосах и щетине, голубая рубашка, коричневые брюки.",
     "appearance_en": "salt-and-pepper hair and stubble, light blue shirt, brown trousers",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Задерживает взгляд перед ответом, кивает один раз.",
     "pack": {
       "turnaround": "packs/OF02/turnaround.png",
       "emotions": "packs/OF02/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.OF02",
     "voice_name": "Puck",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Невысокий мужской голос. Говорит коротко, перед существенной деталью замедляется.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "С какого момента?",
+        "uz": "Qachondan boshlab?"
       }
-    }
+    },
+    "style_en": "mature man, low-mid voice, slow slightly before the key detail"
   }
 }

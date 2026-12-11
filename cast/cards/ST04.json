@@ -16,18 +16,18 @@
     "functions": [
       "второй план"
     ],
-    "choose_when": "Для второго плана в локации «улица». По умолчанию молчит; реплика только по сценарию."
+    "choose_when": "Для спокойного движения через людное место. По умолчанию реагирует молча."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Держит собственный ритм, заранее замечает встречных.",
+    "constructive_action": "Спокойно выбирает свободное направление движения.",
+    "harmful_choice_and_repair": "При неожиданном пересечении сначала останавливается и пропускает другого."
   },
   "animator": {
     "reference": "references/ST04.png",
     "identity_and_wardrobe": "Седые волосы, тюбетейка, серо-бежевое поло.",
     "appearance_en": "grey hair, embroidered doppi, taupe polo",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Небольшая остановка, открытая ладонь у корпуса.",
     "pack": {
       "turnaround": "packs/ST04/turnaround.png",
       "emotions": "packs/ST04/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.ST04",
     "voice_name": "Charon",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Зрелый низковатый голос, ровная громкость. Говорит просто и без суеты.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Сначала вы.",
+        "uz": "Avval siz."
       }
-    }
+    },
+    "style_en": "older man, steady low-mid voice, simple unhurried words"
   }
 }

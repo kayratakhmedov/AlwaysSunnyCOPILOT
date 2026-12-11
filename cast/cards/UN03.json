@@ -16,18 +16,18 @@
     "functions": [
       "второй план"
     ],
-    "choose_when": "Для второго плана в локации «кампус». По умолчанию молчит; реплика только по сценарию."
+    "choose_when": "Когда на втором плане кто-то проверяет, правильно ли понял задачу. По умолчанию реагирует молча."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Ценит самостоятельность и любит сначала разобраться сама.",
+    "constructive_action": "Сверяет услышанное с тем, что видит.",
+    "harmful_choice_and_repair": "При неоднозначности задерживается на месте и просит показать точнее."
   },
   "animator": {
     "reference": "references/UN03.png",
     "identity_and_wardrobe": "Тёмные волосы, рыжеватая рубашка, кремовые брюки.",
     "appearance_en": "dark hair, rust shirt, cream trousers",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Переводит взгляд с говорящего на нужное место.",
     "pack": {
       "turnaround": "packs/UN03/turnaround.png",
       "emotions": "packs/UN03/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.UN03",
     "voice_name": "Kore",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Молодой ясный голос. Спрашивает прямо, без долгого вступления.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Покажешь где?",
+        "uz": "Qayerdaligini ko‘rsatasanmi?"
       }
-    }
+    },
+    "style_en": "young woman, clear direct tone, no long lead-in"
   }
 }

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
+import { STUDIO_CAST, buildWriterCastCatalog, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
 import { azureVoiceFor, buildSsml, synthesizeAzure, ttsProvider } from "./azureTts.js";
 import { getEpisodeExtra } from "./cast.js";
@@ -666,9 +666,7 @@ export async function applyPartialEdit(
   order: VideoOrder,
   instruction: string
 ): Promise<PartialEditResult> {
-  const castSummary = STUDIO_CAST.map(
-    (c) => `id="${c.id}": ${c.nameRu} (${c.nameUz}, ${c.occupation})`
-  ).join("; ");
+  const castSummary = buildWriterCastCatalog(STUDIO_CAST);
 
   const currentScenesJson = JSON.stringify(
     order.scenes.map((s) => ({
@@ -711,7 +709,8 @@ ${LIVE_SPEECH_RULES}
 ВЫПУСК
 Заголовок RU: ${order.titleRu}
 Заголовок UZ: ${order.titleUz}
-Герои студии (id, имя, занятие): ${castSummary}
+Состав студии. При правке реплики учитывай манеру речи говорящего.
+${castSummary}
 Проверенные факты:
 ${order.verifiedFacts.map((f, i) => `${i + 1}. ${f}`).join("\n") || "—"}
 
