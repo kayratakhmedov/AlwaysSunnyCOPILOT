@@ -60,6 +60,8 @@ def args():
     ap.add_argument("--height", type=int, default=1280)
     ap.add_argument("--clay", action="store_true", help="everything grey, like a classic clay render")
     ap.add_argument("--frames-only", action="store_true", help="skip the mp4, keep PNG frames")
+    ap.add_argument("--stills", action="store_true",
+                    help="render only the first and the last frame (no mp4); layout.json still covers every frame")
     return ap.parse_args(argv)
 
 
@@ -189,10 +191,23 @@ def build_actor(a, grey, fps):
     waist = body_h * 0.52
     bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=body_h - waist, location=(0, 0, (body_h + waist) / 2))
     add(bpy.context.object, mat, hips)
-    bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=waist - body_r, location=(0, 0, (waist + body_r) / 2))
-    add(bpy.context.object, legs, hips)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=body_r, location=(0, 0, body_r))
-    add(bpy.context.object, legs, hips)
+    seat = a.get("sit")
+    if seat is None:
+        bpy.ops.mesh.primitive_cylinder_add(radius=body_r, depth=waist - body_r, location=(0, 0, (waist + body_r) / 2))
+        add(bpy.context.object, legs, hips)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=body_r, location=(0, 0, body_r))
+        add(bpy.context.object, legs, hips)
+    else:
+        # Seated: the hips rest on the seat, thighs forward, shins down to the floor.
+        seat = max(0.0, float(seat))
+        hips.location = (0, 0, seat - waist)
+        thigh = h * 0.25
+        bpy.ops.mesh.primitive_cylinder_add(radius=body_r * 0.85, depth=thigh, location=(0, -thigh / 2, waist),
+                                            rotation=(math.radians(90), 0, 0))
+        add(bpy.context.object, legs, hips)
+        if seat > 0.05:
+            bpy.ops.mesh.primitive_cylinder_add(radius=body_r * 0.5, depth=seat, location=(0, -thigh, waist - seat / 2))
+            add(bpy.context.object, legs, hips)
     neck = bpy.data.objects.new(f"{a['name']}_neck", None)
     bpy.context.collection.objects.link(neck)
     neck.parent = hips
@@ -416,8 +431,16 @@ def main():
 
     t0 = time.time()
     scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = os.path.join(a.out, "frames", "f_")
-    bpy.ops.render.render(animation=True)
+    fdir = os.path.join(a.out, "frames")
+    if a.stills:
+        os.makedirs(fdir, exist_ok=True)
+        for f in (scene.frame_start, scene.frame_end):
+            scene.frame_set(f)
+            scene.render.filepath = os.path.join(fdir, f"f_{f:04d}.png")
+            bpy.ops.render.render(write_still=True)
+    else:
+        scene.render.filepath = os.path.join(fdir, "f_")
+        bpy.ops.render.render(animation=True)
     render_s = time.time() - t0
 
     frames = list(range(scene.frame_start, scene.frame_end + 1))
@@ -435,20 +458,20 @@ def main():
             "view_first": layout[0]["actors"][name].get("view"),
             "view_last": layout[-1]["actors"][name].get("view"),
         }
-    meta = {"engine": a.engine, "frames": len(frames), "fps": fps, "size": [a.width, a.height],
-            "render_seconds": round(render_s, 1), "seconds_per_frame": round(render_s / len(frames), 3),
+    rendered = 2 if a.stills else len(frames)
+    meta = {"engine": a.engine, "frames": len(frames), "stills": bool(a.stills), "fps": fps, "size": [a.width, a.height],
+            "render_seconds": round(render_s, 1), "seconds_per_frame": round(render_s / rendered, 3),
             "summary": summary,
             "props": {name: look for name, _, look in props},
             "cast": {x["name"]: x["cast"] for x in shot.get("actors", []) if x.get("cast")},
             "camera_moves": camera_moves(layout)}
     json.dump({"meta": meta, "frames": layout}, open(os.path.join(a.out, "layout.json"), "w"), indent=1)
 
-    fdir = os.path.join(a.out, "frames")
     first = os.path.join(fdir, f"f_{scene.frame_start:04d}.png")
     last = os.path.join(fdir, f"f_{scene.frame_end:04d}.png")
     subprocess.run(["cp", first, os.path.join(a.out, "first.png")], check=True)
     subprocess.run(["cp", last, os.path.join(a.out, "last.png")], check=True)
-    if not a.frames_only:
+    if not a.frames_only and not a.stills:
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(fps),
                         "-i", os.path.join(fdir, "f_%04d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p",
                         "-crf", "20", os.path.join(a.out, "layout.mp4")], check=True)

@@ -84,3 +84,13 @@ test("expected camera move from prop boxes of the blockout", () => {
   assert.equal(expectedMove({ frames: [{}, {}], meta: { camera_moves: false } })?.scale, 1);
   assert.equal(describeMove({ scale: 1, dx: 0, dy: 0 }), "the camera does not move");
 });
+
+test("featureless identical frames: a still camera is not mistaken for a zoom", () => {
+  const w = 54, h = 96;
+  const flat = (): Gray => ({ w, h, px: new Float32Array(w * h).fill(0.4), rgb: new Float32Array(w * h * 3).fill(0.4) });
+  const v = judgeBackground(flat(), flat(), [[0.3, 0.3, 0.6, 0.9]], [[0.3, 0.3, 0.6, 0.9]], null);
+  assert.equal(v.ok, true, v.issues.join("; "));
+  assert.equal(v.found.scale, 1);
+  const push: CameraMove = { scale: 1.25, dx: 0, dy: 0 };
+  assert.equal(judgeBackground(flat(), flat(), [], [], push).ok, true);
+});

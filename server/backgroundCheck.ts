@@ -190,7 +190,14 @@ export function judgeBackground(
   const margin = 0.03;
   const mF = maskOf(first.w, first.h, peopleFirst, margin);
   const mL = maskOf(last.w, last.h, peopleLast, margin);
-  const best = findMove(first, last, mF, mL, tol.minVisible);
+  const found = findMove(first, last, mF, mL, tol.minVisible);
+  // On a featureless background (sky, a plain wall) many moves fit equally
+  // well and the search picks one at random; the move the blockout expects
+  // (or a still camera) wins whenever it fits about as well. Seen in the
+  // simulation: flat frames failed as "camera zoomed ×0.8".
+  const ref: CameraMove = expected ?? { scale: 1, dx: 0, dy: 0 };
+  const [refResidual] = residualFor(first, last, ref, mF, mL);
+  const best = Number.isFinite(refResidual) && refResidual <= found.residual + 0.005 ? { ...found, mv: ref, residual: refResidual } : found;
   const issues: string[] = [];
   const hints: string[] = [];
   if (!Number.isFinite(best.residual)) {

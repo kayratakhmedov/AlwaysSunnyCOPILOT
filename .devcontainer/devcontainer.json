@@ -1,7 +1,7 @@
 {
   "name": "Sunny Studio",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && npm install",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg blender libegl1 libegl-mesa0 libgl1-mesa-dri && npm install",
   "postAttachCommand": "npm start",
   "forwardPorts": [
     3000
@@ -33,7 +33,7 @@
       "description": "Claude: сценарист, проверки кадров и клипов"
     },
     "GEMINI_API_KEY": {
-      "description": "Gemini: фактчек и запасная озвучка (необязательно)"
+      "description": "Gemini: фактчек, запасная озвучка, сверка кадров с болванкой Blender (необязательно)"
     }
   }
 }

@@ -1,0 +1,332 @@
+{
+ "_comment": "Комната узбекского дома: низкий стол-хонтахта с курпачами, окно, дверь на кухню.",
+ "match": [
+  "home",
+  "room",
+  "living",
+  "kitchen",
+  "house",
+  "apartment",
+  "flat",
+  "dastarkhan",
+  "interior",
+  "дом",
+  "комнат",
+  "кухн",
+  "квартир"
+ ],
+ "camera": {
+  "at": [
+   0.0,
+   -3.6,
+   1.3
+  ],
+  "look": [
+   0.0,
+   1.0,
+   0.85
+  ],
+  "lens": 28
+ },
+ "set": [
+  {
+   "type": "ground",
+   "color": [
+    0.62,
+    0.25,
+    0.2
+   ]
+  },
+  {
+   "type": "box",
+   "name": "wall",
+   "size": [
+    8,
+    0.2,
+    2.9
+   ],
+   "at": [
+    0,
+    2.6,
+    1.45
+   ],
+   "color": [
+    0.93,
+    0.86,
+    0.72
+   ],
+   "look": "warm cream plastered wall of the room"
+  },
+  {
+   "type": "box",
+   "name": "door",
+   "size": [
+    0.9,
+    0.06,
+    2.05
+   ],
+   "at": [
+    -1.8,
+    2.47,
+    1.03
+   ],
+   "color": [
+    0.5,
+    0.3,
+    0.16
+   ],
+   "look": "carved brown wooden door to the kitchen"
+  },
+  {
+   "type": "box",
+   "name": "window",
+   "size": [
+    1.1,
+    0.06,
+    0.9
+   ],
+   "at": [
+    1.4,
+    2.47,
+    1.55
+   ],
+   "color": [
+    0.55,
+    0.75,
+    0.9
+   ],
+   "look": "window with light curtains and daylight"
+  },
+  {
+   "type": "group",
+   "name": "table",
+   "at": [
+    0.2,
+    1.4,
+    0
+   ],
+   "color": [
+    0.45,
+    0.26,
+    0.12
+   ],
+   "look": "low wooden table (khontakhta) with a dastarkhan cloth",
+   "parts": [
+    {
+     "type": "box",
+     "at": [
+      0,
+      0,
+      0.32
+     ],
+     "size": [
+      1.3,
+      0.8,
+      0.06
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      0,
+      0,
+      0.15
+     ],
+     "size": [
+      1.1,
+      0.6,
+      0.28
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "cushions",
+   "at": [
+    0.2,
+    1.4,
+    0
+   ],
+   "color": [
+    0.75,
+    0.15,
+    0.2
+   ],
+   "look": "long red ikat floor cushions (kurpacha) around the table",
+   "parts": [
+    {
+     "type": "box",
+     "at": [
+      0,
+      -0.65,
+      0.06
+     ],
+     "size": [
+      1.4,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      0,
+      0.65,
+      0.06
+     ],
+     "size": [
+      1.4,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      0.95,
+      0,
+      0.06
+     ],
+     "size": [
+      0.45,
+      1.0,
+      0.12
+     ]
+    }
+   ]
+  },
+  {
+   "type": "sphere",
+   "name": "teapot",
+   "at": [
+    0.35,
+    1.4,
+    0.43
+   ],
+   "radius": 0.075,
+   "color": [
+    0.25,
+    0.4,
+    0.8
+   ],
+   "look": "blue-and-white cotton-pattern teapot on the table"
+  }
+ ],
+ "anchors": {
+  "left": {
+   "at": [
+    -1.3,
+    0.6
+   ]
+  },
+  "center": {
+   "at": [
+    0.0,
+    0.3
+   ]
+  },
+  "right": {
+   "at": [
+    1.6,
+    0.6
+   ]
+  },
+  "back_left": {
+   "at": [
+    -1.2,
+    1.8
+   ]
+  },
+  "back_right": {
+   "at": [
+    1.2,
+    1.8
+   ]
+  },
+  "front_left": {
+   "at": [
+    -0.4,
+    0.75
+   ],
+   "sit": 0.12,
+   "face": [
+    0.6,
+    1
+   ],
+   "aliases": [
+    "near side of the table"
+   ]
+  },
+  "front_right": {
+   "at": [
+    0.8,
+    -0.4
+   ]
+  },
+  "seat_main": {
+   "at": [
+    0.2,
+    2.05
+   ],
+   "sit": 0.12,
+   "face": [
+    0,
+    -1
+   ],
+   "aliases": [
+    "head of the table",
+    "cushion",
+    "kurpacha",
+    "floor",
+    "sits at the table"
+   ]
+  },
+  "seat_side": {
+   "at": [
+    1.15,
+    1.4
+   ],
+   "sit": 0.12,
+   "face": [
+    -1,
+    -0.3
+   ],
+   "aliases": [
+    "side of the table"
+   ]
+  },
+  "door": {
+   "at": [
+    -1.8,
+    2.1
+   ],
+   "aliases": [
+    "door",
+    "kitchen",
+    "doorway",
+    "entrance"
+   ]
+  },
+  "by_window": {
+   "at": [
+    1.4,
+    2.0
+   ],
+   "aliases": [
+    "window"
+   ]
+  },
+  "by_table": {
+   "at": [
+    -0.75,
+    1.4
+   ],
+   "aliases": [
+    "table",
+    "teapot",
+    "dastarkhan"
+   ]
+  }
+ }
+}

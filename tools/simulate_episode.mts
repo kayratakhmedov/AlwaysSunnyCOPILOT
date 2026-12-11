@@ -120,7 +120,7 @@ let mediaN = 0;
 async function fakePng(w = 768, h = 1344): Promise<Buffer> {
   const f = path.join(MEDIA, `img_${++mediaN}.png`);
   const hue = (mediaN * 47) % 360;
-  await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${hsl(hue)}:s=${w}x${h}:d=0.1`, "-vf", "drawbox=x=iw/3:y=ih/3:w=iw/3:h=ih/3:color=white@0.6:t=fill", "-frames:v", "1", f]);
+  await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${hsl(hue)}:s=${w}x${h}:d=0.1`, "-frames:v", "1", f]);
   return fs.readFile(f);
 }
 function hsl(h: number): string {
@@ -191,7 +191,10 @@ function kindOf(model: string, input: Record<string, any>): Job["kind"] {
 async function outputsFor(job: Job): Promise<unknown[]> {
   if (job.kind === "image") {
     const url = `https://cdn.sim/${++mediaN}.png`;
-    cdn.set(url, await fakePng());
+    // An end frame is an edit of the start frame (image 1): the same picture,
+    // so the free background check sees what a real edit gives.
+    const first = Array.isArray(job.input.images) ? cdn.get(String(job.input.images[0])) : undefined;
+    cdn.set(url, first && /Show the LAST moment of the shot/.test(String(job.input.prompt ?? "")) ? first : await fakePng());
     return [url];
   }
   if (job.kind === "video") {
@@ -447,9 +450,27 @@ const scenes: SceneItem[] = [
   }),
 ];
 const sceneMaps: SceneMap[] = [
-  { locationId: "courtyard_home", roomLayout: `${yard}; camera faces the topchan, the gate on the left`, placements: [{ characterId: "P12", position: "sits on the topchan, centre right" }, { characterId: "P10", position: "comes from the gate on the left" }], keyProps: ["wooden top", "pocket knife", "topchan with a red quilt"], entrances: [{ characterId: "P10", shot: 2, how: "through the blue gate on the left" }], ambience: "courtyard_morning" },
-  { locationId: "bazaar_toys", roomLayout: "toy stall in the centre under a striped awning, the aisle on the right; camera in the aisle", placements: [{ characterId: "P07", position: "behind the counter, centre" }, { characterId: "P10", position: "at the right end of the counter" }, { characterId: "P12", position: "in front of the counter, right of centre" }], keyProps: ["wooden top", "row of painted tops on the counter", "small hammer"], ambience: "bazaar_evening" },
+  { locationId: "courtyard_home", roomLayout: `${yard}; camera faces the topchan, the gate on the left`, placements: [{ characterId: "P12", position: "sits on the topchan, centre right", anchor: "seat_main" }, { characterId: "P10", position: "comes from the gate on the left" }], keyProps: ["wooden top", "pocket knife", "topchan with a red quilt"], entrances: [{ characterId: "P10", shot: 2, how: "through the blue gate on the left" }], ambience: "courtyard_morning" },
+  { locationId: "bazaar_toys", roomLayout: "toy stall in the centre under a striped awning, the aisle on the right; camera in the aisle", placements: [{ characterId: "P07", position: "behind the counter, centre", anchor: "behind_counter" }, { characterId: "P10", position: "at the right end of the counter" }, { characterId: "P12", position: "in front of the counter, right of centre" }], keyProps: ["wooden top", "row of painted tops on the counter", "small hammer"], ambience: "bazaar_evening" },
 ];
+
+// ---- Blender blockout: real Blender when installed, a fake eye for the framing check
+const previs = await import("../server/previs.ts");
+const PREVIS = previs.previsEnabled();
+const eye = { calls: 0, swapped: 0 };
+previs.setPrevisDetector(async (_png, _cast, expected) => {
+  eye.calls++;
+  const figures = expected.map((e) => ({ name: e.name, box: e.box }));
+  // hard: the second checked frame has two people swapped left to right
+  const people = figures.filter((f) => expected.find((e) => e.name === f.name)?.kind !== "prop");
+  if (HARD && PHASE !== "budget" && eye.calls === 2 && people.length >= 2) {
+    const [a, b] = people;
+    [a.box, b.box] = [b.box, a.box];
+    eye.swapped++;
+  }
+  return { figures, extraPeople: 0 };
+});
+console.log(PREVIS ? "Болванка Blender: включена" : "Болванка Blender: Blender не найден, заказ идёт без неё");
 
 // ---- run
 const store = await import("../server/orderStore.ts");
@@ -531,6 +552,22 @@ console.log(`WaveSpeed: картинок ${byKind("image").length}, клипов
 console.log(`Загрузок файлов: ${uploads.length}`);
 console.log(`Azure: ${azureCalls.length} реплик, ${azureCalls.reduce((s, c) => s + c.chars, 0)} знаков; голоса: ${[...new Set(azureCalls.map((c) => c.voice))].join(", ")}`);
 console.log(`Claude (заглушка): ${mock.requests.length} запросов`);
+if (PREVIS && PHASE !== "budget") {
+  // Content: every shot has its blockout, every drawn frame saw it, the director read it.
+  const scenesNow = o.scenes ?? [];
+  const noPrevis = scenesNow.filter((sc) => sc.visualAssets?.startFrame && !sc.visualAssets?.previs).map((sc) => sc.index + 1);
+  if (noPrevis.length) finding(`нет болванки у планов: ${noPrevis.join(", ")}`);
+  const bibleNow = o.episodeVisualBible;
+  const places = [bibleNow, ...Object.values(bibleNow?.locations ?? {})].filter(Boolean);
+  const noMaster = places.filter((pl) => !pl!.previsMaster).map((pl) => pl!.locationId);
+  if (noMaster.length) finding(`нет болванки мастер-кадра у мест: ${noMaster.join(", ")}`);
+  const imgs = mine.filter((j) => j.kind === "image");
+  const withSketch = imgs.filter((j) => /layout sketch/.test(String(j.input.prompt ?? ""))).length;
+  const directed = mock.requests.filter((r) => /болванке Blender/.test(JSON.stringify(r.body))).length;
+  console.log(`Болванка: планов ${scenesNow.length - noPrevis.length}/${scenesNow.length}, мест ${places.length - noMaster.length}/${places.length}; кадров с болванкой ${withSketch}/${imgs.length}; заданий режиссёра с расстановкой ${directed}; проверок расстановки ${eye.calls} (подменено ${eye.swapped})`);
+  if (imgs.length && !withSketch) finding("ни один кадр не рисовался по болванке");
+  if (!directed && scenesNow.some((sc) => sc.visualAssets?.motionPrompt)) finding("режиссёр анимации не получил расстановку болванки");
+}
 if (geminiCalls.length) finding(`Gemini вызван ${geminiCalls.length} раз: ${[...new Set(geminiCalls)].join(", ")}`);
 const est = o.costEstimate;
 if (est) console.log(`Смета заказа: $${JSON.stringify(est).slice(0, 300)}`);

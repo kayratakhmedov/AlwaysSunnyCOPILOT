@@ -1,0 +1,234 @@
+{
+ "_comment": "Улица махалли: стены домов, ворота, скамейка, дерево.",
+ "match": [
+  "street",
+  "road",
+  "alley",
+  "sidewalk",
+  "bus",
+  "park",
+  "square",
+  "outside",
+  "neighbourhood",
+  "neighborhood",
+  "улиц",
+  "дорог",
+  "парк",
+  "останов"
+ ],
+ "camera": {
+  "at": [
+   0.0,
+   -4.6,
+   1.3
+  ],
+  "look": [
+   0.0,
+   1.0,
+   1.0
+  ],
+  "lens": 30
+ },
+ "set": [
+  {
+   "type": "ground",
+   "color": [
+    0.55,
+    0.55,
+    0.55
+   ]
+  },
+  {
+   "type": "box",
+   "name": "houses",
+   "size": [
+    12,
+    0.4,
+    3.5
+   ],
+   "at": [
+    0,
+    3.4,
+    1.75
+   ],
+   "color": [
+    0.9,
+    0.78,
+    0.55
+   ],
+   "look": "row of low sand-coloured mahalla houses"
+  },
+  {
+   "type": "box",
+   "name": "gate",
+   "size": [
+    1.6,
+    0.08,
+    2.2
+   ],
+   "at": [
+    -1.3,
+    3.15,
+    1.1
+   ],
+   "color": [
+    0.2,
+    0.45,
+    0.7
+   ],
+   "look": "blue metal gate in the house wall"
+  },
+  {
+   "type": "group",
+   "name": "bench",
+   "at": [
+    1.3,
+    1.9,
+    0
+   ],
+   "color": [
+    0.45,
+    0.3,
+    0.18
+   ],
+   "look": "simple wooden street bench",
+   "parts": [
+    {
+     "type": "box",
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "size": [
+      1.5,
+      0.4,
+      0.06
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      0,
+      0.2,
+      0.75
+     ],
+     "size": [
+      1.5,
+      0.05,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "type": "tree",
+   "name": "tree",
+   "at": [
+    2.8,
+    2.6,
+    0
+   ],
+   "height": 4.5,
+   "color": [
+    0.35,
+    0.6,
+    0.3
+   ],
+   "look": "plane tree with a green crown"
+  }
+ ],
+ "anchors": {
+  "left": {
+   "at": [
+    -1.2,
+    0.5
+   ]
+  },
+  "center": {
+   "at": [
+    0.0,
+    0.6
+   ]
+  },
+  "right": {
+   "at": [
+    1.2,
+    0.5
+   ]
+  },
+  "back_left": {
+   "at": [
+    -1.2,
+    1.8
+   ]
+  },
+  "back_right": {
+   "at": [
+    1.2,
+    1.8
+   ]
+  },
+  "front_left": {
+   "at": [
+    -0.8,
+    -0.4
+   ]
+  },
+  "front_right": {
+   "at": [
+    0.8,
+    -0.4
+   ]
+  },
+  "seat_main": {
+   "at": [
+    1.0,
+    1.75
+   ],
+   "sit": 0.48,
+   "face": [
+    0,
+    -1
+   ],
+   "aliases": [
+    "bench",
+    "sits on the bench"
+   ]
+  },
+  "seat_side": {
+   "at": [
+    1.65,
+    1.75
+   ],
+   "sit": 0.48,
+   "face": [
+    -0.3,
+    -1
+   ],
+   "aliases": []
+  },
+  "door": {
+   "at": [
+    -1.3,
+    2.75
+   ],
+   "aliases": [
+    "gate",
+    "door",
+    "entrance",
+    "comes out"
+   ]
+  },
+  "by_tree": {
+   "at": [
+    2.4,
+    2.0
+   ],
+   "aliases": [
+    "tree",
+    "shade"
+   ]
+  }
+ }
+}

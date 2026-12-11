@@ -49,6 +49,8 @@ export interface VideoModelInputParams {
   withAudio?: boolean;
   /** Uploaded recording of the shot's line: the clip's lips follow it. */
   voiceAudio?: string;
+  /** Uploaded Blender blockout video of the shot (models with needsLayoutVideo). */
+  layoutVideo?: string;
 }
 
 export interface WaveSpeedVideoModel {
@@ -71,6 +73,8 @@ export interface WaveSpeedVideoModel {
   pricePerReferenceUsd?: number;
   /** Takes the shot's voice recording and moves the lips to it. */
   supportsVoiceAudio?: boolean;
+  /** Animates the shot's Blender blockout video (camera move and placement follow it). */
+  needsLayoutVideo?: boolean;
   buildInput(p: VideoModelInputParams): Record<string, unknown>;
 }
 
@@ -238,6 +242,31 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       generate_audio: Boolean(p.withAudio),
       seed: p.seed,
     }),
+  },
+  // Blender blockout → clip: the camera move and who stands where follow the
+  // layout video, the look follows the drawn first and last frames. 720p is
+  // its lowest setting ($0.04/s, catalog 2026-12-11); the clip lasts as long
+  // as the layout video. Chosen per order or with WAVESPEED_VIDEO_MODEL.
+  "wavespeed-ai/3d-to-video": {
+    approxPriceUsd: 0.2,
+    id: "wavespeed-ai/3d-to-video",
+    label: "3D-to-Video 720p: движение по болванке Blender (≈ $0.04/с)",
+    supportsLastImage: true,
+    clipSeconds: 5,
+    durationRange: [2, 12],
+    pricePerSecondUsd: 0.04,
+    needsLayoutVideo: true,
+    buildInput: (p) => {
+      if (!p.layoutVideo) throw new WaveSpeedError("3D-to-Video требует видео болванки Blender; задание не отправлялось.", "configuration");
+      return {
+        video: p.layoutVideo,
+        image: p.image,
+        ...(p.lastImage ? { last_image: p.lastImage } : {}),
+        prompt: p.prompt,
+        target_resolution: "720p",
+        seed: p.seed,
+      };
+    },
   },
   "minimax/h3-lite/image-to-video": {
     approxPriceUsd: 0.2,
@@ -1311,12 +1340,20 @@ export class WaveSpeedVisualService {
       referenceImagePaths?: string[];
       /** The shot's recorded line, already padded to the clip length (models with supportsVoiceAudio). */
       voiceAudioPath?: string;
+      /** The shot's Blender blockout video (models with needsLayoutVideo). */
+      layoutVideoPath?: string;
     }
   ): Promise<VisualAssetRecord> {
     const model = resolveWaveSpeedVideoModel(params.videoModelId);
     const refPaths = (params.referenceImagePaths ?? []).slice(0, model.maxReferenceImages ?? 0);
     const seconds = clipSecondsFor(model, params.durationSeconds);
     const useLast = model.supportsLastImage && Boolean(params.endFramePath);
+    if (model.needsLayoutVideo && !params.layoutVideoPath) {
+      throw new WaveSpeedError(
+        `${model.label}: нет видео болванки Blender (Blender не установлен или болванка не построилась); задание не отправлялось.`,
+        "configuration"
+      );
+    }
     if (model.requiresLastImage && !params.endFramePath) {
       throw new WaveSpeedError(
         `${model.label} требует конечный кадр; задание не отправлялось.`,
@@ -1335,12 +1372,14 @@ export class WaveSpeedVisualService {
           const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
           const referenceImages = await Promise.all(refPaths.map((p) => uploadMedia(p)));
           const voiceAudio = model.supportsVoiceAudio && params.voiceAudioPath ? await uploadMedia(params.voiceAudioPath) : undefined;
+          const layoutVideo = model.needsLayoutVideo && params.layoutVideoPath ? await uploadMedia(params.layoutVideoPath) : undefined;
           input = withAvoidList(
             model.buildInput({
               image,
               lastImage,
               referenceImages,
               voiceAudio,
+              layoutVideo,
               durationSec: seconds,
               prompt: params.prompt,
               negativePrompt: params.negativePrompt,

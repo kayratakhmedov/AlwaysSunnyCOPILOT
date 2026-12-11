@@ -1,7 +1,7 @@
 // Prompt parts for redrawing Blender blockout frames, built from layout.json.
 // English only (prompts to models are English, see server/promptLanguage.ts).
 //
-// Props come from the location file (tools/previs_test/sets/*.json): every
+// Props come from the location file (previs/sets/*.json): every
 // shot of one scene uses the same file, so the same objects with the same
 // description and colour are asked for in every shot.
 

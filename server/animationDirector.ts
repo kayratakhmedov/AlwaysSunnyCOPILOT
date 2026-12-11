@@ -57,6 +57,8 @@ export function buildDirectorPrompt(params: {
   onScreenSeconds: number;
   rejectNote?: string;
   previousIssues?: string[];
+  /** English blocking from the shot's Blender blockout: places, walks, gestures, camera. */
+  blockingNote?: string;
 }): string {
   const { scene } = params;
   const plan = scene.shotPlan ?? buildDefaultShotPlan(scene);
@@ -84,6 +86,7 @@ export function buildDirectorPrompt(params: {
     `- Речь (факты о времени): ${describeSpeech(scene)}`,
     scene.ruNarration?.trim() ? `- Реплика (для понимания смысла и длины, не для видеомодели): «${scene.ruNarration.trim()}»${scene.replyRu?.trim() ? ` — ответ: «${scene.replyRu.trim()}»` : ""}.` : "",
     `- Камера: ${plan.cameraMotion || "locked"}. Фон: ${plan.envMotion || "—"}.`,
+    params.blockingNote ? `- Расстановка по болванке Blender (кадры нарисованы по ней; движение должно с ней совпасть): ${params.blockingNote}.` : "",
     `- Время: ${timing}`,
     params.rejectNote ? `- Прошлый клип этого плана отбракован: ${params.rejectNote}. Сформулируй так, чтобы этого не случилось, — утвердительно.` : "",
     "",
@@ -118,6 +121,7 @@ export async function directMotion(params: {
   clipSeconds: number;
   onScreenSeconds: number;
   rejectNote?: string;
+  blockingNote?: string;
 }): Promise<MotionDirection | undefined> {
   if (!hasThinkingKey()) return undefined;
   const images = [
@@ -140,6 +144,7 @@ export async function directMotion(params: {
         onScreenSeconds: params.onScreenSeconds,
         rejectNote: params.rejectNote,
         previousIssues: attempt ? issues : undefined,
+        blockingNote: params.blockingNote,
       }),
       images,
       schema: DIRECTOR_SCHEMA,

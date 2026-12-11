@@ -1,0 +1,350 @@
+{
+ "_comment": "Вечерний базар, прилавок. Общий для всех планов места.",
+ "set": [
+  {
+   "type": "ground",
+   "color": [
+    0.45,
+    0.42,
+    0.4
+   ]
+  },
+  {
+   "type": "box",
+   "name": "back_wall",
+   "size": [
+    10,
+    0.3,
+    3.2
+   ],
+   "at": [
+    0,
+    3.2,
+    1.6
+   ],
+   "color": [
+    0.35,
+    0.3,
+    0.4
+   ],
+   "look": "row of other market stalls with warm lamps in evening light"
+  },
+  {
+   "type": "group",
+   "name": "stall",
+   "at": [
+    0.4,
+    1.5,
+    0
+   ],
+   "color": [
+    0.55,
+    0.36,
+    0.2
+   ],
+   "look": "wooden market counter with stacked wooden crates in front",
+   "parts": [
+    {
+     "type": "box",
+     "at": [
+      0,
+      0,
+      0.45
+     ],
+     "size": [
+      1.8,
+      0.7,
+      0.9
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      -0.5,
+      -0.45,
+      0.2
+     ],
+     "size": [
+      0.5,
+      0.35,
+      0.4
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      0.3,
+      -0.45,
+      0.2
+     ],
+     "size": [
+      0.5,
+      0.35,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pomegranates",
+   "at": [
+    0.1,
+    1.45,
+    0.9
+   ],
+   "color": [
+    0.8,
+    0.1,
+    0.12
+   ],
+   "look": "heap of red pomegranates on the counter, left half",
+   "parts": [
+    {
+     "type": "sphere",
+     "at": [
+      -0.15,
+      0,
+      0.06
+     ],
+     "radius": 0.07
+    },
+    {
+     "type": "sphere",
+     "at": [
+      0,
+      0.05,
+      0.06
+     ],
+     "radius": 0.07
+    },
+    {
+     "type": "sphere",
+     "at": [
+      0.15,
+      0,
+      0.06
+     ],
+     "radius": 0.07
+    },
+    {
+     "type": "sphere",
+     "at": [
+      -0.07,
+      0.02,
+      0.16
+     ],
+     "radius": 0.07
+    },
+    {
+     "type": "sphere",
+     "at": [
+      0.08,
+      0.02,
+      0.16
+     ],
+     "radius": 0.07
+    }
+   ]
+  },
+  {
+   "type": "box",
+   "name": "scale",
+   "size": [
+    0.3,
+    0.25,
+    0.12
+   ],
+   "at": [
+    0.75,
+    1.45,
+    0.96
+   ],
+   "color": [
+    0.75,
+    0.75,
+    0.78
+   ],
+   "look": "small silver kitchen scale on the counter, right half"
+  },
+  {
+   "type": "box",
+   "name": "sign",
+   "size": [
+    1.4,
+    0.08,
+    0.45
+   ],
+   "at": [
+    0.4,
+    2.0,
+    2.45
+   ],
+   "color": [
+    0.85,
+    0.75,
+    0.55
+   ],
+   "look": "blank painted wooden sign board without any letters"
+  },
+  {
+   "type": "box",
+   "name": "awning",
+   "size": [
+    2.0,
+    1.2,
+    0.06
+   ],
+   "at": [
+    0.4,
+    1.6,
+    2.75
+   ],
+   "color": [
+    0.9,
+    0.5,
+    0.2
+   ],
+   "look": "striped orange-red-green fabric awning over the stall"
+  },
+  {
+   "type": "box",
+   "name": "post_l",
+   "size": [
+    0.08,
+    0.08,
+    2.7
+   ],
+   "at": [
+    -0.45,
+    1.9,
+    1.35
+   ],
+   "color": [
+    0.5,
+    0.32,
+    0.18
+   ],
+   "look": "thin wooden awning post"
+  },
+  {
+   "type": "box",
+   "name": "post_r",
+   "size": [
+    0.08,
+    0.08,
+    2.7
+   ],
+   "at": [
+    1.25,
+    1.9,
+    1.35
+   ],
+   "color": [
+    0.5,
+    0.32,
+    0.18
+   ],
+   "look": "thin wooden awning post"
+  }
+ ],
+ "match": [
+  "bazaar",
+  "market",
+  "stall",
+  "counter",
+  "shop",
+  "базар",
+  "рын",
+  "прилав"
+ ],
+ "camera": {
+  "at": [
+   0.5,
+   -3.2,
+   1.45
+  ],
+  "look": [
+   0.45,
+   1.1,
+   1.15
+  ],
+  "lens": 30
+ },
+ "anchors": {
+  "left": {
+   "at": [
+    -0.8,
+    0.8
+   ]
+  },
+  "center": {
+   "at": [
+    0.4,
+    0.3
+   ]
+  },
+  "right": {
+   "at": [
+    1.7,
+    0.8
+   ]
+  },
+  "back_left": {
+   "at": [
+    -1.0,
+    2.0
+   ]
+  },
+  "back_right": {
+   "at": [
+    1.9,
+    2.0
+   ]
+  },
+  "front_left": {
+   "at": [
+    -0.8,
+    -0.4
+   ]
+  },
+  "front_right": {
+   "at": [
+    0.8,
+    -0.4
+   ]
+  },
+  "behind_counter": {
+   "at": [
+    0.4,
+    2.15
+   ],
+   "face": [
+    0,
+    -1
+   ],
+   "aliases": [
+    "behind the counter",
+    "behind the stall",
+    "seller",
+    "shopkeeper"
+   ]
+  },
+  "counter_front": {
+   "at": [
+    1.45,
+    0.95
+   ],
+   "face": [
+    -0.7,
+    1
+   ],
+   "aliases": [
+    "counter",
+    "stall",
+    "pomegranate",
+    "scale"
+   ]
+  }
+ }
+}

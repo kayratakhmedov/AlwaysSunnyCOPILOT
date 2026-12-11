@@ -16,6 +16,8 @@
 | `AZURE_SPEECH_KEY` | `server/azureTts.ts` | секрет: ключ ресурса Azure Speech; в облачной сессии ключ подставляет прокси, в переменной — любая заглушка |
 | `AZURE_SPEECH_REGION` | `server/azureTts.ts` | регион ресурса, у владельца `switzerlandwest`; не секрет |
 | `STUDIO_QUALITY` | `server/quality.ts` | `studioQuality()` — `draft` (по умолчанию, пока идут тесты: 480p, 1 дубль, звуки из библиотеки) или `standard` (768p, 3 дубля, шумы по видео) |
+| `STUDIO_PREVIS` | `server/previs.ts` | `previsEnabled()` — `off` выключает болванку Blender в заказах; по умолчанию включена, если Blender установлен |
+| `BLENDER_BIN` | `server/previs.ts` | путь к Blender, по умолчанию `blender` |
 | `TTS_PROVIDER` | `server/azureTts.ts` | `auto` (по умолчанию: Azure, если заданы ключ и регион, иначе Gemini), `azure`, `gemini` |
 | `GEMINI_API_KEY` | `server.ts`, `server/geminiPipeline.ts`, `tools/style_duel.mts`, `tools/wavespeed_live_check.mts` | секрет: значение задаётся только в Secrets, не в git и не в логах |
 | `GEMINI_FACT_MODEL` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:420` — `const FACT_GEMINI_MODELS = [process.env.GEMINI_FACT_MODEL?.trim() \|\| "gemini-3.5-flash", "gemini-3.5-flash-lite"];` |

@@ -50,6 +50,18 @@ import {
 } from "./soundDesign.js";
 import { studioDataDir } from "./libraryRoot.js";
 import { pictureSfxEnabled, qualityProfile } from "./quality.js";
+import {
+  blockoutImageLine,
+  buildBlockoutShot,
+  castHeightM,
+  checkEndBackground,
+  checkFrameAgainstBlockout,
+  chooseSet,
+  placeCast,
+  previsEnabled,
+  renderBlockout,
+  type PrevisPerson,
+} from "./previs.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
@@ -67,6 +79,8 @@ import type {
   EditorialMode,
   EpisodeVisualBible,
   KeyframeQaReport,
+  PrevisAsset,
+  SceneVisualAssets,
   ResolvedWanMode,
   LocationPlates,
   SceneItem,
@@ -2166,6 +2180,126 @@ async function generateWaveSpeedVisualsInLook(
   const saveBible = () =>
     updateOrder(id, { episodeVisualBible: { ...bible, ...(bible.locations ? { locations: { ...bible.locations } } : {}) } });
 
+  // Blender blockout (free, server/previs.ts): a location file per place, a
+  // shot file per shot. The master frame and every start and end frame are
+  // drawn over it, checked against it before a clip is paid, and the
+  // animation director reads its blocking. Without Blender: as before.
+  const previsOn = previsEnabled();
+  if (!previsOn) log("Болванка Blender не строится (Blender не установлен или STUDIO_PREVIS=off): кадры рисуются без неё.", "info", "qa");
+  const previsSetOf = (loc: string) =>
+    chooseSet([loc, platesOf(loc).locationDescription, scenesAt(loc)[0]?.settingSheet, mapOf(loc)?.roomLayout].filter(Boolean).join(" "));
+  const previsPeople = (ids: string[]): PrevisPerson[] =>
+    ids.map((cid) => {
+      let names: string[] = [cid];
+      try {
+        const c = getCharacterById(cid);
+        names = [c.nameUz, c.nameRu, c.nameUz.split(/\s+/)[0], c.nameRu.split(/\s+/)[0], cid];
+      } catch {
+        // an extra without a card: the id is the name
+      }
+      return { id: cid, names: Array.from(new Set(names.filter((n) => n && n.length >= 3))), heightM: castHeightM(cid) };
+    });
+  const previsDirOf = (name: string) => path.join(visualsDir, "previs", name);
+  // People stay where the previous shot of the same place left them (who came
+  // in through the gate is inside in the next shot); a jump in time starts
+  // from the scene map again.
+  const positionsBefore = (set: NonNullable<ReturnType<typeof previsSetOf>>, loc: string, scene: SceneItem) => {
+    let positions = placeCast(set, castOf(loc), mapOf(loc));
+    const ids = castOf(loc);
+    for (const prev of order.scenes) {
+      if (prev.index >= scene.index) break;
+      if (locOf(prev) !== loc) continue;
+      if (prev.cutReason === "time_jump") positions = placeCast(set, ids, mapOf(loc));
+      positions = buildBlockoutShot({
+        set,
+        scene: { ...prev, shotPlan: prev.shotPlan ?? buildDefaultShotPlan(prev, order.topic) },
+        positions,
+        people: previsPeople(Array.from(new Set([...ids, prev.characterId, ...(prev.visibleIds ?? [])]))),
+        seconds: Math.max(2, prev.shotSeconds ?? prev.targetSeconds ?? 4),
+      }).end;
+    }
+    if (scene.cutReason === "time_jump") positions = placeCast(set, ids, mapOf(loc));
+    return positions;
+  };
+  const renderPrevis = async (
+    name: string,
+    loc: string,
+    scene: SceneItem,
+    opts: { master?: boolean; video?: boolean; seconds: number; preview?: string }
+  ): Promise<PrevisAsset | undefined> => {
+    if (!previsOn) return undefined;
+    const set = previsSetOf(loc);
+    if (!set) return undefined;
+    const castIds = castOf(loc);
+    const ids = Array.from(new Set([...castIds, scene.characterId, ...(scene.visibleIds ?? [])]));
+    try {
+      const { shot, note } = buildBlockoutShot({
+        set,
+        scene: { ...scene, shotPlan: scene.shotPlan ?? buildDefaultShotPlan(scene, order.topic) },
+        positions: opts.master ? placeCast(set, castIds, mapOf(loc)) : positionsBefore(set, loc, scene),
+        people: previsPeople(ids),
+        seconds: opts.seconds,
+        fps: opts.video ? 24 : 12,
+        master: opts.master,
+      });
+      const r = await renderBlockout(shot, previsDirOf(name), { video: opts.video });
+      // A copy next to the frames, so the storyboard can show it.
+      if (opts.preview) await fs.copyFile(r.firstPng, path.join(visualsDir, opts.preview));
+      return { setId: set.id, dir: r.dir, firstPng: r.firstPng, lastPng: r.lastPng, layoutJson: r.layoutJson, ...(r.mp4 ? { mp4: r.mp4 } : {}), sig: r.sig, note };
+    } catch (err) {
+      log(`Болванка Blender «${name}» не построилась (${err instanceof Error ? err.message.slice(0, 200) : "ошибка"}); кадр рисуется без неё.`, "warn", "qa");
+      return undefined;
+    }
+  };
+  // Who is where and how big, and (end frames) the background, against the
+  // blockout. A miss turns a passed frame check into a failed one, so the
+  // usual redraw and pause follow; nothing is paid for a clip before that.
+  const withBlockoutCheck = async (p: {
+    ids: string[];
+    framePath: string;
+    previs: PrevisAsset;
+    which: "start" | "end";
+    qa: KeyframeQaReport;
+    label: string;
+    assets?: SceneVisualAssets;
+  }): Promise<KeyframeQaReport> => {
+    const cast = p.ids.map((cid) => ({ name: cid, look: describeCharacterAppearanceForPrompt(cid).slice(0, 200) }));
+    const v = await checkFrameAgainstBlockout({ framePath: p.framePath, previs: p.previs, which: p.which, cast });
+    if (v.skipped) {
+      log(`${p.label}: расстановка по болванке не сверялась — ${v.skipped}.`, "info", "qa");
+      return p.qa;
+    }
+    for (const w of v.warnings) log(`${p.label}: заметка по болванке: ${w}`, "info", "qa");
+    let issues = v.issues;
+    let fix = v.fixHint;
+    if (p.which === "start" && p.assets) p.assets.startPeopleBoxes = v.people;
+    if (p.which === "end" && v.ok && p.assets?.startFrame) {
+      let startPeople = p.assets.startPeopleBoxes;
+      if (!startPeople) {
+        // An inherited start frame was never checked: find its people now (free).
+        const s0 = await checkFrameAgainstBlockout({ framePath: p.assets.startFrame.localPath, previs: p.previs, which: "start", cast });
+        startPeople = s0.people;
+      }
+      const bg = await checkEndBackground({ startPath: p.assets.startFrame.localPath, endPath: p.framePath, startPeople, endPeople: v.people, previs: p.previs });
+      if (bg.skipped) log(`${p.label}: ${bg.skipped}.`, "info", "qa");
+      else if (!bg.ok) {
+        issues = bg.issues;
+        fix = bg.fixHint;
+      }
+    }
+    if (!issues.length) {
+      log(`${p.label}: расстановка совпала с болванкой Blender${p.which === "end" ? ", фон не изменился" : ""}.`, "info", "qa");
+      return p.qa;
+    }
+    log(`${p.label}: НЕ совпало с болванкой Blender: ${issues.join("; ")}`, "warn", "qa");
+    return {
+      ...p.qa,
+      passed: false,
+      notes: `Не совпало с болванкой Blender: ${issues.join("; ")}. ${p.qa.notes}`,
+      fixEn: [fix, p.qa.fixEn].filter(Boolean).join(" "),
+    };
+  };
+
   // 0. Portraits of the episode's extras — only those the script uses, as
   // many as it uses. Each is drawn once and then used like a hero's card.
   const usedIds = new Set(order.scenes.flatMap((s) => [s.characterId, ...(s.visibleIds ?? [])]));
@@ -2259,6 +2393,15 @@ async function generateWaveSpeedVisualsInLook(
 
     const castIds = castOf(loc);
     const map = mapOf(loc);
+    if (previsOn) {
+      const firstHere = scenesAt(loc)[0];
+      const pv = firstHere ? await renderPrevis(`master_${safeLoc}`, loc, firstHere, { master: true, seconds: 1, preview: `master_${safeLoc}_previs.png` }) : undefined;
+      if (pv?.sig !== plates.previsMaster?.sig) {
+        plates.previsMaster = pv;
+        saveBible();
+        if (pv) log(`Болванка места «${loc}» (${pv.setId}): ${pv.note}`, "info", "qa");
+      }
+    }
     if (!plates.masterAsset?.localPath || !(await fileExists(plates.masterAsset.localPath))) {
       const inputImages: Array<{ path: string; caption?: string }> = [
         { path: plates.backdropAsset!.localPath, caption: "empty_room" },
@@ -2276,9 +2419,14 @@ async function generateWaveSpeedVisualsInLook(
         paletteImageIndex = inputImages.length;
       }
       const roles: Array<{ imageIndex: number; characterId: string }> = [];
-      for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - inputImages.length))) {
+      for (const cid of castIds.slice(0, Math.max(1, imageModelSpec.maxImages - inputImages.length - (plates.previsMaster ? 1 : 0)))) {
         inputImages.push({ path: getCharacterImageDiskPath(cid), caption: cid });
         roles.push({ imageIndex: inputImages.length, characterId: cid });
+      }
+      let masterBlockoutIndex: number | undefined;
+      if (plates.previsMaster && inputImages.length < imageModelSpec.maxImages) {
+        inputImages.push({ path: plates.previsMaster.firstPng, caption: "layout_blockout" });
+        masterBlockoutIndex = inputImages.length;
       }
       const { prompt, negativePrompt } = buildMasterFramePrompt({
         bible: plates as EpisodeVisualBible,
@@ -2299,7 +2447,7 @@ async function generateWaveSpeedVisualsInLook(
         destPath: masterPath,
         previewUrl: `/api/orders/${id}/visuals/${path.basename(masterPath)}`,
         inputImages,
-        prompt,
+        prompt: masterBlockoutIndex ? `${prompt}\n${blockoutImageLine(masterBlockoutIndex, "master")}` : prompt,
         negativePrompt,
         onLog: (m, l = "info") => log(m, l),
         imageModelId: order.imageModel,
@@ -2320,6 +2468,8 @@ async function generateWaveSpeedVisualsInLook(
         const tone = await measureImageTone(plates.masterAsset.localPath);
         const gated = applyToneGate(qa, tone);
         qa = gated ? { ...gated, passed: gated.passed && (qa?.passed ?? true) } : qa;
+        if (qa?.passed && plates.previsMaster)
+          qa = await withBlockoutCheck({ ids: castIds, framePath: plates.masterAsset.localPath, previs: plates.previsMaster, which: "start", qa, label: `Мастер-кадр${where}` });
       } catch (err) {
         log(`Мастер-кадр${where}: проверка не выполнена (${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}).`, "warn", "qa");
         updateOrder(id, {
@@ -2371,7 +2521,7 @@ async function generateWaveSpeedVisualsInLook(
       const refs = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]))
         .slice(0, 4)
         .map((cid) => ({ path: getCharacterImageDiskPath(cid), characterId: cid }));
-      const qa = await inspectKeyframe({
+      let qa = await inspectKeyframe({
         keyframePath: framePath,
         referencePaths: refs,
         scene,
@@ -2383,6 +2533,17 @@ async function generateWaveSpeedVisualsInLook(
         ...(await qaPackRefs(scene, which)),
       }).then(async (r) => applyToneGate(r, await measureImageTone(framePath)));
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
+      const previs = scene.visualAssets?.previs;
+      if (qa?.passed && previs)
+        qa = await withBlockoutCheck({
+          ids: Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])])),
+          framePath,
+          previs,
+          which,
+          qa,
+          label,
+          assets: scene.visualAssets,
+        });
       if (qa) {
         log(`${label}: проверка ${qa.passed ? "пройдена" : "НЕ пройдена"} (${qa.model}). ${qa.notes}`, qa.passed ? "info" : "warn", "qa");
         if (!qa.passed) void recordDefect({ orderId: id, stage: which === "end" ? "end_frame" : "start_frame", note: qa.notes });
@@ -2424,6 +2585,22 @@ async function generateWaveSpeedVisualsInLook(
     };
     const label = `План ${i + 1}`;
     const pct = (k: number) => 72 + Math.round(((i + k) / updatedScenes.length) * 10);
+
+    // 1b. Blender blockout of the shot (free): the frames are drawn over it,
+    // checked against it, and the director reads its blocking. A model that
+    // animates the blockout itself also gets the layout video.
+    {
+      const pv = await renderPrevis(`scene_${i}`, locOf(scene), scene, {
+        video: Boolean(model.needsLayoutVideo),
+        seconds: model.needsLayoutVideo ? clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds) : Math.max(2, scene.shotSeconds ?? scene.targetSeconds ?? 4),
+        preview: `scene_${i}_previs.png`,
+      });
+      if (pv?.sig !== assets.previs?.sig) {
+        assets.previs = pv;
+        save();
+        if (pv) log(`${label}: болванка Blender (${pv.setId}) — ${pv.note}`, "info", "qa");
+      }
+    }
 
     // 2. Start frame
     const startPath = path.join(visualsDir, `scene_${i}_start.png`);
@@ -2516,6 +2693,11 @@ async function generateWaveSpeedVisualsInLook(
             rejectNote: assets.startRejectNote,
           }));
         }
+        // The shot's blockout: camera, places, sizes and facing.
+        if (assets.previs && inputImages.length < imageModelSpec.maxImages) {
+          inputImages.push({ path: assets.previs.firstPng, caption: "layout_blockout" });
+          prompt = `${prompt}\n${blockoutImageLine(inputImages.length, "start")}`;
+        }
         updateOrder(id, { stageMessage: `${label}: начальный кадр (${continuity === "reframe" ? "новый ракурс того же момента" : "новый план"})`, progressPercent: pct(0.1) });
         assets.startFrame = await service.generateKeyframe({
           kind: "start_frame",
@@ -2580,6 +2762,17 @@ async function generateWaveSpeedVisualsInLook(
           endFace: endFacePath ? endFace : undefined,
           rejectNote: assets.endRejectNote,
         });
+        const endImages: Array<{ path: string; caption?: string }> = [
+          { path: assets.startFrame!.localPath, caption: "start_frame" },
+          { path: getCharacterImageDiskPath(scene.characterId), caption: scene.characterId },
+          ...(endFacePath ? [{ path: endFacePath, caption: `${scene.characterId}_${endFace}` }] : []),
+        ];
+        let endPrompt = prompt;
+        // Where everybody is at the end of the shot, from the blockout.
+        if (assets.previs && endImages.length < imageModelSpec.maxImages) {
+          endImages.push({ path: assets.previs.lastPng, caption: "layout_blockout_end" });
+          endPrompt = `${prompt}\n${blockoutImageLine(endImages.length, "end")}`;
+        }
         updateOrder(id, { stageMessage: `${label}: конечный кадр действия`, progressPercent: pct(0.4) });
         assets.endFrame = await service.generateKeyframe({
           kind: "end_frame",
@@ -2587,12 +2780,8 @@ async function generateWaveSpeedVisualsInLook(
           reservationKey: `${id}:scene_${i}_end_frame${assets.endAttempts ? `_r${assets.endAttempts}` : ""}`,
           destPath: endPath,
           previewUrl: `/api/orders/${id}/visuals/${path.basename(endPath)}`,
-          inputImages: [
-            { path: assets.startFrame!.localPath, caption: "start_frame" },
-            { path: getCharacterImageDiskPath(scene.characterId), caption: scene.characterId },
-            ...(endFacePath ? [{ path: endFacePath, caption: `${scene.characterId}_${endFace}` }] : []),
-          ],
-          prompt,
+          inputImages: endImages,
+          prompt: endPrompt,
           negativePrompt,
           onLog: (m, l = "info") => log(m, l),
           imageModelId: order.imageModel,
@@ -2643,6 +2832,7 @@ async function generateWaveSpeedVisualsInLook(
           clipSeconds,
           onScreenSeconds: onScreenSec,
           rejectNote: assets.clipRejectNote,
+          blockingNote: assets.previs?.note,
         });
         if (d) {
           addOrderThinkingCost(id, d.costUsd, d.model);
@@ -2791,6 +2981,7 @@ async function generateWaveSpeedVisualsInLook(
           durationSeconds: clipSeconds,
           referenceImagePaths: clipRefPaths,
           voiceAudioPath,
+          layoutVideoPath: assets.previs?.mp4,
           videoModelId: model.id,
           cameraFixed: /locked|static|fixed|неподвиж/i.test(scene.shotPlan?.cameraMotion ?? ""),
           withAudio: false,

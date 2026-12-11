@@ -8,6 +8,7 @@ import {
   getEpisodeExtra,
   registerEpisodeExtras,
 } from "./cast.js";
+import { ANCHOR_VOCABULARY } from "./previs.js";
 import { loadDefectLessons } from "./defectJournal.js";
 import {
   AUDIENCE_LABELS,
@@ -707,7 +708,7 @@ ${critiqueNotes.length > 0 ? `ЗАМЕЧАНИЯ КРИТИКА — исправ
 - shotPlan.propsInFrame — какие ключевые предметы места видны в этом кадре (по-английски, теми же словами, что в keyProps; не больше четырёх; пустой список — ничего, кроме того, что держат руки).
 - shotPlan — все текстовые поля, кроме locationId, пишутся по-английски: их дословно читают художник и видеомодель, русское слово там — испорченный кадр. Поля: locationId (одно значение на каждое место выпуска), locationDescription (англ., без людей), timeOfDay (англ.), lightingDirection (англ.), patternScaleNote (англ.), isNewLocation, shotSize (англ.), observableAction (англ.), motionBeats (2–5 фаз с таймингом по секундам этого кадра, последняя фаза — удержание итоговой позы около 1 с, англ.), expressionStart / expressionEnd (выражение лица в первый и последний момент, англ., см. «Стыки»), toolContact (англ., см. «Причинность»), reactionNote (англ., или пусто), handsAndProps (англ.: что держит каждая рука, где стоит предмет, что внутри него, где краска/инструмент — так, чтобы художник не мог понять иначе), propStartState, propEndState (англ.), cameraMotion (англ.), envMotion (англ.), recommendedWanMode ("wan_first_last" — только если в конце плана обязательны поза или состояние предмета: их продолжает следующий план или зритель должен увидеть итог; иначе "wan_fast" — модель двигается свободно, а следующий непрерывный план начнётся с настоящего последнего кадра).
 Также: titleRu/titleUz, hookRu/hookUz (что зритель видит и слышит в первые 2 секунды), openingOptions (3 варианта первого кадра), ambience.
-sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right"); keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь); ambience — фон этого места из того же списка, что ambience выпуска (кухня — home, школьный двор — courtyard или street).
+sceneMaps (по-английски) — по одной карте на каждое место выпуска: locationId (как в shotPlan), roomLayout — комната или улица, мебель, двери и откуда смотрит камера; placements — каждый герой этого места и его место в начале (например "Rustam sits on a floor cushion at the head of the low table, left, facing right") и anchor — точка болванки Blender, одна из: ${ANCHOR_VOCABULARY.join(", ")} (seat_main/seat_side — главное и второе сидячее место: тапчан, курпачи у стола, скамейка, парта; behind_counter — за прилавком, верстаком или учительским столом; counter_front — перед ним; door — у двери или ворот; by_table, by_tree, by_window, by_shelf, at_board — у этих предметов; left/center/right и back_/front_ — просто часть площадки). Разным героям — разные точки; keyProps — 2–4 предмета, важных для истории, и где они стоят: это ЕДИНСТВЕННЫЕ свободные предметы места (см. «Дисциплина реквизита»); entrances — кто входит или выходит, в каком кадре (номер с 1) и как (через какую дверь); ambience — фон этого места из того же списка, что ambience выпуска (кухня — home, школьный двор — courtyard или street).
 extras — эпизодические люди, если история без них не работает (иначе пустой список): id ("EX1"…), nameRu, nameUz, gender ("female"/"male"), ageYears, roleRu (кто это), appearanceEn (лицо, волосы, телосложение, одежда — по-английски, конкретно).
 
 КАРТОЧКИ ГЕРОЕВ ЭТОГО ВЫПУСКА (подробно)
@@ -858,7 +859,7 @@ export const CUT_REASONS = ["opening", "continue_action", "reaction", "reveal", 
 const SCENE_MAP_SCHEMA = js.obj({
   locationId: js.str,
   roomLayout: js.str,
-  placements: js.arr(js.obj({ characterId: js.str, position: js.str })),
+  placements: js.arr(js.obj({ characterId: js.str, position: js.str, anchor: js.str })),
   keyProps: js.arr(js.str),
   entrances: js.arr(js.obj({ characterId: js.str, shot: js.int, how: js.str })),
   ambience: js.oneOf(AMBIENCE_VOCABULARY),
@@ -1237,7 +1238,8 @@ export function normalizeSceneMap(raw: unknown, scenes: SceneItem[]): SceneMap {
     const position = String(p?.position ?? "").trim();
     if (!id || seen.has(id) || !position) continue;
     seen.add(id);
-    placements.push({ characterId: id, position });
+    const anchor = String((p as { anchor?: unknown })?.anchor ?? "").trim().toLowerCase();
+    placements.push({ characterId: id, position, ...((ANCHOR_VOCABULARY as readonly string[]).includes(anchor) ? { anchor } : {}) });
   }
   for (const s of scenes) {
     for (const id of [s.characterId, ...(s.visibleIds ?? [])]) {

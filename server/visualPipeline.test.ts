@@ -90,6 +90,8 @@ function scene(index: number, characterId: string, visibleIds: string[], shot: P
   };
 }
 
+// With Blender installed every master and start frame also gets the shot's blockout, last.
+const BLOCKOUT: string[] = (await import("./previs")).previsEnabled() ? ["layout_blockout"] : [];
 type Call = { kind: string; reservationKey: string; captions: string[]; prompt: string; seconds?: number; refs?: string[]; start?: string };
 
 function fakeService(calls: Call[]) {
@@ -204,7 +206,7 @@ test("master frame comes first, is redrawn once after a failed check, every new 
   // The redraw gets the checker's English instruction, not the Russian notes.
   assert.match(calls[3].prompt, /rejected for this reason, avoid it: Muborak in the foreground is twice Rustam's size/);
   assert.doesNotMatch(calls[3].prompt, /[\u0400-\u04ff]/);
-  assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "style_palette", "P08", "P07"], "line-up, the approved sheet as palette, then portraits in the order of the scene map");
+  assert.deepEqual(calls[2].captions, ["empty_room", "lineup", "style_palette", "P08", "P07", ...BLOCKOUT], "line-up, the approved sheet as palette, then portraits in the order of the scene map");
   assert.match(calls[2].prompt, /Image 3 is the studio's approved style sheet/);
   assert.match(calls[2].prompt, /Image 2 shows everybody of the episode standing side by side at one scale/);
   assert.match(calls[2].prompt, /sits at the head of the low table, left/);
@@ -212,7 +214,7 @@ test("master frame comes first, is redrawn once after a failed check, every new 
 
   const starts = calls.filter((c) => c.kind === "start_frame");
   assert.equal(starts.length, 2, "shot 3 continues shot 2 and inherits its last frame");
-  assert.deepEqual(starts[0].captions, ["master_shot", "P07", "P08"], "first shot: master and both heroes");
+  assert.deepEqual(starts[0].captions, ["master_shot", "P07", "P08", ...BLOCKOUT], "first shot: master and both heroes");
   assert.equal(starts[1].captions[0], "master_shot");
   assert.equal(starts[1].captions[1], "previous_moment", "second shot also sees the state right before it");
   assert.match(starts[1].prompt, /nobody becomes bigger or smaller relative to the furniture/);
@@ -397,7 +399,7 @@ test("two places and an extra: a portrait for the extra, one line-up, plates and
   assert.match(calls[0].prompt, /a 55-year-old man, stocky man with a grey moustache/);
   assert.deepEqual(calls[1].captions, ["P07", "P08", "EX1_TWOPL"], "the line-up has everybody, the extra too");
   assert.match(calls[4].prompt, /mahalla street with a tandir bakery stall/, "the street gets its own empty plate");
-  assert.deepEqual(calls[5].captions, ["empty_room", "lineup", "style_palette", "EX1_TWOPL", "P07"], "street master: its plate, the line-up, the palette, the people of the street");
+  assert.deepEqual(calls[5].captions, ["empty_room", "lineup", "style_palette", "EX1_TWOPL", "P07", ...BLOCKOUT], "street master: its plate, the line-up, the palette, the people of the street");
   const starts = calls.filter((c) => c.kind === "start_frame");
   assert.equal(starts[1].captions[0], "master_shot");
   const saved = store.getOrder(id)!;

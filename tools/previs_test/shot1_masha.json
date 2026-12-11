@@ -1,6 +1,6 @@
 {
  "_comment": "План 1, один герой: Маша во дворе говорит в камеру и жестикулирует, камера медленно наезжает.",
- "set_file": "sets/courtyard.json",
+ "set_file": "../../previs/sets/courtyard.json",
  "fps": 24,
  "seconds": 5,
  "actors": [

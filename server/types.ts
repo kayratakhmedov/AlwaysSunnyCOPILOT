@@ -404,7 +404,23 @@ export interface SceneVisualAssets {
    * previous clip that went on screen, not from a drawn guess of it.
    */
   realStartFrame?: VisualAssetRecord;
+  /** Blender blockout of the shot (free): first/last frame, measured layout, blocking note. */
+  previs?: PrevisAsset;
+  /** People boxes the framing check found in the start frame (for the background check of the end frame). */
+  startPeopleBoxes?: Array<[number, number, number, number]>;
   defectNote?: string;
+}
+
+export interface PrevisAsset {
+  setId: string;
+  dir: string;
+  firstPng: string;
+  lastPng: string;
+  layoutJson: string;
+  mp4?: string;
+  sig: string;
+  /** English blocking: who stands or sits where, who walks where, the camera. */
+  note: string;
 }
 
 /**
@@ -417,8 +433,12 @@ export interface SceneMap {
   locationId?: string;
   /** English: the room, furniture, door or kitchen, where the camera usually stands. */
   roomLayout: string;
-  /** English position of every character of the scene at its start. */
-  placements: Array<{ characterId: string; position: string }>;
+  /**
+   * English position of every character of the scene at its start, and the
+   * named spot of the place's blockout file (previs/sets: seat_main, door,
+   * left…) — the same spot in Blender and in every drawing.
+   */
+  placements: Array<{ characterId: string; position: string; anchor?: string }>;
   /** English: 2–4 objects that matter for the story and where they are. */
   keyProps: string[];
   /** Who comes in or goes out during this scene, in which shot, and how (through which door). */
@@ -440,6 +460,8 @@ export interface LocationPlates {
   masterQa?: KeyframeQaReport;
   masterAttempts?: number;
   masterRejectNote?: string;
+  /** Blender blockout of the whole place with everybody at their spot (wide camera). */
+  previsMaster?: PrevisAsset;
 }
 
 /**
