@@ -9,3 +9,6 @@ data/style-cache/
 data/duels/
 __pycache__/
 data/cache/
+
+# npm install (setup script, Codespaces) creates it; the project does not track a lock file
+package-lock.json
