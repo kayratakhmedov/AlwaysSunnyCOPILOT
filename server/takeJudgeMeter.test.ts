@@ -54,6 +54,13 @@ test("a jerk the frame meter disproves does not fail a take; a lost prop still d
     setThinkingClientForTests(lostProp.client as never);
     const l = await judgeTakes({ scene, takes: [{ take: 1, durationSec: 8, frames, meterNote: "движение ровное на всех кадрах", meterSmooth: true }], onScreenSeconds: 6, wholeClip: false, look: "2d" });
     assert.equal(l!.verdicts[0].usable, false, "a lost prop is the judge's call");
+
+    // every check passed, the judge only found a gesture under-played: usable, noted
+    const weak = verdictJson({ defects: "6,9–8,0 с: жест к телевизору едва различим" });
+    setThinkingClientForTests(weak.client as never);
+    const w = await judgeTakes({ scene, takes: [{ take: 1, durationSec: 8, frames }], onScreenSeconds: 6, wholeClip: false, look: "2d" });
+    assert.equal(w!.verdicts[0].usable, true, "an under-played gesture is not a paid redo");
+    assert.match(w!.verdicts[0].defects, /едва различим/);
   } finally {
     setThinkingClientForTests(null);
     if (key === undefined) delete process.env.ANTHROPIC_API_KEY;

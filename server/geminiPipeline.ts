@@ -1748,7 +1748,7 @@ export async function judgeTakes(params: {
     "- identityOk: те же люди, что в начальном кадре, никто лишний не появился и не пропал, размеры не меняются;",
     `- styleOk: стиль держится весь клип (${params.look === "3d" ? "не превращается в плоский рисунок, кожа не пластиковая" : "не превращается в объёмный 3D-рендер, контур и плоские цвета на месте"}), цвета и яркость не уходят;`,
     "- smoothOk: нет рывков: выражение меняется постепенно, ничего не телепортируется между соседними кадрами (за интервал человек успевает сделать шаг — это норма).",
-    "usable = дубль можно ставить в выпуск: нет дефекта, заметного зрителю на телефоне. score 0–10 — общее впечатление: насколько живо и ясно сыграно задуманное действие.",
+    "usable = дубль можно ставить в выпуск: нет дефекта, заметного зрителю на телефоне. Слабо сыгранный второстепенный жест (едва заметный кивок, жест рукой) — не брак: снизь score и опиши в defects, но usable = true. score 0–10 — общее впечатление: насколько живо и ясно сыграно задуманное действие.",
     "defects: по-русски, коротко, с временем кадра (например «2,0–2,5 с: левая ступня скользит назад»); если всё хорошо — пусто.",
     "",
     `bestTake — номер лучшего годного дубля (если годных нет — лучшего по score).`,
@@ -1795,13 +1795,15 @@ export async function judgeTakes(params: {
       // live takes were redone (paid) for it twice and failed again.
       smooth: v.smoothOk !== false || t.meterSmooth === true,
     };
-    const overruled = v.smoothOk === false && t.meterSmooth === true;
-    const otherwiseOk = checks.body && checks.hands && checks.faces && checks.speaker && checks.identity && checks.style;
+    const mentioned = p.takes?.some((x) => x.take === t.take) === true;
     return {
       take: t.take,
-      // A take the judge did not mention is not usable. One the judge failed
-      // only for smoothness the meter disproves is usable.
-      usable: (v.usable === true || (overruled && otherwiseOk && p.takes?.some((x) => x.take === t.take) === true)) && Object.values(checks).every(Boolean),
+      // The checks list every defect a viewer sees. A take that passes all of
+      // them is usable even if the judge found a gesture under-played: live
+      // takes were redone (paid) for "the nod is barely visible" and came
+      // back the same. A smoothness fail the frame meter disproves is
+      // overruled above. A take the judge did not mention is not usable.
+      usable: mentioned && Object.values(checks).every(Boolean),
       score: Math.max(0, Math.min(10, Math.round(Number(v.score) || 0))),
       defects: (v.defects ?? "").trim(),
       checks,
