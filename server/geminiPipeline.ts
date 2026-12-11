@@ -1101,6 +1101,11 @@ function englishFix(fix?: string): { fixEn?: string } {
 
 const KEYFRAME_QA_SCHEMA = js.obj({
   passed: js.bool,
+  // Who is actually in the frame, by id; the code compares it with the shot.
+  // A bare yes/no let a scene-mate through as «допустимо как второй герой
+  // сцены», and then every paid take of the clip failed on him («Щёлк», plan 3).
+  peopleSeen: js.arr(js.str),
+  unknownPeople: js.int,
   extraPeople: js.bool,
   identityOk: js.bool,
   actionReadable: js.bool,
@@ -1118,6 +1123,48 @@ const KEYFRAME_QA_SCHEMA = js.obj({
  * spent on motion: right people only, recognisable faces/outfits, the prop and
  * start pose readable. Returns undefined when no Claude key is configured.
  */
+/**
+ * Who should and who should not be in a frame, from the checker's list of ids
+ * it sees. Empty list: the checker gave no list, its own yes/no stands.
+ */
+export function peopleVerdict(
+  expected: string[],
+  seen: unknown,
+  unknownPeople: unknown
+): { extra: string[]; missing: string[]; unknown: number; note: string; fixEn: string } {
+  const list = Array.isArray(seen) ? seen.map((x) => String(x).trim().toUpperCase()).filter(Boolean) : [];
+  const unknown = Math.max(0, Math.round(Number(unknownPeople) || 0));
+  if (!list.length) return { extra: [], missing: [], unknown, note: unknown ? `В кадре посторонних: ${unknown}.` : "", fixEn: unknown ? "Remove everyone who is not listed for this shot." : "" };
+  const want = new Set(expected.map((x) => x.toUpperCase()));
+  const extra = Array.from(new Set(list.filter((x) => !want.has(x))));
+  const missing = expected.filter((x) => !list.includes(x.toUpperCase()));
+  const name = (id: string) => {
+    try {
+      return getCharacterById(id).nameRu;
+    } catch {
+      return id;
+    }
+  };
+  const nameEn = (id: string) => {
+    try {
+      return getCharacterById(id).nameUz;
+    } catch {
+      return id;
+    }
+  };
+  const note = [
+    extra.length ? `Лишние в кадре: ${extra.map(name).join(", ")} — по плану их в этом ракурсе нет.` : "",
+    missing.length ? `Не видно: ${missing.map(name).join(", ")}.` : "",
+    unknown ? `Посторонних: ${unknown}.` : "",
+  ].filter(Boolean).join(" ");
+  const fixEn = [
+    extra.length ? `Remove ${extra.map(nameEn).join(" and ")} from this frame entirely; frame the camera so they stay outside it.` : "",
+    missing.length ? `Show ${missing.map(nameEn).join(" and ")} clearly.` : "",
+    unknown ? "Remove every person not listed for this shot." : "",
+  ].filter(Boolean).join(" ");
+  return { extra, missing, unknown, note, fixEn };
+}
+
 export async function inspectKeyframe(params: {
   keyframePath: string;
   referencePaths: Array<{ path: string; characterId: string }>;
@@ -1134,6 +1181,8 @@ export async function inspectKeyframe(params: {
   expressionFacePath?: string;
   /** The main hero's turnaround sheet (front, 3/4, side, back), to recognise him or her turned away. */
   turnaroundPath?: string;
+  /** Fixed parts of the place (gate, doors, furniture) from the scene map: they must look as in the master frame. */
+  setElements?: string[];
 }): Promise<KeyframeQaReport | undefined> {
   if (!hasThinkingKey()) return undefined;
   const { scene } = params;
@@ -1183,9 +1232,12 @@ export async function inspectKeyframe(params: {
     params.which === "end" && plan?.toolContact
       ? `Причинность (causalityOk): ${plan.toolContact}. Новый след на предмете должен заканчиваться ровно под кончиком инструмента и быть не больше одного короткого мазка; след там, где инструмента не было, или инструмент в стороне от следа — кадр не проходит.`
       : "causalityOk = true, если в кадре нет следа от инструмента (краска, надпись, разрез), который мог бы появиться сам по себе.",
-    params.which === "end" && params.startFramePath
+    params.which !== "end" && params.masterFramePath
+      ? `persistenceOk: сравни место с мастер-кадром сцены. Неподвижные части места${params.setElements?.length ? ` (${params.setElements.join("; ")})` : ""} — стены, ворота, двери, окна, мебель — того же вида и на тех же местах; ворота или дверь исчезли, превратились в пустой проём или сменили цвет — кадр не проходит. Другая крупность кадра может обрезать часть места: ушедшее за край кадра — не провал.`
+      : params.which === "end" && params.startFramePath
       ? "persistenceOk: сравни с начальным кадром этого плана — всё, что по плану не меняется (посуда, еда, пиалы, чайник, мебель), должно остаться на месте; предмет исчез или появился без причины — кадр не проходит: видеомодель доведёт клип именно до этого кадра."
       : "persistenceOk = true (сравнивать не с чем).",
+    `peopleSeen: перечисли id всех героев, которых видно в кадре хотя бы частично (из: ${Array.from(new Set([...expected, ...(params.sceneCastIds ?? [])])).join(", ")}). unknownPeople: сколько в кадре людей, которых нет в этом списке (прохожие, дети, фигуры у края). Это факты, а не оценка: решение о лишних людях принимает студия по этим полям.`,
     "Проверь: лишние люди; узнаваемость лица, причёски и костюма по эталону; читается ли предмет и поза, чтобы аниматор мог показать действие; выражение лица; причинность следа.",
 "fixEn: если passed = false — указание художнику-модели по-английски, одно-два коротких предложения, что нарисовать иначе (например «Draw only Zilola; remove the man on the left. Keep her burgundy floral dress.»); иначе пусто.",
     "Шкала строгости (каждый провал стоит денег и останавливает выпуск): passed=false только при настоящем дефекте — лишний или пропавший герой; лицо, причёска или костюм не узнаются; главный предмет или главное действие плана не читаются или противоречат плану; выражение лица противоположно заданному; след инструмента не под инструментом. Второстепенное (расстановка мелкой посуды, руки героев, не участвующих в действии, направление взгляда, «на пару сантиметров не там») опиши в notes, но не проваливай из-за него кадр. Пар, дым, жидкость, отражения и свет — не след инструмента.",
@@ -1193,7 +1245,7 @@ export async function inspectKeyframe(params: {
     .filter(Boolean)
     .join("\n");
 
-  const res = await runThinkingJson<Partial<KeyframeQaReport>>({
+  const res = await runThinkingJson<Partial<KeyframeQaReport> & { peopleSeen?: string[]; unknownPeople?: number }>({
     role: "keyframe_qa",
     system:
       "Ты арт-директор анимационной студии. Отвечай строго: если в кадре лишний человек или не тот предмет, кадр не проходит.",
@@ -1225,6 +1277,11 @@ export async function inspectKeyframe(params: {
   });
   const parsed = res.data;
   const model = res.model;
+  const people = peopleVerdict(expected, parsed.peopleSeen, parsed.unknownPeople);
+  if (people.extra.length || people.unknown) parsed.extraPeople = true;
+  if (people.missing.length) parsed.identityOk = false;
+  if (people.note) parsed.notes = [people.note, parsed.notes].filter(Boolean).join(" ");
+  if (people.fixEn && !parsed.fixEn?.trim()) parsed.fixEn = people.fixEn;
   return {
     passed:
       parsed.passed === true &&

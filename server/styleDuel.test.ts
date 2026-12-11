@@ -44,7 +44,8 @@ test("duel plan: the storyboard step makes no clip, the video step no frame", as
   const v = await duel.planDuelStep("video", 3);
   assert.equal(v.images.max, 0);
   assert.equal(v.videos.planned, 24, "4 shots × 3 takes × 2 looks");
-  assert.ok(v.estimateUsd > 3 && v.estimateUsd < 3.6, `${v.estimateUsd}`);
+  // Draft profile (480p): $3.0–3.6 at 768p became ≈ $2.35.
+  assert.ok(v.estimateUsd > 2 && v.estimateUsd < 2.6, `${v.estimateUsd}`);
   const one = await duel.planDuelStep("video", 1);
   assert.equal(one.videos.planned, 8);
 });

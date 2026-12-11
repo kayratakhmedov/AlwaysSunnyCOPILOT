@@ -87,8 +87,8 @@ process.env.WAVESPEED_BUDGET_USD = "20";
 const priorJobs: Array<[string, any]> = HARD ? JSON.parse(await fs.readFile(path.join(OUT, "sim_jobs.json"), "utf8").catch(() => "[]")) : [];
 if (PHASE === "budget") {
   const spent = priorJobs.filter(([, j]) => !j.failed).reduce((a, [, j]) => a + j.usd, 0);
-  process.env.WAVESPEED_BUDGET_USD = (spent + 2).toFixed(2);
-  console.log(`бюджет WaveSpeed: потрачено $${spent.toFixed(2)}, лимит $${process.env.WAVESPEED_BUDGET_USD} (осталось $2)`);
+  process.env.WAVESPEED_BUDGET_USD = (spent + 1).toFixed(2);
+  console.log(`бюджет WaveSpeed: потрачено $${spent.toFixed(2)}, лимит $${process.env.WAVESPEED_BUDGET_USD} (осталось $1 — меньше цены чернового ролика)`);
 }
 process.env.WAVESPEED_MAX_QWEN_CALLS = "200";
 process.env.WAVESPEED_MAX_VIDEO_CALLS = "100";
@@ -260,7 +260,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const input = JSON.parse(String(init.body ?? "{}"));
       const kind = kindOf(p, input);
       const usd = priceOf(p, kind, input);
-      const id = `sim_${jobs.size + 1}`;
+      // Unique across runs: a reused --out folder keeps an old ledger, and a
+      // repeated sim_29 there was taken for "already known" and the lost
+      // answer of the new sim_29 was never matched.
+      const id = `sim_${Date.now().toString(36)}_${jobs.size + 1}`;
       const { createHash } = await import("node:crypto");
       const key = p + JSON.stringify(input).replace(/https:\/\/cdn\.sim\/up_[^"]+/g, (u) => createHash("sha1").update(cdn.get(u) ?? u).digest("hex").slice(0, 12));
       const job: Job = { model: p, input, kind, usd, out: [], key, phase: PHASE, created: new Date().toISOString() };

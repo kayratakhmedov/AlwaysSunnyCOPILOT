@@ -624,7 +624,7 @@ export interface VideoOrder {
   imageModel?: string;
   /** The order's look (look.ts): the approved 2D sheets, or their realistic 3D twins. Default 2d. */
   look?: "2d" | "3d";
-  /** Paid takes per action or speech shot, best one chosen by Claude (default WAVESPEED_TAKES or 3). */
+  /** Paid takes per action or speech shot, best one chosen by Claude (default WAVESPEED_TAKES, else 1 in the draft quality profile, 3 in standard). */
   clipTakes?: number;
   /**
    * Script-first flow: stop after the writers' room (status "script_ready")

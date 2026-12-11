@@ -145,9 +145,13 @@ test("takes, slots and the part on screen", async () => {
   const holding = scene({ ruNarration: "", speechType: "narration" }, { observableAction: "Anvar holds still, watching the top spin" });
   const offScreen = scene({ speechType: "off_screen" }, { observableAction: "the top spins on the packed earth" });
   const prev = process.env.WAVESPEED_TAKES;
+  const prevQuality = process.env.STUDIO_QUALITY;
   try {
     delete process.env.WAVESPEED_TAKES;
-    assert.equal(store.takesFor(speaking, {}), 3, "best of three by default");
+    delete process.env.STUDIO_QUALITY;
+    assert.equal(store.takesFor(speaking, {}), 1, "draft profile: one take while the studio is in tests");
+    process.env.STUDIO_QUALITY = "standard";
+    assert.equal(store.takesFor(speaking, {}), 3, "best of three in the standard profile");
     assert.equal(store.takesFor(holding, {}), 1, "a held pose without a line: one take");
     assert.equal(store.takesFor(offScreen, {}), 3, "motion with a line over it: several takes");
     assert.equal(store.takesFor(speaking, { clipTakes: 2 }), 2);
@@ -157,6 +161,8 @@ test("takes, slots and the part on screen", async () => {
   } finally {
     if (prev === undefined) delete process.env.WAVESPEED_TAKES;
     else process.env.WAVESPEED_TAKES = prev;
+    if (prevQuality === undefined) delete process.env.STUDIO_QUALITY;
+    else process.env.STUDIO_QUALITY = prevQuality;
   }
   const pruna = { visualProvider: "wavespeed" as const, videoModel: "pruna-ai/p-video-2-pro/reference-to-video" };
   assert.equal(vs.needsEndFrame(speaking), false);

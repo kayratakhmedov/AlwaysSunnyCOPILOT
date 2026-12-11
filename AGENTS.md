@@ -33,7 +33,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 162 теста, без сети и без денег
+npm test              # 165 тестов, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
@@ -67,6 +67,8 @@ blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blocko
 - `ANTHROPIC_API_KEY` или `STUDIO_ANTHROPIC_API_KEY` — все роли Claude.
 
 Без них тесты и смета работают, живые шаги останавливаются до оплаты.
+
+Качество роликов: по умолчанию `STUDIO_QUALITY=draft` — самое дешёвое (клипы 480p, один дубль, звуки из библиотеки, ~$1.7 за ролик 40 с вместо ~$5). Обычное качество: `STUDIO_QUALITY=standard`.
 
 `NODE_USE_ENV_PROXY=1` и `--proxy-keys` нужны только в облачной среде Claude Code. Там прокси сессии подставляет ключи. В других средах они не нужны.
 

@@ -15,6 +15,7 @@
 | `FACTCHECK_PROVIDER` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:459` — `const v = process.env.FACTCHECK_PROVIDER?.trim().toLowerCase();` |
 | `AZURE_SPEECH_KEY` | `server/azureTts.ts` | секрет: ключ ресурса Azure Speech; в облачной сессии ключ подставляет прокси, в переменной — любая заглушка |
 | `AZURE_SPEECH_REGION` | `server/azureTts.ts` | регион ресурса, у владельца `switzerlandwest`; не секрет |
+| `STUDIO_QUALITY` | `server/quality.ts` | `studioQuality()` — `draft` (по умолчанию, пока идут тесты: 480p, 1 дубль, звуки из библиотеки) или `standard` (768p, 3 дубля, шумы по видео) |
 | `TTS_PROVIDER` | `server/azureTts.ts` | `auto` (по умолчанию: Azure, если заданы ключ и регион, иначе Gemini), `azure`, `gemini` |
 | `GEMINI_API_KEY` | `server.ts`, `server/geminiPipeline.ts`, `tools/style_duel.mts`, `tools/wavespeed_live_check.mts` | секрет: значение задаётся только в Secrets, не в git и не в логах |
 | `GEMINI_FACT_MODEL` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:420` — `const FACT_GEMINI_MODELS = [process.env.GEMINI_FACT_MODEL?.trim() \|\| "gemini-3.5-flash", "gemini-3.5-flash-lite"];` |
@@ -40,9 +41,9 @@
 | `WAVESPEED_IMAGE_MODEL` | `server/orderStore.ts`, `server/styleDuel.ts`, `server/waveSpeed.ts` | `server/orderStore.ts:692` — `params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL` |
 | `WAVESPEED_MUSIC` | `server/orderStore.ts` | `server/orderStore.ts:3376` — `if (process.env.WAVESPEED_MUSIC !== "off") {` |
 | `WAVESPEED_PRUNA_MODE` | `server/waveSpeed.ts` | `server/waveSpeed.ts:107` — `const PRUNA_MODE = process.env.WAVESPEED_PRUNA_MODE === "speed" ? "speed" : "cost";` |
-| `WAVESPEED_SFX` | `server/orderStore.ts`, `server/styleDuel.ts` | `server/orderStore.ts:3353` — `if (process.env.WAVESPEED_SFX !== "library") {` |
+| `WAVESPEED_SFX` | `server/quality.ts`, `server/styleDuel.ts` | `server/quality.ts` — `pictureSfxEnabled()`: `library` или `picture` перекрывают профиль качества |
 | `WAVESPEED_SOUND` | `server/orderStore.ts` | `server/orderStore.ts:3349` — `if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {` |
-| `WAVESPEED_TAKES` | `server/orderStore.ts` | `server/orderStore.ts:345` — `const env = Number(process.env.WAVESPEED_TAKES);` |
+| `WAVESPEED_TAKES` | `server/orderStore.ts` | `takesFor()` — число дублей; если не задано, берётся из профиля качества (черновик 1, обычное 3) |
 | `WAVESPEED_VIDEO_MODEL` | `server/waveSpeed.ts` | `server/waveSpeed.ts:338` — `const candidates = [requested, process.env.WAVESPEED_VIDEO_MODEL, DEFAULT_WAVESPEED_VIDEO_MODEL];` |
 
 ## .env.example (шаблон без значений)

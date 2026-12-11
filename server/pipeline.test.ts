@@ -56,6 +56,17 @@ function scene(overrides: Partial<SceneItem> = {}): SceneItem {
   };
 }
 
+
+/** These tests replay live runs that were paid at 768p with three takes (the standard profile). */
+function liveRunsWereStandard(t: { after: (fn: () => void) => void }): void {
+  const before = process.env.STUDIO_QUALITY;
+  process.env.STUDIO_QUALITY = "standard";
+  t.after(() => {
+    if (before === undefined) delete process.env.STUDIO_QUALITY;
+    else process.env.STUDIO_QUALITY = before;
+  });
+}
+
 test("clip timing no longer stretches 1.75x and freezes for seconds", () => {
   // Real case from sun_mx382xzs_ef1c04: 3.31 s clip in a 4.2 s slot.
   const a = computeClipTiming(3.31, 4.2);
@@ -515,7 +526,8 @@ test("sound bed mixes picture-driven foley with the library", async () => {
   await fs.rm(dir, { recursive: true, force: true });
 });
 
-test("cost estimate counts inherited start frames as free and matches the live pilot", async () => {
+test("cost estimate counts inherited start frames as free and matches the live pilot", async (t) => {
+  liveRunsWereStandard(t);
   const { estimateOrderCost } = await import("./orderStore");
   const plan = {
     participants: ["P03"],
@@ -848,7 +860,13 @@ test("actions the video model renders badly are caught before money is spent", a
     scene({ index: 2, shotPlan: plan(["0-1s: a hand enters the frame from the left edge"]) }),
     scene({ index: 3, stagingRu: "Рустам сглатывает, не отрывая глаз от пиалы.", shotPlan: plan(["0-2s: he swallows nervously"]) }),
     scene({ index: 4, visibleIds: ["P01", "P07", "P08", "P10", "P11"], shotPlan: plan(["0-2s: they sit"]) }),
+    scene({ index: 5, shotPlan: plan(["0-1s: he winds up", "1-2s: he throws the top onto the ground"]) }),
+    scene({ index: 6, stagingRu: "Анвар подбрасывает тюбетейку и ловит её.", shotPlan: plan(["0-2s: he smiles"]) }),
+    scene({ index: 7, shotPlan: plan(["0-3s: the top already spins on the packed earth"]) }),
   ]);
+  assert.ok(issues.some((x) => /Кадр 6: «throws»[^|]*склейк/.test(x)), "a throw is hidden by a cut (Щёлк, plan 3)");
+  assert.ok(issues.some((x) => /Кадр 7:/.test(x)), "a toss and a catch in the Russian staging");
+  assert.ok(!issues.some((x) => /Кадр 8/.test(x)), "the top already spinning after the cut is fine");
   assert.ok(issues.some((x) => /Кадр 1: «(bites|tears off)/.test(x)), issues.join(" | "));
   assert.ok(issues.some((x) => /Кадр 2: «steam»/.test(x)));
   assert.ok(issues.some((x) => /Кадр 3: «hand enters the frame/.test(x)));
@@ -1013,7 +1031,8 @@ test("accepted defects are listed for the final report, a clean episode lists no
   assert.deepEqual(collectQaOverrides({ scenes: [scene()] } as never), []);
 });
 
-test("Pruna: the clip lasts as long as the shot, gets up to 7 references next to the two frames, cost mode", async () => {
+test("Pruna: the clip lasts as long as the shot, gets up to 7 references next to the two frames, cost mode", async (t) => {
+  liveRunsWereStandard(t);
   const { WAVESPEED_VIDEO_MODELS, clipSecondsFor, estimateClipPriceUsd, resolveWaveSpeedVideoModel } = await import("./waveSpeed");
   const pruna = WAVESPEED_VIDEO_MODELS["pruna-ai/p-video-2-pro/reference-to-video"];
   assert.equal(resolveWaveSpeedVideoModel().id, pruna.id, "Pruna is the default video model");
@@ -1038,7 +1057,8 @@ test("Pruna: the clip lasts as long as the shot, gets up to 7 references next to
   assert.equal(Number(estimateClipPriceUsd(pruna, 5, 7).toFixed(3)), 0.16);
 });
 
-test("a clip quote counts every input the job sends: what the «Щёлк» ledger paid per take", async () => {
+test("a clip quote counts every input the job sends: what the «Щёлк» ledger paid per take", async (t) => {
+  liveRunsWereStandard(t);
   const { WAVESPEED_VIDEO_MODELS } = await import("./waveSpeed");
   const { estimateSceneClipUsd } = await import("./orderStore");
   const { buildDuelScript } = await import("./styleDuel");

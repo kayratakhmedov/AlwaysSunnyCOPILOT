@@ -11,6 +11,7 @@ import type { SpaceVisualService } from "./gradioSpaces.js";
 import { englishModelInput, PromptLanguageError } from "./promptLanguage.js";
 import { probeMedia } from "./videoRenderer.js";
 import { studioDataDir } from "./libraryRoot.js";
+import { qualityProfile } from "./quality.js";
 import type { VisualAssetRecord } from "./types.js";
 
 export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
@@ -127,15 +128,26 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
   "pruna-ai/p-video-2-pro/reference-to-video": {
     // 2026-12-02 quote: $0.16 for 5 s at 768p in cost mode with the first and
     // last frame and five portraits ($0.025/s + $0.005 per image).
-    approxPriceUsd: 0.16,
+    // Resolution and price follow the quality profile at the moment of use
+    // (draft 480p by default while the studio is in tests).
+    get approxPriceUsd() {
+      return qualityProfile().prunaResolution === "480p" ? 0.105 : 0.16;
+    },
     id: "pruna-ai/p-video-2-pro/reference-to-video",
-    label: "Pruna P-Video-2 Pro 768p: начало + конец + портреты героев (≈ $0.025/с)",
+    get label() {
+      const r = qualityProfile().prunaResolution;
+      return `Pruna P-Video-2 Pro ${r}: начало + конец + портреты героев (≈ $${r === "480p" ? "0.016" : "0.025"}/с)`;
+    },
     supportsLastImage: true,
     clipSeconds: 5,
     durationRange: [5, 15],
     // image, last_image and images share one limit of 9.
     maxReferenceImages: 7,
-    pricePerSecondUsd: PRUNA_MODE === "speed" ? 0.035 : 0.025,
+    // Live quotes 2026-12-11, cost mode, 5 s: $0.08 at 480p, $0.13 at 768p.
+    get pricePerSecondUsd() {
+      const low = qualityProfile().prunaResolution === "480p";
+      return PRUNA_MODE === "speed" ? (low ? 0.022 : 0.035) : low ? 0.016 : 0.025;
+    },
     pricePerReferenceUsd: PRUNA_MODE === "speed" ? 0.01 : 0.005,
     supportsVoiceAudio: true,
     buildInput: (p) => ({
@@ -144,7 +156,7 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       ...(p.lastImage ? { last_image: p.lastImage } : {}),
       ...(p.referenceImages?.length ? { images: p.referenceImages.slice(0, p.lastImage ? 7 : 8) } : {}),
       duration: Math.max(5, Math.min(15, Math.round(p.durationSec ?? 5))),
-      resolution: "768p",
+      resolution: qualityProfile().prunaResolution,
       aspect_ratio: "9:16",
       mode: PRUNA_MODE,
       prompt_upsampler: "off",

@@ -49,6 +49,7 @@ import {
   soundLibraryDir,
 } from "./soundDesign.js";
 import { studioDataDir } from "./libraryRoot.js";
+import { pictureSfxEnabled, qualityProfile } from "./quality.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import {
   GradioSpaceError,
@@ -364,12 +365,12 @@ const REPLY_GAP_SEC = 0.35;
 
 /**
  * Paid takes of one shot (best of N, the judge keeps the best). Action and
- * speech shots get N (order.clipTakes, else WAVESPEED_TAKES, else 3); a shot
+ * speech shots get N (order.clipTakes, else WAVESPEED_TAKES, else the quality profile: 1 in draft, 3 in standard); a shot
  * where nobody speaks and the plan only holds a pose gets one.
  */
 export function takesFor(scene: SceneItem, order: Pick<VideoOrder, "clipTakes">): number {
   const env = Number(process.env.WAVESPEED_TAKES);
-  const n = Math.max(1, Math.min(4, Math.round(order.clipTakes ?? (Number.isFinite(env) && env > 0 ? env : 3))));
+  const n = Math.max(1, Math.min(4, Math.round(order.clipTakes ?? (Number.isFinite(env) && env > 0 ? env : qualityProfile().takes))));
   const plan = scene.shotPlan ?? buildDefaultShotPlan(scene);
   const still = /\b(holds?|stays?|remains?|keeps?)\b[^.,;]{0,24}\b(still|pose|motionless)\b|\b(stands|sits) still\b|\bmotionless\b/i.test(plan.observableAction ?? "");
   return still && !speaksOnCamera(scene) ? 1 : n;
@@ -2378,6 +2379,7 @@ async function generateWaveSpeedVisualsInLook(
         startFramePath: which === "end" ? scene.visualAssets?.startFrame?.localPath : undefined,
         sceneCastIds: castOf(locOf(scene)),
         masterFramePath: (await masterOf(locOf(scene)))?.localPath,
+        setElements: mapOf(locOf(scene))?.keyProps,
         ...(await qaPackRefs(scene, which)),
       }).then(async (r) => applyToneGate(r, await measureImageTone(framePath)));
       if (qa) addOrderThinkingCost(id, qa.costUsd, qa.model);
@@ -2769,14 +2771,19 @@ async function generateWaveSpeedVisualsInLook(
         // episode: the shot goes on with the others (hard simulation: one
         // failed clip stopped the whole order, and «Продолжить» hit it again).
         // Its reservation stays, so it is never paid twice.
-        let clip: Awaited<ReturnType<typeof service.generateMotionClip>>;
+        // With a single take (draft quality) a failed generation would leave
+        // the shot empty and stop the episode, so it gets one more attempt
+        // under its own reservation. WaveSpeed does not charge a failed task.
+        let clip: Awaited<ReturnType<typeof service.generateMotionClip>> | undefined;
+        for (let attempt = 0; !clip && attempt < (nTakes === 1 ? 2 : 1); attempt++) {
+        const tryPath = attempt ? takePath.replace(/\.mp4$/, `_r${attempt}.mp4`) : takePath;
         try {
           clip = await service.generateMotionClip({
           mode,
           orderId: id,
-          reservationKey: `${id}:scene_${i}_clip:${model.id}${suffix}`,
-          destPath: takePath,
-          previewUrl: `/api/orders/${id}/visuals/${path.basename(takePath)}`,
+          reservationKey: `${id}:scene_${i}_clip:${model.id}${suffix}${attempt ? `_r${attempt}` : ""}`,
+          destPath: tryPath,
+          previewUrl: `/api/orders/${id}/visuals/${path.basename(tryPath)}`,
           startFramePath,
           endFramePath: assets.endFrame?.localPath,
           prompt,
@@ -2790,10 +2797,16 @@ async function generateWaveSpeedVisualsInLook(
           onLog: (m, l = "info") => log(m, l),
         });
         } catch (err) {
-          if (!(err instanceof WaveSpeedError && err.kind === "failed") || nTakes === 1) throw err;
+          if (!(err instanceof WaveSpeedError && err.kind === "failed")) throw err;
+          if (nTakes === 1 && attempt === 0) {
+            log(`${label}: клип не получился у WaveSpeed (${err.message}); одна повторная попытка.`, "warn");
+            continue;
+          }
+          if (nTakes === 1) throw err;
           log(`${label}: дубль ${k} не получился у WaveSpeed (${err.message}); выбираем из остальных.`, "warn");
-          continue;
         }
+        }
+        if (!clip) continue;
         takes = [...takes.filter((t) => t.take !== k), { take: k, videoModel: model.id, clip }].sort((a, b) => a.take - b.take);
         assets.clipTakes = takes;
         scene.visualMode = mode;
@@ -3447,7 +3460,7 @@ async function runOrderFromCheckpointInLook(
       // Effects from the edited picture: the model sees each action and puts
       // its sound there, so nothing depends on planned seconds. Voices are
       // removed before the track reaches the mix.
-      if (process.env.WAVESPEED_SFX !== "library") {
+      if (pictureSfxEnabled()) {
         updateOrder(id, { stageMessage: "Звук: шумы по готовому видеоряду", progressPercent: 85 });
         pictureSfxPath = await generateEpisodeSfx({
           id,
@@ -3542,7 +3555,7 @@ async function runOrderFromCheckpointInLook(
     );
     if (expectedCues === 0 && !pictureSfxPath) soundWarnings.push("Звук: в сценарии нет ни одного синхронного звука.");
     if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
-      if (process.env.WAVESPEED_SFX !== "library" && !pictureSfxPath) {
+      if (pictureSfxEnabled() && !pictureSfxPath) {
         soundWarnings.push("Звук: шумы по видеоряду не получены — использованы звуки библиотеки по сценарию.");
       }
       if (process.env.WAVESPEED_MUSIC !== "off" && !music) soundWarnings.push("Звук: фоновая музыка не получена.");
@@ -3836,7 +3849,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
   const soundOn = process.env.WAVESPEED_SOUND !== "off";
   // Effects from the picture: Sonilo video-to-sfx $0.009/s + voice guard
   // (separation) $0.006/s. Music: ACE-Step $0.0003/s.
-  const pictureSfx = soundOn && process.env.WAVESPEED_SFX !== "library";
+  const pictureSfx = soundOn && pictureSfxEnabled();
   const musicOn = soundOn && process.env.WAVESPEED_MUSIC !== "off";
   const soundUsd = (pictureSfx ? seconds * 0.015 : 0) + (musicOn ? seconds * 0.0003 : 0);
   // Sounds missing from sound/library are generated once: ambience $0.04, a
@@ -3866,7 +3879,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     imageModel: image.id,
     videoModel: video.id,
     shots,
-    note: `${shots} план(ов): кадры ${image.label}${order.look === "3d" ? " (3D)" : ""}, анимация ${video.label} — ${takesTotal} дубл(ей), лучший выбирает Claude, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
+    note: `${qualityProfile().label}. ${shots} план(ов): кадры ${image.label}${order.look === "3d" ? " (3D)" : ""}, анимация ${video.label} — ${takesTotal} дубл(ей), лучший выбирает Claude, ${pictureSfx ? "шумы по видеоряду с очисткой от голосов" : ambience ? `новые звуки в библиотеку ($${ambience.toFixed(2)})` : "звуки из библиотеки"}${musicOn ? ", фоновая музыка" : ""} (звук ≈ $${(soundUsd + ambience).toFixed(2)}), проверки кадров и клипов, аудит ${THINKING_MODEL_LABEL} ≈ $${claude.toFixed(2)}. Запас 30% — на перерисовку забракованных кадров.`,
   };
 }
 

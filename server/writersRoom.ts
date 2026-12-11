@@ -218,6 +218,8 @@ const UNFILMABLE: Array<{ en: RegExp; ru: RegExp; why: string }> = [
   { en: /\b(tears? (off|a|the)|tearing|rips?|ripping|ties|tying|laces?|knots?)\b/i, ru: /(рв[её]т\b|отрывает\s+(кусок|угол|край)|завязыва|шнурк)/i, why: "мелкую работу пальцами модель путает" },
   { en: /\b(writes|writing|scribbles?|types|typing)\b|text on|screen (shows|reads)|reads the (note|screen)/i, ru: /(пишет|печата|надпис|на экране)/i, why: "текст и мелкое письмо не читаются и искажаются" },
   { en: /\b(hand|arm|person|someone)\b[^.;]{0,40}\b(enters?|appears?|comes?)\b[^.;]{0,20}\b(frame|edge)\b/i, ru: /(входит в кадр|появляется в кадре|рука[^.]{0,30}из-за края)/i, why: "человек или рука, входящие из-за края, появляются из ниоткуда" },
+  // «Щёлк», plan 3: the throw of a top failed every take in 2D and 3D alike.
+  { en: /\b(throws?|throwing|threw|tosses|tossing|flicks? (it|the)|hurls?|flings?|catch(es|ing)?|kicks?|kicking|jumps?|jumping)\b/i, ru: /(броса|бросок|кида|швыря|подбрасыва|ловит|поймал|пинает|прыга)/i, why: "быстрый бросок, ловлю или прыжок видеомодель не показывает ни в одном стиле; снимай склейкой: замах в одном плане, в следующем предмет уже летит, катится или крутится" },
   { en: /\b(steam(?!\s*iron)|smoke)\b/i, ru: /((?<![а-яё])пар(?![а-яё])|(?<![а-яё])дым)/i, why: "пар и дым модель отрывает от источника и пускает облаками" },
 ];
 

@@ -47,7 +47,7 @@ function sample(schema: any, key = ""): unknown {
     case "array": {
       if (key === "visibleIds") return ["P03"];
       if (key === "motionBeats") return ["0-2s: she lifts the piala", "2-4s: she turns it toward him"];
-      if (key === "sfxTags" || key === "mustFix" || key === "warnings") return [];
+      if (key === "sfxTags" || key === "mustFix" || key === "warnings" || key === "peopleSeen") return [];
       // Consistent props: the shot shows a key prop of its place.
       if (key === "keyProps") return ["a white teapot on the low table", "a small piala next to it"];
       if (key === "propsInFrame") return ["white teapot", "piala"];
@@ -61,6 +61,7 @@ function sample(schema: any, key = ""): unknown {
     case "integer":
       if (key === "take" || key === "bestTake") return 1;
       if (key === "score") return 8;
+      if (key === "unknownPeople") return 0;
       return key === "chosenIndex" || key === "index" ? 0 : 4;
     case "number":
       return key === "segmentStartSec" ? 0 : 4;
