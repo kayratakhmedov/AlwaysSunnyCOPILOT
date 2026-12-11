@@ -312,7 +312,7 @@ async function startServer(): Promise<void> {
 
     const rawAudience = req.body?.audience;
     const audience: AudienceType =
-      rawAudience === "adults" || rawAudience === "elders" ? rawAudience : "youth";
+      rawAudience === "youth" || rawAudience === "elders" ? rawAudience : "adults";
 
     const rawMode = req.body?.editorialMode;
     const allowedModes: EditorialMode[] = [

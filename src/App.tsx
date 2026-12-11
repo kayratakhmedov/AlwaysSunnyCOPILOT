@@ -88,7 +88,7 @@ export const App: React.FC = () => {
   const [theses, setTheses] = useState("");
   const [coreMessage, setCoreMessage] = useState("");
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
-  const [audience, setAudience] = useState<AudienceType>("youth");
+  const [audience, setAudience] = useState<AudienceType>("adults");
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
