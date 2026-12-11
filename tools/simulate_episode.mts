@@ -88,7 +88,27 @@ async function fakeWav(seconds: number, freq = 220): Promise<Buffer> {
 }
 
 // ---- price table (USD), close to the live prices of December 2026
-const PRICE = { image: 0.039, videoPerSec: 0.05, audioJob: 0.02 };
+// Video prices come from the studio's own model table (per second + per
+// input image), so the simulated bill matches the live one. Audio per second,
+// from the December 2026 price list.
+const PRICE = { image: 0.04, videoPerSecFallback: 0.05, audioJob: 0.02 };
+const AUDIO_PER_SEC: Array<[RegExp, number]> = [
+  [/video-to-sfx/, 0.009],
+  [/audio-separate/, 0.006],
+  [/ace-step/, 0.0003],
+];
+function priceOf(model: string, kind: Job["kind"], input: Record<string, any>): number {
+  if (kind === "image") return PRICE.image;
+  const seconds = Number(input.duration ?? 5);
+  if (kind === "audio") {
+    const rate = AUDIO_PER_SEC.find(([re]) => re.test(model))?.[1];
+    return rate === undefined ? (/sound-effects/.test(model) ? 0.04 : PRICE.audioJob) : rate * seconds;
+  }
+  const spec = resolveWaveSpeedVideoModel(model);
+  if (spec.id !== model || spec.pricePerSecondUsd === undefined) return PRICE.videoPerSecFallback * seconds;
+  const refs = (input.image ? 1 : 0) + (input.last_image ? 1 : 0) + (Array.isArray(input.reference_images) ? input.reference_images.length : 0) + (input.audio ? 1 : 0);
+  return estimateClipPriceUsd(spec, seconds, refs);
+}
 type Job = { model: string; input: Record<string, any>; kind: "image" | "video" | "audio"; usd: number; out: string[] };
 const jobs = new Map<string, Job>();
 const uploads: string[] = [];
@@ -146,7 +166,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (p === "model/price") {
       const body = JSON.parse(String(init?.body));
       const kind = kindOf(body.model_id, body.input ?? {});
-      const usd = kind === "image" ? PRICE.image : kind === "video" ? PRICE.videoPerSec * Number(body.input?.duration ?? 5) : PRICE.audioJob;
+      const usd = priceOf(String(body.model_id ?? ""), kind, body.input ?? {});
       return json({ code: 200, data: { currency: "USD", unit_price: usd, discounted_price: usd } });
     }
     if (p === "balance") return json({ code: 200, data: { balance: 100 } });
@@ -160,7 +180,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") {
       const input = JSON.parse(String(init.body ?? "{}"));
       const kind = kindOf(p, input);
-      const usd = kind === "image" ? PRICE.image : kind === "video" ? PRICE.videoPerSec * Number(input.duration ?? 5) : PRICE.audioJob;
+      const usd = priceOf(p, kind, input);
       const id = `sim_${jobs.size + 1}`;
       const job: Job = { model: p, input, kind, usd, out: [] };
       job.out = (await outputsFor(job)) as string[];
@@ -196,6 +216,7 @@ process.env.CLAUDE_API_BASE_URL = mock.url;
 
 // ---- the episode: «Мастер волчков», two places, four heroes, narration, a reply, turned heroes
 import type { SceneItem, SceneMap, ShotPlan } from "../server/types.ts";
+import { estimateClipPriceUsd, resolveWaveSpeedVideoModel } from "../server/waveSpeed.ts";
 const yard = "old Tashkent courtyard with a vine trellis, a wooden topchan and a blue gate";
 function plan(p: Partial<ShotPlan> & Pick<ShotPlan, "participants" | "observableAction">, place: "yard" | "bazaar"): ShotPlan {
   return {
@@ -359,6 +380,7 @@ for (let guard = 0; guard < 6 && o.status !== "completed" && o.status !== "faile
 const usd = [...jobs.values()].reduce((s, j) => s + j.usd, 0);
 const byKind = (k: Job["kind"]) => [...jobs.values()].filter((j) => j.kind === k);
 console.log("\n== Что заказано");
+for (const k of ["image", "video", "audio"] as const) console.log(`  ${k}: $${byKind(k).reduce((a, j) => a + j.usd, 0).toFixed(2)}`);
 console.log(`WaveSpeed: картинок ${byKind("image").length}, клипов ${byKind("video").length} (${byKind("video").reduce((s, j) => s + Number(j.input.duration ?? 5), 0)} с), звук ${byKind("audio").length}; по прайсу ≈ $${usd.toFixed(2)}`);
 console.log(`Загрузок файлов: ${uploads.length}`);
 console.log(`Azure: ${azureCalls.length} реплик, ${azureCalls.reduce((s, c) => s + c.chars, 0)} знаков; голоса: ${[...new Set(azureCalls.map((c) => c.voice))].join(", ")}`);
