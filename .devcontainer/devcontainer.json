@@ -1,0 +1,39 @@
+{
+  "name": "Sunny Studio",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && npm install",
+  "postAttachCommand": "npm start",
+  "forwardPorts": [
+    3000
+  ],
+  "portsAttributes": {
+    "3000": {
+      "label": "Sunny Studio",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "containerEnv": {
+    "STUDIO_DATA_DIR": "/workspaces/sunny-data",
+    "AZURE_SPEECH_REGION": "switzerlandwest",
+    "WAVESPEED_MAX_QWEN_CALLS": "60",
+    "WAVESPEED_MAX_VIDEO_CALLS": "20",
+    "WAVESPEED_MAX_AUDIO_CALLS": "6"
+  },
+  "secrets": {
+    "WAVESPEED_API_KEY": {
+      "description": "WaveSpeed: картинки, клипы, звук"
+    },
+    "WAVESPEED_BUDGET_USD": {
+      "description": "Лимит трат WaveSpeed в долларах на весь Codespace, например 3"
+    },
+    "AZURE_SPEECH_KEY": {
+      "description": "Azure Speech: голоса героев"
+    },
+    "ANTHROPIC_API_KEY": {
+      "description": "Claude: сценарист, проверки кадров и клипов"
+    },
+    "GEMINI_API_KEY": {
+      "description": "Gemini: фактчек и запасная озвучка (необязательно)"
+    }
+  }
+}

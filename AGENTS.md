@@ -58,6 +58,10 @@ blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blocko
 
 Листы `cast/packs/<ID>/` (4 вида, 7 эмоций) подключены ко всем шагам: кадры, проверка, видеомодель, Blender, сценарист. Как именно — `docs/medianetwork-1/cast-packs.md`. После смены листа: `python3 tools/cast_pack_index.py`.
 
+## Запуск владельцем без агента
+
+GitHub Codespaces: `.devcontainer/devcontainer.json` и инструкция `docs/CODESPACES.md`. Заказы Codespace лежат в `/workspaces/sunny-data` (`STUDIO_DATA_DIR`), отдельно от старых заказов в git.
+
 ## Переменные окружения
 
 Справочник имён — `docs/medianetwork-1/config--env-variables.md`. Для живых прогонов нужны:
