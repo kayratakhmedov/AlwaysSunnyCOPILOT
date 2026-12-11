@@ -1,6 +1,6 @@
+import { packFor } from "./castPack.js";
 import fsSync from "node:fs";
 import { currentLook, fileReady, portrait3dPath } from "./look.js";
-import { packFor } from "./castPack.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 // @ts-expect-error ESM script without .d.ts
@@ -48,6 +48,7 @@ interface RawCharacterCardJson {
     delivery: string;
     sync_foley: string;
     voice_name?: CharacterCard["voiceName"];
+    style_en?: string;
     voice_profile: string;
     lines: {
       ordinary: { ru: string; uz: string };
@@ -115,7 +116,7 @@ const LOCATION_MAP: Record<string, string> = {
   P07: "Небольшой магазин в махалле",
   P08: "Столярная мастерская и дверной проём",
   P09: "Двор махалли, тапчан и дом семьи",
-  P10: "Улица махалли и автобусная остановка",
+  P10: "Улица махалли",
   P11: "Дворовая футбольная площадка",
   P12: "Двор махалли и деревянная скамья",
 };
@@ -132,6 +133,7 @@ function loadCastSynchronously(): CharacterCard[] {
     ) as RawCharacterCardJson;
 
     const voiceName = VOICE_MAP[raw.id] ?? raw.sound.voice_name ?? "Puck";
+    const voiceDirection = raw.sound.style_en ?? VOICE_STYLE_EN[raw.id] ?? "natural adult voice";
     const ageSuffix = raw.age_years ? ` (${raw.age_years} лет)` : "";
     return {
       id: raw.id,
@@ -154,8 +156,8 @@ function loadCastSynchronously(): CharacterCard[] {
       behaviorBeats: raw.animator.behavior_beats,
       visualLocation: LOCATION_MAP[raw.id] ?? "Современный Узбекистан",
       voiceName,
-      speechStyleRu: voiceStyle(VOICE_STYLE_EN[raw.id] ?? "natural adult voice", "ru"),
-      speechStyleUz: voiceStyle(VOICE_STYLE_EN[raw.id] ?? "natural adult voice", "uz"),
+      speechStyleRu: voiceStyle(voiceDirection, "ru"),
+      speechStyleUz: voiceStyle(voiceDirection, "uz"),
       sampleLineRu: raw.sound.lines.ordinary.ru,
       sampleLineUz: raw.sound.lines.ordinary.uz,
       speechDelivery: raw.sound.delivery,
@@ -437,30 +439,33 @@ export async function loadEditorialStandardSummary(): Promise<string> {
  * spoke in the same neutral voice.
  */
 export function buildWriterDossier(card: CharacterCard): string {
-  const age = card.kind === "lead" ? "ведущая" : `${card.ageYears ?? "?"} лет`;
+  const pack = packFor(card.id);
   const lines = [
-    `### ${card.id} · ${card.nameRu} / ${card.nameUz} (${age}) — ${card.occupation}`,
-    `Когда брать: ${card.chooseWhen}`,
-    `Функции в сюжете: ${card.functions.join(", ")}. Подачи: ${card.preferredModes.join(", ")}. Темы: ${card.topics.join(", ")}.`,
-    `Мотив и слепое пятно: ${card.personality}`,
-    `Конструктивный поступок (пример): ${card.constructiveAction}`,
-    `Ошибка и исправление (пример): ${card.harmfulChoiceAndRepair}`,
-    `Пластика и жесты: ${card.behaviorBeats}`,
-    `Внешность: ${card.wardrobe}`,
-    packFor(card.id)
-      ? `Модельный лист: рост около ${packFor(card.id)!.height_m.toFixed(2).replace(".", ",")} м; есть 4 ракурса (анфас, три четверти, профиль, спина) и 7 лиц (joy, sad, angry, surprised, afraid, calm, talking) — художник берёт их по словам shotPlan.`
+    `### ${card.id} · ${card.nameRu} / ${card.nameUz} — ${card.roleRu}`,
+    card.chooseWhen && `Когда выбрать: ${card.chooseWhen}`,
+    card.personality && `Что движет героем: ${card.personality}`,
+    card.constructiveAction && `Как действует: ${card.constructiveAction}`,
+    card.harmfulChoiceAndRepair && `Если возникает напряжение: ${card.harmfulChoiceAndRepair}`,
+    card.speechDelivery && `Манера речи: ${card.speechDelivery}`,
+    card.behaviorBeats && `Возможный жест: ${card.behaviorBeats}`,
+    card.wardrobe && `Внешность: ${card.wardrobe}`,
+    pack
+      ? `Модельный лист: рост около ${pack.height_m.toFixed(2).replace(".", ",")} м; есть 4 ракурса (анфас, три четверти, профиль, спина) и 7 лиц (joy, sad, angry, surprised, afraid, calm, talking) — художник берёт их по словам shotPlan.`
       : "",
-    card.speechDelivery ? `Манера речи: ${card.speechDelivery}` : "",
-    `Пример реплики: RU «${card.sampleLineRu}» / UZ «${card.sampleLineUz}»`,
-    card.afterMistakeLineRu
-      ? `После ошибки: RU «${card.afterMistakeLineRu}» / UZ «${card.afterMistakeLineUz ?? ""}»`
-      : "",
-    card.syncFoley ? `Синхронные шумы: ${card.syncFoley}` : "",
-    card.partnerId ? `Готовая пара: ${card.partnerId} — ${card.partnerScene ?? ""}` : "",
+    card.syncFoley && `Синхронные шумы: ${card.syncFoley}`,
+    card.partnerId && card.partnerScene && `Если в сцене есть ${card.partnerId}: ${card.partnerScene}`,
   ];
   return lines.filter(Boolean).join("\n");
 }
 
+/** Shared at casting time. Full acting notes are supplied for the selected cast. */
 export function buildWriterCastCatalog(cards: CharacterCard[] = STUDIO_CAST): string {
-  return cards.map(buildWriterDossier).join("\n\n");
+  const roles = { lead: "ведущая", supporting: "постоянный герой", guest: "гость", background: "массовка" };
+  const entries = cards.map((card) => [
+    `### ${card.id} · ${card.nameRu} / ${card.nameUz} — ${roles[card.kind]}. ${card.roleRu}`,
+    card.chooseWhen,
+    card.personality,
+    card.speechDelivery && `Речь: ${card.speechDelivery}`,
+  ].filter(Boolean).join("\n"));
+  return [`Персонажей в каталоге: ${cards.length}.`, ...entries].join("\n\n");
 }

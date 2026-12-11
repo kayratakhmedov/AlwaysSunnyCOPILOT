@@ -16,18 +16,18 @@
     "functions": [
       "второй план"
     ],
-    "choose_when": "Для второго плана в локации «кампус». По умолчанию молчит; реплика только по сценарию."
+    "choose_when": "Для сосредоточенной реакции на объяснение. По умолчанию реагирует молча."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Любит точность и быстро замечает нестыковку.",
+    "constructive_action": "Выбирает одну деталь и уточняет её у собеседника.",
+    "harmful_choice_and_repair": "Может слишком долго обдумывать формулировку. Если времени мало, оставляет один вопрос."
   },
   "animator": {
     "reference": "references/UN04.png",
     "identity_and_wardrobe": "Круглые очки, сливовая рубашка поверх футболки.",
     "appearance_en": "round glasses, plum overshirt",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Чуть наклоняет голову, перед вопросом поднимает взгляд.",
     "pack": {
       "turnaround": "packs/UN04/turnaround.png",
       "emotions": "packs/UN04/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.UN04",
     "voice_name": "Puck",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Сдержанный молодой голос, размеренный ритм, точное ударение.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Оба варианта подходят?",
+        "uz": "Ikkala variant ham mos keladimi?"
       }
-    }
+    },
+    "style_en": "young man, measured thoughtful delivery, precise emphasis"
   }
 }

@@ -16,18 +16,18 @@
     "functions": [
       "участвует в эпизоде"
     ],
-    "choose_when": "Для одной короткой встречи или реплики. Профессию и отношения задаёт выпуск."
+    "choose_when": "Когда в коротком разговоре надо заметить тихого участника."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Помнит, кому важно дать слово. Чувствительна к неловкости между соседями.",
+    "constructive_action": "Негромко приглашает другого высказаться.",
+    "harmful_choice_and_repair": "Иногда принимает молчание за согласие. Увидев сомнение, ждёт ответа."
   },
   "animator": {
     "reference": "references/G03.png",
     "identity_and_wardrobe": "Собранные волосы, синяя блуза, серые брюки.",
     "appearance_en": "gathered dark hair, navy blouse and grey trousers",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Поворачивается к тому, кто ещё не говорил.",
     "pack": {
       "turnaround": "packs/G03/turnaround.png",
       "emotions": "packs/G03/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.G03",
     "voice_name": "Kore",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Тёплый голос средней высоты, мягкая вопросительная интонация. Даёт договорить.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "А вы что думаете?",
+        "uz": "Siz nima deb o‘ylaysiz?"
       }
-    }
+    },
+    "style_en": "warm adult woman, gentle question, patient pause"
   }
 }

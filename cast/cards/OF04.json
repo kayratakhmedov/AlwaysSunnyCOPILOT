@@ -16,18 +16,18 @@
     "functions": [
       "второй план"
     ],
-    "choose_when": "Для второго плана в локации «офис». По умолчанию молчит; реплика только по сценарию."
+    "choose_when": "Для негромкой поддержки в рабочем разговоре. По умолчанию реагирует молча."
   },
   "writer": {
-    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
-    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
-    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+    "motivation_and_blind_spot": "Быстро замечает, кому в разговоре нужна пауза.",
+    "constructive_action": "Даёт собеседнику закончить и подхватывает его мысль.",
+    "harmful_choice_and_repair": "Иногда из вежливости долго ждёт своей очереди. Если её спросили, отвечает прямо."
   },
   "animator": {
     "reference": "references/OF04.png",
     "identity_and_wardrobe": "Короткие тёмные волосы, зелёный кардиган, тёмные брюки.",
     "appearance_en": "cropped dark hair, sage cardigan, dark trousers",
-    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "behavior_beats": "Слегка отводит плечо, освобождая место другому.",
     "pack": {
       "turnaround": "packs/OF04/turnaround.png",
       "emotions": "packs/OF04/emotions.png"
@@ -36,13 +36,14 @@
   "sound": {
     "voice_profile": "cast.OF04",
     "voice_name": "Kore",
-    "delivery": "Естественная разговорная речь по ситуации.",
+    "delivery": "Спокойный женский голос, мягкое начало, уверенное окончание короткой фразы.",
     "sync_foley": "Только по видимому действию.",
     "lines": {
       "ordinary": {
-        "ru": "Да, конечно.",
-        "uz": "Ha, albatta."
+        "ru": "Закончите мысль.",
+        "uz": "Fikringizni aytib bo‘ling."
       }
-    }
+    },
+    "style_en": "adult woman, calm soft onset, short assured finish"
   }
 }
