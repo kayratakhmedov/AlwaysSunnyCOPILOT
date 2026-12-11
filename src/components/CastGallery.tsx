@@ -8,7 +8,7 @@ interface CastGalleryProps {
   assetsVerified?: boolean;
 }
 
-type CastFilter = "all" | "lead" | "study" | "work" | "family";
+type CastFilter = "all" | "lead" | "study" | "work" | "family" | "guest" | "background";
 
 const PortraitImage: React.FC<{
   src: string;
@@ -45,7 +45,7 @@ export const CastGallery: React.FC<CastGalleryProps> = ({
 
   const filteredCast = cast.filter((hero) => {
     if (filter === "all") return true;
-    if (filter === "lead") return hero.kind === "lead";
+    if (filter === "lead" || filter === "guest" || filter === "background") return hero.kind === filter;
     if (filter === "study") return ["P01", "P02", "P03", "P04"].includes(hero.id);
     if (filter === "work") return ["P05", "P06", "P07", "P08"].includes(hero.id);
     if (filter === "family") return ["P09", "P10", "P11", "P12"].includes(hero.id);
@@ -64,17 +64,17 @@ export const CastGallery: React.FC<CastGalleryProps> = ({
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#655240]">
             Утверждённая база «В Узбекистане всё солнечно»: 2 ведущих канала (Маша ведёт
-            русскую версию, Мадина — узбекскую) и 12 постоянных героев P01–P12 с карточками
+            русскую версию, Мадина — узбекскую) и 12 постоянных героев P01–P12, 8 гостей и 20 персонажей массовки с карточками
             характера, жестов и озвучки.
           </p>
           {assetsVerified && (
             <p className="mt-2 font-mono text-xs text-[#0D7377]">
-              Комплект проверен по SHA-256: 14 карточек · 14 портретов PNG · 6 листов стиля
+              Комплект проверен по SHA-256: {cast.length} карточки · {cast.length * 2} листа модели · {styleSheets.length} листов стиля
             </p>
           )}
         </div>
 
-        <div className="inline-flex shrink-0 flex-wrap gap-1 self-start rounded-lg border border-[#E6DDD0] bg-[#F3ECE0] p-1 sm:flex-nowrap">
+        <div className="inline-flex shrink-0 flex-wrap gap-1 self-start rounded-lg border border-[#E6DDD0] bg-[#F3ECE0] p-1">
           {(
             [
               ["all", `Все (${cast.length})`],
@@ -82,6 +82,8 @@ export const CastGallery: React.FC<CastGalleryProps> = ({
               ["study", "Учёба P01–P04"],
               ["work", "Работа P05–P08"],
               ["family", "Семья P09–P12"],
+              ["guest", "Гости"],
+              ["background", "Массовка"],
             ] as Array<[CastFilter, string]>
           ).map(([key, label]) => (
             <button
@@ -139,6 +141,12 @@ export const CastGallery: React.FC<CastGalleryProps> = ({
                   <span className="font-semibold text-[#29231E]">Когда брать:</span>{" "}
                   {hero.chooseWhen}
                 </div>
+                {hero.pack && (
+                  <div className="flex gap-3">
+                    <a href={hero.pack.turnaround} target="_blank" rel="noreferrer" className="underline">Четыре ракурса</a>
+                    <a href={hero.pack.emotions} target="_blank" rel="noreferrer" className="underline">Эмоции и речь</a>
+                  </div>
+                )}
                 <details className="group">
                   <summary className="cursor-pointer font-medium text-[#0D7377] hover:underline">
                     Детали для аниматора и звука

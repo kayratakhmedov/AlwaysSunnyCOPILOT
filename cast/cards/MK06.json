@@ -1,0 +1,48 @@
+{
+  "version": "1.1",
+  "id": "MK06",
+  "name": {
+    "ru": "Девушка на базаре",
+    "uz": "Bozorga kelgan qiz"
+  },
+  "age_years": 24,
+  "occupation": "Девушка на базаре",
+  "kind": "background",
+  "casting": {
+    "topics": [
+      "базар"
+    ],
+    "preferred_modes": [],
+    "functions": [
+      "второй план"
+    ],
+    "choose_when": "Для второго плана в локации «базар». По умолчанию молчит; реплика только по сценарию."
+  },
+  "writer": {
+    "motivation_and_blind_spot": "Мотив задаётся текущей ситуацией.",
+    "constructive_action": "Замечает происходящее и реагирует по ситуации.",
+    "harmful_choice_and_repair": "Определяется сценарием выпуска."
+  },
+  "animator": {
+    "reference": "references/MK06.png",
+    "identity_and_wardrobe": "Тёмный хвост, светлый верх в синюю полоску, свободные синие брюки.",
+    "appearance_en": "dark ponytail, cream striped top, wide blue trousers",
+    "behavior_beats": "Спокойная поза, один взгляд или короткий жест по действию сцены.",
+    "pack": {
+      "turnaround": "packs/MK06/turnaround.png",
+      "emotions": "packs/MK06/emotions.png"
+    }
+  },
+  "sound": {
+    "voice_profile": "cast.MK06",
+    "voice_name": "Kore",
+    "delivery": "Естественная разговорная речь по ситуации.",
+    "sync_foley": "Только по видимому действию.",
+    "lines": {
+      "ordinary": {
+        "ru": "Да, конечно.",
+        "uz": "Ha, albatta."
+      }
+    }
+  }
+}
