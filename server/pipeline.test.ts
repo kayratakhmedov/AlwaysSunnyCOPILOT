@@ -1546,7 +1546,7 @@ test("prompt audit: lecture words are caught in Russian; critic, pitches and bri
   const concept = { logline: "l", heroId: "P09", want: "", obstacle: "", choice: "", visibleTurn: "", howViewerGetsMessage: "", whyNotPreachy: "", locationIdea: "" } as never;
   const critique = buildCritiquePrompt(brief, concept, "digest", "dossiers");
   assert.doesNotMatch(critique, /≤5 с|20-летний|синхрона губ/);
-  assert.match(critique, /Аудитория: Родители 55\+ — она важнее зрителя по умолчанию/);
+  assert.match(critique, /Аудитория: Родители 55\+ — уточняет взрослого зрителя/);
   assert.match(critique, /Документально — в рисованной студии это наблюдение/);
   const pitch = buildPitchPrompt(brief);
   assert.doesNotMatch(pitch, /Эмоционально, небанально|20-летний/);

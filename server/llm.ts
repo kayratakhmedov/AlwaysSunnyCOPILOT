@@ -455,6 +455,32 @@ export function assertClaudeBudget(role: string): void {
     );
 }
 
+/**
+ * A large strict schema can be refused before any token is billed ("The
+ * compiled grammar is too large"): the script schema grew past it between two
+ * live runs and mocks never noticed. Each role then steps down, free, until
+ * the request is accepted: 0 strict schema; 1 the same shape, closed lists
+ * become plain strings with the allowed values in the description (the code
+ * checks them anyway); 2 no grammar, the schema is given in the prompt. The
+ * step that worked is remembered per schema for the rest of the process.
+ */
+export function isGrammarTooLarge(err: unknown): boolean {
+  const msg = String((err as { message?: unknown })?.message ?? err);
+  return /grammar is too large|schema is too (large|complex)|too many (strict )?tools|reduce the number of strict/i.test(msg);
+}
+export function relaxEnums(schema: JsonSchema): JsonSchema {
+  if (Array.isArray(schema)) return schema.map((x) => relaxEnums(x as JsonSchema)) as unknown as JsonSchema;
+  if (!schema || typeof schema !== "object") return schema;
+  const out: JsonSchema = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === "enum") continue;
+    out[k] = v && typeof v === "object" ? relaxEnums(v as JsonSchema) : v;
+  }
+  if (Array.isArray(schema.enum)) out.description = `One of: ${(schema.enum as unknown[]).join(", ")}.`;
+  return out;
+}
+const schemaStep = new WeakMap<object, number>();
+
 export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult> {
   const client = getClient();
   assertClaudeBudget(req.role);
@@ -484,7 +510,18 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
   const spec = modelForRole(req.role);
   // Effort is set per studio (high), not per call; req.effort is ignored.
   const outputConfig: Record<string, unknown> = { effort: effortForRole(req.role) };
-  if (req.schema) outputConfig.format = { type: "json_schema", schema: req.schema };
+  let step = req.schema ? schemaStep.get(req.schema) ?? 0 : 0;
+  const applyStep = () => {
+    if (!req.schema) return;
+    if (step >= 2) {
+      delete outputConfig.format;
+      content[content.length - 1] = {
+        type: "text",
+        text: `${req.prompt}\n\nОтветь ОДНИМ объектом JSON без пояснений и без markdown, строго по этой схеме (все поля обязательны):\n${JSON.stringify(relaxEnums(req.schema))}`,
+      };
+    } else outputConfig.format = { type: "json_schema", schema: step === 1 ? relaxEnums(req.schema) : req.schema };
+  };
+  applyStep();
 
   const usage: Omit<ThinkingUsage, "usd"> = {
     inputTokens: 0,
@@ -525,16 +562,28 @@ export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult>
         .finalMessage()) as RawMessage;
     };
 
-    let message: RawMessage;
-    try {
+    const sendOnce = async (): Promise<RawMessage> => {
       try {
-        message = await send(fallbacksEnabled && spec.serverFallback);
+        return await send(fallbacksEnabled && spec.serverFallback);
       } catch (err) {
         if (fallbacksEnabled && spec.serverFallback && isFallbackRejection(err)) {
           fallbacksEnabled = false;
-          message = await send(false);
-        } else {
-          throw err;
+          return await send(false);
+        }
+        throw err;
+      }
+    };
+    let message: RawMessage;
+    try {
+      for (;;) {
+        try {
+          message = await sendOnce();
+          break;
+        } catch (err) {
+          if (!req.schema || step >= 2 || !isGrammarTooLarge(err)) throw err;
+          step += 1;
+          schemaStep.set(req.schema, step);
+          applyStep();
         }
       }
     } catch (err) {
@@ -631,7 +680,10 @@ export async function runThinkingJson<T>(
 ): Promise<{ data: T } & ThinkingResult> {
   const res = await runThinking(req);
   try {
-    return { ...res, data: JSON.parse(res.text || "{}") as T };
+    const t = res.text || "{}";
+    // Without a grammar (see runThinking) the answer may come in a markdown fence.
+    const body = t.trimStart().startsWith("{") ? t : t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1);
+    return { ...res, data: JSON.parse(body) as T };
   } catch {
     throw new ThinkingUnavailableError(
       `${THINKING_MODEL_LABEL} вернул неразборчивый ответ на шаге «${req.role}». Нажмите «Продолжить» ещё раз.`,

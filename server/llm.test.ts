@@ -17,7 +17,7 @@ function fakeClient(responses: Array<unknown | ((p: Params) => unknown)>) {
   const calls: Params[] = [];
   let i = 0;
   const next = (p: Params) => {
-    calls.push(p);
+    calls.push(JSON.parse(JSON.stringify(p)));
     const r = responses[Math.min(i++, responses.length - 1)];
     const value = typeof r === "function" ? (r as (p: Params) => unknown)(p) : r;
     if (value instanceof Error) throw value;
@@ -243,5 +243,30 @@ test("Claude budget cap: spend is recorded, and no request is sent once the cap 
     setThinkingClientForTests(null);
     if (saved.d === undefined) delete process.env.STUDIO_DATA_DIR; else process.env.STUDIO_DATA_DIR = saved.d;
     if (saved.b === undefined) delete process.env.STUDIO_CLAUDE_BUDGET_USD; else process.env.STUDIO_CLAUDE_BUDGET_USD = saved.b;
+  }
+});
+
+test("a schema refused as too large steps down free: plain strings, then the schema in the prompt", async () => {
+  const tooLarge = () => new Error('400 {"type":"invalid_request_error","message":"The compiled grammar is too large, which would cause performance issues."}');
+  const fake = fakeClient([tooLarge(), tooLarge(), message([{ type: "text", text: '```json\n{"kind":"a"}\n```' }])]);
+  setThinkingClientForTests(fake.client);
+  const schema = js.obj({ kind: js.oneOf(["a", "b"]) });
+  try {
+    const res = await runThinkingJson<{ kind: string }>({ role: "script", system: "S", prompt: "P", schema });
+    assert.equal(res.data.kind, "a");
+    const fmt = (i: number) => (fake.calls[i].output_config as { format?: { schema: Record<string, any> } }).format;
+    assert.deepEqual(fmt(0)!.schema.properties.kind.enum, ["a", "b"]);
+    assert.equal(fmt(1)!.schema.properties.kind.enum, undefined);
+    assert.match(fmt(1)!.schema.properties.kind.description, /a, b/);
+    assert.equal(fmt(2), undefined);
+    const last = JSON.stringify(fake.calls[2].messages);
+    assert.match(last, /строго по этой схеме/);
+    // The step is remembered: the next call with this schema goes straight to it.
+    const again = fakeClient([message([{ type: "text", text: '{"kind":"b"}' }])]);
+    setThinkingClientForTests(again.client);
+    await runThinkingJson({ role: "script", system: "S", prompt: "P", schema });
+    assert.equal((again.calls[0].output_config as { format?: unknown }).format, undefined);
+  } finally {
+    setThinkingClientForTests(null);
   }
 });
