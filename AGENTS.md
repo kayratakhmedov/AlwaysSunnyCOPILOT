@@ -33,7 +33,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 144 теста, без сети и без денег
+npm test              # 150 тестов, без сети и без денег
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
 ```
 
@@ -56,7 +56,8 @@ blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blocko
 
 Справочник имён — `docs/medianetwork-1/config--env-variables.md`. Для живых прогонов нужны:
 - `WAVESPEED_API_KEY` — картинки, видео, звук;
-- `GEMINI_API_KEY` — озвучка;
+- `AZURE_SPEECH_KEY` и `AZURE_SPEECH_REGION` (`switzerlandwest`) — озвучка Azure, основная. Голоса героев: `server/azureTts.ts`, разбор: `docs/medianetwork-1/voices-azure.md`;
+- `GEMINI_API_KEY` — запасная озвучка, фактчек, проверка кадров;
 - `ANTHROPIC_API_KEY` или `STUDIO_ANTHROPIC_API_KEY` — все роли Claude.
 
 Без них тесты и смета работают, живые шаги останавливаются до оплаты.

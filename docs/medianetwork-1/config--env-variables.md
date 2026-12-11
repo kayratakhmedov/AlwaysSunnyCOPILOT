@@ -13,6 +13,9 @@
 | `CLAUDE_THINKING_MODEL` | `server/llm.ts` | `server/llm.ts:62` — `export const THINKING_MODEL = process.env.CLAUDE_THINKING_MODEL?.trim() \|\| "claude-haiku-5-5";` |
 | `CLAUDE_WEB_SEARCH_TOOL` | `server/llm.ts` | `server/llm.ts:124` — `export const WEB_SEARCH_TOOL = process.env.CLAUDE_WEB_SEARCH_TOOL?.trim() \|\| "web_search_20250305";` |
 | `FACTCHECK_PROVIDER` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:459` — `const v = process.env.FACTCHECK_PROVIDER?.trim().toLowerCase();` |
+| `AZURE_SPEECH_KEY` | `server/azureTts.ts` | секрет: ключ ресурса Azure Speech; в облачной сессии ключ подставляет прокси, в переменной — любая заглушка |
+| `AZURE_SPEECH_REGION` | `server/azureTts.ts` | регион ресурса, у владельца `switzerlandwest`; не секрет |
+| `TTS_PROVIDER` | `server/azureTts.ts` | `auto` (по умолчанию: Azure, если заданы ключ и регион, иначе Gemini), `azure`, `gemini` |
 | `GEMINI_API_KEY` | `server.ts`, `server/geminiPipeline.ts`, `tools/style_duel.mts`, `tools/wavespeed_live_check.mts` | секрет: значение задаётся только в Secrets, не в git и не в логах |
 | `GEMINI_FACT_MODEL` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:420` — `const FACT_GEMINI_MODELS = [process.env.GEMINI_FACT_MODEL?.trim() \|\| "gemini-3.5-flash", "gemini-3.5-flash-lite"];` |
 | `GEMINI_LISTEN_MODEL` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:354` — `for (const model of [process.env.GEMINI_LISTEN_MODEL?.trim() \|\| FACT_GEMINI_MODELS[0], ...FACT_GEMINI_MODELS.slice(1)]) {` |

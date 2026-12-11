@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
+import { azureVoiceFor, buildSsml, synthesizeAzure, ttsProvider } from "./azureTts.js";
+import { getEpisodeExtra } from "./cast.js";
 import { LIVE_SPEECH_RULES } from "./tone.js";
 import { soundMediumRu } from "./look.js";
 import { AUDIENCE_LABELS, inferSettingSheetForCast, resolveSpeakersForScene } from "./editorialRules.js";
@@ -848,6 +850,19 @@ export async function synthesizeSceneSpeech(
   /** The episode's voice for this speaker when it differs from the card (see episodeVoiceMap). */
   voiceOverride?: string
 ): Promise<Buffer> {
+  // Azure first when configured (own voice per hero, native RU/UZ hosts);
+  // any Azure failure falls back to Gemini so a line is never lost.
+  if (ttsProvider() === "azure") {
+    try {
+      const extra = getEpisodeExtra(speakerCharacterId);
+      const voice = azureVoiceFor(speakerCharacterId, language, extra ? { gender: extra.gender, ageYears: extra.ageYears } : undefined);
+      const spoken = language === "uz" ? uzbekForSpeech(text) : text;
+      const how = process.env.TTS_DELIVERY === "off" ? undefined : delivery;
+      return await synthesizeAzure(buildSsml(spoken, language, voice, how));
+    } catch (err) {
+      console.warn(`[voice] Azure не озвучил (${speakerCharacterId}, ${language}): ${err instanceof Error ? err.message : err}. Озвучиваю через Gemini.`);
+    }
+  }
   const ai = getTtsClient();
   const hero = getCharacterById(speakerCharacterId);
   const voiceName = voiceOverride || hero.voiceName;
