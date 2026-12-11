@@ -9,14 +9,18 @@
 // same function, so a rule cannot live in one place only again.
 import type { VideoOrder } from "./types.js";
 
-export type SelfCheckFinding = { kind: "previs" | "previs_master" | "previs_unchecked" | "clip" | "overspend" | "outputs"; text: string };
+export type SelfCheckFinding = { kind: "previs" | "previs_off" | "previs_master" | "previs_unchecked" | "clip" | "overspend" | "outputs"; text: string };
 
 export function selfCheckOrder(
   order: Pick<VideoOrder, "scenes" | "episodeVisualBible" | "costEstimate" | "visualProvider" | "outputs" | "status">,
-  ctx: { previsOn: boolean; spentUsd?: number; final: boolean }
+  ctx: { previsOn: boolean; spentUsd?: number; final: boolean; previsOff?: boolean }
 ): SelfCheckFinding[] {
   const out: SelfCheckFinding[] = [];
   const paid = order.visualProvider === "wavespeed";
+  // Blender missing on the machine (a fresh container) is not the owner's
+  // choice: say so, unless STUDIO_PREVIS=off turned the blockout off on purpose.
+  if (!ctx.previsOn && !ctx.previsOff && paid && order.scenes.some((s) => s.visualAssets?.startFrame))
+    out.push({ kind: "previs_off", text: "Blender не установлен на этой машине: кадры рисовались без болванки и без сверки расстановки." });
   if (ctx.previsOn && paid) {
     const noPrevis = order.scenes.filter((s) => s.visualAssets?.startFrame && !s.visualAssets?.previs).map((s) => s.index + 1);
     if (noPrevis.length) out.push({ kind: "previs", text: `Планы без болванки Blender: ${noPrevis.join(", ")} — кадры рисовались без расстановки.` });

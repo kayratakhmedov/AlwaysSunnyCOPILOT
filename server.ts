@@ -55,6 +55,10 @@ import type {
 if (await ensureProxyRuntime()) process.exit(0);
 const proxiedKeys = applyProxyKeys();
 if (proxiedKeys.length) console.log(`Ключи через прокси сессии: ${proxiedKeys.join(", ")}`);
+{
+  const { previsEnabled } = await import("./server/previs.js");
+  console.log(previsEnabled() ? "Blender: есть, болванки планов строятся" : process.env.STUDIO_PREVIS?.trim().toLowerCase() === "off" ? "Blender: выключен (STUDIO_PREVIS=off)" : "Blender: НЕ УСТАНОВЛЕН — заказы пойдут без болванок (apt-get install blender libegl1 libegl-mesa0 libgl1-mesa-dri)");
+}
 const execFileAsync = promisify(execFile);
 const PORT = 3000;
 const SESSION_COOKIE = "sunny_owner_session";

@@ -2186,7 +2186,10 @@ async function generateWaveSpeedVisualsInLook(
   // drawn over it, checked against it before a clip is paid, and the
   // animation director reads its blocking. Without Blender: as before.
   const previsOn = previsEnabled();
-  if (!previsOn) log("Болванка Blender не строится (Blender не установлен или STUDIO_PREVIS=off): кадры рисуются без неё.", "info", "qa");
+  if (!previsOn)
+    process.env.STUDIO_PREVIS?.trim().toLowerCase() === "off"
+      ? log("Болванка Blender выключена (STUDIO_PREVIS=off): кадры рисуются без неё.", "info", "qa")
+      : log("Blender не установлен на этой машине: кадры рисуются без болванки и без сверки расстановки. Поставить: apt-get install blender libegl1 libegl-mesa0 libgl1-mesa-dri.", "warn", "qa");
   const previsSetOf = (loc: string) =>
     chooseSet([loc, platesOf(loc).locationDescription, scenesAt(loc)[0]?.settingSheet, mapOf(loc)?.roomLayout].filter(Boolean).join(" "));
   const previsPeople = (ids: string[]): PrevisPerson[] =>
@@ -3897,6 +3900,7 @@ async function runOrderFromCheckpointInLook(
       { ...latestForAudit, status: "completed", outputs: { ru: { ready: true }, uz: { ready: true } } as VideoOrder["outputs"] },
       {
         previsOn: previsEnabled(),
+        previsOff: process.env.STUDIO_PREVIS?.trim().toLowerCase() === "off",
         spentUsd: latestForAudit.visualProvider === "wavespeed" ? (await getWaveSpeedOrderCostMicros(id).catch(() => 0)) / 1_000_000 : undefined,
         final: true,
       }

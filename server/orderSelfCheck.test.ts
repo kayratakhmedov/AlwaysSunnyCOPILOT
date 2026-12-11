@@ -32,6 +32,12 @@ test("self-check of a finished order: missing blockout, unchecked layout, missin
     { previsOn: true, spentUsd: 3.1, final: true }
   );
   assert.deepEqual(bad.map((f) => f.kind).sort(), ["clip", "outputs", "overspend", "previs", "previs_master", "previs_unchecked"]);
-  // Without Blender the blockout is not expected.
-  assert.deepEqual(selfCheckOrder({ visualProvider: "wavespeed", scenes: [scene(0, { startFrame: rec, clip: rec })], status: "rendering" } as never, { previsOn: false, final: false }), []);
+  // Blockout switched off on purpose: not expected.
+  assert.deepEqual(selfCheckOrder({ visualProvider: "wavespeed", scenes: [scene(0, { startFrame: rec, clip: rec })], status: "rendering" } as never, { previsOn: false, previsOff: true, final: false }), []);
+});
+
+test("self-check: Blender missing on the machine is reported; switched off on purpose is not", () => {
+  const o = { visualProvider: "wavespeed", status: "rendering", scenes: [scene(0, { startFrame: rec })] } as never;
+  assert.deepEqual(selfCheckOrder(o, { previsOn: false, final: false }).map((f) => f.kind), ["previs_off"]);
+  assert.deepEqual(selfCheckOrder(o, { previsOn: false, previsOff: true, final: false }), []);
 });
