@@ -33,6 +33,7 @@ import {
   listenToTrack,
   synthesizeSceneSpeechWithEngine,
 } from "./geminiPipeline.js";
+import { editorialIssues, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
@@ -400,7 +401,7 @@ export function takesFor(scene: SceneItem, order: Pick<VideoOrder, "clipTakes">)
  * may be shorter than the clip (its best part goes on screen).
  */
 export function slotMinSeconds(order: Pick<VideoOrder, "visualProvider" | "videoModel">, scene: SceneItem): number {
-  if ((order.visualProvider ?? "gradio") !== "wavespeed" || !needsEndFrame(scene)) return 0;
+  if (scene.editorialPanel || (order.visualProvider ?? "gradio") !== "wavespeed" || !needsEndFrame(scene)) return 0;
   const m = resolveWaveSpeedVideoModel(order.videoModel);
   return m.durationRange?.[0] ?? m.clipSeconds;
 }
@@ -569,6 +570,14 @@ export function episodeVoicesFor(
   return Object.fromEntries(episodeVoiceMap(speakers, fixed));
 }
 
+function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: number) {
+  const text = lang === "ru" ? scene.ruNarration : scene.uzNarration;
+  const speaker = lang === "ru" ? scene.speakerRuId : scene.speakerUzId;
+  const key = scene.editorialPanel ? "_" + crypto.createHash("sha256")
+    .update(JSON.stringify([text, speaker, scene.deliveryEn, scene.targetSeconds])).digest("hex").slice(0,16) : "";
+  return path.join(dir, `voice_${lang}_${index}${key}.wav`);
+}
+
 /** Voice one shot in one language (line and answer); remembers where the answer starts. */
 async function voiceScene(
   scene: SceneItem,
@@ -686,6 +695,8 @@ async function syncWaveSpeedCost(id: string): Promise<void> {
 }
 
 interface NewOrderParams {
+  productionFormat?: VideoOrder["productionFormat"];
+  allowMotionInsert?: boolean;
   topic: string;
   theses: string;
   durationMode: DurationMode;
@@ -714,7 +725,9 @@ export async function createOrder(params: NewOrderParams): Promise<VideoOrder> {
     const existing = findOrderByIdempotencyKey(params.idempotencyKey);
     if (existing) return existing;
   }
-  const order = buildNewOrder(params);
+  const order = buildNewOrder({ ...params,
+    productionFormat: params.productionFormat ?? (params.wanMode || params.videoModel || params.pitchFirst ? "animated" : "illustrated"),
+  });
   ordersMap.set(order.id, order);
   await persistOrders();
 
@@ -725,9 +738,16 @@ export async function createOrder(params: NewOrderParams): Promise<VideoOrder> {
 function buildNewOrder(params: NewOrderParams): VideoOrder {
   const id = `sun_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`;
   const now = new Date().toISOString();
+  let model = resolveWaveSpeedVideoModel(params.videoModel);
+  if (params.productionFormat === "illustrated" && params.allowMotionInsert && (model.needsLayoutVideo || model.requiresLastImage)) {
+    if (params.videoModel) throw Error("Для анимированной вставки нужна модель с одним начальным кадром.");
+    model = resolveWaveSpeedVideoModel("pruna-ai/p-video-2-pro/reference-to-video");
+  }
 
   return {
     id,
+    productionFormat: params.productionFormat,
+    allowMotionInsert: params.productionFormat === "illustrated" && params.allowMotionInsert === true,
     idempotencyKey: params.idempotencyKey,
     topic: params.topic.trim(),
     theses: params.theses.trim(),
@@ -740,7 +760,7 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
     visualProvider: params.visualProvider ?? "gradio",
     videoModel:
       (params.visualProvider ?? "gradio") === "wavespeed"
-        ? resolveWaveSpeedVideoModel(params.videoModel).id
+        ? model.id
         : undefined,
     imageModel:
       (params.visualProvider ?? "gradio") === "wavespeed"
@@ -748,8 +768,8 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
             params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL
           ).id
         : undefined,
-    approveScriptBeforeVisuals: params.approveScriptBeforeVisuals ?? false,
-    pitchFirst: params.pitchFirst ?? true,
+    approveScriptBeforeVisuals: params.productionFormat === "illustrated" || (params.approveScriptBeforeVisuals ?? false),
+    pitchFirst: params.productionFormat === "illustrated" ? false : params.pitchFirst ?? true,
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -885,8 +905,8 @@ export async function cloneOrderForLook(sourceId: string, look: StudioLook): Pro
     sources: [...src.sources],
     selectedCharacterIds: [...src.selectedCharacterIds],
     scenes: src.scenes.map((s) => {
-      const { visualAssets, visualMode, ...rest } = s;
-      void visualMode;
+      const { visualAssets, visualMode, editorialPanel, ...rest } = s;
+      void visualMode; void editorialPanel;
       const motion = visualAssets?.motionPrompt;
       return { ...rest, ...(motion ? { visualAssets: { motionPrompt: { ...motion } } } : {}) };
     }),
@@ -906,7 +926,7 @@ export async function cloneOrderForLook(sourceId: string, look: StudioLook): Pro
   await fs.mkdir(dstDir, { recursive: true });
   for (let i = 0; i < src.scenes.length; i++) {
     for (const lang of ["ru", "uz"] as const) {
-      const f = path.join(srcDir, `voice_${lang}_${i}.wav`);
+      const f = voiceFile(srcDir, src.scenes[i], lang, i);
       if (await fileExists(f)) await fs.copyFile(f, path.join(dstDir, `voice_${lang}_${i}.wav`));
     }
   }
@@ -1841,10 +1861,77 @@ async function ensureAmbienceInLibrary(id: string, ambience?: string): Promise<v
  * start of shot N+1 when the framing continues, so the prop, its pattern and
  * the hands carry over.
  */
+async function generateOrderVisuals(id: string, order: VideoOrder, spaceService: VisualGenerationService) {
+  if (order.visualProvider === "wavespeed") return generateWaveSpeedVisuals(id);
+  if (order.productionFormat !== "illustrated") return generateVisualsForOrder(id, spaceService);
+  try {
+    return await generateEditorialVisuals(id, spaceService);
+  } catch (err) {
+    if (err instanceof GradioSpaceError && (err.kind === "quota_exhausted" || err.kind === "auth_secret_required")) {
+      return handleQuotaPause(id, "editorial_art", err);
+    }
+    throw err;
+  }
+}
+
+async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisualService, "generateKeyframe" | "generateMotionClip">) {
+  const order = ordersMap.get(id)!;
+  const scenes = [...order.scenes];
+  const dir = getOrderVisualsDir(id);
+  await fs.mkdir(dir, { recursive: true });
+  const inserts = scenes.filter(s => s.editorialPanel?.cut === "motion");
+  if (inserts.length > (order.allowMotionInsert ? 1 : 0)) throw Error("Превышено число анимированных вставок.");
+  const model = resolveWaveSpeedVideoModel(order.videoModel);
+  if (inserts.length && order.visualProvider === "wavespeed" && (model.needsLayoutVideo || model.requiresLastImage))
+    throw Error("Для вставки выберите видеомодель, работающую с одним исходным рисунком.");
+  const style = await getPeopleFreeStyleReference("study");
+  for (let i = 0; i < scenes.length; i++) {
+    const scene = scenes[i];
+    if (!scene.editorialPanel) throw Error(`План ${i + 1}: отсутствует схема монтажа.`);
+    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` +
+      (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+    const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
+    const name = `editorial_${i}_${key}.png`;
+    const destPath = path.join(dir, name);
+    if (scene.visualAssets?.startFrame?.localPath === destPath && await fileExists(destPath)) continue;
+    updateOrder(id, { status: "visual_generating", stageMessage: `Иллюстрация ${i+1} из ${scenes.length}`, progressPercent: 70 + Math.round(i / scenes.length * 12) });
+    const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
+      imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
+      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, duplicated faces, distorted eyes", width: 1080, height: 1920 });
+    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: frame } };
+    updateOrder(id, { scenes: [...scenes] });
+    if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
+  }
+  if (!order.storyboardApproved) {
+    updateOrder(id, { status: "storyboard_ready", progressPercent: 82,
+      stageMessage: "Проверьте, читается ли история по рисункам. После утверждения студия соберёт оба языка." });
+    await persistOrders();
+    return "paused_storyboard" as const;
+  }
+  for (const scene of scenes.filter(s => s.editorialPanel?.cut === "motion")) {
+    const assets = scene.visualAssets!;
+    if (assets.clip && await fileExists(assets.clip.localPath)) continue;
+    const name = `insert_${scene.index}_${assets.startFrame!.sha256.slice(0,16)}_${model.id.replace(/[^a-z0-9]/gi,"_")}.mp4`;
+    const clip = await service.generateMotionClip({
+      orderId: id, reservationKey: `${id}:${name}`, mode: "wan_fast", videoModelId: model.id,
+      startFramePath: assets.startFrame!.localPath, destPath: path.join(dir, name),
+      previewUrl: `/api/orders/${id}/visuals/${name}`, durationSeconds: clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds),
+      prompt: `Animate only the depicted object's action. Keep framing, identity and lighting stable. ${scene.visualDirection}`,
+      withAudio: false, negativePrompt: "morphing, talking faces, lettering",
+    });
+    scenes[scene.index] = { ...scene, visualAssets: { ...assets, clip } };
+    updateOrder(id, { scenes: [...scenes] });
+    if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
+  }
+  await persistOrders();
+  return "ready" as const;
+}
+
 export async function generateWaveSpeedVisuals(
   id: string,
   service: WaveSpeedVisualService = defaultWaveSpeedVisualService
 ): Promise<"ready" | "paused_review" | "paused_storyboard"> {
+  if (ordersMap.get(id)?.productionFormat === "illustrated") return generateEditorialVisuals(id, service);
   // Every prompt and reference of this order follows its look (look.ts).
   return withLook(ordersMap.get(id)?.look, () => generateWaveSpeedVisualsInLook(id, service));
 }
@@ -3474,8 +3561,6 @@ async function runOrderFromCheckpointInLook(
     const initial = ordersMap.get(id);
     if (!initial) return;
     const visualProvider = initial.visualProvider ?? "gradio";
-    const selectedVisualService =
-      visualProvider === "wavespeed" ? defaultWaveSpeedVisualService : spaceService;
 
     // 1. Fact check
     // A fact check that could not search (no money or access at the time) is
@@ -3536,6 +3621,12 @@ async function runOrderFromCheckpointInLook(
       return;
     }
 
+    if (current.productionFormat === "illustrated" && current.scenes.length === 0) {
+      updateOrder(id, { status: "scripting", stageMessage: "Пишем дикторский текст и монтажный план", progressPercent: 36 });
+      const board = await writeEditorialBoard(current);
+      saveEditorialBoard(id, board);
+    }
+
     // 2. Script
     current = ordersMap.get(id)!;
     if (current.scenes.length === 0) {
@@ -3580,6 +3671,10 @@ async function runOrderFromCheckpointInLook(
     const gate = scriptGate(gateOrder);
     const unconverged = gate === "owner_unconverged";
     if (gate !== "auto" && gate !== "approved") {
+      if (gateOrder.productionFormat === "illustrated") {
+        if (gateOrder.status !== "script_ready") updateOrder(id, { status: "script_ready", progressPercent: 45 });
+        return;
+      }
       updateOrder(id, {
         status: "script_ready",
         stageMessage: unconverged
@@ -3619,8 +3714,8 @@ async function runOrderFromCheckpointInLook(
 
     for (let i = 0; i < scenesCopy.length; i++) {
       const scene = { ...scenesCopy[i] };
-      const ruPath = path.join(orderDir, `voice_ru_${i}.wav`);
-      const uzPath = path.join(orderDir, `voice_uz_${i}.wav`);
+      const ruPath = voiceFile(orderDir, scene, "ru", i);
+      const uzPath = voiceFile(orderDir, scene, "uz", i);
 
       if (!(await fileExists(ruPath))) {
         updateOrder(id, {
@@ -3657,7 +3752,7 @@ async function runOrderFromCheckpointInLook(
       // seconds), so the motion arrives at it on screen. Any other shot stays
       // short: the judge puts the best part of the clip on screen.
       const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
-      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange && needsEndFrame(scene)) {
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && !scene.editorialPanel && videoModelSpec.durationRange && needsEndFrame(scene)) {
         sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
       }
       scene.shotSeconds = sharedDur;
@@ -3682,12 +3777,26 @@ async function runOrderFromCheckpointInLook(
       },
     });
 
+    if (current.productionFormat === "illustrated") {
+      const over = scenesCopy.filter(s => {
+        const single = s.editorialPanel?.cut === "hold" || s.editorialPanel?.cut === "motion";
+        return (s.shotSeconds ?? 0) > (single ? 4.7 : 8.7);
+      });
+      const total = sharedDurations.reduce((a, b) => a + b, 0);
+      if (over.length || total > (current.durationMode === "pilot" ? 21 : 61)) {
+        const where = over.length ? ` Планы: ${over.map(s => s.index + 1).join(", ")}.` : "";
+        updateOrder(id, { status: "script_ready", scriptApproved: false, progressPercent: 45,
+          stageMessage: "Сократите реплики, которые растянули монтаж.",
+          errorMessage: `По готовым голосам выпуск занимает ${total.toFixed(1)} с.${where} Иллюстрации ещё не заказаны.` });
+        return;
+      }
+    }
     // 4. Visual Generation
     // Before any paid picture or clip: is there money to finish the episode?
     if (visualProvider === "wavespeed") {
       const est = estimateOrderCost(ordersMap.get(id)!);
       const short = budgetShortfall({
-        estimateUsd: est.baseUsd,
+        estimateUsd: current.productionFormat === "illustrated" ? current.scenes.length * resolveWaveSpeedImageModel(current.imageModel).approxPriceUsd + editorialInsertCost(current) : est.baseUsd,
         spentByOrderUsd: (await getWaveSpeedOrderCostMicros(id)) / 1_000_000,
         leftUsd: await budgetLeftUsd(),
       });
@@ -3703,17 +3812,14 @@ async function runOrderFromCheckpointInLook(
         return;
       }
     }
-    const visualStatus =
-      visualProvider === "wavespeed"
-        ? await generateWaveSpeedVisuals(id)
-        : await generateVisualsForOrder(id, selectedVisualService);
+    const visualStatus = await generateOrderVisuals(id, current, spaceService);
     if (visualStatus === "paused_quota" || visualStatus === "paused_review" || visualStatus === "paused_storyboard") {
       return;
     }
 
     // 5. Render 1080x1920 RU + UZ MP4
     const readyOrder = ordersMap.get(id)!;
-    if (visualProvider === "wavespeed") {
+    if (visualProvider === "wavespeed" && readyOrder.productionFormat !== "illustrated") {
       for (let i = 0; i < readyOrder.scenes.length; i++) {
         const clip = readyOrder.scenes[i].visualAssets?.clip;
         if (
@@ -3745,7 +3851,7 @@ async function runOrderFromCheckpointInLook(
     let foleyPath: string | undefined;
     let pictureSfxPath: string | undefined;
     let music: { path: string; brief: MusicBrief; model: string } | undefined;
-    if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
+    if (readyOrder.productionFormat !== "illustrated" && visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
       // Effects from the edited picture: the model sees each action and puts
       // its sound there, so nothing depends on planned seconds. Voices are
       // removed before the track reaches the mix.
@@ -3843,7 +3949,7 @@ async function runOrderFromCheckpointInLook(
       0
     );
     if (expectedCues === 0 && !pictureSfxPath) soundWarnings.push("Звук: в сценарии нет ни одного синхронного звука.");
-    if (visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
+    if (readyOrder.productionFormat !== "illustrated" && visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off") {
       if (pictureSfxEnabled() && !pictureSfxPath) {
         soundWarnings.push("Звук: шумы по видеоряду не получены — использованы звуки библиотеки по сценарию.");
       }
@@ -3911,7 +4017,7 @@ async function runOrderFromCheckpointInLook(
       )
     );
 
-    const visualModeLabel =
+    const visualModeLabel = readyOrder.productionFormat === "illustrated" ? "Иллюстрированный монтаж" :
       visualProvider === "wavespeed"
         ? `WaveSpeed · ${resolveWaveSpeedVideoModel(readyOrder.videoModel).label}`
         : sharedVisual.isAnimatic
@@ -4150,9 +4256,27 @@ export function estimateSceneClipUsd(video: WaveSpeedVideoModel, scene: SceneIte
  * Gradio path costs $0. Continuity is predicted from the shot plans the same
  * way the visual step decides it, so inherited start frames are not counted.
  */
+function editorialInsertCost(order: VideoOrder) {
+  if (order.visualProvider !== "wavespeed") return 0;
+  const model = resolveWaveSpeedVideoModel(order.videoModel);
+  return order.scenes.filter(s => s.editorialPanel?.cut === "motion").reduce((sum,s) =>
+    sum + estimateClipPriceUsd(model, clipSecondsFor(model, s.shotSeconds ?? s.targetSeconds), 1), 0);
+}
+
 export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["costEstimate"]> {
   const provider = order.visualProvider ?? "gradio";
   const shots = order.scenes.length;
+  if (order.productionFormat === "illustrated") {
+    const video = resolveWaveSpeedVideoModel(order.videoModel);
+    const motionUsd = editorialInsertCost(order);
+    const image = resolveWaveSpeedImageModel(order.imageModel);
+    const artUsd = provider === "wavespeed" ? shots * image.approxPriceUsd : 0;
+    const auditUsd = 0.07 * THINKING_COST_FACTOR;
+    const round = (v: number) => Math.round(v * 100) / 100;
+    return { provider, shots, imageModel: provider === "wavespeed" ? image.id : undefined, videoModel: motionUsd ? video.id : undefined,
+      baseUsd: round(artUsd + motionUsd + auditUsd), withReserveUsd: round((artUsd + motionUsd + auditUsd) * 1.3),
+      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет. Монтаж и звуки из библиотеки. Финальный аудит ≈ $${auditUsd.toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка зависит от тарифа.` };
+  }
   if (provider !== "wavespeed") {
     // No clip check on the free path; Sonnet-measured costs scaled to the studio model.
     const qaUsd = (shots * 0.05 + 0.07) * THINKING_COST_FACTOR;
@@ -4287,6 +4411,10 @@ export async function approveScript(id: string): Promise<VideoOrder> {
   if (current.status !== "script_ready") {
     throw new Error("Сценарий не ждёт утверждения");
   }
+  if (current.productionFormat === "illustrated") {
+    const issues = editorialIssues(current, current.scenes);
+    if (issues.length) throw Error(issues.join(" "));
+  }
   const updated = updateOrder(id, {
     scriptApproved: true,
     status: "queued",
@@ -4296,6 +4424,25 @@ export async function approveScript(id: string): Promise<VideoOrder> {
   })!;
   void runOrderFromCheckpoint(id);
   return updated;
+}
+
+function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEditorialBoard>>, instruction?: string) {
+  const current = ordersMap.get(id)!;
+  const issues = editorialIssues(current, board.scenes);
+  const next = { ...current, scenes: board.scenes };
+  updateOrder(id, {
+    titleRu: board.titleRu, titleUz: board.titleUz,
+    hookRu: board.scenes[0].ruNarration, hookUz: board.scenes[0].uzNarration,
+    scenes: board.scenes, selectedCharacterIds: ["MASHA", "MADINA"],
+    scriptConverged: !issues.length, scriptModel: board.model, costEstimate: estimateOrderCost(next),
+    cost: withThinkingCost(current.cost, board.usage, board.model),
+    ...(instruction ? { scriptRevisions: [...(current.scriptRevisions ?? []), {
+      instruction, appliedAt: new Date().toISOString(), summary: "Обновлён монтажный план"
+    }] } : {}),
+    status: "script_ready", progressPercent: 45,
+    stageMessage: "Проверьте текст, монтаж и смету до заказа иллюстраций.",
+    errorMessage: issues.join(" ") || undefined,
+  });
 }
 
 /** Owner asks for script changes in plain words (Claude; no video money is spent). */
@@ -4318,6 +4465,11 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
   activeRuns.add(id);
   void (async () => {
     try {
+      if (current.productionFormat === "illustrated") {
+        const board = await writeEditorialBoard(current, { scenes: current.scenes, instruction: text });
+        saveEditorialBoard(id, board, text);
+        return;
+      }
       const concept =
         current.storyConcepts?.[current.chosenConceptIndex ?? 0] ?? {
           logline: current.titleRu,
@@ -4427,7 +4579,10 @@ export async function editScriptLine(
     next.uzSubtitle = next.uzNarration;
   }
   scenes[index] = next;
-  return updateOrder(id, { scenes })!;
+  return updateOrder(id, { scenes, ...(current.productionFormat === "illustrated" ? {
+    errorMessage: editorialIssues(current, scenes).join(" ") || undefined,
+    hookRu: scenes[0].ruNarration, hookUz: scenes[0].uzNarration,
+  } : {}) })!;
 }
 
 /**
@@ -4448,6 +4603,7 @@ export async function redrawKeyframe(
     throw new Error("Перерисовать кадр можно на раскадровке или на остановке проверки");
   }
   if (!current.scenes[sceneIndex]) throw new Error("Нет такого плана");
+  if (current.productionFormat === "illustrated" && which !== "start") throw Error("В иллюстрированном плане перерисовывается исходный рисунок.");
   const ownerNote = note?.trim().slice(0, 600) || undefined;
   // A new start also redraws the end frame; following shots that continued
   // from a redrawn end frame are redrawn too; their clips get new keys.
@@ -4503,8 +4659,8 @@ export async function revoiceOrder(id: string): Promise<VideoOrder> {
   const dir = getOrderDir(id);
   const stamp = Date.now();
   for (let i = 0; i < current.scenes.length; i++) {
-    for (const lang of ["ru", "uz"]) {
-      const p = path.join(dir, `voice_${lang}_${i}.wav`);
+    for (const lang of ["ru", "uz"] as const) {
+      const p = voiceFile(dir, current.scenes[i], lang, i);
       if (await fileExists(p)) await fs.rename(p, `${p}.old_${stamp}.wav`).catch(() => undefined);
     }
   }
@@ -4614,6 +4770,10 @@ async function runPartialEditPipeline(
     if (!current) return;
 
     const editRes = await applyPartialEdit(current, instruction);
+    if (current.productionFormat === "illustrated") {
+      const issues = editorialIssues(current, editRes.scenes);
+      if (issues.length) throw Error(issues.join(" "));
+    }
     const diff = diffScenesForPartialEdit(
       current.scenes,
       editRes.scenes,
@@ -4658,8 +4818,8 @@ async function runPartialEditPipeline(
 
     for (let i = 0; i < editRes.scenes.length; i++) {
       const scene = editRes.scenes[i];
-      const ruPath = path.join(orderDir, `voice_ru_${i}.wav`);
-      const uzPath = path.join(orderDir, `voice_uz_${i}.wav`);
+      const ruPath = voiceFile(orderDir, scene, "ru", i);
+      const uzPath = voiceFile(orderDir, scene, "uz", i);
 
       let needRuSynth = ruChangedSet.has(i);
       let needUzSynth = uzChangedSet.has(i);
@@ -4702,7 +4862,7 @@ async function runPartialEditPipeline(
       // seconds), so the motion arrives at it on screen. Any other shot stays
       // short: the judge puts the best part of the clip on screen.
       const videoModelSpec = resolveWaveSpeedVideoModel(current.videoModel);
-      if ((current.visualProvider ?? "gradio") === "wavespeed" && videoModelSpec.durationRange && needsEndFrame(scene)) {
+      if ((current.visualProvider ?? "gradio") === "wavespeed" && !scene.editorialPanel && videoModelSpec.durationRange && needsEndFrame(scene)) {
         sharedDur = clipSecondsFor(videoModelSpec, sharedDur);
       }
       scene.shotSeconds = sharedDur;
@@ -4732,10 +4892,7 @@ async function runPartialEditPipeline(
         return invalidate ? { ...sc, visualAssets: undefined } : sc;
       });
       updateOrder(id, { scenes: nextScenes });
-      const visualStatus =
-        (current.visualProvider ?? "gradio") === "wavespeed"
-          ? await generateWaveSpeedVisuals(id)
-          : await generateVisualsForOrder(id, defaultSpaceVisualService);
+      const visualStatus = await generateOrderVisuals(id, current, defaultSpaceVisualService);
       if (visualStatus === "paused_quota" || visualStatus === "paused_review" || visualStatus === "paused_storyboard") {
         return;
       }
@@ -4776,7 +4933,7 @@ async function runPartialEditPipeline(
         sceneDurations: sharedDurations,
       });
       visualHash = sharedVisual.visualHash;
-      visualModeLabel = sharedVisual.isAnimatic
+      visualModeLabel = latestOrder.productionFormat === "illustrated" ? "Иллюстрированный монтаж" : sharedVisual.isAnimatic
         ? "аниматик"
         : sharedVisual.resolvedModes.includes("wan_first_last")
           ? "Wan First/Last"

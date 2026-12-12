@@ -22,6 +22,7 @@ const SHOT_SIZE_RU: Record<string, string> = {
  * actions and whether the story reads, redraws what is wrong and approves.
  */
 export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withAuthToken, onApprove, onRedraw }) => {
+  const illustrated = order.productionFormat === "illustrated";
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -70,7 +71,7 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
     <section className="space-y-5 rounded-xl border border-[#C9DCD8] bg-[#F4FAF9] p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <h2 className="font-display text-lg font-semibold text-[#29231E]">Раскадровка до оплаты анимации</h2>
+          <h2 className="font-display text-lg font-semibold text-[#29231E]">{illustrated ? "Иллюстрации перед монтажом" : "Раскадровка до оплаты анимации"}</h2>
           <p className="text-xs leading-relaxed text-[#4E4033]">{order.stageMessage}</p>
         </div>
         <button
@@ -80,7 +81,7 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
           className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A5C5F] disabled:opacity-50"
         >
           {busy === "approve" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-          <span>{issueCount ? "Утвердить как есть и анимировать" : "Утвердить и анимировать"}</span>
+          <span>{illustrated ? "Утвердить и смонтировать" : issueCount ? "Утвердить как есть и анимировать" : "Утвердить и анимировать"}</span>
         </button>
       </div>
 
@@ -176,10 +177,10 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
                   {frame(a?.startFrame?.previewUrl, `План ${shot}, начало`)}
                   <figcaption className="text-center text-[10px] text-[#8A7660]">начало</figcaption>
                 </figure>
-                <figure className="space-y-1">
+                {!illustrated && <figure className="space-y-1">
                   {frame(a?.endFrame?.previewUrl, `План ${shot}, конец`)}
                   <figcaption className="text-center text-[10px] text-[#8A7660]">конец</figcaption>
-                </figure>
+                </figure>}
               </div>
               <p className="text-xs leading-snug text-[#4E4033]">
                 {scene.ruNarration?.trim() ? (
@@ -217,7 +218,7 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
                 />
               </label>
               <div className="flex flex-wrap gap-2">
-                {(["start", "end"] as const).map((which) => {
+                {(["start", "end"] as const).filter(which => !illustrated || which === "start").map((which) => {
                   if (which === "start" && inherited) return null;
                   const key = `${i}:${which}`;
                   return (
@@ -243,8 +244,8 @@ export const StoryboardReview: React.FC<StoryboardReviewProps> = ({ order, withA
         })}
       </ol>
       <p className="text-[11px] leading-relaxed text-[#655240]">
-        Перерисовка кадра ≈ $0.04 с проверкой; новое начало перерисовывает и конец плана, а планы, продолжающие его кадр в кадр, — тоже.
-        После перерисовки Claude снова смотрит всю раскадровку (около цента). Анимация оплачивается только после утверждения.
+        {illustrated ? "Перерисовка заказывает только выбранную иллюстрацию." :
+          "Перерисовка начала меняет и конец плана. После перерисовки Claude снова проверяет раскадровку."}
       </p>
     </section>
   );

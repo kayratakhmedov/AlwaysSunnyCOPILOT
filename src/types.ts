@@ -208,6 +208,7 @@ export interface VisualLogEntry {
 }
 
 export interface SceneItem {
+  editorialPanel?: import("../server/editorialCut.js").EditorialPanel;
   index: number;
   characterId: string;
   characterNameRu: string;
@@ -312,6 +313,8 @@ export interface EditHistoryEntry {
 }
 
 export interface VideoOrder {
+  productionFormat?: "illustrated" | "animated";
+  allowMotionInsert?: boolean;
   id: string;
   topic: string;
   theses: string;

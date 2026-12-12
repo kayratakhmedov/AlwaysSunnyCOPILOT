@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { renderEditorialPanel } from "./editorialRender.js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -266,7 +267,7 @@ export interface SharedVisualResult {
   visualHash: string;
   sceneDurations: number[];
   isAnimatic: boolean;
-  resolvedModes: ResolvedWanMode[];
+  resolvedModes: Array<ResolvedWanMode | "illustrated">;
 }
 
 export async function renderSharedVisualTrack(params: {
@@ -278,7 +279,7 @@ export async function renderSharedVisualTrack(params: {
   await fs.mkdir(orderDir, { recursive: true });
 
   const clipPaths: string[] = [];
-  const resolvedModes: ResolvedWanMode[] = [];
+  const resolvedModes: Array<ResolvedWanMode | "illustrated"> = [];
   let anyAnimatic = false;
 
   for (let i = 0; i < scenes.length; i++) {
@@ -288,6 +289,19 @@ export async function renderSharedVisualTrack(params: {
 
     const generatedClipPath = scene.visualAssets?.clip?.localPath;
     const generatedStartFramePath = scene.visualAssets?.startFrame?.localPath;
+
+    if (scene.editorialPanel?.cut === "motion" && !(generatedClipPath && await fileExists(generatedClipPath))) {
+      throw Error(`План ${i + 1}: не найдена анимированная вставка.`);
+    }
+    if (scene.editorialPanel && scene.editorialPanel.cut !== "motion") {
+      if (!generatedStartFramePath || !(await fileExists(generatedStartFramePath))) {
+        throw Error(`План ${i + 1}: пропала иллюстрация для монтажа.`);
+      }
+      await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath);
+      clipPaths.push(outClipPath);
+      resolvedModes.push("illustrated");
+      continue;
+    }
 
     if (generatedClipPath && (await fileExists(generatedClipPath))) {
       const clipProbe = await probeMedia(generatedClipPath);

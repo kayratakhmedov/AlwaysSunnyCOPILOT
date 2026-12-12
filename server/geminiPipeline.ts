@@ -805,6 +805,14 @@ ${currentScenesJson}
       actualRuSeconds: prev?.actualRuSeconds,
       actualUzSeconds: prev?.actualUzSeconds,
       // Fields this edit does not touch stay as the writer left them.
+      ...(prev?.editorialPanel ? {
+        editorialPanel: prev.editorialPanel,
+        visibleIds: prev.visibleIds,
+        speakerRuId: prev.speakerRuId,
+        speakerUzId: prev.speakerUzId,
+        speechType: prev.speechType,
+        targetSeconds: prev.targetSeconds,
+      } : {}),
       stagingRu: prev?.stagingRu,
       cutReason: prev?.cutReason,
       sfxTags: prev?.sfxTags,

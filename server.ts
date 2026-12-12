@@ -376,7 +376,11 @@ async function startServer(): Promise<void> {
     }
 
     try {
+      const productionFormat = req.body?.productionFormat === "animated" ||
+        (req.body?.productionFormat !== "illustrated" && (rawWanMode || videoModel || req.body?.pitchFirst === true))
+        ? "animated" : "illustrated";
       const order = await createOrder({
+        productionFormat, allowMotionInsert: req.body?.allowMotionInsert === true,
         topic,
         theses,
         durationMode,
