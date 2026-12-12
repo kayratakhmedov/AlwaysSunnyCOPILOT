@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { brand, brandFontFile, FRAME_H, FRAME_W } from "./brand.js";
+import { DRAMATIC_PAUSE_SEC } from "./editorialCut.js";
+import { renderEditorialPanel } from "./editorialRender.js";
+import { cueBoosts, editorialShotSeconds, LINE_GAP_SEC } from "./orderStore.js";
+import { captionFontSize, captionLayout, captionRect, coverHeadRects, figureLayout, reactionHeadRect, safeArea, safeZoneIssues } from "./safeZone.js";
+import { captionStyleLine } from "./videoRenderer.js";
+import { captionChunks, proportionalWords, tightenSpeechPauses, type WordTime } from "./wordTiming.js";
+
+const run = promisify(execFile);
+const W = (w: string, t0: number, t1: number): WordTime => ({ w, t0, t1 });
+
+test("captions: 1–3 words per piece; Uzbek apostrophes never split a word", () => {
+  const words = proportionalWords("Toʻy uchun oʻn yil qarz — bu odatmi yoki qobiqmi?", 0, 4);
+  const pieces = captionChunks(words, brand().subtitles.maxChars, brand().subtitles.maxWords);
+  assert.ok(pieces.every((p) => p.text.split(" ").filter((w) => /\p{L}/u.test(w)).length <= 3), JSON.stringify(pieces));
+  assert.ok(pieces.some((p) => p.text.includes("Toʻy")) && pieces.some((p) => p.text.includes("oʻn")));
+  assert.equal(pieces.map((p) => p.text).join(" "), "Toʻy uchun oʻn yil qarz — bu odatmi yoki qobiqmi?");
+  for (let i = 1; i < pieces.length; i++) assert.ok(pieces[i].from >= pieces[i - 1].from && pieces[i - 1].to <= pieces[i].from + 1e-9);
+});
+
+test("safe zone: captions, reaction heads, cover heads and figures stay out of the bottom 20% and right 15%", () => {
+  const z = brand().safeZone;
+  assert.equal(z.bottom, 0.2);
+  assert.equal(z.right, 0.15);
+  // The old placements are exactly what the check exists for.
+  assert.equal(safeZoneIssues([{ name: "старый субтитр", x: 72, y: FRAME_H - 150 - 80, w: 936, h: 80 }]).length > 0, true);
+  assert.equal(safeZoneIssues([{ name: "старая голова", x: FRAME_W - 420 - 64, y: FRAME_H - 420 - 460, w: 420, h: 420 }]).length > 0, true);
+  for (const text of [["Ну"], ["Мы", "посчитали"], ["государственного"], ["oʻzbekistonliklarning"], ["1 000 000"]]) {
+    const size = captionFontSize(text);
+    assert.ok(size >= 44 && size <= brand().subtitles.sizePx);
+    assert.deepEqual(safeZoneIssues([captionRect(text, size)]), [], text.join(" "));
+  }
+  assert.equal(captionFontSize(["Ну"]), brand().subtitles.sizePx, "short words keep the brand size");
+  // Rounding put a real caption 1 px into the zone after the art was paid (simulation, 2026-12-12).
+  for (const text of [["Свадьба без тысячи"], ["Ming mehmonsiz", "to‘y — oilaga"]]) {
+    const r = captionRect(text, captionFontSize(text));
+    assert.equal(r.y + r.h, safeArea().bottom, "the caption sits exactly on the safe line");
+    assert.deepEqual(safeZoneIssues([r]), []);
+  }
+  for (const fx of [0.1, 0.9]) assert.deepEqual(safeZoneIssues([reactionHeadRect(fx)]), []);
+  assert.deepEqual(safeZoneIssues(coverHeadRects()), []);
+  assert.deepEqual(safeZoneIssues([figureLayout("1 000 000 сум").rect, figureLayout("2:1").rect]), []);
+  // Heads stay above the caption band.
+  const cap = captionRect(["Две", "строки"], brand().subtitles.sizePx);
+  for (const r of [reactionHeadRect(0.2), ...coverHeadRects()]) assert.ok(r.y + r.h <= cap.y, `${r.name} над субтитрами`);
+});
+
+test("captions use the one brand font from the repository, white with a thick black outline, above the Shorts UI", () => {
+  assert.ok(brandFontFile(), "brand/fonts holds the font");
+  const style = captionStyleLine().split(",");
+  const L = captionLayout();
+  assert.equal(style[0], "Style: Caption");
+  assert.equal(style[1], "Inter");
+  assert.equal(Number(style[2]), brand().subtitles.sizePx);
+  assert.equal(style[3], "&H00FFFFFF");
+  assert.equal(style[5], "&H00000000");
+  assert.equal(Number(style[16]), brand().subtitles.outlinePx);
+  assert.deepEqual(style.slice(19, 22).map(Number), [L.marginL, L.marginR, L.marginV]);
+  assert.ok(L.marginV >= FRAME_H * 0.2 && L.marginR >= FRAME_W * 0.15);
+});
+
+test("explainer shots follow the speech: 100–150 ms between lines, one dramatic pause, the longer language sets the length", () => {
+  const scenes = [
+    { ruWords: [W("Свадьба", 0.05, 0.6), W("позор", 0.7, 1.9)], uzWords: [W("Toʻy", 0.04, 0.5), W("uyat", 0.6, 2.1)], editorialPanel: undefined },
+    { ruWords: [W("Позор?", 0.08, 1.0)], uzWords: [W("Uyatmi?", 0.06, 1.2)], editorialPanel: undefined },
+    // The twist: the shot before it holds the dramatic pause.
+    { ruWords: [W("Ладно", 0.05, 0.9)], uzWords: [W("Mayli", 0.05, 0.8)], editorialPanel: { pauseBefore: true } as never },
+  ];
+  const d = editorialShotSeconds(scenes, [{ ru: 3, uz: 3 }, { ru: 2, uz: 2 }, { ru: 1.5, uz: 1.5 }]);
+  // Shot 1 ends at the UZ last word (2.1) + gap − next lead (0.06).
+  assert.equal(d[0], Number((2.1 + LINE_GAP_SEC - 0.06).toFixed(3)));
+  const heard = d[0] - 2.1 + 0.06;
+  assert.ok(heard >= 0.1 && heard <= 0.15, `heard pause ${heard}`);
+  assert.equal(d[1], Number((1.2 + DRAMATIC_PAUSE_SEC).toFixed(3)), "the twist waits");
+  assert.ok(DRAMATIC_PAUSE_SEC >= 2 && DRAMATIC_PAUSE_SEC <= 2.5);
+});
+
+test("a masked sound cue is raised just enough, and only that one", () => {
+  const boost = cueBoosts([{}, {}, {}], { ru: [1, 6, 3.5], uz: [2, 7, 99] });
+  assert.deepEqual(boost, [5, 0, 2.5]);
+  assert.equal(cueBoosts([{}], { ru: [-20], uz: [] })[0], 9, "never more than +9 dB");
+});
+
+test("the cover shows both arguing heroes from frame 0 and stays clear of the Shorts zone", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cover-"));
+  try {
+    const art = path.join(dir, "art.png");
+    await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=0xF1E9D8:s=540x960", "-frames:v", "1", art]);
+    const panel = { cut: "hold", focusX: 0.4, focusY: 0.4, emotion: "talking", fact: 0 } as const;
+    await renderEditorialPanel(panel, art, 1, path.join(dir, "plain.mp4"), 0.5, { first: true });
+    await renderEditorialPanel(panel, art, 1, path.join(dir, "cover.mp4"), 0.5, { first: true, cover: [{ id: "P08", emotion: "talking" }, { id: "P03", emotion: "surprised" }] });
+    const crop = async (file: string, r: { x: number; y: number; w: number; h: number }) =>
+      (await run("ffmpeg", ["-v", "error", "-i", path.join(dir, file), "-frames:v", "1", "-vf", `crop=${r.w}:${r.h}:${r.x}:${r.y},scale=16:16,format=gray`, "-f", "rawvideo", "pipe:1"], { encoding: "buffer" })).stdout;
+    const diff = (a: Buffer, b: Buffer) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length;
+    for (const r of coverHeadRects()) assert.ok(diff(await crop("plain.mp4", r), await crop("cover.mp4", r)) > 8, `${r.name} виден в первом кадре`);
+    const zone = { x: 0, y: Math.round(FRAME_H * 0.8), w: FRAME_W, h: Math.round(FRAME_H * 0.2) };
+    assert.ok(diff(await crop("plain.mp4", zone), await crop("cover.mp4", zone)) < 1, "nothing drawn in the bottom 20%");
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("pauses inside a line are cut to 100–150 ms and the lead-in silence goes; the words stay", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pauses-"));
+  try {
+    const wav = path.join(dir, "line.wav");
+    // 0.3 s lead, a word, Azure's 0.7 s sentence pause, a word, 0.25 s comma pause, a word.
+    await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.3", "-f", "lavfi", "-i", "sine=f=220:d=0.8:sample_rate=24000",
+      "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.7", "-f", "lavfi", "-i", "sine=f=300:d=0.6:sample_rate=24000",
+      "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.25", "-f", "lavfi", "-i", "sine=f=260:d=0.5:sample_rate=24000",
+      "-filter_complex", "[0][1][2][3][4][5]concat=n=6:v=0:a=1", wav]);
+    await tightenSpeechPauses(wav);
+    const { stderr } = await run("ffmpeg", ["-i", wav, "-af", "silencedetect=noise=-45dB:d=0.02", "-f", "null", "-"]);
+    const gaps = [...stderr.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_duration: ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    const inner = gaps.filter(([t]) => t > 0.1).map(([, d]) => d);
+    assert.equal(inner.length, 2, JSON.stringify(gaps));
+    for (const d of inner) assert.ok(d >= 0.1 && d <= 0.15, `pause ${d}`);
+    assert.ok((gaps[0]?.[0] ?? 1) > 0.1 || (gaps[0]?.[1] ?? 0) <= 0.05, "no lead-in silence");
+    const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wav]);
+    assert.ok(Math.abs(Number(stdout) - (0.8 + 0.6 + 0.5 + 0.28 + 0.03)) < 0.08, `length ${stdout}`);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("face lock: an illustration that names a hero or asks for a face is stopped before payment", async () => {
+  const { faceLockViolations } = await import("./faceLock.js");
+  assert.deepEqual(faceLockViolations("a ledger of wedding debts on a carpet, hands counting banknotes"), []);
+  assert.ok(faceLockViolations("Rustam frowns at the bill").some(v => v.includes("Рустам")));
+  assert.ok(faceLockViolations("P08 holds a pen").length > 0);
+  assert.ok(faceLockViolations("close-up portrait of an old man").some(v => v.startsWith("лицо")));
+});

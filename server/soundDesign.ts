@@ -343,6 +343,10 @@ export async function renderSoundBed(params: {
   sfxPath?: string;
   /** Background music for the whole episode. */
   musicPath?: string;
+  /** File name of the bed in orderDir (a second language's cut has its own). */
+  outName?: string;
+  /** Extra dB per placed library cue (same order as the returned cues): the studio's fix for a cue the voice masked. */
+  cueBoostDb?: number[];
 }): Promise<SoundBedResult> {
   const { orderDir, scenes, sceneDurations } = params;
   const libraryDir = params.libraryDir ?? soundLibraryDir();
@@ -470,7 +474,7 @@ export async function renderSoundBed(params: {
       placed.push({ tag: cue.tag, scene: i, atSec: Math.round((cursor + Math.max(0, at)) * 1000) / 1000 });
       const offsetMs = Math.round((cursor + Math.max(0, at)) * 1000);
       const lv = await measureLevels(file);
-      const gain = lv ? gainToTarget(lv.peak, SFX_TARGET_PEAK_DB) : 0;
+      const gain = (lv ? gainToTarget(lv.peak, SFX_TARGET_PEAK_DB) : 0) + (params.cueBoostDb?.[placed.length - 1] ?? 0);
       const label = `sfx${idx}`;
       filters.push(
         `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${Math.max(0.3, sceneDurations[i] - at).toFixed(3)},volume=${gain}dB,adelay=${offsetMs}:all=1[${label}]`
@@ -486,7 +490,7 @@ export async function renderSoundBed(params: {
     return { usedTags, missingTags: Array.from(new Set(missingTags)), cueCount, cues: placed };
   }
 
-  const out = path.join(orderDir, "sound_bed.wav");
+  const out = path.join(orderDir, params.outName ?? "sound_bed.wav");
   filters.push(
     `${mixLabels.join("")}amix=inputs=${mixLabels.length}:normalize=0:duration=longest,apad=whole_dur=${total.toFixed(3)},atrim=0:${total.toFixed(3)}[bed]`
   );

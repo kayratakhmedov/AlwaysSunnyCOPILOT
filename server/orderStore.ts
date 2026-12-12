@@ -1,4 +1,5 @@
-import { measureWordTimes } from "./wordTiming.js";
+import { measureWordTimes, tightenSpeechPauses, type WordTime } from "./wordTiming.js";
+import { brand } from "./brand.js";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
@@ -7,6 +8,7 @@ import path from "node:path";
 import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
+import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
 import {
   LOOK_LABEL_RU,
   buildPlaceSample3dPrompt,
@@ -34,13 +36,13 @@ import {
   listenToTrack,
   synthesizeSceneSpeechWithEngine,
 } from "./geminiPipeline.js";
-import { editorialIssues, loglineIssues, paidIllustrations, writeEditorialBoard } from "./editorialCut.js";
+import { DRAMATIC_PAUSE_SEC, editorialIssues, EPISODE_MAX_SEC, EPISODE_MIN_SEC, loglineIssues, paidIllustrations, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
-import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote } from "./mediaMeter.js";
+import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, speechPauseWarnings } from "./mediaMeter.js";
 import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
@@ -380,6 +382,35 @@ export function computeSharedShotDuration(params: {
   return Number(Math.max(2.4, spoken, params.targetSeconds, params.minSeconds ?? 0).toFixed(3));
 }
 
+/** Silence between two lines of an explainer (owner's brief: 100–150 ms). */
+export const LINE_GAP_SEC = 0.13;
+
+/**
+ * Explainer shot lengths follow the speech, not the plan: each shot ends
+ * LINE_GAP_SEC after its last word minus the next recording's own lead-in,
+ * so the pause heard between two lines is 100–150 ms. The one dramatic pause
+ * (the next panel has pauseBefore) holds DRAMATIC_PAUSE_SEC. One picture
+ * serves RU and UZ, so the longer language sets the length.
+ */
+export function editorialShotSeconds(
+  scenes: Array<Pick<SceneItem, "ruWords" | "uzWords" | "editorialPanel">>,
+  voiced: Array<{ ru: number; uz: number }>,
+  /** One language's own edit (each language gets its own cut); omitted, the longer language sets a shared length. */
+  lang?: "ru" | "uz",
+): number[] {
+  const end = (w: WordTime[] | undefined, dur: number) => (w?.length ? w[w.length - 1].t1 : dur);
+  const lead = (s?: Pick<SceneItem, "ruWords" | "uzWords">) => lang
+    ? (lang === "ru" ? s?.ruWords : s?.uzWords)?.[0]?.t0 ?? 0
+    : Math.min(s?.ruWords?.[0]?.t0 ?? 0, s?.uzWords?.[0]?.t0 ?? 0);
+  return scenes.map((s, i) => {
+    const speech = lang === "ru" ? end(s.ruWords, voiced[i].ru) : lang === "uz" ? end(s.uzWords, voiced[i].uz)
+      : Math.max(end(s.ruWords, voiced[i].ru), end(s.uzWords, voiced[i].uz));
+    const next = scenes[i + 1];
+    const gap = next?.editorialPanel?.pauseBefore ? DRAMATIC_PAUSE_SEC : Math.max(0.03, LINE_GAP_SEC - (next ? lead(next) : 0));
+    return Number(Math.max(1.2, speech + (next ? gap : 0.4)).toFixed(3));
+  });
+}
+
 /** Pause between a line and the answer in the same shot. */
 const REPLY_GAP_SEC = 0.35;
 
@@ -580,6 +611,14 @@ function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: numb
 }
 
 /** Voice one shot in one language (line and answer); remembers where the answer starts. */
+/** Extra dB for each cue the voice masked: enough to reach the norm with a 2 dB margin, at most +9 dB. */
+export function cueBoosts(cues: Array<unknown>, heard: Record<"ru" | "uz", number[]>): number[] {
+  return cues.map((_, i) => {
+    const worst = Math.min(heard.ru[i] ?? 99, heard.uz[i] ?? 99);
+    return worst < CUE_AUDIBLE_DB ? Math.min(9, Math.round((CUE_AUDIBLE_DB - worst + 2) * 10) / 10) : 0;
+  });
+}
+
 /** Warnings for cues that add less than CUE_AUDIBLE_DB over the voice in either language. */
 export function inaudibleCues(cues: Array<{ tag: string; scene: number }>, heard: Record<"ru" | "uz", number[]>): string[] {
   return cues.flatMap((c, i) => {
@@ -1918,7 +1957,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       }
       continue;
     }
-    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` +
+    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). ${scene.editorialPanel.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. Keep the main subject away from the bottom fifth and the right-hand ${Math.round(brand().safeZone.right * 100)}% of the frame (phone interface covers them). ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
       (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
     const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
     const name = `editorial_${i}_${key}.png`;
@@ -3753,6 +3792,7 @@ async function runOrderFromCheckpointInLook(
           progressPercent: 52 + Math.round(((i + 0.3) / scenesCopy.length) * 14),
         });
         ttsCharsRu += await voiceScene(scene, "ru", ruPath, voices.ru, speechEngines);
+        if (scene.editorialPanel) await tightenSpeechPauses(ruPath);
         if (scene.ruNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -3762,6 +3802,7 @@ async function runOrderFromCheckpointInLook(
           progressPercent: 52 + Math.round(((i + 0.7) / scenesCopy.length) * 14),
         });
         ttsCharsUz += await voiceScene(scene, "uz", uzPath, voices.uz, speechEngines);
+        if (scene.editorialPanel) await tightenSpeechPauses(uzPath);
         if (scene.uzNarration.trim()) await new Promise((r) => setTimeout(r, 400));
       }
 
@@ -3808,17 +3849,31 @@ async function runOrderFromCheckpointInLook(
       },
     });
 
+    // Each language's own cut (illustrated): the same drawings, but every shot
+    // lasts as long as that language's line, so both hear 100–150 ms pauses.
+    const langDurations: Record<"ru" | "uz", number[]> = { ru: sharedDurations, uz: sharedDurations };
     if (current.productionFormat === "illustrated") {
-      const over = scenesCopy.filter(s => {
+      // Shot length follows the speech: 100–150 ms between lines, one dramatic pause.
+      const voiced = scenesCopy.map(s => ({ ru: s.actualRuSeconds ?? 0, uz: s.actualUzSeconds ?? 0 }));
+      const tight = editorialShotSeconds(scenesCopy, voiced);
+      tight.forEach((d, k) => { sharedDurations[k] = d; scenesCopy[k] = { ...scenesCopy[k], shotSeconds: d }; });
+      langDurations.ru = editorialShotSeconds(scenesCopy, voiced, "ru");
+      langDurations.uz = editorialShotSeconds(scenesCopy, voiced, "uz");
+      updateOrder(id, { scenes: [...scenesCopy] });
+      const over = scenesCopy.filter((s, k) => {
         const single = s.editorialPanel?.cut === "hold" || s.editorialPanel?.cut === "motion";
-        return (s.shotSeconds ?? 0) > (single ? 4.7 : 8.7);
+        const pause = scenesCopy[k + 1]?.editorialPanel?.pauseBefore ? DRAMATIC_PAUSE_SEC : 0;
+        return (s.shotSeconds ?? 0) - pause > (single ? 3.7 : 6.7);
       });
-      const total = sharedDurations.reduce((a, b) => a + b, 0);
-      if (over.length || total > (current.durationMode === "pilot" ? 21 : 61)) {
-        const where = over.length ? ` Планы: ${over.map(s => s.index + 1).join(", ")}.` : "";
+      const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+      const total = Math.min(sum(langDurations.ru), sum(langDurations.uz));
+      const longest = Math.max(sum(langDurations.ru), sum(langDurations.uz));
+      if (over.length || longest > EPISODE_MAX_SEC + 1 || total < EPISODE_MIN_SEC) {
+        const where = over.length ? ` Планы, где голос держит картинку дольше 3 с на ракурс: ${over.map(s => s.index + 1).join(", ")}.` : "";
+        const why = total < EPISODE_MIN_SEC ? ` Это короче ${EPISODE_MIN_SEC} с: добавьте мысль или расчёт.` : longest > EPISODE_MAX_SEC + 1 ? ` Это длиннее ${EPISODE_MAX_SEC} с: сократите.` : "";
         updateOrder(id, { status: "script_ready", scriptApproved: false, progressPercent: 45,
-          stageMessage: "Сократите реплики, которые растянули монтаж.",
-          errorMessage: `По готовым голосам выпуск занимает ${total.toFixed(1)} с.${where} Иллюстрации ещё не заказаны.` });
+          stageMessage: over.length ? "Сократите реплики, которые растянули монтаж." : "Длина выпуска по голосу вне 45–115 с.",
+          errorMessage: `По готовым голосам выпуск занимает ${sum(langDurations.ru).toFixed(1)} с по-русски и ${sum(langDurations.uz).toFixed(1)} с по-узбекски.${why}${where} Иллюстрации ещё не заказаны.` });
         return;
       }
     }
@@ -3873,11 +3928,20 @@ async function runOrderFromCheckpointInLook(
     });
 
     // Picture first: foley is generated from the edited picture itself.
+    const perLanguage = readyOrder.productionFormat === "illustrated";
+    /** The scenes as one language hears them: the other language's word times do not move this cut. */
+    const heardIn = (lang: "ru" | "uz") => perLanguage
+      ? readyOrder.scenes.map((s) => ({ ...s, ...(lang === "ru" ? { uzWords: undefined } : { ruWords: undefined }) }))
+      : readyOrder.scenes;
     const sharedVisual = await renderSharedVisualTrack({
       orderDir,
-      scenes: readyOrder.scenes,
-      sceneDurations: sharedDurations,
+      scenes: heardIn("ru"),
+      sceneDurations: langDurations.ru,
+      ...(perLanguage ? { tag: "ru" } : {}),
     });
+    const uzVisual = perLanguage
+      ? await renderSharedVisualTrack({ orderDir, scenes: heardIn("uz"), sceneDurations: langDurations.uz, tag: "uz" })
+      : sharedVisual;
 
     let foleyPath: string | undefined;
     let pictureSfxPath: string | undefined;
@@ -3952,16 +4016,20 @@ async function runOrderFromCheckpointInLook(
       }
     }
 
-    const soundBed = await renderSoundBed({
+    const bedParams = {
       orderDir,
-      scenes: readyOrder.scenes,
-      sceneDurations: sharedDurations,
+      scenes: heardIn("ru"),
+      sceneDurations: langDurations.ru,
       ambience: readyOrder.ambience,
       ambienceByShot: ambienceByShotOf(readyOrder),
       foleyPath,
       sfxPath: pictureSfxPath,
       musicPath: music?.path,
-    }).catch((err) => {
+    };
+    // A second bed for the Uzbek cut: the same sounds, in the Uzbek pauses.
+    const uzBedParams = perLanguage ? { ...bedParams, scenes: heardIn("uz"), sceneDurations: langDurations.uz, outName: "sound_bed_uz.wav" } : undefined;
+    const uzBed = uzBedParams ? await renderSoundBed(uzBedParams).catch(() => undefined) : undefined;
+    const soundBed = await renderSoundBed(bedParams).catch((err) => {
       appendVisualLog(id, {
         level: "warn",
         category: "sound",
@@ -3983,7 +4051,8 @@ async function runOrderFromCheckpointInLook(
     if (soundBed.missingTags.length > 0) {
       soundWarnings.push(`Звук: не прозвучали ${soundBed.missingTags.join(", ")} — их нет в библиотеке.`);
     }
-    if (ambienceByShotOf(readyOrder).some((t) => t === "none")) {
+    // An explainer's bed is music (voice → effects → music); a room tone is not expected there.
+    if (readyOrder.productionFormat !== "illustrated" && ambienceByShotOf(readyOrder).some((t) => t === "none")) {
       soundWarnings.push("Звук: у места выпуска нет фона — эти кадры будут звучать как вакуум.");
     }
     const expectedCues = readyOrder.scenes.reduce(
@@ -4010,29 +4079,44 @@ async function runOrderFromCheckpointInLook(
     });
 
     // Each cue is measured against the voice after mixing: one that adds too little is not heard.
-    const cueTimes = (soundBed.cues ?? []).map((c) => c.atSec);
     const heard: Record<"ru" | "uz", number[]> = { ru: [], uz: [] };
-    const [mergedRuAudio, mergedUzAudio] = await Promise.all([
+    type Bed = { path?: string; cues?: Array<{ atSec: number }> };
+    const mixBoth = (ruBed: Bed, uzBed: Bed) => Promise.all([
       renderMergedLanguageAudio({
         orderDir,
         language: "ru",
         wavPaths: ruWavPaths,
-        sceneDurations: sharedDurations,
-        soundBedPath: soundBed.path,
-        cueTimes,
+        sceneDurations: langDurations.ru,
+        soundBedPath: ruBed.path,
+        cueTimes: (ruBed.cues ?? []).map((c) => c.atSec),
         onCueAudibility: (db) => { heard.ru = db; },
       }),
       renderMergedLanguageAudio({
         orderDir,
         language: "uz",
         wavPaths: uzWavPaths,
-        sceneDurations: sharedDurations,
-        soundBedPath: soundBed.path,
-        cueTimes,
+        sceneDurations: langDurations.uz,
+        soundBedPath: uzBed.path,
+        cueTimes: (uzBed.cues ?? []).map((c) => c.atSec),
         onCueAudibility: (db) => { heard.uz = db; },
       }),
     ]);
-    const masked = inaudibleCues(soundBed.cues ?? [], heard);
+    const uzBedNow: Bed = uzBedParams ? uzBed ?? {} : soundBed;
+    let [mergedRuAudio, mergedUzAudio] = await mixBoth(soundBed, uzBedNow);
+    let masked = inaudibleCues(soundBed.cues ?? [], heard);
+    // The studio fixes a masked cue itself: raise just that cue and measure again (once).
+    const boost = cueBoosts(soundBed.cues ?? [], heard);
+    if (masked.length && soundBed.path && boost.some((b) => b > 0)) {
+      const louder = await renderSoundBed({ ...bedParams, cueBoostDb: boost }).catch(() => undefined);
+      const louderUz = uzBedParams ? await renderSoundBed({ ...uzBedParams, cueBoostDb: boost }).catch(() => undefined) : louder;
+      if (louder?.path && louder.cues?.length === boost.length && louderUz?.path) {
+        [mergedRuAudio, mergedUzAudio] = await mixBoth(louder, louderUz);
+        const before = masked.length;
+        masked = inaudibleCues(louder.cues ?? [], heard);
+        appendVisualLog(id, { level: "info", category: "sound", source: "wavespeed",
+          message: `Звук: студия подняла ${boost.filter((b) => b > 0).length} тихих звука под голосом; не слышно осталось ${masked.length} из ${before}.` });
+      }
+    }
     if (masked.length) {
       const report = ordersMap.get(id)?.soundReport;
       if (report) updateOrder(id, { soundReport: { ...report, warnings: [...report.warnings, ...masked] } });
@@ -4045,7 +4129,7 @@ async function runOrderFromCheckpointInLook(
         language: "ru",
         title: readyOrder.titleRu,
         scenes: readyOrder.scenes,
-        sceneDurations: sharedDurations,
+        sceneDurations: langDurations.ru,
         visualPath: sharedVisual.visualPath,
         mergedAudioPath: mergedRuAudio,
       }),
@@ -4054,8 +4138,8 @@ async function runOrderFromCheckpointInLook(
         language: "uz",
         title: readyOrder.titleUz,
         scenes: readyOrder.scenes,
-        sceneDurations: sharedDurations,
-        visualPath: sharedVisual.visualPath,
+        sceneDurations: langDurations.uz,
+        visualPath: uzVisual.visualPath,
         mergedAudioPath: mergedUzAudio,
       }),
     ]);
@@ -4118,7 +4202,7 @@ async function runOrderFromCheckpointInLook(
           await extractAuditFrames({
             mp4Path: ruRender.mp4Path,
             outDir: path.join(orderDir, "audit_frames"),
-            sceneDurations: sharedDurations,
+            sceneDurations: langDurations.ru,
           }).catch(() => [])
         );
 
@@ -4142,14 +4226,22 @@ async function runOrderFromCheckpointInLook(
       appendVisualLog(id, { level, category: "qa", source: "gemini", message });
     // Free technical meter of both finished files (server/mediaMeter.ts):
     // cuts the plan does not have, black frames, long silence, loudness.
-    const plannedCuts = sharedDurations.slice(0, -1).map((_, i) => sharedDurations.slice(0, i + 1).reduce((a, d) => a + d, 0));
+    const cutsOf = (d: number[]) => d.slice(0, -1).map((_, i) => d.slice(0, i + 1).reduce((a, x) => a + x, 0));
     const meterWarnings: string[] = [];
-    for (const [lang, file] of [["RU", ruRender.mp4Path], ["UZ", uzRender.mp4Path]] as const) {
+    for (const [lang, file, durations] of [["RU", ruRender.mp4Path, langDurations.ru], ["UZ", uzRender.mp4Path, langDurations.uz]] as const) {
       try {
         const [v, a] = await Promise.all([measureVideo(file), measureAudio(file)]);
-        for (const w of episodeWarnings(v, a, plannedCuts)) meterWarnings.push(`Замер ${lang}: ${w}`);
+        for (const w of episodeWarnings(v, a, cutsOf(durations))) meterWarnings.push(`Замер ${lang}: ${w}`);
       } catch (err) {
         log(`Замер готового ролика ${lang} не выполнен: ${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}.`, "info", "qa");
+      }
+    }
+    if (latestForAudit.productionFormat === "illustrated") {
+      // The brief's pause rule, measured on each language's own voice track.
+      const dramatic = latestForAudit.scenes.filter((s) => s.editorialPanel?.pauseBefore).length;
+      for (const lang of ["ru", "uz"] as const) {
+        const voice = path.join(orderDir, `voice_only_${lang}.wav`);
+        if (await fileExists(voice)) meterWarnings.push(...await speechPauseWarnings(voice, lang === "ru" ? "RU" : "UZ", dramatic).catch(() => []));
       }
     }
     // Gemini watches the episode with sound against the shot list (free tier).
@@ -4159,7 +4251,7 @@ async function runOrderFromCheckpointInLook(
       const watched = await Promise.all(
         ([["ru", ruRender.mp4Path], ["uz", uzRender.mp4Path]] as const).map(async ([language, mp4Path]) => {
           try {
-            const r = await watchEpisode({ mp4Path, scenes: latestForAudit.scenes, durations: sharedDurations, language });
+            const r = await watchEpisode({ mp4Path, scenes: latestForAudit.scenes, durations: langDurations[language], language });
             log(`Просмотр Gemini ${language.toUpperCase()} (${r.model}): ${r.problems.length} замечаний. ${r.overall}`, "info", "qa");
             return watchWarnings(language, r);
           } catch (err) {
@@ -4491,7 +4583,7 @@ function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEd
   updateOrder(id, {
     titleRu: board.titleRu, titleUz: board.titleUz, logline: board.logline,
     hookRu: board.scenes[0].ruNarration, hookUz: board.scenes[0].uzNarration,
-    scenes: board.scenes, selectedCharacterIds: ["MASHA", "MADINA"],
+    scenes: board.scenes, selectedCharacterIds: [...new Set(board.scenes.map((s) => s.speakerRuId).filter(Boolean))] as string[],
     scriptConverged: !issues.length, scriptModel: board.model, costEstimate: estimateOrderCost(next),
     cost: withThinkingCost(current.cost, board.usage, board.model),
     ...(instruction ? { scriptRevisions: [...(current.scriptRevisions ?? []), {
@@ -4900,9 +4992,11 @@ async function runPartialEditPipeline(
 
       if (needRuSynth) {
         addedTtsRu += await voiceScene(scene, "ru", ruPath, voices.ru, speechEngines);
+        if (scene.editorialPanel) await tightenSpeechPauses(ruPath);
       }
       if (needUzSynth) {
         addedTtsUz += await voiceScene(scene, "uz", uzPath, voices.uz, speechEngines);
+        if (scene.editorialPanel) await tightenSpeechPauses(uzPath);
       }
 
       const [ruDur, uzDur] = await Promise.all([
@@ -4932,6 +5026,11 @@ async function runPartialEditPipeline(
       ruWavPaths.push(ruPath);
       uzWavPaths.push(uzPath);
       sharedDurations.push(sharedDur);
+    }
+    if (editRes.scenes.some((s) => s.editorialPanel)) {
+      // Same rule as the first voicing: the shot follows the speech.
+      editorialShotSeconds(editRes.scenes, editRes.scenes.map((s) => ({ ru: s.actualRuSeconds ?? 0, uz: s.actualUzSeconds ?? 0 })))
+        .forEach((d, k) => { sharedDurations[k] = d; editRes.scenes[k].shotSeconds = d; });
     }
 
     // If visual fields of a scene actually changed, invalidate that scene's visualAssets and re-run visual step cleanly
@@ -4963,7 +5062,20 @@ async function runPartialEditPipeline(
     const mergedRuAudioPath = path.join(orderDir, "merged_ru.wav");
     const mergedUzAudioPath = path.join(orderDir, "merged_uz.wav");
     const existingBedPath = path.join(orderDir, "sound_bed.wav");
-    const soundBedPath = (await fileExists(existingBedPath)) ? existingBedPath : undefined;
+    let soundBedPath = (await fileExists(existingBedPath)) ? existingBedPath : undefined;
+    if (latestOrder.productionFormat === "illustrated") {
+      // The first edit cut each language to its own speech; an edit re-cuts both
+      // to one shared length, so the bed is rebuilt for it (library sounds and
+      // the already paid music only — nothing new is bought).
+      const names = await fs.readdir(orderDir).catch(() => [] as string[]);
+      const musics = await Promise.all(names.filter((f) => /^music_.*\.wav$/u.test(f)).map(async (f) => ({ f, t: (await fs.stat(path.join(orderDir, f))).mtimeMs })));
+      const musicPath = musics.sort((a, b) => b.t - a.t)[0]?.f;
+      const bed = await renderSoundBed({
+        orderDir, scenes: latestOrder.scenes, sceneDurations: sharedDurations, ambience: latestOrder.ambience,
+        ambienceByShot: ambienceByShotOf(latestOrder), musicPath: musicPath ? path.join(orderDir, musicPath) : undefined, outName: "sound_bed_edit.wav",
+      }).catch(() => undefined);
+      soundBedPath = bed?.path ?? soundBedPath;
+    }
 
     let needVisualRebuild = diff.visualChanged;
     if (!needVisualRebuild) {

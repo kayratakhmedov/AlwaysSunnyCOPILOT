@@ -1,10 +1,54 @@
 import { js, modelLabel, runThinkingJson } from "./llm.js";
-import { PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
+import { brand } from "./brand.js";
+import { STUDIO_CAST } from "./cast.js";
+import { packFor, PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
+import { faceLockViolations } from "./faceLock.js";
 import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
-import type { SceneItem, VideoOrder } from "./types.js";
+import { captionChunks, lineWords, proportionalWords } from "./wordTiming.js";
+import { captionSafeIssues } from "./safeZone.js";
+import { wrapSubtitleLines } from "./editorialRules.js";
+import { detectToneViolations, LIVE_SPEECH_RULES, MOCKERY_PATTERNS, STEREOTYPE_MISSION } from "./tone.js";
+import type { CharacterCard, SceneItem, VideoOrder } from "./types.js";
 
 const cuts = ["hold", "wide_detail", "detail_wide", "reaction", "motion"] as const;
 type Cut = typeof cuts[number];
+
+/**
+ * The six parts of an explainer (owner's brief «План Б»), in this order:
+ * hook (Character 1 says the stereotype, Character 2 breaks it with a
+ * question), stake, fact anchor, household math, conclusion (shell vs
+ * substance), discussion fork (an open question, optionally looping to the
+ * first frame). Universal: no topic is hard-coded anywhere.
+ */
+export const BEATS = ["hook", "stake", "fact", "math", "conclusion", "fork"] as const;
+export type Beat = typeof BEATS[number];
+const BEAT_RU: Record<Beat, string> = {
+  hook: "хук", stake: "ставка", fact: "факт-якорь", math: "бытовая математика", conclusion: "вывод «оболочка и суть»", fork: "развилка",
+};
+
+/** Episode length (owner, 2026-12-12): the story decides, within 45–115 s. */
+export const EPISODE_MIN_SEC = 45;
+export const EPISODE_MAX_SEC = 115;
+/** One view on screen: 2–3 s, as in the references (median plan 1.5–2.2 s, no still longer than 3 s). */
+const SINGLE_VIEW = [2, 3] as const;
+const PAIR_VIEWS = [4, 6] as const;
+/** Syllables a second of the studio's Azure voices at a normal pace (RU ≈ 5.5, UZ ≈ 5). */
+export const SYLLABLES_PER_SEC = 5.2;
+const SYLLABLE = /[аеёиоуыэюяaeiou]/giu;
+/** Expected seconds of speech for a line (before voicing; the edit then follows the real recording). */
+export function spokenSecondsEstimate(text?: string): number {
+  const digits = ((text ?? "").match(/\d/g) ?? []).length * 1.5;
+  return ((text ?? "").match(SYLLABLE) ?? []).length / SYLLABLES_PER_SEC + digits / SYLLABLES_PER_SEC;
+}
+/** Expected episode length: the longer language of each line, 0.13 s between lines, the dramatic pause. */
+export function episodeSecondsEstimate(scenes: SceneItem[]): number {
+  return scenes.reduce((t, s, i) => t + Math.max(spokenSecondsEstimate(s.ruNarration), spokenSecondsEstimate(s.uzNarration))
+    + (i ? (s.editorialPanel?.pauseBefore ? DRAMATIC_PAUSE_SEC : 0.13) : 0), 0);
+}
+
+/** Pause before the twist (owner's brief): one per episode. */
+export const DRAMATIC_PAUSE_SEC = 2.2;
+
 export interface EditorialPanel {
   cut: Cut;
   focusX: number;
@@ -14,6 +58,12 @@ export interface EditorialPanel {
   figure?: string;
   /** Last panel only: returns to the first illustration and ends on its opening frame, so the short replays seamlessly. Costs no new art. */
   loop?: boolean;
+  /** Which part of the six the panel belongs to. Older boards have none. */
+  beat?: Beat;
+  /** 1 — the character who voices the stereotype, 2 — the one who breaks it. */
+  speaker?: 1 | 2;
+  /** A held silence of DRAMATIC_PAUSE_SEC before this panel's line (the twist). At most one per episode. */
+  pauseBefore?: boolean;
 }
 
 interface Board {
@@ -22,39 +72,70 @@ interface Board {
   /** The whole story in two sentences: what is at stake, and how it ends. */
   conflictRu: string;
   payoffRu: string;
-  panels: Array<EditorialPanel & {
+  /** Cast ids from the studio pool (cast/cards): who voices the stereotype, who breaks it. */
+  stereotypeId?: string;
+  counterId?: string;
+  panels: Array<Omit<EditorialPanel, "speaker"> & {
     ru: string; uz: string; imageEn: string; stagingRu: string;
-    seconds: number; sfx: string;
+    seconds: number; sfx: string; speaker?: number;
   }>;
 }
 
 const schema = js.obj({
   titleRu: js.str, titleUz: js.str, conflictRu: js.str, payoffRu: js.str,
+  stereotypeId: js.str, counterId: js.str,
   panels: js.arr(js.obj({
+    beat: js.oneOf(BEATS), speaker: js.int,
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
-    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool,
+    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool,
   })),
 });
+
+/**
+ * Who may argue on screen: the supporting heroes of the pool that have an
+ * approved model sheet (their heads appear in reactions and on the cover).
+ * Read from cast/cards at start: replacing a hero is a data change.
+ */
+export function duoRoster(cast: CharacterCard[] = STUDIO_CAST): CharacterCard[] {
+  return cast.filter((c) => c.kind === "supporting" && packFor(c.id));
+}
+
+function castName(id: string): { ru: string; uz: string } {
+  const c = STUDIO_CAST.find((x) => x.id === id);
+  return c ? { ru: c.nameRu, uz: c.nameUz } : { ru: id, uz: id };
+}
 
 export function toEditorialScenes(board: Board): SceneItem[] {
   if (!Array.isArray(board.panels) || !board.panels.length) throw Error("Сценарист вернул пустую раскадровку.");
   const first = board.panels[0];
   const last = board.panels.length - 1;
+  // A board without a duo (older orders, tests) keeps the channel narrator.
+  const duo = board.stereotypeId && board.counterId ? [board.stereotypeId.trim(), board.counterId.trim()] as const : undefined;
   return board.panels.map((raw, index) => {
     // A loop is the last panel coming back to the first picture: same art, same opening frame.
     const loop = index === last && index > 0 && raw.loop === true && first.cut !== "reaction" && first.cut !== "motion";
     const p = loop ? { ...raw, cut: "hold" as Cut, imageEn: first.imageEn, focusX: first.focusX, focusY: first.focusY, figure: first.figure, fact: first.fact } : raw;
+    const speaker = raw.speaker === 1 || raw.speaker === 2 ? raw.speaker : undefined;
+    const id = duo && speaker ? duo[speaker - 1] : "MASHA";
+    const name = duo ? castName(id) : { ru: "Маша", uz: "Masha" };
     return {
-    index, characterId: "MASHA", characterNameRu: "Маша", characterNameUz: "Masha",
-    visibleIds: p.cut === "reaction" ? ["MASHA"] : [], speakerRuId: "MASHA", speakerUzId: "MADINA",
-    speechType: "narration", settingSheet: "study",
-    sceneTitleRu: p.stagingRu, sceneTitleUz: p.uz, stagingRu: p.stagingRu,
-    visualDirection: p.imageEn, action: p.stagingRu, emotionBefore: "", emotionAfter: p.emotion,
-    soundEvent: p.sfx, sfxTags: SFX_VOCABULARY.some(t => t === p.sfx) ? [p.sfx] : [],
-    ruNarration: p.ru, ruSubtitle: p.ru, uzNarration: p.uz, uzSubtitle: p.uz, targetSeconds: p.seconds,
-    editorialPanel: { cut: p.cut, focusX: p.focusX, focusY: p.focusY, emotion: p.emotion, fact: p.fact, figure: p.figure?.trim() || undefined, ...(loop ? { loop: true } : {}) },
-  } as SceneItem;
+      index, characterId: id, characterNameRu: name.ru, characterNameUz: name.uz,
+      visibleIds: p.cut === "reaction" ? [id] : index === 0 && duo ? [...duo] : [],
+      speakerRuId: id, speakerUzId: duo ? id : "MADINA",
+      speechType: duo ? "off_screen" : "narration", settingSheet: "study",
+      sceneTitleRu: p.stagingRu, sceneTitleUz: p.uz, stagingRu: p.stagingRu,
+      visualDirection: p.imageEn, action: p.stagingRu, emotionBefore: "", emotionAfter: p.emotion,
+      soundEvent: p.sfx, sfxTags: SFX_VOCABULARY.some(t => t === p.sfx) ? [p.sfx] : [],
+      ruNarration: p.ru, ruSubtitle: p.ru, uzNarration: p.uz, uzSubtitle: p.uz, targetSeconds: p.seconds,
+      editorialPanel: {
+        cut: p.cut, focusX: p.focusX, focusY: p.focusY, emotion: p.emotion, fact: p.fact, figure: p.figure?.trim() || undefined,
+        ...(loop ? { loop: true } : {}),
+        ...(raw.beat && BEATS.includes(raw.beat) ? { beat: raw.beat } : {}),
+        ...(speaker ? { speaker } : {}),
+        ...(raw.pauseBefore ? { pauseBefore: true } : {}),
+      },
+    } as SceneItem;
   });
 }
 
@@ -63,44 +144,42 @@ export function paidIllustrations(scenes: SceneItem[]): number {
   return scenes.filter((s) => !s.editorialPanel?.loop).length;
 }
 
-/** Calls to action the owner does not want at the end of a short (RU and UZ). */
-const CALL_TO_ACTION = /подпиш|подписыва|став(ьте|ь) лайк|лайкни|пиш(ите|и) в коммент|напиш(ите|и) в коммент|поделись|поделитесь|жми(те)? на|колокольч|obuna|layk|izoh(lar)?da|kanalimiz|kanalga/iu;
+/**
+ * Calls to action the owner does not want (RU and UZ): subscribe, like, bell,
+ * share, "our channel". A question for the comments is the format's ending
+ * and is allowed.
+ */
+const CALL_TO_ACTION = /подпиш|подписыва|став(ьте|ь) лайк|лайкни|лайк(ом|и)?(?![а-яё])|поделись|поделитесь|перешл(и|ите)|жми(те)? на|колокольч|наш(ем|ег)о? канал|obuna|layk|ulash(ing|ingiz)|kanalimiz|kanalga|qo[ʻ'‘`]ng[ʻ'‘`]iroqcha/iu;
 
 type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert">;
 
 function topicWords(s: string): string[] {
   return (s.toLowerCase().match(/[а-яёa-z]{4,}/gu) ?? [])
-    .filter(w => !/^(сдел|сним|ролик|корот|видео|сюжет|расск|покаж|выпус|объяс|почему|котор|этот|этого|такой)/.test(w))
+    .filter(w => !/^(сдел|сним|ролик|корот|видео|сюжет|расск|покаж|выпус|объяс|почему|котор|этот|этого|такой|стереотип|разбер|миф)/.test(w))
     .map(w => w.slice(0, Math.max(4, w.length - 2)));
 }
+
+const isPair = (cut: Cut) => cut !== "hold" && cut !== "motion";
+/** Spoken words (a dash or other punctuation is not a word). */
+const words = (t?: string) => lineWords(t).length;
 
 /** Executed for generated boards, owner revisions and approval, before purchasing artwork. */
 export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
   const issues: string[] = [];
-  const pilot = brief.durationMode === "pilot";
-  const [min, max] = pilot ? [3, 4] : [7, 10];
   const total = scenes.reduce((n,s) => n + s.targetSeconds, 0);
-  if (scenes.length < min || scenes.length > max || !(total >= (pilot ? 15 : 40) && total <= (pilot ? 20 : 60)))
-    issues.push(`Нужно ${min}–${max} иллюстраций общей длиной ${pilot ? "15–20" : "40–60"} с.`);
+  if (!(total >= EPISODE_MIN_SEC && total <= EPISODE_MAX_SEC))
+    issues.push(`Выпуск длится ${total} с: нужно от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с — длину выбирает история.`);
   const opening = scenes.slice(0,2).map(s => s.ruNarration).join(" ").toLowerCase();
   const anchors = topicWords(brief.topic);
   if (anchors.length && !anchors.some(w => opening.includes(w))) issues.push("В первых двух репликах зритель должен услышать предмет заказа.");
-  const requestedEvent = /побед|победил|чемпион|выигра|рекорд|итог[иа]|результат.{0,18}(турнир|выбор)|вступил.{0,8}силу/iu.test(brief.topic + " " + brief.theses);
   const hasFacts = brief.verifiedFacts.some(f => /^ФАКТ\s*:/iu.test(f));
-  if (requestedEvent && hasFacts) {
-    const middleNames = (s: string) => [...s.matchAll(/(?<=[а-яёa-z,]\s)[А-ЯЁA-Z][а-яёa-z]{3,}/gu)].map(m => m[0]);
-    const inFacts = brief.verifiedFacts.filter(f => /^ФАКТ\s*:/iu.test(f)).join(" ").toLowerCase();
-    const names = middleNames(brief.topic).flatMap(topicWords).filter(w => inFacts.includes(w));
-    if (names.length && !names.some(w => opening.includes(w)))
-      issues.push("Назовите героя или участника подтверждённого события в начале выпуска.");
-  }
-  if (requestedEvent && !hasFacts) issues.push("Для заявленного события нужен подтверждённый факт. Проверьте исходные тезисы и источники.");
-  if (hasFacts && !scenes.slice(0,2).some(s => (s.editorialPanel?.fact ?? 0) > 0))
-    issues.push("Свяжите начало с проверенным фактом по теме.");
-  if (scenes.filter(s => s.editorialPanel?.cut === "reaction").length > (pilot ? 1 : 2))
-    issues.push("Ведущая заслоняет предмет выпуска. Оставьте одну-две реакции.");
+  if (!scenes.some(s => (s.editorialPanel?.fact ?? 0) > 0))
+    issues.push(hasFacts ? "Опорный факт не прозвучал: поставьте в выпуск строку ФАКТ с датой или числом." : "Для факта-якоря нужен подтверждённый факт с датой или числом. Проверьте исходные тезисы и источники.");
+  if (scenes.filter(s => s.editorialPanel?.cut === "reaction").length > Math.max(2, Math.ceil(scenes.length / 3)))
+    issues.push("Реакции героев заслоняют предмет выпуска: не больше трети планов.");
   if (scenes.filter(s => s.editorialPanel?.cut === "motion").length > (brief.allowMotionInsert ? 1 : 0))
     issues.push("Анимированная вставка выходит за выбранный лимит клипов.");
+  const z = brand().safeZone;
   const setups = new Set<string>();
   let screens = 0;
   for (const s of scenes) {
@@ -110,12 +189,17 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
         ![p.focusX,p.focusY].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) {
       issues.push(`${label}: неверно задан монтаж или точка укрупнения.`); continue;
     }
-    screens += p.cut === "hold" || p.cut === "motion" ? 1 : 2;
+    if (p.focusX > 1 - z.right || p.focusY > 1 - z.bottom)
+      issues.push(`${label}: главная деталь под кнопками или подписью Shorts — держите её левее ${Math.round((1 - z.right) * 100)}% и выше ${Math.round((1 - z.bottom) * 100)}% кадра.`);
+    screens += isPair(p.cut) ? 2 : 1;
     const image = s.visualDirection?.trim().toLowerCase();
     if (!image || !s.stagingRu?.trim() || (setups.has(image) && !p.loop)) issues.push(`${label}: нужен самостоятельный зрительный образ.`);
     setups.add(image);
-    if (!Number.isInteger(s.targetSeconds) || s.targetSeconds < 3 || s.targetSeconds > (p.cut === "hold" || p.cut === "motion" ? 4 : 8))
-      issues.push(`${label}: один ракурс может занимать до 4 с, пара ракурсов — до 8 с.`);
+    const faces = faceLockViolations(s.visualDirection);
+    if (faces.length) issues.push(`${label}: иллюстрация не рисует героев и лица (${faces.join(", ")}) — лица берутся только из листа эмоций.`);
+    const [lo, hi] = isPair(p.cut) ? PAIR_VIEWS : SINGLE_VIEW;
+    if (!Number.isInteger(s.targetSeconds) || s.targetSeconds < lo || s.targetSeconds > hi)
+      issues.push(`${label}: один ракурс держится ${SINGLE_VIEW[0]}–${SINGLE_VIEW[1]} с, пара ракурсов — ${PAIR_VIEWS[0]}–${PAIR_VIEWS[1]} с.`);
     const fact = brief.verifiedFacts[p.fact - 1] ?? "";
     if (!Number.isInteger(p.fact) || p.fact < 0 || (p.fact > 0 && !/^ФАКТ\s*:/iu.test(fact)))
       issues.push(`${label}: выберите подтверждённый факт или обозначьте пример нулём.`);
@@ -129,21 +213,94 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
       }
     }
     for (const [lang, line] of [["RU",s.ruNarration],["UZ",s.uzNarration]]) {
-      if (!line?.trim() || line.trim().split(/\s+/u).length > Math.ceil(s.targetSeconds * 2.6))
+      if (!line?.trim() || words(line) > Math.ceil(s.targetSeconds * 2.6))
         issues.push(`${label} ${lang}: фраза должна помещаться в отведённое время.`);
+      // Its captions fit the safe zone (checked here, before any art is bought).
+      const cap = brand().subtitles;
+      issues.push(...captionSafeIssues(line ?? "", captionChunks(proportionalWords(line ?? "", 0, s.targetSeconds), cap.maxChars, cap.maxWords)
+        .map((c) => wrapSubtitleLines(c.text, cap.maxChars).split("\n"))).map((m) => `${label} ${lang}: ${m}`));
       const numbers = (t: string) => t.match(/\d+(?:[.,]\d+)?/g)?.map(v => v.replace(",", ".")) ?? [];
       if (numbers(line ?? "").some(n => !numbers(fact).includes(n)))
         issues.push(`${label} ${lang}: число в реплике отсутствует в указанном факте.`);
     }
   }
-  if (screens && total / screens > 4) issues.push("В среднем на один ракурс приходится больше четырёх секунд.");
-  // Six-beat grammar: a hook that fits in about three seconds, and no calls to action.
+  if (screens && total / screens > 3) issues.push("В среднем ракурс держится дольше трёх секунд: зритель видит застывшую картинку.");
+  // The references speak 85–97% of the time: a thin script leaves silences the edit cannot hide.
+  const ruWords = scenes.reduce((n, s) => n + words(s.ruNarration), 0);
+  const expected = episodeSecondsEstimate(scenes);
+  if (scenes.length && (expected < EPISODE_MIN_SEC + 1 || expected > EPISODE_MAX_SEC - 1))
+    issues.push(`По расчёту голоса выпуск займёт около ${Math.round(expected)} с, а нужно ${EPISODE_MIN_SEC}–${EPISODE_MAX_SEC} с: монтаж идёт за речью, паузы не растягиваются. ${expected < EPISODE_MIN_SEC + 1 ? "Добавьте мысль, расчёт или реплику." : "Сократите."}`);
+  if (total && ruWords < total * 2) issues.push(`Речи мало: ${ruWords} слов на ${total} с. Голос должен звучать почти всё время — около 2–2,6 слова на секунду.`);
+  // Hook: the first sentence fits in about three seconds.
   const hook = (scenes[0]?.ruNarration ?? "").split(/(?<=[.!?…])\s+/u)[0] ?? "";
   if (scenes.length && hook.trim().split(/\s+/u).length > 12)
-    issues.push("Хук длиннее трёх секунд: первая фраза должна быть до 12 слов — вопрос или резкое утверждение.");
+    issues.push("Хук длиннее трёх секунд: первая фраза должна быть до 12 слов.");
   for (const s of scenes) for (const line of [s.ruNarration, s.uzNarration])
-    if (CALL_TO_ACTION.test(line ?? "")) { issues.push(`План ${s.index + 1}: без призывов подписаться или писать комментарии — финал выпуска это развязка.`); break; }
+    if (CALL_TO_ACTION.test(line ?? "")) { issues.push(`План ${s.index + 1}: без призывов подписаться, ставить лайк или делиться — финал выпуска это вопрос зрителю.`); break; }
   scenes.forEach((s, i) => { if (s.editorialPanel?.loop && i !== scenes.length - 1) issues.push(`План ${i + 1}: петля возможна только в последнем плане.`); });
+  issues.push(...duoIssues(scenes), ...beatIssues(scenes), ...speechIssues(scenes));
+  return issues;
+}
+
+/** Two heroes from the pool argue; each is heard. */
+function duoIssues(scenes: SceneItem[]): string[] {
+  if (!scenes.length) return [];
+  const issues: string[] = [];
+  if (scenes.some(s => s.editorialPanel?.speaker !== 1 && s.editorialPanel?.speaker !== 2))
+    return ["Укажите для каждой реплики, кто говорит: герой 1 (стереотип) или герой 2 (слом)."];
+  const ids = [1, 2].map(n => scenes.find(s => s.editorialPanel?.speaker === n)?.speakerRuId);
+  const pool = new Set(duoRoster().map(c => c.id));
+  if (!ids[0] || !ids[1]) issues.push("В выпуске должны говорить оба героя.");
+  else {
+    if (ids[0] === ids[1]) issues.push("Герой 1 и герой 2 — разные люди из пула студии.");
+    for (const id of ids) if (id && !pool.has(id)) issues.push(`Герой ${id} не из пула студии (нужна карточка и утверждённый лист эмоций).`);
+  }
+  const by = [1, 2].map(n => scenes.filter(s => s.editorialPanel?.speaker === n).reduce((k, s) => k + words(s.ruNarration), 0));
+  const all = by[0] + by[1];
+  if (all && Math.min(...by) / all < 0.2) issues.push("Один из героев почти не говорит: у каждого не меньше пятой части слов — это спор, а не лекция.");
+  return issues;
+}
+
+/** The six parts in order, on time, with the hook and the fork as the brief describes them. */
+function beatIssues(scenes: SceneItem[]): string[] {
+  if (!scenes.length) return [];
+  const issues: string[] = [];
+  const beats = scenes.map(s => s.editorialPanel?.beat);
+  if (beats.some(b => !b || !BEATS.includes(b))) return ["Отметьте для каждого плана, к какой из шести частей он относится."];
+  const missing = BEATS.filter(b => !beats.includes(b));
+  if (missing.length) issues.push(`Нет частей: ${missing.map(b => BEAT_RU[b]).join(", ")}.`);
+  for (let i = 1; i < beats.length; i++)
+    if (BEATS.indexOf(beats[i]!) < BEATS.indexOf(beats[i - 1]!)) { issues.push(`План ${i + 1}: «${BEAT_RU[beats[i]!]}» после «${BEAT_RU[beats[i - 1]!]}» — части идут по порядку.`); break; }
+  const startOf = (b: Beat) => { let t = 0; for (const s of scenes) { if (s.editorialPanel?.beat === b) return t; t += s.targetSeconds; } return undefined; };
+  const hookPanels = scenes.filter(s => s.editorialPanel?.beat === "hook");
+  const hookSec = hookPanels.reduce((n, s) => n + s.targetSeconds, 0);
+  if (hookSec > 6) issues.push(`Хук занимает ${hookSec} с: стереотип и встречный вопрос укладываются в первые 5–6 с.`);
+  if (scenes[0].editorialPanel?.speaker !== 1) issues.push("Выпуск открывает герой 1: он всерьёз произносит стереотип.");
+  if (!hookPanels.some(s => s.editorialPanel?.speaker === 2 && /\?\s*$/u.test(s.ruNarration.trim())))
+    issues.push("В хуке герой 2 должен ответить резким встречным вопросом.");
+  const stake = startOf("stake");
+  if (stake !== undefined && stake > 16) issues.push(`Ставка начинается на ${stake}-й секунде: зритель должен понять, что на кону, до 15-й.`);
+  const fork = scenes.filter(s => s.editorialPanel?.beat === "fork");
+  const forkSec = fork.reduce((n, s) => n + s.targetSeconds, 0);
+  if (forkSec > 20) issues.push(`Развилка длится ${forkSec} с: это один острый вопрос, до 20 с.`);
+  const final = scenes[scenes.length - 1];
+  if (!/\?\s*$/u.test(final.ruNarration.trim()) || !/\?\s*$/u.test(final.uzNarration.trim()))
+    issues.push("Последняя реплика — открытый вопрос зрителям (RU и UZ заканчиваются знаком «?»).");
+  const pauses = scenes.filter(s => s.editorialPanel?.pauseBefore);
+  if (pauses.length > 1) issues.push("Драматическая пауза одна на выпуск — перед сломом.");
+  if (pauses.some(s => s.editorialPanel?.beat === "hook")) issues.push("Драматическая пауза в хуке тормозит начало: поставьте её перед сломом.");
+  return issues;
+}
+
+/** Live speech, no lecture, no contempt for the person who holds the stereotype. */
+function speechIssues(scenes: SceneItem[]): string[] {
+  const issues = detectToneViolations(scenes);
+  scenes.forEach((s, i) => {
+    for (const text of [s.ruNarration, s.uzNarration]) {
+      const hit = MOCKERY_PATTERNS.find((p) => p.re.test(text ?? ""));
+      if (hit) { issues.push(`План ${i + 1}: «${(text ?? "").slice(0, 60)}» — ${hit.why}. Стереотип разбираем уважительно.`); break; }
+    }
+  });
   return issues;
 }
 
@@ -164,35 +321,62 @@ export function loglineIssues(logline: { conflictRu?: string; payoffRu?: string 
   const payoff = logline?.payoffRu?.trim() ?? "";
   const oneSentence = (t: string) => t.split(/[.!?…]+\s+(?=[А-ЯЁA-Z])/u).length === 1 && t.split(/\s+/u).length <= 22;
   if (!conflict || !oneSentence(conflict)) issues.push("Конфликт выпуска нужно сказать одной фразой до 22 слов: что поставлено на карту.");
-  if (!payoff || !oneSentence(payoff)) issues.push("Развязку нужно сказать одной фразой до 22 слов: чем всё закончилось.");
+  if (!payoff || !oneSentence(payoff)) issues.push("Развязку нужно сказать одной фразой до 22 слов: к чему приходит спор.");
   if (issues.length || !scenes.length) return issues;
   const overlap = (a: Set<string>, text: string) => [...stems(text)].some((w) => a.has(w));
   const opening = scenes.slice(0, 3).map((s) => s.ruNarration).join(" ");
-  const ending = scenes.slice(-2).map((s) => s.ruNarration).join(" ");
+  const ending = scenes.slice(-3).map((s) => s.ruNarration).join(" ");
   if (!overlap(stems(conflict), opening)) issues.push("Первые три реплики не ставят заявленный конфликт.");
-  if (!overlap(stems(payoff), ending)) issues.push("Последние две реплики не приходят к заявленной развязке.");
+  if (!overlap(stems(payoff), ending)) issues.push("Последние реплики не приходят к заявленной развязке.");
   return issues;
 }
 
+function rosterForWriter(): string {
+  return duoRoster().map((c) => `${c.id} — ${c.nameRu} / ${c.nameUz}, ${c.ageYears ?? "?"} лет, ${c.occupation}. ${c.chooseWhen}`).join("\n");
+}
+
 export async function writeEditorialBoard(brief: Brief, revision?: { scenes: SceneItem[]; instruction: string }) {
-  const { topic, theses, coreMessage, durationMode, audience, editorialMode, viewerGoal, verifiedFacts } = brief;
-  const input = { topic, theses, coreMessage, durationMode, audience, editorialMode, viewerGoal, verifiedFacts };
+  const { topic, theses, coreMessage, audience, editorialMode, viewerGoal, verifiedFacts } = brief;
+  const input = { topic, theses, coreMessage, audience, editorialMode, viewerGoal, verifiedFacts };
   const missing = new Set(missingLibraryTagsSync([...SFX_VOCABULARY]));
   const sounds = SFX_VOCABULARY.filter(t => !missing.has(t));
+  const z = brand().safeZone;
   const res = await runThinkingJson<Board>({
-    role: "editorial_script", schema, maxTokens: 5500,
-    system: "Ты автор коротких иллюстрированных объяснений Sunny Studio. Пиши разговорно, конкретно и естественно на русском и узбекском (латиница).",
+    role: "editorial_script", schema, maxTokens: 16000,
+    system: "Ты автор коротких иллюстрированных споров Sunny Studio: два героя разбирают бытовой стереотип. Пиши разговорно, конкретно и естественно на русском и узбекском (латиница). Узбекскую реплику пиши сам, как сказал бы этот герой в Ташкенте, а не переводом русской.",
     prompt: `Задание и материалы фактчека: ${JSON.stringify(input)}.
-Хронометраж: ${brief.durationMode === "pilot" ? "3–4 иллюстрации, всего 15–20 с" : "7–10 иллюстраций, всего 40–60 с"}. Отдельный блок дикторского текста на иллюстрацию.
-Структура истории в шесть частей: 1) ХУК — первая фраза до 12 слов (≈3 с), вопрос или резкое утверждение; первая иллюстрация уже показывает главный предмет, она же обложка. 2) ЗАВЯЗКА — что поставлено на карту, кто или что против. 3) ВОПРОС — можно отдать одну иллюстрацию cut=hold на 3 с, где Маша спрашивает зрителя «а как думаете…?», с паузой перед ответом. 4) РАСКРЫТИЕ — в 2–4 шага, ставки растут, каждая иллюстрация добавляет новое. 5) ПОВОРОТ — то, чего зритель не ждал. 6) ФИНАЛ — короткая реплика, которая разрешает вопрос хука; без призывов подписаться, ставить лайк или писать комментарии. Если финал возвращается к образу начала, поставь последней иллюстрации loop=true: монтаж повторит первую иллюстрацию и закончит ролик её первым кадром, чтобы он пересматривался без шва (новый рисунок не покупается). Иначе loop=false.
-conflictRu — конфликт одной фразой, payoffRu — развязка одной фразой; первые три реплики ставят этот конфликт, последние две приходят к этой развязке. Перечень фактов без конфликта — провал.
-Правила монтажа: каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после; ритм — быстро в хуке и раскрытии, медленнее в завязке и финале.
-Сразу назови предмет выпуска. Если речь о победе, назови человека, событие и подтверждённый результат. Раскрой, почему исход был важен или неожиданен. Разреши в финале вопрос, поставленный в начале. Другие темы выстраивай по собственной причинной логике. Без придуманного очевидца, чужих цитат и обязательной семейной сценки.
-В первых двух репликах используй факт по теме, если он подтверждён. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии/связки. Используй цифры только из этой строки. Не выдавай аналогию за хронику. Все проверяемые утверждения опираются на указанную строку.
-Каждая иллюстрация показывает новую вещь, которая помогает понять следующую реплику: улику, сравнение, последствие. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Точные слова передаются голосом и субтитрами. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть. Монтаж наберёт его поверх рисунка заранее проверенными символами. Иначе пустая строка; для motion всегда пустая строка. Избегай повторяющихся вымышленных лиц. Ведущую при необходимости добавит монтаж из утверждённого листа.
-${brief.allowMotionInsert ? "Допускается одна вставка cut=motion длиной 3–4 с только для действия, которое важно увидеть в движении. Опиши одно простое движение объекта в imageEn. Остальные иллюстрации монтируются локально." : "cut=motion запрещён, лимит платных клипов нулевой."}
-cut: wide_detail — открой деталь внутри общей картинки, detail_wide — покажи контекст детали, reaction — после факта появится реакция Маши, hold — один короткий акцент до 4 с. Выбери по смыслу, чередуй. Один ракурс 2–4 с, пара до 8 с. focusX и focusY — положение значимой детали в пределах кадра от 0 до 1. Для reaction укажи emotion. Не больше ${brief.durationMode === "pilot" ? 1 : 2} реакций. Короткая речь с запасом на паузу. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
-${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify(revision.scenes.map(s => ({ ru:s.ruNarration, uz:s.uzNarration, imageEn:s.visualDirection, stagingRu:s.stagingRu, seconds:s.targetSeconds, ...s.editorialPanel }))) : ""}`,
+
+${STEREOTYPE_MISSION}
+
+ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым.
+${rosterForWriter()}
+У каждой реплики speaker: 1 или 2. Герой 2 говорит больше, но у героя 1 не меньше пятой части слов: он возражает, уточняет, сомневается — он не мишень.
+
+ДЛИНА. Ты сам выбираешь длину по истории: от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с. Простой стереотип с одним расчётом — 45–60 с; спорный, с историей и двумя расчётами — 90–115 с. Не растягивай.
+
+ШЕСТЬ ЧАСТЕЙ (beat у каждого плана, строго по порядку):
+1) hook — 0–5 с. План 1: герой 1 всерьёз произносит стереотип (до 12 слов). Через 2–4 с герой 2 отвечает резким встречным вопросом (реплика с «?»). Первая иллюстрация — обложка: предмет спора виден сразу.
+2) stake — до 15-й секунды: что на кону для зрителя — деньги, здоровье, дети, безопасность или достоинство.
+3) fact — факт-якорь и первоисточник: дата, число, кто и где это установил; местные реалии Узбекистана важнее чужих. Только строки ФАКТ.
+4) math — бытовая математика: простой расчёт в сумах, минутах, годах, который зритель повторит в уме.
+5) conclusion — вывод без нравоучения: «оболочка и суть» — что в обычае стоит сохранить, а что пересчитать.
+6) fork — развилка: последняя реплика — острый открытый вопрос, на который зрители ответят по-разному и захотят спорить. Без «подпишитесь», «ставьте лайк», «поделитесь». Если вопрос возвращает к образу начала, поставь последнему плану loop=true: монтаж повторит первую иллюстрацию и закончит ролик её первым кадром (новый рисунок не покупается). Иначе loop=false.
+Одна драматическая пауза ${DRAMATIC_PAUSE_SEC} с перед сломом — pauseBefore=true у плана с той репликой, что переворачивает спор; у остальных false.
+conflictRu — конфликт одной фразой, payoffRu — к чему приходит спор одной фразой; первые три реплики ставят этот конфликт, последние приходят к этой развязке.
+
+${LIVE_SPEECH_RULES}
+
+ФАКТЫ. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии. Цифры в репликах — только из этой строки. Не выдавай аналогию за хронику. Без придуманных очевидцев и чужих цитат.
+
+МОНТАЖ. Каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Героев студии и любые лица НЕ рисовать: лица героев студия подставляет только готовыми спрайтами из листа эмоций (cut=reaction, обложка); в imageEn — предметы, места, руки, силуэты со спины, без имён героев. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть; иначе пустая строка; для motion всегда пустая строка.
+Ритм как у эталонов: картинка меняется каждые 2–3 с. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом деталь; detail_wide — деталь, потом контекст; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. focusX и focusY — положение значимой детали от 0 до 1; держи её левее ${(1 - z.right).toFixed(2)} и выше ${(1 - z.bottom).toFixed(2)}: справа кнопки Shorts, снизу подпись и субтитры.
+${brief.allowMotionInsert ? "Допускается одна вставка cut=motion длиной 2–3 с только для действия, которое важно увидеть в движении. Опиши одно простое движение объекта в imageEn." : "cut=motion запрещён, лимит платных клипов нулевой."}
+Речь заполняет план: 2–2,6 слова на секунду, голос звучит почти всё время, как у эталонов. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
+${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify({
+  stereotypeId: revision.scenes.find(s => s.editorialPanel?.speaker === 1)?.speakerRuId,
+  counterId: revision.scenes.find(s => s.editorialPanel?.speaker === 2)?.speakerRuId,
+  panels: revision.scenes.map(s => ({ ru:s.ruNarration, uz:s.uzNarration, imageEn:s.visualDirection, stagingRu:s.stagingRu, seconds:s.targetSeconds, ...s.editorialPanel })),
+}) : ""}`,
   });
   return {
     scenes: toEditorialScenes(res.data), titleRu: res.data.titleRu, titleUz: res.data.titleUz,

@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { panelBeatSec, renderEditorialPanel } from "./editorialRender.js";
 import { cueAudibilityDb } from "./mediaMeter.js";
-import { captionChunks, respell, wordsOfLine } from "./wordTiming.js";
+import { captionChunks, proportionalWords, respell, wordsOfLine } from "./wordTiming.js";
+import { brand, brandFontFamily, brandFontFile } from "./brand.js";
+import { captionFontSize, captionLayout, captionRect, safeZoneIssues } from "./safeZone.js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -11,6 +13,7 @@ import { wrapSubtitleLines } from "./editorialRules.js";
 import { gainToTarget, measureLevels, mixVoiceOverBed } from "./soundDesign.js";
 import { getPeopleFreeStyleReference } from "./styleReference.js";
 import type { ResolvedWanMode, SceneItem, SettingSheetId } from "./types.js";
+import type { PackEmotion } from "./castPack.js";
 import { uzbekForReaders } from "./uzbekScript.js";
 
 const execFileAsync = promisify(execFile);
@@ -149,6 +152,35 @@ function formatSrtTime(totalSeconds: number): string {
   return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
 }
 
+/** Both arguing heroes for the cover: speaker 1 as on the first line, speaker 2 caught by it. */
+function editorialCover(scenes: SceneItem[]): Array<{ id: string; emotion: PackEmotion }> | undefined {
+  const one = scenes.find((s) => s.editorialPanel?.speaker === 1);
+  const two = scenes.find((s) => s.editorialPanel?.speaker === 2);
+  if (!one || !two || one.characterId === two.characterId) return undefined;
+  return [{ id: one.characterId, emotion: scenes[0].editorialPanel?.emotion ?? "talking" }, { id: two.characterId, emotion: "surprised" }];
+}
+
+/** ASS colour &HAABBGGRR from #RRGGBB. */
+function assColour(hex: string, alpha = "00"): string {
+  const h = hex.replace("#", "").padStart(6, "0");
+  return `&H${alpha}${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}`.toUpperCase();
+}
+
+/** Caption style from the brand: large white bold, thick black outline, bottom-centre of the Shorts safe zone. */
+export function captionStyleLine(): string {
+  const s = brand().subtitles;
+  const L = captionLayout();
+  const family = process.env.SUBTITLE_FONT?.replace(/[,\n]/g, " ").trim() || brandFontFamily();
+  return `Style: Caption,${family},${s.sizePx},${assColour(s.colour)},&H000000FF,${assColour(s.outlineColour)},&H80000000,-1,0,0,0,100,100,0,0,1,${s.outlinePx},${s.shadowPx},2,${L.marginL},${L.marginR},${L.marginV},1`;
+}
+
+/** libass looks for the brand font in its own folder, so every machine draws the same letters. */
+function captionFontsDir(): string {
+  const file = brandFontFile();
+  if (!file) return "";
+  return `:fontsdir='${path.dirname(file).replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")}'`;
+}
+
 function escapeAssText(text: string): string {
   return text
     .replace(/\\/g, "\\\\")
@@ -276,8 +308,11 @@ export async function renderSharedVisualTrack(params: {
   orderDir: string;
   scenes: SceneItem[];
   sceneDurations: number[];
+  /** A language's own cut ("ru" / "uz"); omitted, the one picture both languages share. */
+  tag?: string;
 }): Promise<SharedVisualResult> {
   const { orderDir, scenes, sceneDurations } = params;
+  const tag = params.tag ?? "shared";
   await fs.mkdir(orderDir, { recursive: true });
 
   const clipPaths: string[] = [];
@@ -287,7 +322,7 @@ export async function renderSharedVisualTrack(params: {
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
     const clipDuration = sceneDurations[i];
-    const outClipPath = path.join(orderDir, `shared_clip_${i}.mp4`);
+    const outClipPath = path.join(orderDir, `${tag}_clip_${i}.mp4`);
 
     const generatedClipPath = scene.visualAssets?.clip?.localPath;
     const generatedStartFramePath = scene.visualAssets?.startFrame?.localPath;
@@ -300,7 +335,8 @@ export async function renderSharedVisualTrack(params: {
         throw Error(`План ${i + 1}: пропала иллюстрация для монтажа.`);
       }
       await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath, panelBeatSec(scene, clipDuration),
-        { first: i === 0, opening: scenes[0]?.editorialPanel });
+        { first: i === 0, opening: scenes[0]?.editorialPanel, speakerId: scene.editorialPanel.speaker ? scene.characterId : undefined,
+          cover: i === 0 ? editorialCover(scenes) : undefined });
       clipPaths.push(outClipPath);
       resolvedModes.push("illustrated");
       continue;
@@ -438,14 +474,14 @@ export async function renderSharedVisualTrack(params: {
     clipPaths.push(outClipPath);
   }
 
-  const concatList = path.join(orderDir, "vconcat_shared.txt");
+  const concatList = path.join(orderDir, `vconcat_${tag}.txt`);
   await fs.writeFile(
     concatList,
     clipPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"),
     "utf8"
   );
 
-  const visualPath = path.join(orderDir, "visual_shared.mp4");
+  const visualPath = path.join(orderDir, `visual_${tag}.mp4`);
   await execFileAsync("ffmpeg", [
     "-y",
     "-f",
@@ -678,7 +714,7 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: Caption,${process.env.SUBTITLE_FONT?.replace(/[,\n]/g, " ").trim() || "Noto Sans"},56,&H00FFFFFF,&H000000FF,&H00121820,&H90000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,150,1`,
+    captionStyleLine(),
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -717,8 +753,8 @@ export async function muxLanguageVideoWithSubtitles(params: {
     const said = wordsOfLine(language === "ru" ? scene.ruWords : scene.uzWords,
       language === "ru" ? scene.ruNarration : scene.uzNarration, language === "ru" ? scene.replyRu : scene.replyUz);
     const byWords = said && [
-      ...captionChunks(respell(said.line, rawSub)),
-      ...captionChunks(respell(said.reply, replyText)),
+      ...captionChunks(respell(said.line, rawSub), brand().subtitles.maxChars, brand().subtitles.maxWords),
+      ...captionChunks(respell(said.reply, replyText), brand().subtitles.maxChars, brand().subtitles.maxWords),
     ].map((c) => ({ text: c.text, from: start + c.from, to: Math.min(end, start + c.to + 0.1) }))
       // One caption on screen at a time.
       .map((c, k, all) => ({ ...c, to: k + 1 < all.length ? Math.min(c.to, all[k + 1].from) : c.to }));
@@ -727,36 +763,23 @@ export async function muxLanguageVideoWithSubtitles(params: {
       ...(replyAt ? [{ text: replyText, from: replyAt, to: speechEnd }] : []),
     ];
 
-    for (const piece of pieces) {
-      const words = piece.text.trim().split(/\s+/).filter(Boolean);
-      if (words.length > 9) {
-        const midWord = Math.ceil(words.length / 2);
-        const part1 = wrapSubtitleLines(words.slice(0, midWord).join(" "), 28);
-        const part2 = wrapSubtitleLines(words.slice(midWord).join(" "), 28);
-        const midTime = piece.from + (piece.to - piece.from) * 0.5;
-
-        assLines.push(
-          `Dialogue: 0,${formatAssTime(piece.from)},${formatAssTime(midTime)},Caption,,0,0,0,,${escapeAssText(part1)}`
-        );
-        assLines.push(
-          `Dialogue: 0,${formatAssTime(midTime)},${formatAssTime(piece.to)},Caption,,0,0,0,,${escapeAssText(part2)}`
-        );
-
-        srtBlocks.push(
-          `${srtIndex++}\n${formatSrtTime(piece.from)} --> ${formatSrtTime(midTime)}\n${part1}\n`
-        );
-        srtBlocks.push(
-          `${srtIndex++}\n${formatSrtTime(midTime)} --> ${formatSrtTime(piece.to)}\n${part2}\n`
-        );
-      } else if (words.length > 0) {
-        const wrapped = wrapSubtitleLines(piece.text, 28);
-        assLines.push(
-          `Dialogue: 0,${formatAssTime(piece.from)},${formatAssTime(piece.to)},Caption,,0,0,0,,${escapeAssText(wrapped)}`
-        );
-        srtBlocks.push(
-          `${srtIndex++}\n${formatSrtTime(piece.from)} --> ${formatSrtTime(piece.to)}\n${wrapped}\n`
-        );
-      }
+    // 1–3 words per caption, in the brand font, inside the Shorts safe zone.
+    const cap = brand().subtitles;
+    const shown = pieces.flatMap((p) => p.text.trim().split(/\s+/u).filter(Boolean).length > cap.maxWords || p.text.length > cap.maxChars
+      ? captionChunks(proportionalWords(p.text, p.from, p.to), cap.maxChars, cap.maxWords) : [p]);
+    for (const piece of shown) {
+      if (!piece.text.trim()) continue;
+      const lines = wrapSubtitleLines(piece.text, cap.maxChars).split("\n");
+      const size = captionFontSize(lines);
+      const unsafe = safeZoneIssues([captionRect(lines, size)]);
+      if (unsafe.length) throw Error(`Субтитр «${piece.text}»: ${unsafe.join(" ")}`);
+      const sized = size !== cap.sizePx ? `{\\fs${size}}` : "";
+      assLines.push(
+        `Dialogue: 0,${formatAssTime(piece.from)},${formatAssTime(piece.to)},Caption,,0,0,0,,${sized}${escapeAssText(lines.join("\n"))}`
+      );
+      srtBlocks.push(
+        `${srtIndex++}\n${formatSrtTime(piece.from)} --> ${formatSrtTime(piece.to)}\n${lines.join("\n")}\n`
+      );
     }
   }
 
@@ -776,7 +799,7 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "-i",
     mergedAudioPath,
     "-vf",
-    `ass='${escapedAssPath}'`,
+    `ass='${escapedAssPath}'${captionFontsDir()}`,
     "-af",
     "loudnorm=I=-16:TP=-1.5:LRA=11",
     "-c:v",

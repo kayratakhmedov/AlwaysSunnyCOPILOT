@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "palette": {
+    "paper": "#F1E9D8",
+    "archive": "#D8C8A8",
+    "graphite": "#2B2B30",
+    "accents": ["#C9432B", "#2E6E8E"]
+  },
+  "illustrationStyleEn": "muted paper, archive-beige and graphite palette with at most two accents (brick red #C9432B, ink blue #2E6E8E); one consistent hand-drawn editorial illustration style",
+  "font": {
+    "family": "Inter ExtraBold",
+    "file": "brand/fonts/Inter-ExtraBold.otf"
+  },
+  "subtitles": {
+    "maxWords": 3,
+    "maxChars": 18,
+    "sizePx": 84,
+    "outlinePx": 8,
+    "shadowPx": 2,
+    "colour": "#FFFFFF",
+    "outlineColour": "#000000"
+  },
+  "figure": {
+    "sizePx": 108
+  },
+  "safeZone": {
+    "bottom": 0.2,
+    "right": 0.15,
+    "marginPx": 24
+  },
+  "channelMark": {
+    "textRu": "Всё солнечно",
+    "textUz": "Hammasi quyoshli"
+  }
+}

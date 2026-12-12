@@ -35,7 +35,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 216 тестов, без сети и без денег
+npm test              # 226 тестов, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
@@ -57,6 +57,8 @@ blender -b --factory-startup -P tools/blender_blockout.py -- --shot tools/blocko
 Платный шаг дуэли — только с согласия владельца и всегда с лимитом: `npx tsx tools/style_duel.mts <шаг> --confirm-usd <сумма>`. Сервер студии на время дуэли останавливается.
 
 ## Модельные листы героев
+
+**Жёсткое правило (иллюстрированный монтаж): лица героев не генерируются.** Только готовые спрайты из листа эмоций; проверка до оплаты — `server/faceLock.ts`. Подробно: `.claude/skills/studio-faces/SKILL.md`.
 
 Листы `cast/packs/<ID>/` (4 вида, 7 эмоций) подключены ко всем шагам: кадры, проверка, видеомодель, Blender, сценарист. Как именно — `docs/medianetwork-1/cast-packs.md`. После смены листа: `python3 tools/cast_pack_index.py`.
 

@@ -56,6 +56,27 @@ export const LIVE_SPEECH_RULES = `ЖИВАЯ РЕЧЬ (реплику произ
 - Слова, которые в Ташкенте говорят по-узбекски каждый день (telefon, mashina), не заменяй книжными синонимами; но и русское слово туда, где есть обычное узбекское, не вставляй.
 - Пиши сегодняшней латиницей: oʻ, gʻ, sh, ch. В новый алфавит 2027 года субтитры переводит система.`;
 
+/**
+ * The mission of the studio's explainers (owner's brief «План Б», 2026-12-12):
+ * a universal mechanism for any everyday or social stereotype, no topic list.
+ * Character 1 says the stereotype as a real, decent person would; Character 2
+ * breaks it with a question and facts. The viewer recognises their own life
+ * and agrees by logic, not because someone talked down to them.
+ */
+export const STEREOTYPE_MISSION = `МИССИЯ ВЫПУСКА
+Зритель — взрослый житель Узбекистана. Мы бережно и точно разбираем бытовой или социальный стереотип и ведём зрителя от «так принято» к самостоятельной проверке. Тема — любая; механизм один.
+- Герой 1 произносит стереотип всерьёз, своими словами, как говорит уважаемый и неглупый человек. У стереотипа есть понятная причина — назови её. Над ним не смеются, его не передразнивают.
+- Герой 2 ломает его резким встречным вопросом, потом фактом и простым расчётом. Он не лектор и не судья: спрашивает, считает, сомневается вместе со зрителем.
+- Ставка — то, что зритель потеряет или сохранит: деньги, здоровье, дети, безопасность, достоинство.
+- Вывод — «оболочка и суть»: что в обычае важно сохранить, а что стоит пересчитать. Без морали вслух и без «надо».
+- Финал — открытый вопрос, на который зрители ответят по-разному. Не «подпишитесь» и не «ставьте лайк».`;
+
+/** Contempt for the person who holds the stereotype (RU and UZ): a fail for this format. */
+export const MOCKERY_PATTERNS: Array<{ re: RegExp; why: string }> = [
+  { re: /(?<![а-яё])(дур(ак|ацк|ость|очк)|глуп(ец|ость|о(?![а-яё]))|туп(ой|ая|ые|ица|о(?![а-яё]))|идиот|невежеств|невежд|мракобес|отстал(ый|ая|ые))/iu, why: "насмешка над тем, кто так думает" },
+  { re: /(?<!\p{L})(ahmoq|tentak|nodon|jaholat|qoloq|savodsiz)/iu, why: "насмешка над тем, кто так думает" },
+];
+
 const TONE_PATH = path.resolve(process.cwd(), "data/tone-guide.md");
 
 export async function loadToneGuide(): Promise<{ text: string; isDefault: boolean }> {

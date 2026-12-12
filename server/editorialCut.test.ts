@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { editorialIssues, loglineIssues, paidIllustrations, toEditorialScenes } from "./editorialCut.js";
+import { PLAN_B_FACT, PLAN_B_ROWS, planBBoard, type PlanBRow } from "./fixtures/planBBoard.js";
 import { renderEditorialPanel } from "./editorialRender.js";
 import { __putOrderForTests, estimateOrderCost, generateWaveSpeedVisuals, getOrder, slotMinSeconds } from "./orderStore.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
@@ -30,38 +31,63 @@ function pilot(topic: string, fact: string, allowMotionInsert = false) {
     outputs: {}, status: "script_ready" } as VideoOrder;
 }
 
-test("two unrelated briefs pass; an unrelated opening, unchecked number or extra motion request fails before art", () => {
-  for (const topic of ["Победа в шахматах", "Откуда берётся питьевая вода"]) {
-    const order = pilot(topic, topic);
-    assert.deepEqual(editorialIssues(order, order.scenes), []);
-    assert.equal(slotMinSeconds(order, order.scenes[0]), 0);
-    order.scenes[0].ruNarration = "Однажды мы стояли на остановке";
-    assert.match(editorialIssues(order, order.scenes).join(), /предмет заказа/);
-    order.scenes[1].uzNarration = "14 ta";
-    assert.match(editorialIssues(order, order.scenes).join(), /UZ: число/);
-    order.scenes[1].editorialPanel!.cut = "motion";
-    assert.match(editorialIssues(order, order.scenes).join(), /лимит клипов/);
-  }
-  const order = pilot("Победа в шахматах", "Победа", true);
-  order.verifiedFacts = ["НЕ ПРОВЕРЕНО: исход неизвестен"];
-  assert.match(editorialIssues(order, order.scenes).join(), /подтверждённый факт/);
-  order.scenes[1].editorialPanel!.cut = "motion";
-  assert.match(editorialIssues(order, order.scenes).join(), /лимит клипов/);
+const FACT = PLAN_B_FACT;
+type P = PlanBRow;
+const DUO = PLAN_B_ROWS;
+function duo(rows: P[] = DUO, ids: [string, string] = ["P08", "P03"]) {
+  const scenes = toEditorialScenes(planBBoard(rows, ids) as never);
+  return { ...pilot("Свадьба в долг", FACT.replace(/^ФАКТ: /, "")), durationMode: "standard", scenes } as VideoOrder;
+}
+
+test("«План Б» board: two pool heroes, six parts in order, 45–115 s — passes; any topic, no hard-coded theme", () => {
+  const order = duo();
+  assert.deepEqual(editorialIssues(order, order.scenes), []);
+  assert.deepEqual(loglineIssues(planBBoard(), order.scenes), []);
+  assert.deepEqual(order.scenes.map((s) => s.speakerRuId).slice(0, 2), ["P08", "P03"]);
+  assert.equal(order.scenes[0].speakerUzId, "P08", "a hero speaks both languages in their own voice");
+  assert.deepEqual(order.scenes[0].visibleIds, ["P08", "P03"], "the cover shows both heroes");
+  assert.equal(order.scenes[11].editorialPanel?.pauseBefore, true);
+  assert.equal(slotMinSeconds(order, order.scenes[0]), 0);
+  // A question for the comments is the format's ending, not a forbidden call to action.
+  order.scenes[13].ruNarration = "Напишите в комментариях: а вы бы пошли на свадьбу без плова?";
+  assert.ok(!editorialIssues(order, order.scenes).some((i) => /призыв/.test(i)));
 });
 
-test("a standard 48-second board has 16 views; a scoreboard must reproduce its cited score", () => {
-  const order = pilot("Победа Синдарова", "Синдаров выиграл со счётом 2:1.");
-  order.durationMode = "standard";
-  const first = order.scenes[0];
-  order.scenes = Array.from({length:8}, (_,i) => ({...first, index:i, targetSeconds:6,
-    visualDirection: `Illustration ${i}`, editorialPanel:{...first.editorialPanel!, cut:i % 2 ? "detail_wide" : "wide_detail"} }));
-  order.scenes[0].editorialPanel!.figure = "2:1";
-  assert.deepEqual(editorialIssues(order,order.scenes),[]);
-  assert.equal(estimateOrderCost(order).baseUsd, Math.round((8 * 0.0396 + 0.07 * THINKING_COST_FACTOR + 48 * 0.0003 + 0.02 * THINKING_COST_FACTOR) * 100) / 100);
-  order.scenes[0].editorialPanel!.figure = "1:2";
-  assert.match(editorialIssues(order,order.scenes).join(),/экранное число/);
-  order.scenes.forEach(s => { s.ruNarration = "Эта победа особенно важна"; });
-  assert.match(editorialIssues(order,order.scenes).join(),/участника/);
+test("«План Б» board: every broken rule is caught before any art is bought", () => {
+  const fails = (rows: P[], re: RegExp, ids?: [string, string]) => {
+    const o = duo(rows, ids);
+    assert.match(editorialIssues(o, o.scenes).join(" "), re);
+  };
+  const edit = (i: number, k: number, v: unknown) => DUO.map((r, j) => (j === i ? Object.assign([...r], { [k]: v }) as P : r));
+  fails(edit(13, 4, "Подпишитесь, чтобы не пропустить!"), /без призывов/);
+  fails(edit(13, 5, "Kanalga obuna bo‘ling."), /без призывов/);
+  fails(edit(13, 4, "Решайте сами."), /открытый вопрос/);
+  fails(edit(1, 4, "Позор — это долг на пять лет."), /встречным вопросом/);
+  fails(edit(0, 1, 2), /открывает герой 1/);
+  fails([DUO[0], DUO[1], DUO[5], DUO[2], ...DUO.slice(6)], /по порядку/);
+  fails(DUO.filter((r) => r[0] !== "math"), /Нет частей: бытовая математика/);
+  fails(edit(3, 4, "Ну это же глупость — так думать."), /насмешка/);
+  fails(DUO.slice(0, 7).concat([DUO[13]]), /от 45 до 115/);
+  fails(DUO.map((r) => Object.assign([...r], { 3: r[3] + 2 }) as P).map((r) => (r[2] === "hold" ? r : r)), /По расчёту голоса|один ракурс/);
+  fails(edit(0, 3, 4), /один ракурс держится 2–3 с/);
+  fails(edit(2, 6, { focusX: 0.95 }), /кнопками или подписью Shorts/);
+  fails(edit(2, 6, { focusY: 0.9 }), /кнопками или подписью Shorts/);
+  fails(edit(3, 6, { pauseBefore: true }), /одна на выпуск/);
+  fails(DUO, /разные люди/, ["P08", "P08"]);
+  fails(DUO, /не из пула/, ["MASHA", "P03"]);
+  fails(DUO.map((r) => (r[1] === 1 ? Object.assign([...r], { 4: "Да.", 5: "Ha." }) as P : r)), /почти не говорит/);
+  fails(edit(5, 4, "С 2019 года гостей можно звать не больше 300."), /число в реплике/);
+  fails(DUO.map((r) => Object.assign([...r], { 6: { ...(r[6] ?? {}), fact: 0, figure: "" } }) as P), /Опорный факт/);
+  fails(edit(5, 5, "Ushbu qoida mehmonlar sonini cheklaydi."), /газетное/);
+});
+
+test("a scoreboard must reproduce its cited score; the quote counts every paid illustration", () => {
+  const order = duo();
+  assert.equal(order.scenes[5].editorialPanel?.figure, "200");
+  assert.deepEqual(editorialIssues(order, order.scenes), []);
+  order.scenes[5].editorialPanel!.figure = "300";
+  assert.match(editorialIssues(order, order.scenes).join(), /экранное число/);
+  assert.equal(paidIllustrations(order.scenes), 14);
 });
 
 test("paid calls match the quote, stop at the board and reuse results on restart", async () => {
@@ -208,4 +234,10 @@ test("the loop panel ends on exactly the first frame of the episode; the cover s
   };
   const bare = await box(start, await frame("bare.mp4", "first", "d.png"));
   assert.ok(bare < 0.85, `frame 0 of the cover carries the figure (box SSIM ${bare})`);
+});
+
+test("«План Б» board: an illustration that draws a hero's face is stopped before the art is paid", () => {
+  const order = duo(DUO.map((r, i) => (i === 3 ? Object.assign([...r], { 6: { ...(r[6] ?? {}), imageEn: "Rustam's face, close-up" } }) as P : r)));
+  const issues = editorialIssues(order, order.scenes);
+  assert.ok(issues.some(i => i.startsWith("План 4") && i.includes("лица берутся только из листа эмоций")), issues.join("\n"));
 });

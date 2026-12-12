@@ -214,3 +214,22 @@ export async function cueAudibilityDb(voicePath: string, mixPath: string, cues: 
     return Math.round(20 * Math.log10(Math.max(m, 1e-9) / v) * 10) / 10;
   });
 }
+
+/**
+ * Pauses in a finished voice track (voice only, before the bed): the owner's
+ * brief allows 100–150 ms between and inside lines and one dramatic pause of
+ * about 2–2.5 s before the twist. Anything else over 0.35 s is reported.
+ */
+export async function speechPauseWarnings(voicePath: string, language: "RU" | "UZ", dramatic: number): Promise<string[]> {
+  const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", voicePath, "-af", "silencedetect=noise=-45dB:d=0.35", "-f", "null", "-"], { maxBuffer: 16 * 1024 * 1024 });
+  const total = Number(/Duration: (\d+):(\d+):([\d.]+)/.exec(stderr)?.slice(1).reduce((t, v, i) => t + Number(v) * [3600, 60, 1][i], 0) ?? 0);
+  const gaps: Array<[number, number]> = [];
+  for (const m of stderr.matchAll(/silence_start: (-?[\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)) gaps.push([Math.max(0, Number(m[1])), Number(m[2])]);
+  const inner = gaps.filter(([a, b]) => a > 0.05 && (!total || b < total - 0.05));
+  const drama = inner.filter(([a, b]) => b - a >= 1.8 && b - a <= 2.8).slice(0, dramatic);
+  const out: string[] = [];
+  const extra = inner.filter((g) => !drama.includes(g));
+  if (extra.length) out.push(`Паузы ${language}: ${extra.length} пауз длиннее 0,35 с (${extra.slice(0, 4).map(([a, b]) => `${a.toFixed(1)} с — ${(b - a).toFixed(2)} с`).join(", ")}); по ТЗ между репликами 100–150 мс.`);
+  if (drama.length < dramatic) out.push(`Паузы ${language}: нет драматической паузы 2–2,5 с перед сломом.`);
+  return out;
+}

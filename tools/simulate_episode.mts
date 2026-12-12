@@ -14,6 +14,7 @@
  *
  *   npx tsx tools/simulate_episode.mts [--out <dir>] [--keep]
  *   npx tsx tools/simulate_episode.mts --hard --out <dir>
+ *   npx tsx tools/simulate_episode.mts --illustrated --out <dir>   (explainer: two heroes, six parts)
  *
  * --hard: the same episode under trouble, in three processes sharing one
  * data folder (as a real server would):
@@ -44,6 +45,8 @@ const argOut = process.argv.indexOf("--out");
 const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sim-"));
 const KEEP = process.argv.includes("--keep") || argOut > 0;
 const HARD = process.argv.includes("--hard");
+/** «План Б» explainer: two heroes argue over a stereotype, illustrated edit (productionFormat "illustrated"). */
+const ILLUSTRATED = process.argv.includes("--illustrated");
 const argPhase = process.argv.indexOf("--phase");
 const PHASE: "normal" | "crash" | "resume" | "budget" = argPhase > 0 ? (process.argv[argPhase + 1] as any) : "normal";
 
@@ -454,6 +457,13 @@ const sceneMaps: SceneMap[] = [
   { locationId: "bazaar_toys", roomLayout: "toy stall in the centre under a striped awning, the aisle on the right; camera in the aisle", placements: [{ characterId: "P07", position: "behind the counter, centre", anchor: "behind_counter" }, { characterId: "P10", position: "at the right end of the counter" }, { characterId: "P12", position: "in front of the counter, right of centre" }], keyProps: ["wooden top", "row of painted tops on the counter", "small hammer"], ambience: "bazaar_evening" },
 ];
 
+if (ILLUSTRATED) {
+  // The writer answers with the fixture board; the mock fact desk's one ФАКТ line has no figure.
+  const { planBBoard, PLAN_B_ROWS } = await import("../server/fixtures/planBBoard.ts");
+  const rows = PLAN_B_ROWS.map((r) => (r[6] && "figure" in (r[6] as object) ? [...r.slice(0, 6), { ...(r[6] as object), figure: "" }] : r)) as typeof PLAN_B_ROWS;
+  mock.responders.push((b) => (Object.keys(b.output_config?.format?.schema?.properties ?? {}).includes("stereotypeId") ? planBBoard(rows) : undefined));
+}
+
 // ---- Blender blockout: real Blender when installed, a fake eye for the framing check
 const previs = await import("../server/previs.ts");
 const PREVIS = previs.previsEnabled();
@@ -479,7 +489,16 @@ console.log(`Симуляция: ${OUT}`);
 await store.initOrderStore();
 const resumed = PHASE === "resume" ? store.listOrders()[0] : undefined;
 if (PHASE === "resume") console.log(`после перезапуска: ${resumed?.status} · ${resumed?.stageMessage}`);
-const order = resumed ?? await store.createScriptedOrder({
+const order = resumed ?? (ILLUSTRATED ? await store.createOrder({
+  topic: "Свадьба в долг: позор или расчёт",
+  theses: "",
+  coreMessage: "Обычай — встретить людей, а не взять кредит на пять лет.",
+  durationMode: "standard",
+  audience: "adults",
+  editorialMode: "auto",
+  visualProvider: "wavespeed",
+  productionFormat: "illustrated",
+} as never) : await store.createScriptedOrder({
   topic: "Ремесло во дворе: как дети учатся у мастеров",
   coreMessage: "Мастерство передаётся из рук в руки — и это видно в каждом дворе.",
   titleRu: "Мастер волчков",
@@ -490,7 +509,7 @@ const order = resumed ?? await store.createScriptedOrder({
   sceneMaps,
   ambience: "courtyard_morning",
   start: false,
-});
+}));
 const id = order.id;
 const status = () => store.getOrder(id)!;
 const step = async (label: string) => {
@@ -504,6 +523,9 @@ if (resumed) {
   console.log("  владелец нажимает «Продолжить сборку»");
   await store.resumeOrder(id).catch((e: Error) => finding(`resume: ${e.message}`));
   o = status();
+} else if (ILLUSTRATED) {
+  o = await (async () => { for (let k = 0; k < 400 && !["script_ready", "failed"].includes(status().status); k++) await new Promise((r) => setTimeout(r, 250)); return status(); })();
+  console.log(`[1] ${o.status} · ${o.stageMessage}${o.errorMessage ? ` · ОШИБКА: ${o.errorMessage}` : ""}`);
 } else {
   o = await step("1");
 }
@@ -553,7 +575,29 @@ console.log(`WaveSpeed: картинок ${byKind("image").length}, клипов
 console.log(`Загрузок файлов: ${uploads.length}`);
 console.log(`Azure: ${azureCalls.length} реплик, ${azureCalls.reduce((s, c) => s + c.chars, 0)} знаков; голоса: ${[...new Set(azureCalls.map((c) => c.voice))].join(", ")}`);
 console.log(`Claude (заглушка): ${mock.requests.length} запросов`);
-if (PREVIS && PHASE !== "budget") {
+if (ILLUSTRATED) {
+  // The studio's own checks on the finished explainer.
+  for (const f of selfCheckOrder(o, { previsOn: false, final: o.status === "completed" })) finding(`самопроверка студии: ${f.text}`);
+  const dir = path.join(process.env.STUDIO_DATA_DIR!, "renders", id);
+  for (const lang of ["ru", "uz"]) {
+    const ass = await fs.readFile(path.join(dir, `subtitles-${lang}.ass`), "utf8").catch(() => "");
+    const lines = ass.split("\n").filter((l) => l.startsWith("Dialogue:")).map((l) => l.split(",").slice(9).join(",").replace(/\{[^}]*\}/g, "").replace(/\\N/g, " "));
+    const long = lines.filter((t) => t.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length > 3);
+    console.log(`Субтитры ${lang}: ${lines.length} кусков; стиль: ${ass.split("\n").find((l) => l.startsWith("Style: Caption"))}`);
+    if (!lines.length) finding(`нет субтитров ${lang}`);
+    if (long.length) finding(`субтитры ${lang} длиннее 3 слов: ${long.slice(0, 3).join(" | ")}`);
+  }
+  const shots = o.scenes.map((s) => s.shotSeconds ?? 0);
+  const pauseAt = o.scenes.findIndex((s) => s.editorialPanel?.pauseBefore);
+  console.log(`Планы: ${shots.length}, длина ${shots.reduce((a, b) => a + b, 0).toFixed(1)} с; самый длинный ${Math.max(...shots).toFixed(2)} с; драматическая пауза перед планом ${pauseAt + 1}`);
+  console.log(`Говорят: ${[...new Set(o.scenes.map((s) => s.speakerRuId))].join(", ")}; голоса Azure: ${[...new Set(azureCalls.map((c) => c.voice))].join(", ")}`);
+  const total = shots.reduce((a, b) => a + b, 0);
+  if (o.status === "completed" && (total < 45 || total > 116)) finding(`длина ${total.toFixed(1)} с вне 45–115`);
+  // The studio's own meters of the finished files (pauses, cuts, silence, loudness).
+  for (const w of o.audit?.warnings ?? []) if (/^(Паузы|Замер|Звук)/.test(w)) finding(`аудит студии: ${w}`);
+  console.log(`Длина файлов: RU ${o.outputs?.ru?.durationSec ?? "—"} с, UZ ${o.outputs?.uz?.durationSec ?? "—"} с`);
+}
+if (PREVIS && PHASE !== "budget" && !ILLUSTRATED) {
   // Content: every shot has its blockout, every drawn frame saw it, the director read it.
   // The studio's own check (server/orderSelfCheck.ts), the same one a live order runs.
   const scenesNow = o.scenes ?? [];

@@ -1,8 +1,11 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { brandFontFile } from "./brand.js";
 import { packCrop } from "./castPack.js";
 import type { EditorialPanel } from "./editorialCut.js";
 import type { SceneItem } from "./types.js";
+import { coverHeadRects, figureLayout, reactionHeadRect, REACTION_HEAD_PX, safeZoneIssues, type Rect } from "./safeZone.js";
+import type { PackEmotion } from "./castPack.js";
 import { figureWordAt, phraseBreakNear, wordsOfLine } from "./wordTiming.js";
 
 const run = promisify(execFile);
@@ -27,8 +30,23 @@ export function panelBeatSec(scene: Pick<SceneItem, "ruWords" | "uzWords" | "ruN
 /** Two camera set-ups can share a drawing and one uninterrupted line of narration. */
 export async function renderEditorialPanel(
   panel: EditorialPanel, artwork: string, duration: number, output: string, beatSec = duration / 2,
-  opts: { /** The first panel: the episode's cover, so its figure is on screen from frame 0. */ first?: boolean; /** The first panel, for a loop to land on its opening frame. */ opening?: EditorialPanel } = {}
+  opts: {
+    /** The first panel: the episode's cover, so its figure is on screen from frame 0. */ first?: boolean;
+    /** The first panel, for a loop to land on its opening frame. */ opening?: EditorialPanel;
+    /** Whose head appears on a reaction panel (the line's speaker). */ speakerId?: string;
+    /** The cover: both arguing heroes with their emotion from frame 0 (owner's brief: within 1.5 s). */
+    cover?: Array<{ id: string; emotion: PackEmotion }>;
+  } = {}
 ): Promise<void> {
+  // Everything drawn over the art is placed in the Shorts safe zone and checked before drawing.
+  const overlays: Rect[] = [];
+  if (panel.cut === "reaction") overlays.push(reactionHeadRect(panel.focusX));
+  const cover = opts.cover?.length === 2 && panel.cut !== "reaction" ? coverHeadRects() : undefined;
+  if (cover) overlays.push(...cover);
+  const fig = panel.figure ? figureLayout(panel.figure) : undefined;
+  if (fig) overlays.push(fig.rect);
+  const unsafe = safeZoneIssues(overlays);
+  if (unsafe.length) throw Error(unsafe.join(" "));
   const frames = Math.max(1, Math.round(duration * 30));
   const mid = Math.min(frames - 1, Math.max(1, Math.round(beatSec * 30)));
   const detail = panel.cut === "wide_detail" ? `gte(on,${mid})`
@@ -43,21 +61,39 @@ export async function renderEditorialPanel(
   const inputs = ["-i", artwork];
   let filter = camera + "[out]";
   if (panel.cut === "reaction") {
-    const head = await packCrop("MASHA", "emotion", panel.emotion);
-    if (!head) throw Error("Для реакции нужен утверждённый лист эмоций MASHA.");
+    const who = opts.speakerId ?? "MASHA";
+    const head = await packCrop(who, "emotion", panel.emotion);
+    if (!head) throw Error(`Для реакции нужен утверждённый лист эмоций ${who}.`);
     inputs.push("-i", head);
-    filter = camera + "[art];[1:v]scale=420:420:force_original_aspect_ratio=decrease," +
-      "pad=420:420:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba," +
-      "geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-210,Y-210),207),255,0)'[head];" +
-      `[art][head]overlay=${panel.focusX >= 0.5 ? "64" : "W-w-64"}:H-h-460:enable='gte(n,${mid})'[out]`;
+    const r = reactionHeadRect(panel.focusX), d = REACTION_HEAD_PX, c = d / 2;
+    filter = camera + `[art];[1:v]scale=${d}:${d}:force_original_aspect_ratio=decrease,` +
+      `pad=${d}:${d}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
+      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[head];` +
+      `[art][head]overlay=${r.x}:${r.y}:enable='gte(n,${mid})'[out]`;
+  }
+  if (cover) {
+    // Two round heads over the art, both visible from the first frame.
+    const heads = await Promise.all(opts.cover!.map((h) => packCrop(h.id, "emotion", h.emotion)));
+    if (heads.every(Boolean)) {
+      const base = inputs.length / 2;
+      heads.forEach((h) => inputs.push("-i", h!));
+      filter = filter.replace(/\[out\]$/, "[c0]");
+      cover.forEach((r, k) => {
+        const d = r.w, c = d / 2;
+        filter += `;[${base + k}:v]scale=${d}:${d}:force_original_aspect_ratio=decrease,pad=${d}:${d}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
+          `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[h${k}];[c${k}][h${k}]overlay=${r.x}:${r.y}[${k === 1 ? "out" : `c${k + 1}`}]`;
+      });
+    }
   }
   if (panel.figure) {
     // Never interpolate arbitrary text into a filtergraph (stored orders can predate validation).
     if (!/^[-+\d½¼¾][\d .,:/%½¼¾–—+-]{0,15}$/u.test(panel.figure)) throw Error("Недопустимый формат числа.");
     const figure = panel.figure.replace(/:/g, "\\:");
+    const font = brandFontFile();
+    const face = font ? `fontfile='${font.replace(/[\\':]/g, "\\$&")}'` : "font='DejaVu Sans'";
     filter = filter.replace(/\[out\]$/, "[picture]") +
-      `;[picture]drawtext=font='DejaVu Sans':text='${figure}':expansion=none:fontsize=108:fontcolor=white:` +
-      `box=1:boxcolor=black@0.72:boxborderw=22:x=72:y=248${opts.first || panel.loop ? "" : `:enable='gte(n,${mid})'`}[out]`;
+      `;[picture]drawtext=${face}:text='${figure}':expansion=none:fontsize=${fig!.sizePx}:fontcolor=white:` +
+      `box=1:boxcolor=black@0.72:boxborderw=${fig!.border}:x=${fig!.rect.x}:y=${fig!.rect.y}${opts.first || panel.loop ? "" : `:enable='gte(n,${mid})'`}[out]`;
   }
   await run("ffmpeg", ["-y","-v","error","-filter_complex_threads","1",...inputs,
     "-filter_complex",filter,"-map","[out]","-frames:v",String(frames),"-an",

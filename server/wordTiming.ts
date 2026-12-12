@@ -136,11 +136,11 @@ export function phraseBreakNear(words: WordTime[] | undefined, at: number): numb
 }
 
 /**
- * Caption pieces built from word times: at most `maxChars` per piece, ending
+ * Caption pieces built from word times: at most `maxChars` and `maxWords` per piece, ending
  * after punctuation when it can. Each piece is on screen from its first word
  * until the next piece starts (or its last word ends).
  */
-export function captionChunks(words: WordTime[], maxChars = 28): Array<{ text: string; from: number; to: number }> {
+export function captionChunks(words: WordTime[], maxChars = 28, maxWords = Infinity): Array<{ text: string; from: number; to: number }> {
   const out: Array<{ text: string; from: number; to: number; last: number }> = [];
   let cur: WordTime[] = [];
   const flush = () => {
@@ -150,7 +150,7 @@ export function captionChunks(words: WordTime[], maxChars = 28): Array<{ text: s
   };
   for (const w of words) {
     const len = [...cur, w].map((x) => x.w).join(" ").length;
-    if (cur.length && len > maxChars) {
+    if (cur.length && (len > maxChars || cur.length >= maxWords)) {
       // Break after the last punctuation inside the piece; else move a one- or
       // two-letter word (у, к, в, и) to the next piece instead of leaving it hanging.
       let cut = -1;
@@ -166,6 +166,42 @@ export function captionChunks(words: WordTime[], maxChars = 28): Array<{ text: s
   }
   flush();
   return out.map((c, i) => ({ text: c.text, from: c.from, to: i + 1 < out.length ? Math.max(c.last, out[i + 1].from) : c.last }));
+}
+
+/** Silence kept inside an explainer line (owner's brief: 100–150 ms); ffmpeg leaves ≈ 0.14 s with these settings. */
+const INNER_PAUSE = { detect: 0.05, keep: 0.07 };
+
+/**
+ * Shortens every silence in a recording to about 0.14 s and drops the
+ * silence before the first word (the edit adds the gap between lines). The
+ * voice keeps its words; Azure's 0.3–0.7 s sentence and comma pauses go.
+ * In place; a failure leaves the file as it was.
+ */
+export async function tightenSpeechPauses(wavPath: string): Promise<void> {
+  const tmp = wavPath.replace(/\.wav$/u, "") + ".tight.wav";
+  try {
+    await run("ffmpeg", ["-y", "-v", "error", "-i", wavPath, "-af",
+      `silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03:stop_periods=-1:stop_duration=${INNER_PAUSE.detect}:stop_threshold=-45dB:stop_silence=${INNER_PAUSE.keep}`,
+      "-ar", "24000", "-ac", "1", tmp]);
+    const { rename } = await import("node:fs/promises");
+    await rename(tmp, wavPath);
+  } catch {
+    const { rm } = await import("node:fs/promises");
+    await rm(tmp, { force: true });
+  }
+}
+
+/** Word times spread over [from, to] by spoken weight: for a caption whose voice was not measured. */
+export function proportionalWords(text: string, from: number, to: number): WordTime[] {
+  const words = lineWords(text);
+  const total = words.reduce((n, w) => n + wordWeight(w), 0) || 1;
+  let t = from;
+  return words.map((w) => {
+    const d = ((to - from) * wordWeight(w)) / total;
+    const out = { w, t0: t, t1: t + d };
+    t += d;
+    return out;
+  });
 }
 
 const spoken = lineWords;
