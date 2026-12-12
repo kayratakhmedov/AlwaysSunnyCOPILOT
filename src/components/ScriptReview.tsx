@@ -14,6 +14,9 @@ interface ScriptReviewProps {
   ) => Promise<void>;
 }
 
+const CUT_RU = { hold: "один ракурс", wide_detail: "общий → деталь", detail_wide: "деталь → общий",
+  reaction: "иллюстрация → реакция ведущей", motion: "анимированная вставка" };
+
 const SHOT_SIZE_RU: Record<string, string> = {
   wide: "общий план",
   medium: "средний план",
@@ -171,13 +174,17 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
                   План {scene.index + 1}
                 </span>
                 <span className="text-xs text-[#655240]">
-                  {scene.targetSeconds} с · {SHOT_SIZE_RU[plan?.shotSize ?? ""] ?? "план"} · в кадре:{" "}
+                  {scene.targetSeconds} с · {scene.editorialPanel ? CUT_RU[scene.editorialPanel.cut] : SHOT_SIZE_RU[plan?.shotSize ?? ""] ?? "план"} · в кадре:{" "}
                   {(scene.visibleIds ?? [scene.characterId]).map(nameOf).join(", ")}
                 </span>
               </div>
               <p className="text-sm leading-relaxed text-[#29231E]">
                 {scene.stagingRu || scene.action}
               </p>
+              {scene.editorialPanel?.figure && <p className="text-xs">На экране: <strong>{scene.editorialPanel.figure}</strong></p>}
+              {scene.editorialPanel && scene.editorialPanel.fact > 0 && (
+                <p className="text-xs text-[#655240]">{order.verifiedFacts[scene.editorialPanel.fact - 1]}</p>
+              )}
               {scene.emotionBefore && scene.emotionAfter && (
                 <p className="text-xs text-[#655240]">
                   Состояние героя: {scene.emotionBefore} → {scene.emotionAfter}
@@ -289,7 +296,7 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
           className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#0D7377] px-4 text-sm font-medium text-[#0D7377] disabled:opacity-50"
         >
           <Wand2 className="h-4 w-4" />
-          {revising ? "Переписываем…" : "Переписать сценарий (Claude, несколько центов)"}
+          {revising ? "Переписываем…" : "Переписать сценарий (Claude)"}
         </button>
       </div>
 

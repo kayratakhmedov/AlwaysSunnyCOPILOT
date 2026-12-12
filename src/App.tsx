@@ -89,6 +89,7 @@ export const App: React.FC = () => {
   const [coreMessage, setCoreMessage] = useState("");
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("adults");
+  const [format, setFormat] = useState("illustrated");
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -267,6 +268,8 @@ export const App: React.FC = () => {
           durationMode,
           audience,
           editorialMode,
+          productionFormat: format === "animated" ? "animated" : "illustrated",
+          allowMotionInsert: format === "insert",
           // Provider, keyframe and video models are chosen by the server.
           idempotencyKey,
         }),
@@ -607,6 +610,14 @@ export const App: React.FC = () => {
                     />
                   </button>
 
+                  <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="production-format">Формат выпуска</label>
+                  <select id="production-format" value={format} onChange={e => setFormat(e.target.value)}
+                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
+                    <option value="illustrated">Иллюстрированный монтаж · без видеогенерации</option>
+                    <option value="insert">Иллюстрированный монтаж · до одной анимированной вставки</option>
+                    <option value="animated">Игровая сценка · анимация каждого плана</option>
+                  </select>
+
                   {showAdvanced && (
                     <div className="mt-3 space-y-3 pt-1">
                       <div className="space-y-1">
@@ -678,7 +689,7 @@ export const App: React.FC = () => {
                                 : "text-[#655240] hover:text-[#29231E]"
                             }`}
                           >
-                            Проба 10–15 сек
+                            Проба 15–20 сек
                           </button>
                         </div>
                       </div>
@@ -701,7 +712,7 @@ export const App: React.FC = () => {
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A5C5F] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Clapperboard className="h-4 w-4" />
-                  <span>{creating ? "Отправка..." : "Предложить сюжеты"}</span>
+                  <span>{creating ? "Отправка..." : format === "animated" ? "Предложить сюжеты" : "Подготовить сценарий и смету"}</span>
                 </button>
               </form>
 
@@ -746,7 +757,7 @@ export const App: React.FC = () => {
                               <span>{formatOrderStatusShort(ord.status)}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
-                                {ord.durationMode === "pilot" ? "10–15 с" : "40–60 с"}
+                                {ord.durationMode === "pilot" ? (ord.productionFormat === "illustrated" ? "15–20 с" : "10–15 с") : "40–60 с"}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
@@ -792,10 +803,7 @@ export const App: React.FC = () => {
                         Один экран от идеи до двух готовых MP4
                       </h1>
                       <p className="text-sm leading-relaxed text-[#655240]">
-                        Введите тему слева и нажмите «Предложить сюжеты». Выберите сюжет — сценарий, озвучка и раскадровка соберутся сами; видео оплачивается после утверждения раскадровки. Можно закрыть
-                        страницу — сервер завершит фактчекинг, подбор из 14 героев
-                        (Маша, Мадина и P01–P12), озвучку на русском и узбекском, монтаж
-                        1080×1920 и проверку ОТК.
+                        Введите тему и выберите формат. Для иллюстрированного выпуска сначала появятся текст, монтажный план и смета. После утверждения рисунков студия соберёт версии на русском и узбекском.
                       </p>
                     </div>
 

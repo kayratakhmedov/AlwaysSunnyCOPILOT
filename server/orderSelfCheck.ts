@@ -19,10 +19,10 @@ export function selfCheckOrder(
   const paid = order.visualProvider === "wavespeed";
   // Blender missing on the machine (a fresh container) is not the owner's
   // choice: say so, unless STUDIO_PREVIS=off turned the blockout off on purpose.
-  if (!ctx.previsOn && !ctx.previsOff && paid && order.scenes.some((s) => s.visualAssets?.startFrame))
+  if (!ctx.previsOn && !ctx.previsOff && paid && order.scenes.some((s) => !s.editorialPanel && s.visualAssets?.startFrame))
     out.push({ kind: "previs_off", text: "Blender не установлен на этой машине: кадры рисовались без болванки и без сверки расстановки." });
   if (ctx.previsOn && paid) {
-    const noPrevis = order.scenes.filter((s) => s.visualAssets?.startFrame && !s.visualAssets?.previs).map((s) => s.index + 1);
+    const noPrevis = order.scenes.filter((s) => !s.editorialPanel && s.visualAssets?.startFrame && !s.visualAssets?.previs).map((s) => s.index + 1);
     if (noPrevis.length) out.push({ kind: "previs", text: `Планы без болванки Blender: ${noPrevis.join(", ")} — кадры рисовались без расстановки.` });
     const unchecked = order.scenes.filter((s) => s.visualAssets?.previs && s.visualAssets.previsCheckSkipped);
     if (unchecked.length)
@@ -36,7 +36,9 @@ export function selfCheckOrder(
     if (noMaster.length) out.push({ kind: "previs_master", text: `Мастер-кадры без болванки Blender: ${noMaster.join(", ")}.` });
   }
   if (ctx.final && paid) {
-    const noClip = order.scenes.filter((s) => !s.visualAssets?.clip).map((s) => s.index + 1);
+    const noArt = order.scenes.filter(s => s.editorialPanel && !s.visualAssets?.startFrame);
+    if (noArt.length) out.push({ kind: "clip", text: `Нет иллюстрации для планов: ${noArt.map(s => s.index + 1).join(", ")}.` });
+    const noClip = order.scenes.filter((s) => (!s.editorialPanel || s.editorialPanel.cut === "motion") && !s.visualAssets?.clip).map((s) => s.index + 1);
     if (noClip.length) out.push({ kind: "clip", text: `Планы без клипа в готовом ролике: ${noClip.join(", ")}.` });
     if (order.status === "completed" && !(order.outputs?.ru?.ready && order.outputs?.uz?.ready)) out.push({ kind: "outputs", text: "Ролик помечен готовым, но RU или UZ файла нет." });
   }

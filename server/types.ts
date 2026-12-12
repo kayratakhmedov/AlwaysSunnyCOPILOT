@@ -499,6 +499,7 @@ export interface VisualLogEntry {
 }
 
 export interface SceneItem {
+  editorialPanel?: import("../server/editorialCut.js").EditorialPanel;
   index: number;
   characterId: string;
   characterNameRu: string;
@@ -628,6 +629,8 @@ export interface EditHistoryEntry {
 }
 
 export interface VideoOrder {
+  productionFormat?: "illustrated" | "animated";
+  allowMotionInsert?: boolean;
   id: string;
   /** Voice of each speaker per language, fixed at the first voicing (no two speakers share one). */
   episodeVoices?: { ru?: Record<string, string>; uz?: Record<string, string> };
