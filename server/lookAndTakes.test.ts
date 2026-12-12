@@ -135,6 +135,10 @@ test("animation director: short, English, positive; the code adds only the order
   const wide = d.buildDirectorPrompt({ scene: scene({}, { shotSize: "wide" }), hasEndFrame: true, clipSeconds: 5, onScreenSeconds: 5 });
   assert.match(wide, /лица маленькие: играй телом/);
   assert.match(wide, /прийти точно в конечный кадр/);
+  // Places come from the frames: a slide the frames do not show was played as standing up (live, «Половина очка», plan 5).
+  assert.match(wide, /Места людей задают начальный и конечный кадры/);
+  assert.match(wide, /остаётся на месте/);
+  assert.doesNotMatch(prompt, /Места людей задают/, "no frames to hold on to, no rule");
 });
 
 test("takes, slots and the part on screen", async () => {
