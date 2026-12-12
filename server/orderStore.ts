@@ -1,4 +1,4 @@
-import { measureWordTimes, tightenSpeechPauses, type WordTime } from "./wordTiming.js";
+import { measureWordTimes, tightenSpeechPauses, wordTimesIssues, type WordTime } from "./wordTiming.js";
 import { brand } from "./brand.js";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
@@ -43,7 +43,7 @@ import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
-import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, speechPauseWarnings } from "./mediaMeter.js";
+import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, exportWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, speechPauseWarnings } from "./mediaMeter.js";
 import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
@@ -637,8 +637,12 @@ async function attachWordTimes(scene: SceneItem, ruPath: string, uzPath: string)
     measureWordTimes(ruPath, said(scene.ruNarration, scene.replyRu)).catch(() => []),
     measureWordTimes(uzPath, said(scene.uzNarration, scene.replyUz)).catch(() => []),
   ]);
-  scene.ruWords = ru.length ? ru : undefined;
-  scene.uzWords = uz.length ? uz : undefined;
+  // Measured on the final (pause-tightened) recording; a mismatch would put
+  // captions and figures ahead of the voice, so such timings are not used.
+  const [ruDur, uzDur] = await Promise.all([getAudioDuration(ruPath).catch(() => 0), getAudioDuration(uzPath).catch(() => 0)]);
+  const fit = (w: WordTime[], d: number) => (w.length && d > 0 && wordTimesIssues(w, d).length === 0 ? w : undefined);
+  scene.ruWords = fit(ru, ruDur);
+  scene.uzWords = fit(uz, uzDur);
 }
 
 async function voiceScene(
@@ -4233,6 +4237,7 @@ async function runOrderFromCheckpointInLook(
       try {
         const [v, a] = await Promise.all([measureVideo(file), measureAudio(file)]);
         for (const w of episodeWarnings(v, a, cutsOf(durations))) meterWarnings.push(`Замер ${lang}: ${w}`);
+        for (const w of await exportWarnings(file)) meterWarnings.push(`Экспорт ${lang}: ${w}`);
       } catch (err) {
         log(`Замер готового ролика ${lang} не выполнен: ${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}.`, "info", "qa");
       }

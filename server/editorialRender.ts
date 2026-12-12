@@ -28,6 +28,9 @@ export function panelBeatSec(scene: Pick<SceneItem, "ruWords" | "uzWords" | "ruN
 }
 
 /** Two camera set-ups can share a drawing and one uninterrupted line of narration. */
+/** Source canvas for the panel camera: 1.5× the frame, so pushes and drifts stay sharp and smooth. */
+export const EDITORIAL_CANVAS = { w: 1620, h: 2880 };
+
 export async function renderEditorialPanel(
   panel: EditorialPanel, artwork: string, duration: number, output: string, beatSec = duration / 2,
   opts: {
@@ -56,7 +59,11 @@ export async function renderEditorialPanel(
   const z = panel.loop && opts.opening
     ? `${openingZoom}+0.24*pow(1-on/${Math.max(1, frames - 1)},2)`
     : `1.015+0.025*on/${frames}+0.28*(${detail})`;
-  const camera = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,` +
+  // The camera works on a canvas with 1.5× headroom (EDITORIAL_CANVAS): zoompan
+  // moves in whole source pixels, and on a 1080-wide source a slow push stepped
+  // visibly. Zoom never drops below 1 and x/y = (iw−iw/zoom)·focus with focus
+  // in 0–1 stay inside the canvas, so no empty edge can show.
+  const camera = `[0:v]scale=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h}:force_original_aspect_ratio=increase,crop=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h},setsar=1,` +
     `zoompan=z='${z}':x='(iw-iw/zoom)*${panel.focusX}':y='(ih-ih/zoom)*${panel.focusY}':d=${frames}:s=1080x1920:fps=30`;
   const inputs = ["-i", artwork];
   let filter = camera + "[out]";

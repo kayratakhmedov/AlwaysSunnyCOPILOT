@@ -567,8 +567,25 @@ export async function extractComparisonFrames(params: {
 
 /** Mean level of every line: each is a separate TTS call, and their loudness differed by several dB. */
 export const VOICE_MEAN_DB = -18;
-/** Loudness of the finished track (short-form platforms play at about −14…−16 LUFS). */
-export const FINAL_LOUDNESS_LUFS = -16;
+/** Loudness of the finished track: YouTube, Reels and TikTok normalise to about −14 LUFS. */
+export const FINAL_LOUDNESS_LUFS = -14;
+/** True peak ceiling of the finished track, dBTP (platform re-encodes clip above −1). */
+export const FINAL_TRUE_PEAK_DB = -1.5;
+
+/**
+ * The one export preset for every platform (Shorts, Reels, TikTok, Telegram):
+ * H.264 High, yuv420p, BT.709 tags, constant 30 fps, AAC 48 kHz stereo,
+ * moov atom first. Social re-encoders mangle colour on untagged or 4:4:4 files
+ * and stutter on variable frame rate. Checked on the file by exportWarnings.
+ */
+export const EXPORT_FPS = 30;
+export const EXPORT_VIDEO_ARGS = [
+  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-profile:v", "high", "-level:v", "4.1",
+  "-pix_fmt", "yuv420p", "-r", String(EXPORT_FPS), "-fps_mode", "cfr",
+  "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+];
+export const EXPORT_AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
+export const EXPORT_CONTAINER_ARGS = ["-movflags", "+faststart"];
 
 export async function renderMergedLanguageAudio(params: {
   orderDir: string;
@@ -660,7 +677,7 @@ export async function renderMergedLanguageAudio(params: {
       "-i",
       beforeLoudness,
       "-af",
-      `loudnorm=I=${FINAL_LOUDNESS_LUFS}:TP=-1.5:LRA=11`,
+      `loudnorm=I=${FINAL_LOUDNESS_LUFS}:TP=${FINAL_TRUE_PEAK_DB}:LRA=11`,
       "-ar",
       "24000",
       "-ac",
@@ -799,26 +816,16 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "-i",
     mergedAudioPath,
     "-vf",
-    `ass='${escapedAssPath}'${captionFontsDir()}`,
-    "-af",
-    "loudnorm=I=-16:TP=-1.5:LRA=11",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "23",
-    "-pix_fmt",
-    "yuv420p",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "128k",
-    "-movflags",
-    "+faststart",
+    `ass='${escapedAssPath}'${captionFontsDir()},format=yuv420p`,
+    // The track is already at the platform loudness (renderMergedLanguageAudio):
+    // a second loudnorm here only pumped the level.
+    ...EXPORT_VIDEO_ARGS,
+    ...EXPORT_AUDIO_ARGS,
+    ...EXPORT_CONTAINER_ARGS,
     "-shortest",
     finalMp4Path,
   ]);
+  await renderContactSheet(finalMp4Path, path.join(orderDir, `contact-${language}.jpg`)).catch(() => undefined);
 
   const probe = await probeMedia(finalMp4Path);
 
@@ -828,4 +835,24 @@ export async function muxLanguageVideoWithSubtitles(params: {
     assPath,
     probe,
   };
+}
+
+/**
+ * One picture of the finished episode: 12 frames evenly spread, 3×4, with the
+ * time on each. The owner and the audit check composition and captions on it
+ * in seconds instead of watching the whole video.
+ */
+export async function renderContactSheet(mp4Path: string, outPath: string, cols = 3, rows = 4): Promise<string> {
+  const { stdout } = await execFileAsync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4Path]);
+  const dur = Math.max(0.1, Number(stdout.trim()) || 0.1);
+  const n = cols * rows;
+  const step = dur / n;
+  const font = brandFontFile();
+  const fontArg = font ? `fontfile='${font.replace(/'/g, "\\'")}':` : "";
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", mp4Path, "-vf",
+    `select='gte(t\\,${(step / 2).toFixed(3)}+${step.toFixed(4)}*selected_n)',scale=270:480,` +
+    `drawtext=${fontArg}text='%{pts\\:hms}':x=8:y=8:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6,` +
+    `tile=${cols}x${rows}:padding=6:margin=6:color=gray`,
+    "-fps_mode", "passthrough", "-frames:v", "1", "-q:v", "4", outPath]);
+  return outPath;
 }

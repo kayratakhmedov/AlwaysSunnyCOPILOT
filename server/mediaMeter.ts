@@ -9,6 +9,7 @@
 // by hand; now the studio runs it on every take and every episode.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import fs from "node:fs/promises";
 
 const run = promisify(execFile);
 
@@ -231,5 +232,43 @@ export async function speechPauseWarnings(voicePath: string, language: "RU" | "U
   const extra = inner.filter((g) => !drama.includes(g));
   if (extra.length) out.push(`Паузы ${language}: ${extra.length} пауз длиннее 0,35 с (${extra.slice(0, 4).map(([a, b]) => `${a.toFixed(1)} с — ${(b - a).toFixed(2)} с`).join(", ")}); по ТЗ между репликами 100–150 мс.`);
   if (drama.length < dramatic) out.push(`Паузы ${language}: нет драматической паузы 2–2,5 с перед сломом.`);
+  return out;
+}
+
+/**
+ * The finished file against the one export preset for Shorts, Reels, TikTok
+ * and Telegram (videoRenderer EXPORT_*): H.264 yuv420p 1080×1920, constant
+ * 30 fps, BT.709, AAC 48 kHz, moov first, −14 LUFS ±1.5, true peak ≤ −1 dBTP.
+ * Re-encoders on those platforms shift colour, stutter or clip otherwise.
+ */
+export async function exportWarnings(file: string): Promise<string[]> {
+  const out: string[] = [];
+  const { stdout } = await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_streams", file], { maxBuffer: 8 * 1024 * 1024 });
+  const streams = (JSON.parse(String(stdout)).streams ?? []) as Array<Record<string, string | number>>;
+  const v = streams.find((s) => s.codec_type === "video");
+  const a = streams.find((s) => s.codec_type === "audio");
+  if (!v) out.push("в файле нет видео");
+  else {
+    if (v.codec_name !== "h264") out.push(`видео ${v.codec_name}, нужно H.264`);
+    if (v.pix_fmt !== "yuv420p") out.push(`цвет ${v.pix_fmt}, нужно yuv420p (иначе площадки искажают цвет)`);
+    if (v.width !== 1080 || v.height !== 1920) out.push(`размер ${v.width}×${v.height}, нужно 1080×1920`);
+    if (v.r_frame_rate !== "30/1" || v.avg_frame_rate !== "30/1") out.push(`частота кадров ${v.avg_frame_rate} (заявлено ${v.r_frame_rate}), нужно ровно 30/1 — переменная частота даёт рывки после пережатия`);
+    if (v.color_primaries !== "bt709" || v.color_transfer !== "bt709") out.push("нет пометки цвета BT.709 — площадки могут сдвинуть цвета");
+  }
+  if (!a) out.push("в файле нет звука");
+  else {
+    if (a.codec_name !== "aac") out.push(`звук ${a.codec_name}, нужно AAC`);
+    if (Number(a.sample_rate) !== 48000) out.push(`частота звука ${a.sample_rate} Гц, нужно 48000`);
+  }
+  const head = await fs.readFile(file).then((b) => b.subarray(0, Math.min(b.length, 4 * 1024 * 1024)));
+  const moov = head.indexOf("moov"), mdat = head.indexOf("mdat");
+  if (moov < 0 || (mdat >= 0 && moov > mdat)) out.push("индекс moov не в начале файла (нужен +faststart) — ролик дольше стартует в ленте");
+  if (a) {
+    const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], { maxBuffer: 64 * 1024 * 1024 });
+    const lufs = Number([...String(stderr).matchAll(/^\s*I:\s+(-?[0-9.]+) LUFS/gm)].pop()?.[1]);
+    const peak = Number([...String(stderr).matchAll(/^\s*Peak:\s+(-?[0-9.]+|-inf) dBFS/gm)].pop()?.[1]);
+    if (Number.isFinite(lufs) && Math.abs(lufs - -14) > 1.5) out.push(`громкость ${lufs.toFixed(1)} LUFS, нужно −14 ±1,5`);
+    if (Number.isFinite(peak) && peak > -1) out.push(`пик ${peak.toFixed(1)} dBTP, нужно не выше −1`);
+  }
   return out;
 }

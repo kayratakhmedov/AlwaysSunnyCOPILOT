@@ -249,3 +249,18 @@ export function cueInGap(at: number, gaps: Span[], maxShift: number): number {
   }
   return dist <= maxShift ? Math.round(best * 1000) / 1000 : at;
 }
+
+/**
+ * Word times against the recording they belong to. Timings measured on a file
+ * that was trimmed afterwards (pauses cut, a silence removed) run ahead of the
+ * voice; this catches that class: every word inside the file, in order.
+ */
+export function wordTimesIssues(words: WordTime[], durationSec: number): string[] {
+  const out: string[] = [];
+  words.forEach((w, i) => {
+    if (!(w.t0 >= 0 && w.t1 > w.t0)) out.push(`слово «${w.w}»: неверный интервал ${w.t0}–${w.t1}`);
+    if (w.t1 > durationSec + 0.05) out.push(`слово «${w.w}» кончается на ${w.t1.toFixed(2)} с, а запись ${durationSec.toFixed(2)} с — тайминги сняты не с этого файла`);
+    if (i > 0 && w.t0 < words[i - 1].t1 - 0.02) out.push(`слово «${w.w}» начинается раньше конца предыдущего`);
+  });
+  return out;
+}
