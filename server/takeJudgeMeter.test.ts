@@ -67,3 +67,12 @@ test("a jerk the frame meter disproves does not fail a take; a lost prop still d
     else process.env.ANTHROPIC_API_KEY = key;
   }
 });
+
+test("a redo the money left cannot pay for is not started: the take is kept for the owner", async () => {
+  const { takeCostFromNote, canAffordRedo } = await import("./orderStore");
+  assert.equal(takeCostFromNote("WaveSpeed · резерв $0.155000"), 0.155);
+  assert.equal(takeCostFromNote(undefined), 0);
+  assert.equal(canAffordRedo(0.155, 0.04), false, "live: $0.04 left, the take was thrown away and the redo refused");
+  assert.equal(canAffordRedo(0.155, 0.2), true);
+  assert.equal(canAffordRedo(0.155, undefined), true, "no limit set");
+});

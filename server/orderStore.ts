@@ -3143,7 +3143,17 @@ async function generateWaveSpeedVisualsInLook(
         );
         if (!j.report.passed) void recordDefect({ orderId: id, stage: "clip", note: j.report.notes });
         save();
-        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1) {
+        // A redo costs about what this take cost. With less money left under
+        // the limit the redo cannot run: keep the take and ask the owner
+        // instead of throwing it away (live: the only take of plan 8 was
+        // moved to the rejected files, the redo was refused, the order failed).
+        const takeCostUsd = takeCostFromNote(best.clip.costNote);
+        const leftUsd = await budgetLeftUsd();
+        const redoAffordable = canAffordRedo(takeCostUsd, leftUsd);
+        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1 && !redoAffordable) {
+          log(`${label}: переделка не запускается — остаток лимита WaveSpeed $${Math.max(0, leftUsd ?? 0).toFixed(2)} меньше цены клипа $${takeCostUsd.toFixed(2)}; дубль сохранён.`, "warn", "qa");
+        }
+        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1 && redoAffordable) {
           // A single take: one automatic redo, as before.
           assets.clipAttempts = (assets.clipAttempts ?? 0) + 1;
           assets.clipGeneration = (assets.clipGeneration ?? 0) + 1;
@@ -3183,6 +3193,16 @@ async function generateWaveSpeedVisualsInLook(
     return "paused_review";
   }
   return "ready";
+}
+
+/** What a paid take cost, from its ledger note («резерв $0.155000»); 0 when unknown. */
+export function takeCostFromNote(note: string | undefined): number {
+  return Number(note?.match(/\$([0-9.]+)/)?.[1] ?? 0);
+}
+
+/** A redo of a take runs only when the money left under the limit covers its price. */
+export function canAffordRedo(takeCostUsd: number, leftUsd: number | undefined): boolean {
+  return leftUsd === undefined || leftUsd + 1e-6 >= takeCostUsd;
 }
 
 /**
