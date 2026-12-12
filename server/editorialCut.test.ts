@@ -5,7 +5,8 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { editorialIssues, loglineIssues, toEditorialScenes } from "./editorialCut.js";
+import { editorialIssues, loglineIssues, paidIllustrations, toEditorialScenes } from "./editorialCut.js";
+import { renderEditorialPanel } from "./editorialRender.js";
 import { __putOrderForTests, estimateOrderCost, generateWaveSpeedVisuals, getOrder, slotMinSeconds } from "./orderStore.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
 import { THINKING_COST_FACTOR } from "./llm.js";
@@ -146,4 +147,65 @@ test("the story must fit one conflict and one payoff, and the board must open on
   assert.match(loglineIssues({ ...good, payoffRu: "Он выиграл. Потом все праздновали." }, order.scenes).join(), /Развязку/);
   assert.match(loglineIssues({ ...good, conflictRu: "Кто приготовит лучший плов в махалле." }, order.scenes).join(), /не ставят заявленный конфликт/);
   assert.match(loglineIssues({ ...good, payoffRu: "Зрители разошлись по домам довольными." }, order.scenes).join(), /не приходят к заявленной развязке/);
+});
+
+test("six-beat grammar: a loop reuses the first art for free; long hooks and calls to action are stopped before art", () => {
+  const panel = (i: number, extra: object = {}) => ({ cut: i % 2 ? "detail_wide" : "wide_detail", ru: `Реплика ${i}`, uz: `Satr ${i}`, seconds: 6,
+    stagingRu: `Образ ${i}`, imageEn: `image ${i}`, emotion: "calm", focusX: 0.3, focusY: 0.4, sfx: "", fact: 0, figure: "", ...extra });
+  const board = { titleRu: "t", titleUz: "t", conflictRu: "", payoffRu: "",
+    panels: [panel(0, { figure: "2:1", fact: 1 }), panel(1), panel(2), { ...panel(3, { cut: "detail_wide" }), loop: true }] } as never;
+  const scenes = toEditorialScenes(board);
+  const last = scenes[3];
+  assert.equal(last.editorialPanel?.loop, true);
+  assert.equal(last.visualDirection, scenes[0].visualDirection);
+  assert.equal(last.editorialPanel?.figure, "2:1");
+  assert.equal(last.editorialPanel?.cut, "hold");
+  assert.equal(paidIllustrations(scenes), 3, "the loop buys no art");
+  const order = pilot("Победа в шахматах", "Победа 2:1");
+  order.scenes = scenes.map((s) => ({ ...s, targetSeconds: s.editorialPanel?.cut === "hold" ? 4 : 5, ruNarration: "Победа в шахматах", uzNarration: "G‘alaba" }));
+  assert.ok(!editorialIssues(order, order.scenes).some((i) => /самостоятельный/.test(i)), "the repeated picture of a loop is allowed");
+  assert.equal(estimateOrderCost(order).baseUsd < estimateOrderCost({ ...order, scenes: order.scenes.map((s) => ({ ...s, editorialPanel: { ...s.editorialPanel!, loop: false } })) }).baseUsd, true);
+  // A loop anywhere but last, or back to a reaction, is not a loop.
+  const early = toEditorialScenes({ ...(board as object), panels: [panel(0), { ...panel(1), loop: true }, panel(2)] } as never);
+  assert.equal(early[1].editorialPanel?.loop, undefined);
+  const onReaction = toEditorialScenes({ ...(board as object), panels: [panel(0, { cut: "reaction" }), panel(1), { ...panel(2), loop: true }] } as never);
+  assert.equal(onReaction[2].editorialPanel?.loop, undefined);
+  order.scenes[0].ruNarration = "Этот тихий парень из Ташкента сделал то, чего не ждал от него никто в огромном зале.";
+  assert.match(editorialIssues(order, order.scenes).join(), /Хук/);
+  order.scenes[0].ruNarration = "Победа в шахматах.";
+  order.scenes[3].ruNarration = "Подписывайтесь, чтобы не пропустить!";
+  assert.match(editorialIssues(order, order.scenes).join(), /без призывов/);
+  order.scenes[3].ruNarration = "Победа в шахматах.";
+  order.scenes[3].uzNarration = "Kanalga obuna bo‘ling!";
+  assert.match(editorialIssues(order, order.scenes).join(), /без призывов/);
+});
+
+test("the loop panel ends on exactly the first frame of the episode; the cover shows its figure from frame 0", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "loop-"));
+  const art = path.join(dir, "art.png");
+  await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=540x960", "-frames:v", "1", "-threads", "1", art]);
+  const first = { cut: "wide_detail", focusX: 0.3, focusY: 0.6, emotion: "calm", fact: 1, figure: "2:1" } as const;
+  await renderEditorialPanel(first, art, 2, path.join(dir, "first.mp4"), 1, { first: true });
+  await renderEditorialPanel({ ...first, cut: "hold", loop: true }, art, 2, path.join(dir, "loop.mp4"), 1, { opening: first });
+  const frame = async (file: string, at: "first" | "last", out: string) => {
+    await run("ffmpeg", ["-v", "error", ...(at === "last" ? ["-sseof", "-0.05"] : []), "-i", path.join(dir, file), "-frames:v", "1", "-update", "1", path.join(dir, out)]);
+    return path.join(dir, out);
+  };
+  const ssim = async (x: string, y: string) => {
+    const { stderr } = await run("ffmpeg", ["-v", "info", "-i", x, "-i", y, "-lavfi", "ssim", "-f", "null", "-"]);
+    return Number(/All:([\d.]+)/.exec(stderr)?.[1]);
+  };
+  const start = await frame("first.mp4", "first", "a.png");
+  const end = await ssim(start, await frame("loop.mp4", "last", "b.png"));
+  const away = await ssim(start, await frame("loop.mp4", "first", "c.png"));
+  // Encoder noise keeps a perfect match a little under 1; the close view the loop starts from is far lower.
+  assert.ok(end > 0.95 && end - away > 0.1, `loop end ${end}, loop start ${away}`);
+  await renderEditorialPanel({ ...first, figure: undefined }, art, 2, path.join(dir, "bare.mp4"), 1, { first: true });
+  // Where the figure sits: the cover differs from a figure-less render there at frame 0.
+  const box = async (x: string, y: string) => {
+    const { stderr } = await run("ffmpeg", ["-v", "info", "-i", x, "-i", y, "-lavfi", "[0]crop=300:140:72:248[a];[1]crop=300:140:72:248[b];[a][b]ssim", "-f", "null", "-"]);
+    return Number(/All:([\d.]+)/.exec(stderr)?.[1]);
+  };
+  const bare = await box(start, await frame("bare.mp4", "first", "d.png"));
+  assert.ok(bare < 0.85, `frame 0 of the cover carries the figure (box SSIM ${bare})`);
 });

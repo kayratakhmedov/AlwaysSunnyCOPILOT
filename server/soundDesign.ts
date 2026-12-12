@@ -1,3 +1,4 @@
+import { cueInGap, speechGaps } from "./wordTiming.js";
 import { execFile } from "node:child_process";
 import { studioLibraryRoot } from "./libraryRoot.js";
 import fs from "node:fs/promises";
@@ -313,6 +314,8 @@ export interface SoundBedResult {
   missingTags: string[];
   /** Sync sounds actually placed on the timeline. */
   cueCount?: number;
+  /** Where each library cue landed on the episode timeline, seconds. */
+  cues?: Array<{ tag: string; scene: number; atSec: number }>;
 }
 
 /**
@@ -447,6 +450,7 @@ export async function renderSoundBed(params: {
 
   let cursor = 0;
   let cueCount = 0;
+  const placed: Array<{ tag: string; scene: number; atSec: number }> = [];
   for (let i = 0; !pictureSfx && i < scenes.length; i++) {
     const scene = scenes[i];
     const cues = normalizeSfxCues(scene.sfxCues, scene.sfxTags, scene.shotPlan?.motionBeats ?? []);
@@ -460,7 +464,10 @@ export async function renderSoundBed(params: {
       }
       inputs.push("-i", file);
       const idx = inputs.filter((x) => x === "-i").length - 1;
-      const at = Math.min(sceneDurations[i] - 0.2, cue.atSec * stretch);
+      // Into a pause of speech (both languages share this bed): a cue under the voice is not heard.
+      const planned = Math.min(sceneDurations[i] - 0.2, cue.atSec * stretch);
+      const at = cueInGap(planned, speechGaps([scene.ruWords, scene.uzWords], sceneDurations[i]), scene.editorialPanel ? 1.5 : 0.4);
+      placed.push({ tag: cue.tag, scene: i, atSec: Math.round((cursor + Math.max(0, at)) * 1000) / 1000 });
       const offsetMs = Math.round((cursor + Math.max(0, at)) * 1000);
       const lv = await measureLevels(file);
       const gain = lv ? gainToTarget(lv.peak, SFX_TARGET_PEAK_DB) : 0;
@@ -476,7 +483,7 @@ export async function renderSoundBed(params: {
   }
 
   if (mixLabels.length === 0) {
-    return { usedTags, missingTags: Array.from(new Set(missingTags)), cueCount };
+    return { usedTags, missingTags: Array.from(new Set(missingTags)), cueCount, cues: placed };
   }
 
   const out = path.join(orderDir, "sound_bed.wav");
@@ -503,6 +510,7 @@ export async function renderSoundBed(params: {
     usedTags: Array.from(new Set(usedTags)),
     missingTags: Array.from(new Set(missingTags)),
     cueCount,
+    cues: placed,
   };
 }
 

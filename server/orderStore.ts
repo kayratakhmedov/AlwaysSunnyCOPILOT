@@ -1,3 +1,4 @@
+import { measureWordTimes } from "./wordTiming.js";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
@@ -33,13 +34,13 @@ import {
   listenToTrack,
   synthesizeSceneSpeechWithEngine,
 } from "./geminiPipeline.js";
-import { editorialIssues, loglineIssues, writeEditorialBoard } from "./editorialCut.js";
+import { editorialIssues, loglineIssues, paidIllustrations, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
-import { clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote } from "./mediaMeter.js";
+import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote } from "./mediaMeter.js";
 import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
@@ -579,6 +580,27 @@ function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: numb
 }
 
 /** Voice one shot in one language (line and answer); remembers where the answer starts. */
+/** Warnings for cues that add less than CUE_AUDIBLE_DB over the voice in either language. */
+export function inaudibleCues(cues: Array<{ tag: string; scene: number }>, heard: Record<"ru" | "uz", number[]>): string[] {
+  return cues.flatMap((c, i) => {
+    const worst = Math.min(heard.ru[i] ?? 99, heard.uz[i] ?? 99);
+    return worst < CUE_AUDIBLE_DB
+      ? [`Звук: «${c.tag}» в плане ${c.scene + 1} не слышен под голосом (+${worst.toFixed(1)} дБ при норме +${CUE_AUDIBLE_DB}) — нет паузы речи рядом.`]
+      : [];
+  });
+}
+
+/** Where each word is said in the shot's recordings (captions and on-screen figures follow the voice). */
+async function attachWordTimes(scene: SceneItem, ruPath: string, uzPath: string): Promise<void> {
+  const said = (line?: string, reply?: string) => [line ?? "", reply ?? ""].join(" ").trim();
+  const [ru, uz] = await Promise.all([
+    measureWordTimes(ruPath, said(scene.ruNarration, scene.replyRu)).catch(() => []),
+    measureWordTimes(uzPath, said(scene.uzNarration, scene.replyUz)).catch(() => []),
+  ]);
+  scene.ruWords = ru.length ? ru : undefined;
+  scene.uzWords = uz.length ? uz : undefined;
+}
+
 async function voiceScene(
   scene: SceneItem,
   language: "ru" | "uz",
@@ -1888,6 +1910,14 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
     if (!scene.editorialPanel) throw Error(`План ${i + 1}: отсутствует схема монтажа.`);
+    // The loop panel replays the first illustration: nothing is bought for it.
+    if (scene.editorialPanel.loop && i > 0 && scenes[0].visualAssets?.startFrame) {
+      if (scene.visualAssets?.startFrame?.localPath !== scenes[0].visualAssets.startFrame.localPath) {
+        scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: scenes[0].visualAssets.startFrame } };
+        updateOrder(id, { scenes: [...scenes] });
+      }
+      continue;
+    }
     const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` +
       (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
     const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
@@ -3758,6 +3788,7 @@ async function runOrderFromCheckpointInLook(
       scene.shotSeconds = sharedDur;
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
+      await attachWordTimes(scene, ruPath, uzPath);
       scenesCopy[i] = scene;
 
       ruWavPaths.push(ruPath);
@@ -3796,7 +3827,7 @@ async function runOrderFromCheckpointInLook(
     if (visualProvider === "wavespeed") {
       const est = estimateOrderCost(ordersMap.get(id)!);
       const short = budgetShortfall({
-        estimateUsd: current.productionFormat === "illustrated" ? current.scenes.length * resolveWaveSpeedImageModel(current.imageModel).approxPriceUsd + editorialInsertCost(current) : est.baseUsd,
+        estimateUsd: current.productionFormat === "illustrated" ? paidIllustrations(current.scenes) * resolveWaveSpeedImageModel(current.imageModel).approxPriceUsd + editorialInsertCost(current) : est.baseUsd,
         spentByOrderUsd: (await getWaveSpeedOrderCostMicros(id)) / 1_000_000,
         leftUsd: await budgetLeftUsd(),
       });
@@ -3937,7 +3968,7 @@ async function runOrderFromCheckpointInLook(
         source: "animatic",
         message: `Шумовой слой не собран: ${err instanceof Error ? err.message.slice(0, 160) : "ошибка"}`,
       });
-      return { path: undefined, usedTags: [] as string[], missingTags: [] as string[], cueCount: 0 };
+      return { path: undefined, usedTags: [] as string[], missingTags: [] as string[], cueCount: 0, cues: [] as Array<{ tag: string; scene: number; atSec: number }> };
     });
     if (soundBed.usedTags.length > 0 || soundBed.missingTags.length > 0) {
       appendVisualLog(id, {
@@ -3978,6 +4009,9 @@ async function runOrderFromCheckpointInLook(
       },
     });
 
+    // Each cue is measured against the voice after mixing: one that adds too little is not heard.
+    const cueTimes = (soundBed.cues ?? []).map((c) => c.atSec);
+    const heard: Record<"ru" | "uz", number[]> = { ru: [], uz: [] };
     const [mergedRuAudio, mergedUzAudio] = await Promise.all([
       renderMergedLanguageAudio({
         orderDir,
@@ -3985,6 +4019,8 @@ async function runOrderFromCheckpointInLook(
         wavPaths: ruWavPaths,
         sceneDurations: sharedDurations,
         soundBedPath: soundBed.path,
+        cueTimes,
+        onCueAudibility: (db) => { heard.ru = db; },
       }),
       renderMergedLanguageAudio({
         orderDir,
@@ -3992,8 +4028,16 @@ async function runOrderFromCheckpointInLook(
         wavPaths: uzWavPaths,
         sceneDurations: sharedDurations,
         soundBedPath: soundBed.path,
+        cueTimes,
+        onCueAudibility: (db) => { heard.uz = db; },
       }),
     ]);
+    const masked = inaudibleCues(soundBed.cues ?? [], heard);
+    if (masked.length) {
+      const report = ordersMap.get(id)?.soundReport;
+      if (report) updateOrder(id, { soundReport: { ...report, warnings: [...report.warnings, ...masked] } });
+      for (const m of masked) appendVisualLog(id, { level: "warn", category: "sound", source: "wavespeed", message: m });
+    }
 
     const [ruRender, uzRender] = await Promise.all([
       muxLanguageVideoWithSubtitles({
@@ -4281,7 +4325,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const video = resolveWaveSpeedVideoModel(order.videoModel);
     const motionUsd = editorialInsertCost(order);
     const image = resolveWaveSpeedImageModel(order.imageModel);
-    const artUsd = provider === "wavespeed" ? shots * image.approxPriceUsd : 0;
+    const artUsd = provider === "wavespeed" ? paidIllustrations(order.scenes) * image.approxPriceUsd : 0;
     const musicOn = provider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off" && process.env.WAVESPEED_MUSIC !== "off";
     // Music: ACE-Step $0.0003/s plus its brief (≈ $0.02 of the studio model).
     const musicUsd = musicOn ? order.scenes.reduce((a, s) => a + s.targetSeconds, 0) * 0.0003 + 0.02 * THINKING_COST_FACTOR : 0;
@@ -4618,6 +4662,7 @@ export async function redrawKeyframe(
   }
   if (!current.scenes[sceneIndex]) throw new Error("Нет такого плана");
   if (current.productionFormat === "illustrated" && which !== "start") throw Error("В иллюстрированном плане перерисовывается исходный рисунок.");
+  if (current.scenes[sceneIndex].editorialPanel?.loop) throw Error("Последний план повторяет первую иллюстрацию: перерисуйте план 1.");
   const ownerNote = note?.trim().slice(0, 600) || undefined;
   // A new start also redraws the end frame; following shots that continued
   // from a redrawn end frame are redrawn too; their clips get new keys.
@@ -4695,7 +4740,7 @@ export async function revoiceOrder(id: string): Promise<VideoOrder> {
     a.motionPrompt = undefined;
     a.realStartFrame = undefined;
     if (hadClip) a.clipGeneration = (a.clipGeneration ?? 0) + 1;
-    scenes.push({ ...s, shotSeconds: undefined, actualRuSeconds: undefined, actualUzSeconds: undefined, visualAssets: a });
+    scenes.push({ ...s, shotSeconds: undefined, actualRuSeconds: undefined, actualUzSeconds: undefined, ruWords: undefined, uzWords: undefined, visualAssets: a });
   }
   updateOrder(id, {
     scenes,
@@ -4882,6 +4927,7 @@ async function runPartialEditPipeline(
       scene.shotSeconds = sharedDur;
       scene.actualRuSeconds = Number(ruDur.toFixed(2));
       scene.actualUzSeconds = Number(uzDur.toFixed(2));
+      await attachWordTimes(scene, ruPath, uzPath);
 
       ruWavPaths.push(ruPath);
       uzWavPaths.push(uzPath);

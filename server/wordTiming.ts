@@ -1,0 +1,215 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+
+/** One spoken word and where it sits in its recording, seconds. */
+export interface WordTime { w: string; t0: number; t1: number }
+interface Span { t0: number; t1: number }
+
+const VOWELS = /[аеёиоуыэюяaeiouаоуэыяюеёиʻ’'`]/giu;
+const BREAK_AFTER = /[,.!?…:;—–)»"]$/u;
+
+/** Words of a line; a dash or other punctuation standing alone stays with the word before it. */
+export function lineWords(text?: string): string[] {
+  const out: string[] = [];
+  for (const t of (text ?? "").trim().split(/\s+/u).filter(Boolean)) {
+    if (/[\p{L}\p{N}]/u.test(t) || !out.length) out.push(t);
+    else out[out.length - 1] += " " + t;
+  }
+  return out.filter((w) => /[\p{L}\p{N}]/u.test(w));
+}
+
+/** Spoken weight of a word: its vowels (syllables), never zero. Digits read as about two syllables each group. */
+export function wordWeight(word: string): number {
+  const bare = word.replace(/[^\p{L}\p{N}]/gu, "");
+  const digits = (bare.match(/\d+/g) ?? []).reduce((n, g) => n + Math.min(6, g.length * 2), 0);
+  const v = (bare.replace(/[ʻ’'`]/g, "").match(VOWELS) ?? []).length;
+  return Math.max(1, v + digits) + 0.35;
+}
+
+/**
+ * Speech islands of a recording from ffmpeg's silence report.
+ * Gaps shorter than `minGap` are not treated as pauses.
+ */
+export function speechIslands(silences: Span[], duration: number, minGap = 0.12): Span[] {
+  const out: Span[] = [];
+  let cursor = 0;
+  for (const s of [...silences].sort((a, b) => a.t0 - b.t0)) {
+    if (s.t1 - s.t0 < minGap) continue;
+    if (s.t0 - cursor > 0.04) out.push({ t0: cursor, t1: Math.min(s.t0, duration) });
+    cursor = Math.max(cursor, s.t1);
+  }
+  if (duration - cursor > 0.04) out.push({ t0: cursor, t1: duration });
+  return out;
+}
+
+/**
+ * Words placed on the islands of their recording. The phrases are matched to
+ * the pauses (a pause after a comma or full stop is preferred), and inside an
+ * island each word takes time in proportion to its syllables.
+ */
+export function alignWords(text: string, islands: Span[]): WordTime[] {
+  const words = lineWords(text);
+  if (!words.length || !islands.length) return [];
+  let isl = islands.filter((s) => s.t1 > s.t0);
+  // More islands than words: close the shortest gaps first.
+  while (isl.length > words.length) {
+    let k = 0;
+    for (let i = 1; i < isl.length - 1; i++) if (isl[i + 1].t0 - isl[i].t1 < isl[k + 1].t0 - isl[k].t1) k = i;
+    isl = [...isl.slice(0, k), { t0: isl[k].t0, t1: isl[k + 1].t1 }, ...isl.slice(k + 2)];
+  }
+  const weights = words.map(wordWeight);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const speech = isl.reduce((a, s) => a + s.t1 - s.t0, 0);
+  const rate = total / speech; // weight per second of speech
+  const prefix = [0];
+  for (const w of weights) prefix.push(prefix[prefix.length - 1] + w);
+  const W = words.length, K = isl.length;
+  // cost[k][j]: best split of the first j words over the first k islands.
+  const cost = Array.from({ length: K + 1 }, () => new Array<number>(W + 1).fill(Infinity));
+  const back = Array.from({ length: K + 1 }, () => new Array<number>(W + 1).fill(-1));
+  cost[0][0] = 0;
+  for (let k = 1; k <= K; k++) {
+    const want = (isl[k - 1].t1 - isl[k - 1].t0) * rate;
+    for (let j = k; j <= W - (K - k); j++) {
+      for (let i = k - 1; i < j; i++) {
+        if (cost[k - 1][i] === Infinity) continue;
+        const got = prefix[j] - prefix[i];
+        const miss = (got - want) / Math.max(1, want);
+        const brk = k < K && !BREAK_AFTER.test(words[j - 1]) ? 0.08 : 0;
+        const c = cost[k - 1][i] + miss * miss + brk;
+        if (c < cost[k][j]) { cost[k][j] = c; back[k][j] = i; }
+      }
+    }
+  }
+  const cuts: number[] = [];
+  for (let k = K, j = W; k > 0; k--) { cuts.unshift(j); j = back[k][j]; }
+  const out: WordTime[] = [];
+  let from = 0;
+  cuts.forEach((to, k) => {
+    const s = isl[k];
+    const sum = prefix[to] - prefix[from];
+    let t = s.t0;
+    for (let i = from; i < to; i++) {
+      const d = ((s.t1 - s.t0) * weights[i]) / sum;
+      out.push({ w: words[i], t0: round(t), t1: round(t + d) });
+      t += d;
+    }
+    from = to;
+  });
+  return out;
+}
+
+const round = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Word times of one recording (ffmpeg, local, no service). Empty when there is no text or no speech. */
+export async function measureWordTimes(wavPath: string, text: string): Promise<WordTime[]> {
+  if (!text.trim()) return [];
+  const { stderr } = await run("ffmpeg", ["-v", "info", "-i", wavPath, "-af", "silencedetect=noise=-38dB:d=0.12", "-f", "null", "-"],
+    { maxBuffer: 8 * 1024 * 1024 });
+  const duration = Number(/Duration: (\d+):(\d+):([\d.]+)/.exec(stderr)?.slice(1).reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i], 0) ?? 0);
+  const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, Number(m[1])));
+  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  const silences = starts.map((t0, i) => ({ t0, t1: ends[i] ?? duration }));
+  return alignWords(text, speechIslands(silences, duration));
+}
+
+/** Second (in the recording) when the word holding `figure`'s digits starts. */
+export function figureWordAt(words: WordTime[] | undefined, figure: string | undefined): number | undefined {
+  const digits = figure?.match(/\d+/g);
+  if (!words?.length || !digits) return undefined;
+  const hit = words.find((w) => digits.some((d) => w.w.replace(/\D/g, " ").split(" ").includes(d)));
+  return hit?.t0;
+}
+
+/** The pause between phrases closest to the middle of the line, seconds; undefined when the line has no pause. */
+export function phraseBreakNear(words: WordTime[] | undefined, at: number): number | undefined {
+  if (!words || words.length < 2) return undefined;
+  let best: number | undefined;
+  for (let i = 0; i < words.length - 1; i++) {
+    if (!BREAK_AFTER.test(words[i].w)) continue;
+    const t = (words[i].t1 + words[i + 1].t0) / 2;
+    if (best === undefined || Math.abs(t - at) < Math.abs(best - at)) best = t;
+  }
+  return best;
+}
+
+/**
+ * Caption pieces built from word times: at most `maxChars` per piece, ending
+ * after punctuation when it can. Each piece is on screen from its first word
+ * until the next piece starts (or its last word ends).
+ */
+export function captionChunks(words: WordTime[], maxChars = 28): Array<{ text: string; from: number; to: number }> {
+  const out: Array<{ text: string; from: number; to: number; last: number }> = [];
+  let cur: WordTime[] = [];
+  const flush = () => {
+    if (!cur.length) return;
+    out.push({ text: cur.map((w) => w.w).join(" "), from: cur[0].t0, to: cur[cur.length - 1].t1, last: cur[cur.length - 1].t1 });
+    cur = [];
+  };
+  for (const w of words) {
+    const len = [...cur, w].map((x) => x.w).join(" ").length;
+    if (cur.length && len > maxChars) {
+      // Break after the last punctuation inside the piece; else move a one- or
+      // two-letter word (у, к, в, и) to the next piece instead of leaving it hanging.
+      let cut = -1;
+      for (let k = cur.length - 2; k >= 0; k--) if (BREAK_AFTER.test(cur[k].w)) { cut = k; break; }
+      const keep = cut >= 0 ? cut + 1 : cur.length > 1 && /^[\p{L}]{1,2}$/u.test(cur[cur.length - 1].w) ? cur.length - 1 : cur.length;
+      const carry = cur.slice(keep);
+      cur = cur.slice(0, keep);
+      flush();
+      cur = carry;
+    }
+    cur.push(w);
+    if (BREAK_AFTER.test(w.w) && cur.map((x) => x.w).join(" ").length >= maxChars * 0.45) flush();
+  }
+  flush();
+  return out.map((c, i) => ({ text: c.text, from: c.from, to: i + 1 < out.length ? Math.max(c.last, out[i + 1].from) : c.last }));
+}
+
+const spoken = lineWords;
+
+/**
+ * The measured words split into the line and the answer, or undefined when
+ * they no longer match the text (the line was edited after the voicing).
+ */
+export function wordsOfLine(words: WordTime[] | undefined, line: string, reply?: string): { line: WordTime[]; reply: WordTime[] } | undefined {
+  const n = spoken(line).length, m = spoken(reply).length;
+  if (!words?.length || words.length !== n + m) return undefined;
+  return { line: words.slice(0, n), reply: words.slice(n) };
+}
+
+/** Same words with the caption's spelling (digits, Uzbek alphabet) when the caption has the same number of words. */
+export function respell(words: WordTime[], caption: string): WordTime[] {
+  const c = spoken(caption);
+  return c.length === words.length ? words.map((w, i) => ({ ...w, w: c[i] })) : words;
+}
+
+/** Pauses in a shot where no language is speaking, at least `minLen` long. */
+export function speechGaps(lists: Array<WordTime[] | undefined>, duration: number, minLen = 0.25): Span[] {
+  const spans = lists.flatMap((l) => l ?? []).map((w) => ({ t0: w.t0, t1: w.t1 })).sort((a, b) => a.t0 - b.t0);
+  const gaps: Span[] = [];
+  let cursor = 0;
+  for (const s of spans) {
+    if (s.t0 - cursor >= minLen) gaps.push({ t0: cursor, t1: s.t0 });
+    cursor = Math.max(cursor, s.t1);
+  }
+  if (duration - cursor >= minLen) gaps.push({ t0: cursor, t1: duration });
+  return gaps;
+}
+
+/**
+ * Where a sound cue should play: in the nearest pause of speech within
+ * `maxShift` seconds (a sound fully under speech is masked whatever its
+ * level), else where it was planned.
+ */
+export function cueInGap(at: number, gaps: Span[], maxShift: number): number {
+  let best = at, dist = Infinity;
+  for (const g of gaps) {
+    const pos = Math.min(Math.max(at, g.t0 + 0.03), Math.max(g.t0 + 0.03, g.t1 - 0.2));
+    const d = Math.abs(pos - at);
+    if (d < dist) { dist = d; best = pos; }
+  }
+  return dist <= maxShift ? Math.round(best * 1000) / 1000 : at;
+}

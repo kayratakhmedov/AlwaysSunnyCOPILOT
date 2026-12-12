@@ -12,6 +12,8 @@ export interface EditorialPanel {
   emotion: PackEmotion;
   fact: number;
   figure?: string;
+  /** Last panel only: returns to the first illustration and ends on its opening frame, so the short replays seamlessly. Costs no new art. */
+  loop?: boolean;
 }
 
 interface Board {
@@ -31,13 +33,19 @@ const schema = js.obj({
   panels: js.arr(js.obj({
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
-    fact: js.int, sfx: js.str, figure: js.str,
+    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool,
   })),
 });
 
 export function toEditorialScenes(board: Board): SceneItem[] {
   if (!Array.isArray(board.panels) || !board.panels.length) throw Error("Сценарист вернул пустую раскадровку.");
-  return board.panels.map((p, index) => ({
+  const first = board.panels[0];
+  const last = board.panels.length - 1;
+  return board.panels.map((raw, index) => {
+    // A loop is the last panel coming back to the first picture: same art, same opening frame.
+    const loop = index === last && index > 0 && raw.loop === true && first.cut !== "reaction" && first.cut !== "motion";
+    const p = loop ? { ...raw, cut: "hold" as Cut, imageEn: first.imageEn, focusX: first.focusX, focusY: first.focusY, figure: first.figure, fact: first.fact } : raw;
+    return {
     index, characterId: "MASHA", characterNameRu: "Маша", characterNameUz: "Masha",
     visibleIds: p.cut === "reaction" ? ["MASHA"] : [], speakerRuId: "MASHA", speakerUzId: "MADINA",
     speechType: "narration", settingSheet: "study",
@@ -45,9 +53,18 @@ export function toEditorialScenes(board: Board): SceneItem[] {
     visualDirection: p.imageEn, action: p.stagingRu, emotionBefore: "", emotionAfter: p.emotion,
     soundEvent: p.sfx, sfxTags: SFX_VOCABULARY.some(t => t === p.sfx) ? [p.sfx] : [],
     ruNarration: p.ru, ruSubtitle: p.ru, uzNarration: p.uz, uzSubtitle: p.uz, targetSeconds: p.seconds,
-    editorialPanel: { cut: p.cut, focusX: p.focusX, focusY: p.focusY, emotion: p.emotion, fact: p.fact, figure: p.figure?.trim() || undefined },
-  }));
+    editorialPanel: { cut: p.cut, focusX: p.focusX, focusY: p.focusY, emotion: p.emotion, fact: p.fact, figure: p.figure?.trim() || undefined, ...(loop ? { loop: true } : {}) },
+  } as SceneItem;
+  });
 }
+
+/** Panels that need their own art (a loop reuses the first illustration). */
+export function paidIllustrations(scenes: SceneItem[]): number {
+  return scenes.filter((s) => !s.editorialPanel?.loop).length;
+}
+
+/** Calls to action the owner does not want at the end of a short (RU and UZ). */
+const CALL_TO_ACTION = /подпиш|подписыва|став(ьте|ь) лайк|лайкни|пиш(ите|и) в коммент|напиш(ите|и) в коммент|поделись|поделитесь|жми(те)? на|колокольч|obuna|layk|izoh(lar)?da|kanalimiz|kanalga/iu;
 
 type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert">;
 
@@ -95,7 +112,7 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
     }
     screens += p.cut === "hold" || p.cut === "motion" ? 1 : 2;
     const image = s.visualDirection?.trim().toLowerCase();
-    if (!image || !s.stagingRu?.trim() || setups.has(image)) issues.push(`${label}: нужен самостоятельный зрительный образ.`);
+    if (!image || !s.stagingRu?.trim() || (setups.has(image) && !p.loop)) issues.push(`${label}: нужен самостоятельный зрительный образ.`);
     setups.add(image);
     if (!Number.isInteger(s.targetSeconds) || s.targetSeconds < 3 || s.targetSeconds > (p.cut === "hold" || p.cut === "motion" ? 4 : 8))
       issues.push(`${label}: один ракурс может занимать до 4 с, пара ракурсов — до 8 с.`);
@@ -120,6 +137,13 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
     }
   }
   if (screens && total / screens > 4) issues.push("В среднем на один ракурс приходится больше четырёх секунд.");
+  // Six-beat grammar: a hook that fits in about three seconds, and no calls to action.
+  const hook = (scenes[0]?.ruNarration ?? "").split(/(?<=[.!?…])\s+/u)[0] ?? "";
+  if (scenes.length && hook.trim().split(/\s+/u).length > 12)
+    issues.push("Хук длиннее трёх секунд: первая фраза должна быть до 12 слов — вопрос или резкое утверждение.");
+  for (const s of scenes) for (const line of [s.ruNarration, s.uzNarration])
+    if (CALL_TO_ACTION.test(line ?? "")) { issues.push(`План ${s.index + 1}: без призывов подписаться или писать комментарии — финал выпуска это развязка.`); break; }
+  scenes.forEach((s, i) => { if (s.editorialPanel?.loop && i !== scenes.length - 1) issues.push(`План ${i + 1}: петля возможна только в последнем плане.`); });
   return issues;
 }
 
@@ -160,7 +184,9 @@ export async function writeEditorialBoard(brief: Brief, revision?: { scenes: Sce
     system: "Ты автор коротких иллюстрированных объяснений Sunny Studio. Пиши разговорно, конкретно и естественно на русском и узбекском (латиница).",
     prompt: `Задание и материалы фактчека: ${JSON.stringify(input)}.
 Хронометраж: ${brief.durationMode === "pilot" ? "3–4 иллюстрации, всего 15–20 с" : "7–10 иллюстраций, всего 40–60 с"}. Отдельный блок дикторского текста на иллюстрацию.
-Структура истории: хук (первая реплика до 3 с — вопрос или резкое утверждение, ради которого досматривают) → конфликт (что поставлено на карту, кто или что против) → эскалация (ставки растут, каждая иллюстрация добавляет новое) → панч (последняя реплика короткая, разрешает вопрос хука и запоминается). conflictRu — конфликт одной фразой, payoffRu — развязка одной фразой; первые три реплики ставят этот конфликт, последние две приходят к этой развязке. Перечень фактов без конфликта — провал.
+Структура истории в шесть частей: 1) ХУК — первая фраза до 12 слов (≈3 с), вопрос или резкое утверждение; первая иллюстрация уже показывает главный предмет, она же обложка. 2) ЗАВЯЗКА — что поставлено на карту, кто или что против. 3) ВОПРОС — можно отдать одну иллюстрацию cut=hold на 3 с, где Маша спрашивает зрителя «а как думаете…?», с паузой перед ответом. 4) РАСКРЫТИЕ — в 2–4 шага, ставки растут, каждая иллюстрация добавляет новое. 5) ПОВОРОТ — то, чего зритель не ждал. 6) ФИНАЛ — короткая реплика, которая разрешает вопрос хука; без призывов подписаться, ставить лайк или писать комментарии. Если финал возвращается к образу начала, поставь последней иллюстрации loop=true: монтаж повторит первую иллюстрацию и закончит ролик её первым кадром, чтобы он пересматривался без шва (новый рисунок не покупается). Иначе loop=false.
+conflictRu — конфликт одной фразой, payoffRu — развязка одной фразой; первые три реплики ставят этот конфликт, последние две приходят к этой развязке. Перечень фактов без конфликта — провал.
+Правила монтажа: каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после; ритм — быстро в хуке и раскрытии, медленнее в завязке и финале.
 Сразу назови предмет выпуска. Если речь о победе, назови человека, событие и подтверждённый результат. Раскрой, почему исход был важен или неожиданен. Разреши в финале вопрос, поставленный в начале. Другие темы выстраивай по собственной причинной логике. Без придуманного очевидца, чужих цитат и обязательной семейной сценки.
 В первых двух репликах используй факт по теме, если он подтверждён. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии/связки. Используй цифры только из этой строки. Не выдавай аналогию за хронику. Все проверяемые утверждения опираются на указанную строку.
 Каждая иллюстрация показывает новую вещь, которая помогает понять следующую реплику: улику, сравнение, последствие. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Точные слова передаются голосом и субтитрами. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть. Монтаж наберёт его поверх рисунка заранее проверенными символами. Иначе пустая строка; для motion всегда пустая строка. Избегай повторяющихся вымышленных лиц. Ведущую при необходимости добавит монтаж из утверждённого листа.

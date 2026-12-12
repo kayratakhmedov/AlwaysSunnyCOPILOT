@@ -566,6 +566,9 @@ export interface SceneItem {
   targetSeconds: number;
   actualRuSeconds?: number;
   actualUzSeconds?: number;
+  /** Each spoken word and its seconds in the shot's recording (narration, then the answer). Set by the voicing. */
+  ruWords?: Array<{ w: string; t0: number; t1: number }>;
+  uzWords?: Array<{ w: string; t0: number; t1: number }>;
   shotPlan?: ShotPlan;
   visualMode?: ResolvedWanMode;
   visualAssets?: SceneVisualAssets;

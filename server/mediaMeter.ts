@@ -183,3 +183,34 @@ export function episodeWarnings(v: VideoMeasure, a: AudioMeasure, plannedCuts: n
   if (a.lufs !== undefined && (a.lufs < -20 || a.lufs > -9)) out.push(`громкость ролика ${a.lufs.toFixed(1)} LUFS — для телефона нужно около −14`);
   return out;
 }
+
+/** Mono 24 kHz samples of a recording (for measurements in code). */
+async function readPcm(file: string): Promise<Float32Array> {
+  const { stdout } = await promisify(execFile)("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", "24000", "-"],
+    { encoding: "buffer", maxBuffer: 512 * 1024 * 1024 });
+  const buf = stdout as Buffer;
+  return new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength - (buf.byteLength % 4)));
+}
+
+/** A sound that adds less than this over the voice alone is not heard (measured on shorts). */
+export const CUE_AUDIBLE_DB = 4;
+
+/**
+ * How much each sound cue adds to the voice, dB: the mix against the voice
+ * alone in a short window from the cue (0.3 s — a click is lost in a longer
+ * one). A cue in a pause of speech counts as heard.
+ */
+export async function cueAudibilityDb(voicePath: string, mixPath: string, cues: number[], windowSec = 0.3): Promise<number[]> {
+  const [voice, mix] = await Promise.all([readPcm(voicePath), readPcm(mixPath)]);
+  const rms = (x: Float32Array, a: number, b: number) => {
+    let s = 0, n = 0;
+    for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) { s += x[i] * x[i]; n++; }
+    return n ? Math.sqrt(s / n) : 0;
+  };
+  return cues.map((t) => {
+    const a = Math.round(t * 24000), b = a + Math.round(windowSec * 24000);
+    const v = rms(voice, a, b), m = rms(mix, a, b);
+    if (v < 1e-3) return 99; // no speech there: nothing masks the cue
+    return Math.round(20 * Math.log10(Math.max(m, 1e-9) / v) * 10) / 10;
+  });
+}

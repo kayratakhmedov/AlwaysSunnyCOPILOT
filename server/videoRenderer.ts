@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import { renderEditorialPanel } from "./editorialRender.js";
+import { panelBeatSec, renderEditorialPanel } from "./editorialRender.js";
+import { cueAudibilityDb } from "./mediaMeter.js";
+import { captionChunks, respell, wordsOfLine } from "./wordTiming.js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -297,7 +299,8 @@ export async function renderSharedVisualTrack(params: {
       if (!generatedStartFramePath || !(await fileExists(generatedStartFramePath))) {
         throw Error(`План ${i + 1}: пропала иллюстрация для монтажа.`);
       }
-      await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath);
+      await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath, panelBeatSec(scene, clipDuration),
+        { first: i === 0, opening: scenes[0]?.editorialPanel });
       clipPaths.push(outClipPath);
       resolvedModes.push("illustrated");
       continue;
@@ -538,6 +541,9 @@ export async function renderMergedLanguageAudio(params: {
   sceneDurations: number[];
   /** Optional language-independent ambience/SFX bed (see soundDesign.ts). */
   soundBedPath?: string;
+  /** Seconds of the bed's sound cues: measured against the voice after mixing. */
+  cueTimes?: number[];
+  onCueAudibility?: (addedDb: number[]) => void;
 }): Promise<string> {
   const { orderDir, language, wavPaths, sceneDurations } = params;
   const paddedWavPaths: string[] = [];
@@ -601,6 +607,9 @@ export async function renderMergedLanguageAudio(params: {
       bedPath: params.soundBedPath,
       outPath: mergedAudioPath,
     });
+    if (params.cueTimes?.length && params.onCueAudibility) {
+      params.onCueAudibility(await cueAudibilityDb(voiceOnly, mergedAudioPath, params.cueTimes).catch(() => []));
+    }
   }
 
   // The whole track at one loudness: the episode no longer plays quieter
@@ -704,7 +713,16 @@ export async function muxLanguageVideoWithSubtitles(params: {
     const replyAt = replyText && replyStart && start + replyStart < speechEnd - 0.3 ? start + replyStart : undefined;
     // The caption appears with the voice, not over the action before it.
     const lineFrom = Math.min(start + (rawSub.trim() ? scene.lineAtSec ?? 0 : 0), (replyAt ?? speechEnd) - 0.6);
-    const pieces: Array<{ text: string; from: number; to: number }> = [
+    // Measured word times: each caption piece appears with its own words.
+    const said = wordsOfLine(language === "ru" ? scene.ruWords : scene.uzWords,
+      language === "ru" ? scene.ruNarration : scene.uzNarration, language === "ru" ? scene.replyRu : scene.replyUz);
+    const byWords = said && [
+      ...captionChunks(respell(said.line, rawSub)),
+      ...captionChunks(respell(said.reply, replyText)),
+    ].map((c) => ({ text: c.text, from: start + c.from, to: Math.min(end, start + c.to + 0.1) }))
+      // One caption on screen at a time.
+      .map((c, k, all) => ({ ...c, to: k + 1 < all.length ? Math.min(c.to, all[k + 1].from) : c.to }));
+    const pieces: Array<{ text: string; from: number; to: number }> = byWords?.length ? byWords : [
       { text: rawSub, from: Math.max(start, lineFrom), to: replyAt ? replyAt - 0.05 : speechEnd },
       ...(replyAt ? [{ text: replyText, from: replyAt, to: speechEnd }] : []),
     ];
