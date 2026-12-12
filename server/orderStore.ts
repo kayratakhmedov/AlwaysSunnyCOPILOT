@@ -9,7 +9,7 @@ import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getChara
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
 import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
-import { EDITORIAL_CANVAS } from "./editorialRender.js";
+import { EDITORIAL_CANVAS, pictureTimeline } from "./editorialRender.js";
 import { safeZonePromptEn } from "./safeZone.js";
 import {
   LOOK_LABEL_RU,
@@ -647,12 +647,23 @@ export function voiceCharacters(scenes: SceneItem[]): number {
   return scenes.reduce((n, s) => n + [s.ruNarration, s.uzNarration, s.replyRu, s.replyUz].reduce((m, t) => m + (t?.trim().length ?? 0), 0), 0);
 }
 
+/**
+ * Extra dB for each cue the voice masked, from the measurement itself: the
+ * mix adds w dB over the voice, so the cue's power is (10^(w/10) − 1) of the
+ * voice's; it must reach 10^(CUE_AUDIBLE_DB/10) − 1, plus 1 dB of margin.
+ * (+6 dB on the cue does not give +6 dB on the mix: that guess left a cup at +2.5 dB.)
+ */
 export function cueBoosts(cues: Array<unknown>, heard: Record<"ru" | "uz", number[]>): number[] {
   return cues.map((_, i) => {
     const worst = Math.min(heard.ru[i] ?? 99, heard.uz[i] ?? 99);
-    return worst < CUE_AUDIBLE_DB ? Math.min(9, Math.round((CUE_AUDIBLE_DB - worst + 2) * 10) / 10) : 0;
+    if (worst >= CUE_AUDIBLE_DB) return 0;
+    const cue = Math.max(1e-3, 10 ** (worst / 10) - 1), need = 10 ** (CUE_AUDIBLE_DB / 10) - 1;
+    return Math.min(MAX_CUE_BOOST_DB, Math.round((10 * Math.log10(need / cue) + 1) * 10) / 10);
   });
 }
+
+/** Most a cue is raised: beyond this it stops being a sound of the scene and becomes a bang. */
+export const MAX_CUE_BOOST_DB = 15;
 
 /** Warnings for cues that add less than CUE_AUDIBLE_DB over the voice in either language. */
 export function inaudibleCues(cues: Array<{ tag: string; scene: number }>, heard: Record<"ru" | "uz", number[]>): string[] {
@@ -4271,7 +4282,7 @@ async function runOrderFromCheckpointInLook(
     for (const [lang, file, durations] of [["RU", ruRender.mp4Path, langDurations.ru], ["UZ", uzRender.mp4Path, langDurations.uz]] as const) {
       try {
         const [v, a] = await Promise.all([measureVideo(file), measureAudio(file)]);
-        for (const w of episodeWarnings(v, a, cutsOf(durations))) meterWarnings.push(`Замер ${lang}: ${w}`);
+        for (const w of episodeWarnings(v, a, readyOrder.productionFormat === "illustrated" ? pictureTimeline(readyOrder.scenes, durations, lang === "RU" ? "ru" : "uz").cuts : cutsOf(durations))) meterWarnings.push(`Замер ${lang}: ${w}`);
         for (const w of await exportWarnings(file)) meterWarnings.push(`Экспорт ${lang}: ${w}`);
       } catch (err) {
         log(`Замер готового ролика ${lang} не выполнен: ${err instanceof Error ? err.message.slice(0, 120) : "ошибка"}.`, "info", "qa");

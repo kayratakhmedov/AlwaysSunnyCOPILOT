@@ -396,8 +396,12 @@ test("sound bed places cues at the action second, normalises levels and reports 
     "-f", "null", "-",
   ]).catch((e) => ({ stderr: String(e) }));
   void stderr;
+  // The click is in the sync stem (never ducked under the voice); the room in the bed.
+  const { sfxStemPath } = await import("./soundDesign");
+  const click = await measureLevels(sfxStemPath(res.path!));
+  assert.ok(click && click.peak > -11, `click is audible after normalisation: ${JSON.stringify(click)}`);
   const levels = await measureLevels(res.path!);
-  assert.ok(levels && levels.peak > -11, `click is audible after normalisation: ${JSON.stringify(levels)}`);
+  assert.ok(levels && levels.peak < -11, `no click in the ducked bed: ${JSON.stringify(levels)}`);
   assert.ok(levels && levels.mean > -40, `ambience is an audible bed: ${JSON.stringify(levels)}`);
   const amb = await measureLevels(path.join(lib, "ambience_home.wav"));
   assert.ok(amb && amb.mean < -45, "fixture ambience is very quiet");

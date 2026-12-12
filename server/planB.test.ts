@@ -8,7 +8,7 @@ import path from "node:path";
 import { brand, brandFontFile, FRAME_H, FRAME_W } from "./brand.js";
 import { DRAMATIC_PAUSE_SEC } from "./editorialCut.js";
 import { renderEditorialPanel } from "./editorialRender.js";
-import { cueBoosts, editorialShotSeconds, LINE_GAP_SEC } from "./orderStore.js";
+import { cueBoosts, editorialShotSeconds, LINE_GAP_SEC, MAX_CUE_BOOST_DB } from "./orderStore.js";
 import { captionFontSize, captionLayout, captionRect, coverHeadRects, figureLayout, reactionHeadRect, safeArea, safeZoneIssues } from "./safeZone.js";
 import { captionStyleLine } from "./videoRenderer.js";
 import { captionChunks, proportionalWords, tightenSpeechPauses, type WordTime } from "./wordTiming.js";
@@ -88,9 +88,16 @@ test("explainer shots follow the speech: 100–150 ms between lines, one dramati
 });
 
 test("a masked sound cue is raised just enough, and only that one", () => {
-  const boost = cueBoosts([{}, {}, {}], { ru: [1, 6, 3.5], uz: [2, 7, 99] });
-  assert.deepEqual(boost, [5, 0, 2.5]);
-  assert.equal(cueBoosts([{}], { ru: [-20], uz: [] })[0], 9, "never more than +9 dB");
+  const heard = { ru: [1, 6, 3.5, 2.5], uz: [2, 7, 99, 3] };
+  const boost = cueBoosts([{}, {}, {}, {}], heard);
+  assert.equal(boost[1], 0, "a heard cue is left alone");
+  // Raised by the boost, each masked cue adds at least +4 dB to the voice (power sum), without overshooting by much.
+  [0, 2, 3].forEach((i) => {
+    const w = Math.min(heard.ru[i], heard.uz[i]), cue = 10 ** (w / 10) - 1;
+    const after = 10 * Math.log10(1 + cue * 10 ** (boost[i] / 10));
+    assert.ok(after >= 4 && after <= 6, `cue ${i}: +${w} dB → +${after.toFixed(1)} dB after +${boost[i]} dB`);
+  });
+  assert.equal(cueBoosts([{}], { ru: [0], uz: [] })[0], MAX_CUE_BOOST_DB, "never more than the cap");
 });
 
 test("the cover shows both arguing heroes from frame 0 and stays clear of the Shorts zone", async () => {

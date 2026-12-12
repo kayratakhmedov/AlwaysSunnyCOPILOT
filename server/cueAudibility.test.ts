@@ -37,3 +37,49 @@ test("audibility is measured: a click under the voice adds little, the same clic
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /«pop» в плане 1 не слышен/);
 });
+
+test("the voice ducks the music, never the sync sounds: a cup set down under speech stays heard (+4 dB)", async () => {
+  const { mixVoiceOverBed, sfxStemPath } = await import("./soundDesign.js");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "duck-"));
+  try {
+    const voice = path.join(dir, "voice.wav"), bed = path.join(dir, "bed.wav"), out = path.join(dir, "mix.wav");
+    await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=200:duration=3:sample_rate=24000", "-af", "volume=0.4", voice]);
+    // Music under the whole line; a 60 ms click at 1.0 s in the sync stem.
+    await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=500:duration=3:sample_rate=24000", "-af", "volume=0.3", bed]);
+    await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=3000:duration=3:sample_rate=24000",
+      "-af", "volume='if(between(t,1.0,1.06),0.6,0)':eval=frame", sfxStemPath(bed)]);
+    await mixVoiceOverBed({ voicePath: voice, bedPath: bed, outPath: out });
+    const [cue] = await cueAudibilityDb(voice, out, [1.0]);
+    assert.ok(cue >= CUE_AUDIBLE_DB, `cue +${cue} dB`);
+    // Music alone (no cue) is ducked: it adds far less than the cue.
+    const [music] = await cueAudibilityDb(voice, out, [2.0]);
+    assert.ok(music < cue - 3, `music +${music} dB vs cue +${cue} dB`);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("every cut into a new part of the story carries a synthesised whoosh peaking on the cut", async () => {
+  const { renderSoundBed, sfxStemPath, WHOOSH_PEAK_SEC } = await import("./soundDesign.js");
+  const { toEditorialScenes } = await import("./editorialCut.js");
+  const { planBBoard } = await import("./fixtures/planBBoard.js");
+  const { isBeatChange } = await import("./editRhythm.js");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whoosh-"));
+  try {
+    const scenes = toEditorialScenes(planBBoard() as never).map((s) => ({ ...s, sfxCues: [], sfxTags: [] }));
+    const durations = scenes.map((s) => s.targetSeconds);
+    const lib = path.join(dir, "lib"); await fs.mkdir(lib);
+    const res = await renderSoundBed({ orderDir: dir, scenes, sceneDurations: durations, ambience: "none", libraryDir: lib });
+    const whips = scenes.map((_, i) => i).filter((i) => isBeatChange(scenes, i));
+    const w = (res.cues ?? []).filter((c) => c.tag === "whoosh");
+    assert.equal(w.length, whips.length);
+    const pcm = new Float32Array(await (async () => {
+      const { stdout } = await run("ffmpeg", ["-v", "error", "-i", sfxStemPath(res.path!), "-f", "f32le", "-ac", "1", "-ar", "24000", "-"], { encoding: "buffer", maxBuffer: 1 << 28 });
+      const b = stdout as unknown as Buffer; return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    })());
+    const rmsAt = (t: number) => { let s = 0; const a = Math.round(t * 24000); for (let i = a; i < a + 1200; i++) s += (pcm[i] ?? 0) ** 2; return Math.sqrt(s / 1200); };
+    for (const i of whips) {
+      const cut = durations.slice(0, i).reduce((a, b) => a + b, 0);
+      assert.ok(rmsAt(cut - 0.03) > 0.05, `whoosh loud on the cut ${cut} s`);
+      assert.ok(rmsAt(cut - WHOOSH_PEAK_SEC - 0.3) < 0.01 && rmsAt(cut + 0.5) < 0.01, "short, no smear over the lines");
+    }
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});

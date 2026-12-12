@@ -54,6 +54,12 @@ test("episode meter: planned cuts pass, unplanned cuts and long silence warn", a
   assert.ok(w.length >= 2, w.join("; "));
 });
 
+test("episode meter: silence at 0.00 s is caught; sound from the first frame passes", () => {
+  const v = { seconds: 10, cuts: [], black: [] } as never;
+  assert.ok(episodeWarnings(v, { lufs: -14, silences: [[0, 0.8]] }, []).some((w) => /тишина в начале/.test(w)));
+  assert.deepEqual(episodeWarnings(v, { lufs: -14, silences: [[0, 0.2], [4, 4.5]] }, []), []);
+});
+
 test("motion meter: smooth motion is told to the take judge; a jump or a cut is not smooth", async () => {
   const moving = await measureVideo(out("moving.mp4"));
   assert.ok(measuredSmooth(moving), JSON.stringify(moving.motion));
@@ -62,4 +68,23 @@ test("motion meter: smooth motion is told to the take judge; a jump or a cut is 
   assert.equal(measuredSmooth(jump), false, JSON.stringify(jump.motion));
   assert.ok(Math.abs(jump.motion!.peakAt - 2) < 0.2, JSON.stringify(jump.motion));
   assert.equal(measuredSmooth(await measureVideo(out("cut.mp4"))), false);
+});
+
+test("artifact autocheck on a mock episode: freeze, black frames, unplanned cut, silent start and a draft are all reported; a clean draft only as a draft", async () => {
+  const { exportWarnings } = await import("./mediaMeter.js");
+  const { EXPORT_AUDIO_ARGS, EXPORT_CONTAINER_ARGS, EXPORT_VIDEO_ARGS } = await import("./videoRenderer.js");
+  // 8 s: moving 0–2, frozen 2–6, black 6–6.5, a different scene 6.5–8; voice starts at 1 s.
+  ff(["-f", "lavfi", "-i", "testsrc2=size=540x960:rate=30:duration=2", "-f", "lavfi", "-i", "mandelbrot=size=540x960:rate=30",
+    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi", "-i", "sine=frequency=300:duration=7:sample_rate=48000",
+    "-filter_complex", "[0:v]tpad=stop_mode=clone:stop_duration=4[a];[1:v]trim=duration=2,setpts=PTS-STARTPTS,drawbox=enable='lt(t,0.5)':color=black:t=fill[b];[a][b]concat=n=2:v=1[v];" +
+      "[2:a]atrim=duration=1[s];[3:a]aformat=channel_layouts=stereo[t];[s][t]concat=n=2:v=0:a=1[au]",
+    "-map", "[v]", "-map", "[au]", ...EXPORT_VIDEO_ARGS, "-c:a", "aac", "-ar", "48000", "-t", "8", out("bad.mp4")]);
+  const w = episodeWarnings(await measureVideo(out("bad.mp4")), await measureAudio(out("bad.mp4")), [2]);
+  for (const re of [/картинка стоит/, /чёрные кадры/, /лишние склейки/, /тишина в начале/]) assert.ok(w.some((x) => re.test(x)), `${re}: ${w.join("; ")}`);
+  // A clean draft: the publish preset at 540×960 — the only note is that it is a draft.
+  ff(["-f", "lavfi", "-i", "testsrc2=size=540x960:rate=30:duration=3", "-f", "lavfi", "-i", "sine=frequency=300:duration=3:sample_rate=48000",
+    "-af", "loudnorm=I=-14:TP=-1.5", ...EXPORT_VIDEO_ARGS, ...EXPORT_AUDIO_ARGS, ...EXPORT_CONTAINER_ARGS, "-shortest", out("draft.mp4")]);
+  const draft = await exportWarnings(out("draft.mp4"), { w: 540, h: 960 });
+  assert.ok(draft.length === 1 && /черновик/.test(draft[0]), draft.join("; "));
+  assert.ok((await exportWarnings(out("draft.mp4"))).some((x) => /размер 540×960/.test(x)), "a draft never passes as the publish file");
 });

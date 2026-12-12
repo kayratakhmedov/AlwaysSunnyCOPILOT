@@ -15,6 +15,7 @@
  *   npx tsx tools/simulate_episode.mts [--out <dir>] [--keep]
  *   npx tsx tools/simulate_episode.mts --hard --out <dir>
  *   npx tsx tools/simulate_episode.mts --illustrated --out <dir>   (explainer: two heroes, six parts)
+ *   add --draft: 540×960, fastest encoding, a draft for checking the edit (never published)
  *
  * --hard: the same episode under trouble, in three processes sharing one
  * data folder (as a real server would):
@@ -45,6 +46,8 @@ const argOut = process.argv.indexOf("--out");
 const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : await fs.mkdtemp(path.join(os.tmpdir(), "sunny-sim-"));
 const KEEP = process.argv.includes("--keep") || argOut > 0;
 const HARD = process.argv.includes("--hard");
+/** Draft render 540×960, fastest encoder settings (STUDIO_DRAFT=1): the edit in minutes, never published. */
+if (process.argv.includes("--draft")) process.env.STUDIO_DRAFT = "1";
 /** «План Б» explainer: two heroes argue over a stereotype, illustrated edit (productionFormat "illustrated"). */
 const ILLUSTRATED = process.argv.includes("--illustrated");
 const argPhase = process.argv.indexOf("--phase");

@@ -6,6 +6,7 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { SceneItem } from "./types.js";
+import { isBeatChange, WHIP_FRAMES, FPS } from "./editRhythm.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -454,6 +455,8 @@ export async function renderSoundBed(params: {
 
   let cursor = 0;
   let cueCount = 0;
+  // Sync sounds go to their own stem: the voice ducks the music and the room, never the cues.
+  const sfxLabels: string[] = [];
   const placed: Array<{ tag: string; scene: number; atSec: number }> = [];
   for (let i = 0; !pictureSfx && i < scenes.length; i++) {
     const scene = scenes[i];
@@ -479,21 +482,45 @@ export async function renderSoundBed(params: {
       filters.push(
         `[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,atrim=0:${Math.max(0.3, sceneDurations[i] - at).toFixed(3)},volume=${gain}dB,adelay=${offsetMs}:all=1[${label}]`
       );
-      mixLabels.push(`[${label}]`);
+      sfxLabels.push(`[${label}]`);
       usedTags.push(cue.tag);
       cueCount += 1;
     }
     cursor += sceneDurations[i];
   }
 
-  if (mixLabels.length === 0) {
+  const sfxOut = sfxStemPath(path.join(orderDir, params.outName ?? "sound_bed.wav"));
+  await fs.rm(sfxOut, { force: true });
+  // The whip between parts of the story is heard: a whoosh peaking on the cut (synthesised, $0).
+  if (!pictureSfx && scenes.some((s) => s.editorialPanel)) {
+    let at = 0;
+    const cuts: number[] = [];
+    scenes.forEach((_, i) => { if (isBeatChange(scenes, i)) cuts.push(at); at += sceneDurations[i]; });
+    if (cuts.length) {
+      const whoosh = await synthWhoosh(orderDir);
+      for (const t of cuts) {
+        inputs.push("-i", whoosh);
+        const idx = inputs.filter((x) => x === "-i").length - 1;
+        const start = Math.max(0, t - WHOOSH_PEAK_SEC);
+        filters.push(`[${idx}:a]aformat=sample_rates=24000:channel_layouts=mono,adelay=${Math.round(start * 1000)}:all=1[wh${idx}]`);
+        sfxLabels.push(`[wh${idx}]`);
+        placed.push({ tag: "whoosh", scene: scenes.findIndex((_, i) => Math.abs(sceneDurations.slice(0, i).reduce((a, b) => a + b, 0) - t) < 1e-6), atSec: Math.round(start * 1000) / 1000 });
+      }
+      usedTags.push("whoosh");
+    }
+  }
+
+  if (mixLabels.length === 0 && sfxLabels.length === 0) {
     return { usedTags, missingTags: Array.from(new Set(missingTags)), cueCount, cues: placed };
   }
 
   const out = path.join(orderDir, params.outName ?? "sound_bed.wav");
-  filters.push(
-    `${mixLabels.join("")}amix=inputs=${mixLabels.length}:normalize=0:duration=longest,apad=whole_dur=${total.toFixed(3)},atrim=0:${total.toFixed(3)}[bed]`
-  );
+  const stem = (labels: string[], name: string) => labels.length
+    ? `${labels.join("")}amix=inputs=${labels.length}:normalize=0:duration=longest,apad=whole_dur=${total.toFixed(3)},atrim=0:${total.toFixed(3)}[${name}]`
+    : `anullsrc=r=24000:cl=mono,atrim=0:${total.toFixed(3)}[${name}]`;
+  filters.push(stem(mixLabels, "bed"));
+  // A raised cue may pass full scale: held under −1 dBFS instead of clipping.
+  if (sfxLabels.length) filters.push(stem(sfxLabels, "sfxraw"), "[sfxraw]alimiter=limit=0.89:level=disabled[sfx]");
   await execFileAsync("ffmpeg", [
     "-y",
     "-v",
@@ -501,13 +528,8 @@ export async function renderSoundBed(params: {
     ...inputs,
     "-filter_complex",
     filters.join(";"),
-    "-map",
-    "[bed]",
-    "-ar",
-    "24000",
-    "-ac",
-    "1",
-    out,
+    "-map", "[bed]", "-ar", "24000", "-ac", "1", out,
+    ...(sfxLabels.length ? ["-map", "[sfx]", "-ar", "24000", "-ac", "1", sfxOut] : []),
   ]);
   return {
     path: out,
@@ -544,12 +566,21 @@ export function missingLibraryTagsSync(tags: string[], libraryDir = soundLibrary
   );
 }
 
-/** Mixes the voice track over the bed with gentle ducking. */
+/** The stem of sync sounds that goes with a bed file (never ducked under the voice). */
+export const sfxStemPath = (bedPath: string) => bedPath.replace(/(\.wav)?$/, "_sfx.wav");
+
+/**
+ * Mixes the voice over the bed: music and room are ducked under the voice;
+ * the sync sounds (the bed's _sfx stem) are not — ducking them is what made
+ * a cup on the table measure +0.0 dB under speech.
+ */
 export async function mixVoiceOverBed(params: {
   voicePath: string;
   bedPath: string;
   outPath: string;
 }): Promise<void> {
+  const sfx = sfxStemPath(params.bedPath);
+  const hasSfx = await fs.access(sfx).then(() => true, () => false);
   await execFileAsync("ffmpeg", [
     "-y",
     "-v",
@@ -558,8 +589,10 @@ export async function mixVoiceOverBed(params: {
     params.voicePath,
     "-i",
     params.bedPath,
+    ...(hasSfx ? ["-i", sfx] : []),
     "-filter_complex",
-    "[0:a]asplit=2[voice][sc];[1:a][sc]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[ducked];[voice][ducked]amix=inputs=2:normalize=0:duration=first[out]",
+    "[0:a]asplit=2[voice][sc];[1:a][sc]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=300[ducked];" +
+      (hasSfx ? "[voice][ducked][2:a]amix=inputs=3:normalize=0:duration=first[out]" : "[voice][ducked]amix=inputs=2:normalize=0:duration=first[out]"),
     "-map",
     "[out]",
     "-ar",
@@ -568,4 +601,24 @@ export async function mixVoiceOverBed(params: {
     "1",
     params.outPath,
   ]);
+}
+
+/** Where the whoosh is loudest: the middle of the whip, on the cut. */
+export const WHOOSH_PEAK_SEC = (WHIP_FRAMES / FPS) * 2;
+
+/**
+ * A whoosh made from noise (no library file, no paid call): pink noise
+ * swelling into the cut and dying fast after it, band-limited like air.
+ * Peak at −8 dBFS, so it sits above the music and under the voice's peaks.
+ */
+export async function synthWhoosh(dir: string): Promise<string> {
+  const out = path.join(dir, "whoosh_synth.wav");
+  if (fsSync.existsSync(out)) return out;
+  const up = WHOOSH_PEAK_SEC, down = 0.22;
+  const tmp = `${out}.${process.pid}.tmp.wav`;
+  await execFileAsync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", `anoisesrc=d=${(up + down).toFixed(3)}:c=pink:a=0.9:r=24000`,
+    "-af", `highpass=f=350,lowpass=f=5500,volume=20dB,afade=t=in:d=${up}:curve=qua,afade=t=out:st=${up}:d=${down}:curve=exp,alimiter=limit=0.4:level=disabled`,
+    "-ac", "1", tmp]);
+  await fs.rename(tmp, out);
+  return out;
 }

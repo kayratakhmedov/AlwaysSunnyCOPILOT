@@ -1,5 +1,6 @@
+import { isBeatChange } from "./editRhythm.js";
 import { execFile } from "node:child_process";
-import { panelBeatSec, renderEditorialPanel } from "./editorialRender.js";
+import { pictureTimeline, renderEditorialPanel } from "./editorialRender.js";
 import { cueAudibilityDb } from "./mediaMeter.js";
 import { captionChunks, proportionalWords, respell, wordsOfLine } from "./wordTiming.js";
 import { brand, brandFontFamily, brandFontFile } from "./brand.js";
@@ -319,9 +320,12 @@ export async function renderSharedVisualTrack(params: {
   const resolvedModes: Array<ResolvedWanMode | "illustrated"> = [];
   let anyAnimatic = false;
 
+  // Illustrated edit: the next speaker's voice leads their picture (J-cut);
+  // the voice keeps its slots, only the picture cuts move. Total length is unchanged.
+  const timeline = pictureTimeline(scenes, sceneDurations, tag === "ru" || tag === "uz" ? tag : undefined);
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
-    const clipDuration = sceneDurations[i];
+    const clipDuration = timeline.seconds[i];
     const outClipPath = path.join(orderDir, `${tag}_clip_${i}.mp4`);
 
     const generatedClipPath = scene.visualAssets?.clip?.localPath;
@@ -334,9 +338,10 @@ export async function renderSharedVisualTrack(params: {
       if (!generatedStartFramePath || !(await fileExists(generatedStartFramePath))) {
         throw Error(`План ${i + 1}: пропала иллюстрация для монтажа.`);
       }
-      await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath, panelBeatSec(scene, clipDuration),
+      await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath, timeline.beats[i],
         { first: i === 0, opening: scenes[0]?.editorialPanel, speakerId: scene.editorialPanel.speaker ? scene.characterId : undefined,
-          cover: i === 0 ? editorialCover(scenes) : undefined });
+          cover: i === 0 ? editorialCover(scenes) : undefined, punch: i === timeline.punch,
+          whipIn: isBeatChange(scenes, i), whipOut: i + 1 < scenes.length && isBeatChange(scenes, i + 1) });
       clipPaths.push(outClipPath);
       resolvedModes.push("illustrated");
       continue;
@@ -584,6 +589,18 @@ export const EXPORT_VIDEO_ARGS = [
   "-pix_fmt", "yuv420p", "-r", String(EXPORT_FPS), "-fps_mode", "cfr",
   "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
 ];
+/**
+ * Draft render (STUDIO_DRAFT=1, simulator --draft): 540×960, fastest x264
+ * settings, for checking an edit in minutes. Captions are burned at full size
+ * first and the frame scaled after, so the layout is the publish layout.
+ * A draft is never published: exportWarnings says so on the file.
+ */
+export const draftMode = () => process.env.STUDIO_DRAFT === "1";
+export const DRAFT_SIZE = { w: 540, h: 960 };
+export const exportSize = () => (draftMode() ? DRAFT_SIZE : { w: VIDEO_WIDTH, h: VIDEO_HEIGHT });
+export const exportVideoArgs = () => draftMode()
+  ? EXPORT_VIDEO_ARGS.map((a, i, all) => (all[i - 1] === "-preset" ? "ultrafast" : all[i - 1] === "-crf" ? "26" : a))
+  : EXPORT_VIDEO_ARGS;
 export const EXPORT_AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
 export const EXPORT_CONTAINER_ARGS = ["-movflags", "+faststart"];
 
@@ -816,10 +833,10 @@ export async function muxLanguageVideoWithSubtitles(params: {
     "-i",
     mergedAudioPath,
     "-vf",
-    `ass='${escapedAssPath}'${captionFontsDir()},format=yuv420p`,
+    `ass='${escapedAssPath}'${captionFontsDir()}${draftMode() ? `,scale=${DRAFT_SIZE.w}:${DRAFT_SIZE.h}:flags=bicubic` : ""},format=yuv420p`,
     // The track is already at the platform loudness (renderMergedLanguageAudio):
     // a second loudnorm here only pumped the level.
-    ...EXPORT_VIDEO_ARGS,
+    ...exportVideoArgs(),
     ...EXPORT_AUDIO_ARGS,
     ...EXPORT_CONTAINER_ARGS,
     "-shortest",

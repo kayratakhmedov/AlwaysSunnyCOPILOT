@@ -149,7 +149,7 @@ export type AudioMeasure = { lufs: number | undefined; silences: Array<[number, 
 export async function measureAudio(file: string): Promise<AudioMeasure> {
   const { stderr } = await run(
     "ffmpeg",
-    ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "silencedetect=noise=-45dB:d=1.2,ebur128", "-f", "null", "-"],
+    ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "silencedetect=noise=-45dB:d=0.3,ebur128", "-f", "null", "-"],
     { maxBuffer: 64 * 1024 * 1024 }
   );
   const lufs = [...stderr.matchAll(/^\s*I:\s+(-?[0-9.]+) LUFS/gm)].pop();
@@ -177,8 +177,12 @@ export function episodeWarnings(v: VideoMeasure, a: AudioMeasure, plannedCuts: n
   const near = (t: number) => plannedCuts.some((p) => Math.abs(p - t) <= 0.3);
   const extra = v.cuts.filter((c) => c > 0.25 && c < v.seconds - 0.25 && !near(c));
   if (extra.length) out.push(`лишние склейки на ${extra.map((c) => c.toFixed(1)).join(", ")} с — в плане их нет (скачок внутри клипа)`);
+  // Owner's brief: no picture stands still longer than 3 s (the references change something every 1.5–3 s).
+  if ((v.longestFreezeSec ?? 0) > 3) out.push(`картинка стоит ${v.longestFreezeSec.toFixed(1)} с без движения (норма до 3 с)`);
   const dark = v.black.filter(([s, e]) => e - s >= 0.3);
   if (dark.length) out.push(`чёрные кадры в ролике: ${dark.map(([s, e]) => `${s.toFixed(1)}–${e.toFixed(1)} с`).join(", ")}`);
+  const lead = a.silences.find(([s]) => s <= 0.05);
+  if (lead && lead[1] > 0.3) out.push(`тишина в начале ролика ${lead[1].toFixed(2)} с — хук должен звучать с первого кадра`);
   const longSilence = a.silences.filter(([s, e]) => e - s >= 2);
   if (longSilence.length) out.push(`тишина дольше 2 с: ${longSilence.map(([s, e]) => `${s.toFixed(1)}–${e.toFixed(1)} с`).join(", ")}`);
   if (a.lufs !== undefined && (a.lufs < -20 || a.lufs > -9)) out.push(`громкость ролика ${a.lufs.toFixed(1)} LUFS — для телефона нужно около −14`);
@@ -199,7 +203,7 @@ export const CUE_AUDIBLE_DB = 4;
 /**
  * How much each sound cue adds to the voice, dB: the mix against the voice
  * alone in a short window from the cue (0.3 s — a click is lost in a longer
- * one). A cue in a pause of speech counts as heard.
+ * one), in its loudest 20 ms frame. A cue in a pause of speech counts as heard.
  */
 export async function cueAudibilityDb(voicePath: string, mixPath: string, cues: number[], windowSec = 0.3): Promise<number[]> {
   const [voice, mix] = await Promise.all([readPcm(voicePath), readPcm(mixPath)]);
@@ -208,11 +212,19 @@ export async function cueAudibilityDb(voicePath: string, mixPath: string, cues: 
     for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) { s += x[i] * x[i]; n++; }
     return n ? Math.sqrt(s / n) : 0;
   };
+  // A click lives a few to 50 ms: over the whole window the voice averages it
+  // away. The ear resolves ~10–20 ms, so the cue is heard if it stands out in
+  // its loudest 20 ms frame.
+  const frame = Math.round(0.02 * 24000);
   return cues.map((t) => {
     const a = Math.round(t * 24000), b = a + Math.round(windowSec * 24000);
-    const v = rms(voice, a, b), m = rms(mix, a, b);
-    if (v < 1e-3) return 99; // no speech there: nothing masks the cue
-    return Math.round(20 * Math.log10(Math.max(m, 1e-9) / v) * 10) / 10;
+    if (rms(voice, a, b) < 1e-3) return 99; // no speech there: nothing masks the cue
+    let best = -99;
+    for (let f = a; f < b; f += frame / 2) {
+      const v = rms(voice, f, f + frame), m = rms(mix, f, f + frame);
+      best = Math.max(best, 20 * Math.log10(Math.max(m, 1e-9) / Math.max(v, 1e-3)));
+    }
+    return Math.round(best * 10) / 10;
   });
 }
 
@@ -227,11 +239,13 @@ export async function speechPauseWarnings(voicePath: string, language: "RU" | "U
   const gaps: Array<[number, number]> = [];
   for (const m of stderr.matchAll(/silence_start: (-?[\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)) gaps.push([Math.max(0, Number(m[1])), Number(m[2])]);
   const inner = gaps.filter(([a, b]) => a > 0.05 && (!total || b < total - 0.05));
+  const lead = gaps.find(([a]) => a <= 0.05);
   const drama = inner.filter(([a, b]) => b - a >= 1.8 && b - a <= 2.8).slice(0, dramatic);
   const out: string[] = [];
   const extra = inner.filter((g) => !drama.includes(g));
   if (extra.length) out.push(`Паузы ${language}: ${extra.length} пауз длиннее 0,35 с (${extra.slice(0, 4).map(([a, b]) => `${a.toFixed(1)} с — ${(b - a).toFixed(2)} с`).join(", ")}); по ТЗ между репликами 100–150 мс.`);
   if (drama.length < dramatic) out.push(`Паузы ${language}: нет драматической паузы 2–2,5 с перед сломом.`);
+  if (lead && lead[1] > 0.35) out.push(`Паузы ${language}: голос начинается на ${lead[1].toFixed(2)} с — первая реплика звучит с первого кадра.`);
   return out;
 }
 
@@ -241,8 +255,9 @@ export async function speechPauseWarnings(voicePath: string, language: "RU" | "U
  * 30 fps, BT.709, AAC 48 kHz, moov first, −14 LUFS ±1.5, true peak ≤ −1 dBTP.
  * Re-encoders on those platforms shift colour, stutter or clip otherwise.
  */
-export async function exportWarnings(file: string): Promise<string[]> {
+export async function exportWarnings(file: string, size = process.env.STUDIO_DRAFT === "1" ? { w: 540, h: 960 } : { w: 1080, h: 1920 }): Promise<string[]> {
   const out: string[] = [];
+  if (size.w !== 1080) out.push(`черновик ${size.w}×${size.h} — не для публикации`);
   const { stdout } = await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_streams", file], { maxBuffer: 8 * 1024 * 1024 });
   const streams = (JSON.parse(String(stdout)).streams ?? []) as Array<Record<string, string | number>>;
   const v = streams.find((s) => s.codec_type === "video");
@@ -251,7 +266,7 @@ export async function exportWarnings(file: string): Promise<string[]> {
   else {
     if (v.codec_name !== "h264") out.push(`видео ${v.codec_name}, нужно H.264`);
     if (v.pix_fmt !== "yuv420p") out.push(`цвет ${v.pix_fmt}, нужно yuv420p (иначе площадки искажают цвет)`);
-    if (v.width !== 1080 || v.height !== 1920) out.push(`размер ${v.width}×${v.height}, нужно 1080×1920`);
+    if (v.width !== size.w || v.height !== size.h) out.push(`размер ${v.width}×${v.height}, нужно ${size.w}×${size.h}`);
     if (v.r_frame_rate !== "30/1" || v.avg_frame_rate !== "30/1") out.push(`частота кадров ${v.avg_frame_rate} (заявлено ${v.r_frame_rate}), нужно ровно 30/1 — переменная частота даёт рывки после пережатия`);
     if (v.color_primaries !== "bt709" || v.color_transfer !== "bt709") out.push("нет пометки цвета BT.709 — площадки могут сдвинуть цвета");
   }
