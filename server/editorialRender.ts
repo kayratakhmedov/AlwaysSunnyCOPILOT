@@ -6,6 +6,7 @@ import type { EditorialPanel } from "./editorialCut.js";
 import type { SceneItem } from "./types.js";
 import { coverHeadRects, figureLayout, reactionHeadRect, REACTION_HEAD_PX, safeZoneIssues, type Rect } from "./safeZone.js";
 import type { PackEmotion } from "./castPack.js";
+import { clampFocus, HERO_SHADOW, softShadowChain } from "./layers.js";
 import { figureWordAt, phraseBreakNear, wordsOfLine } from "./wordTiming.js";
 
 const run = promisify(execFile);
@@ -64,7 +65,7 @@ export async function renderEditorialPanel(
   // visibly. Zoom never drops below 1 and x/y = (iw−iw/zoom)·focus with focus
   // in 0–1 stay inside the canvas, so no empty edge can show.
   const camera = `[0:v]scale=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h}:force_original_aspect_ratio=increase,crop=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h},setsar=1,` +
-    `zoompan=z='${z}':x='(iw-iw/zoom)*${panel.focusX}':y='(ih-ih/zoom)*${panel.focusY}':d=${frames}:s=1080x1920:fps=30`;
+    `zoompan=z='${z}':x='(iw-iw/zoom)*${clampFocus(panel.focusX)}':y='(ih-ih/zoom)*${clampFocus(panel.focusY)}':d=${frames}:s=1080x1920:fps=30`;
   const inputs = ["-i", artwork];
   let filter = camera + "[out]";
   if (panel.cut === "reaction") {
@@ -75,8 +76,9 @@ export async function renderEditorialPanel(
     const r = reactionHeadRect(panel.focusX), d = REACTION_HEAD_PX, c = d / 2;
     filter = camera + `[art];[1:v]scale=${d}:${d}:force_original_aspect_ratio=decrease,` +
       `pad=${d}:${d}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
-      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[head];` +
-      `[art][head]overlay=${r.x}:${r.y}:enable='gte(n,${mid})'[out]`;
+      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[headraw];` +
+      softShadowChain("headraw", "head") + ";" +
+      `[art][head]overlay=${r.x - HERO_SHADOW.margin}:${r.y - HERO_SHADOW.margin}:enable='gte(n,${mid})'[out]`;
   }
   if (cover) {
     // Two round heads over the art, both visible from the first frame.
@@ -88,7 +90,8 @@ export async function renderEditorialPanel(
       cover.forEach((r, k) => {
         const d = r.w, c = d / 2;
         filter += `;[${base + k}:v]scale=${d}:${d}:force_original_aspect_ratio=decrease,pad=${d}:${d}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
-          `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[h${k}];[c${k}][h${k}]overlay=${r.x}:${r.y}[${k === 1 ? "out" : `c${k + 1}`}]`;
+          `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-${c},Y-${c}),${c - 3}),255,0)'[hr${k}];` +
+          softShadowChain(`hr${k}`, `h${k}`) + `;[c${k}][h${k}]overlay=${r.x - HERO_SHADOW.margin}:${r.y - HERO_SHADOW.margin}[${k === 1 ? "out" : `c${k + 1}`}]`;
       });
     }
   }
