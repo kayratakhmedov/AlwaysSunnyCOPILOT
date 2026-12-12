@@ -33,7 +33,7 @@ import {
   listenToTrack,
   synthesizeSceneSpeechWithEngine,
 } from "./geminiPipeline.js";
-import { editorialIssues, writeEditorialBoard } from "./editorialCut.js";
+import { editorialIssues, loglineIssues, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
@@ -3910,6 +3910,17 @@ async function runOrderFromCheckpointInLook(
       }
     }
 
+    // Illustrated edit: no effects from the picture, but the narration needs a bed (ACE-Step ≈ $0.02).
+    if (readyOrder.productionFormat === "illustrated" && visualProvider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off" && process.env.WAVESPEED_MUSIC !== "off") {
+      try {
+        updateOrder(id, { stageMessage: "Звук: фоновая музыка под монтаж", progressPercent: 86 });
+        music = await generateEpisodeMusic({ id, orderDir, order: readyOrder, sceneDurations: sharedDurations });
+      } catch (err) {
+        appendVisualLog(id, { level: "warn", category: "sound", source: "wavespeed",
+          message: `Музыка не получена: ${err instanceof Error ? err.message.slice(0, 200) : "ошибка"}. Выпуск собирается без неё.` });
+      }
+    }
+
     const soundBed = await renderSoundBed({
       orderDir,
       scenes: readyOrder.scenes,
@@ -4271,11 +4282,14 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const motionUsd = editorialInsertCost(order);
     const image = resolveWaveSpeedImageModel(order.imageModel);
     const artUsd = provider === "wavespeed" ? shots * image.approxPriceUsd : 0;
-    const auditUsd = 0.07 * THINKING_COST_FACTOR;
+    const musicOn = provider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off" && process.env.WAVESPEED_MUSIC !== "off";
+    // Music: ACE-Step $0.0003/s plus its brief (≈ $0.02 of the studio model).
+    const musicUsd = musicOn ? order.scenes.reduce((a, s) => a + s.targetSeconds, 0) * 0.0003 + 0.02 * THINKING_COST_FACTOR : 0;
+    const auditUsd = 0.07 * THINKING_COST_FACTOR + musicUsd;
     const round = (v: number) => Math.round(v * 100) / 100;
     return { provider, shots, imageModel: provider === "wavespeed" ? image.id : undefined, videoModel: motionUsd ? video.id : undefined,
       baseUsd: round(artUsd + motionUsd + auditUsd), withReserveUsd: round((artUsd + motionUsd + auditUsd) * 1.3),
-      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет. Монтаж и звуки из библиотеки. Финальный аудит ≈ $${auditUsd.toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка зависит от тарифа.` };
+      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка зависит от тарифа.` };
   }
   if (provider !== "wavespeed") {
     // No clip check on the free path; Sonnet-measured costs scaled to the studio model.
@@ -4412,7 +4426,7 @@ export async function approveScript(id: string): Promise<VideoOrder> {
     throw new Error("Сценарий не ждёт утверждения");
   }
   if (current.productionFormat === "illustrated") {
-    const issues = editorialIssues(current, current.scenes);
+    const issues = [...editorialIssues(current, current.scenes), ...loglineIssues(current.logline, current.scenes)];
     if (issues.length) throw Error(issues.join(" "));
   }
   const updated = updateOrder(id, {
@@ -4428,10 +4442,10 @@ export async function approveScript(id: string): Promise<VideoOrder> {
 
 function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEditorialBoard>>, instruction?: string) {
   const current = ordersMap.get(id)!;
-  const issues = editorialIssues(current, board.scenes);
+  const issues = [...editorialIssues(current, board.scenes), ...loglineIssues(board.logline, board.scenes)];
   const next = { ...current, scenes: board.scenes };
   updateOrder(id, {
-    titleRu: board.titleRu, titleUz: board.titleUz,
+    titleRu: board.titleRu, titleUz: board.titleUz, logline: board.logline,
     hookRu: board.scenes[0].ruNarration, hookUz: board.scenes[0].uzNarration,
     scenes: board.scenes, selectedCharacterIds: ["MASHA", "MADINA"],
     scriptConverged: !issues.length, scriptModel: board.model, costEstimate: estimateOrderCost(next),

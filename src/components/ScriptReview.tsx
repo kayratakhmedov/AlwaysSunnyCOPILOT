@@ -122,6 +122,13 @@ export const ScriptReview: React.FC<ScriptReviewProps> = ({
             <div>{concept.howViewerGetsMessage}</div>
           </div>
         )}
+        {order.logline?.conflictRu && (
+          <div className="space-y-1 sm:col-span-2">
+            <div className="text-xs font-semibold text-[#655240]">История одной фразой</div>
+            <div>Конфликт: {order.logline.conflictRu}</div>
+            <div>Развязка: {order.logline.payoffRu}</div>
+          </div>
+        )}
         <div className="text-xs text-[#655240] sm:col-span-2">
           «{order.titleRu}» · {order.scenes.length} план(ов) · ≈ {totalSeconds} с
           {order.scriptModel ? ` · писала модель ${order.scriptModel}` : ""}

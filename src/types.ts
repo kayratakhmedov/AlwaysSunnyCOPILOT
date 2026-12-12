@@ -315,6 +315,8 @@ export interface EditHistoryEntry {
 export interface VideoOrder {
   productionFormat?: "illustrated" | "animated";
   allowMotionInsert?: boolean;
+  /** Illustrated edit: the story in two sentences, checked before anything is paid. */
+  logline?: { conflictRu: string; payoffRu: string };
   id: string;
   topic: string;
   theses: string;

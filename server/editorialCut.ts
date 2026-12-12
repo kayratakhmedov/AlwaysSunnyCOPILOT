@@ -17,6 +17,9 @@ export interface EditorialPanel {
 interface Board {
   titleRu: string;
   titleUz: string;
+  /** The whole story in two sentences: what is at stake, and how it ends. */
+  conflictRu: string;
+  payoffRu: string;
   panels: Array<EditorialPanel & {
     ru: string; uz: string; imageEn: string; stagingRu: string;
     seconds: number; sfx: string;
@@ -24,7 +27,7 @@ interface Board {
 }
 
 const schema = js.obj({
-  titleRu: js.str, titleUz: js.str,
+  titleRu: js.str, titleUz: js.str, conflictRu: js.str, payoffRu: js.str,
   panels: js.arr(js.obj({
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
@@ -120,6 +123,33 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
   return issues;
 }
 
+/** Content words of a line as 5-letter stems (Russian endings vary). */
+function stems(line: string): Set<string> {
+  return new Set((line.toLowerCase().match(/[а-яёa-z]{5,}/gu) ?? []).map((w) => w.slice(0, 5)));
+}
+
+/**
+ * The owner's rule (2026-12-12): before anything is paid, the story must
+ * say in one sentence what is at stake and in one how it ends, and the
+ * episode must actually open on that conflict and close on that payoff.
+ * A board that cannot do this is a list of facts, not a story.
+ */
+export function loglineIssues(logline: { conflictRu?: string; payoffRu?: string } | undefined, scenes: SceneItem[]): string[] {
+  const issues: string[] = [];
+  const conflict = logline?.conflictRu?.trim() ?? "";
+  const payoff = logline?.payoffRu?.trim() ?? "";
+  const oneSentence = (t: string) => t.split(/[.!?…]+\s+(?=[А-ЯЁA-Z])/u).length === 1 && t.split(/\s+/u).length <= 22;
+  if (!conflict || !oneSentence(conflict)) issues.push("Конфликт выпуска нужно сказать одной фразой до 22 слов: что поставлено на карту.");
+  if (!payoff || !oneSentence(payoff)) issues.push("Развязку нужно сказать одной фразой до 22 слов: чем всё закончилось.");
+  if (issues.length || !scenes.length) return issues;
+  const overlap = (a: Set<string>, text: string) => [...stems(text)].some((w) => a.has(w));
+  const opening = scenes.slice(0, 3).map((s) => s.ruNarration).join(" ");
+  const ending = scenes.slice(-2).map((s) => s.ruNarration).join(" ");
+  if (!overlap(stems(conflict), opening)) issues.push("Первые три реплики не ставят заявленный конфликт.");
+  if (!overlap(stems(payoff), ending)) issues.push("Последние две реплики не приходят к заявленной развязке.");
+  return issues;
+}
+
 export async function writeEditorialBoard(brief: Brief, revision?: { scenes: SceneItem[]; instruction: string }) {
   const { topic, theses, coreMessage, durationMode, audience, editorialMode, viewerGoal, verifiedFacts } = brief;
   const input = { topic, theses, coreMessage, durationMode, audience, editorialMode, viewerGoal, verifiedFacts };
@@ -130,6 +160,7 @@ export async function writeEditorialBoard(brief: Brief, revision?: { scenes: Sce
     system: "Ты автор коротких иллюстрированных объяснений Sunny Studio. Пиши разговорно, конкретно и естественно на русском и узбекском (латиница).",
     prompt: `Задание и материалы фактчека: ${JSON.stringify(input)}.
 Хронометраж: ${brief.durationMode === "pilot" ? "3–4 иллюстрации, всего 15–20 с" : "7–10 иллюстраций, всего 40–60 с"}. Отдельный блок дикторского текста на иллюстрацию.
+Структура истории: хук (первая реплика до 3 с — вопрос или резкое утверждение, ради которого досматривают) → конфликт (что поставлено на карту, кто или что против) → эскалация (ставки растут, каждая иллюстрация добавляет новое) → панч (последняя реплика короткая, разрешает вопрос хука и запоминается). conflictRu — конфликт одной фразой, payoffRu — развязка одной фразой; первые три реплики ставят этот конфликт, последние две приходят к этой развязке. Перечень фактов без конфликта — провал.
 Сразу назови предмет выпуска. Если речь о победе, назови человека, событие и подтверждённый результат. Раскрой, почему исход был важен или неожиданен. Разреши в финале вопрос, поставленный в начале. Другие темы выстраивай по собственной причинной логике. Без придуманного очевидца, чужих цитат и обязательной семейной сценки.
 В первых двух репликах используй факт по теме, если он подтверждён. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии/связки. Используй цифры только из этой строки. Не выдавай аналогию за хронику. Все проверяемые утверждения опираются на указанную строку.
 Каждая иллюстрация показывает новую вещь, которая помогает понять следующую реплику: улику, сравнение, последствие. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Точные слова передаются голосом и субтитрами. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть. Монтаж наберёт его поверх рисунка заранее проверенными символами. Иначе пустая строка; для motion всегда пустая строка. Избегай повторяющихся вымышленных лиц. Ведущую при необходимости добавит монтаж из утверждённого листа.
@@ -137,5 +168,9 @@ ${brief.allowMotionInsert ? "Допускается одна вставка cut=
 cut: wide_detail — открой деталь внутри общей картинки, detail_wide — покажи контекст детали, reaction — после факта появится реакция Маши, hold — один короткий акцент до 4 с. Выбери по смыслу, чередуй. Один ракурс 2–4 с, пара до 8 с. focusX и focusY — положение значимой детали в пределах кадра от 0 до 1. Для reaction укажи emotion. Не больше ${brief.durationMode === "pilot" ? 1 : 2} реакций. Короткая речь с запасом на паузу. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
 ${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify(revision.scenes.map(s => ({ ru:s.ruNarration, uz:s.uzNarration, imageEn:s.visualDirection, stagingRu:s.stagingRu, seconds:s.targetSeconds, ...s.editorialPanel }))) : ""}`,
   });
-  return { scenes: toEditorialScenes(res.data), titleRu: res.data.titleRu, titleUz: res.data.titleUz, model: modelLabel(res), usage: res.usage };
+  return {
+    scenes: toEditorialScenes(res.data), titleRu: res.data.titleRu, titleUz: res.data.titleUz,
+    logline: { conflictRu: res.data.conflictRu?.trim() ?? "", payoffRu: res.data.payoffRu?.trim() ?? "" },
+    model: modelLabel(res), usage: res.usage,
+  };
 }

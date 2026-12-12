@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { editorialIssues, toEditorialScenes } from "./editorialCut.js";
+import { editorialIssues, loglineIssues, toEditorialScenes } from "./editorialCut.js";
 import { __putOrderForTests, estimateOrderCost, generateWaveSpeedVisuals, getOrder, slotMinSeconds } from "./orderStore.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
 import { THINKING_COST_FACTOR } from "./llm.js";
@@ -15,7 +15,7 @@ import type { WaveSpeedVisualService } from "./waveSpeed.js";
 
 const run = promisify(execFile);
 function pilot(topic: string, fact: string, allowMotionInsert = false) {
-  const scenes = toEditorialScenes({ titleRu: topic, titleUz: topic, panels:
+  const scenes = toEditorialScenes({ titleRu: topic, titleUz: topic, conflictRu: "", payoffRu: "", panels:
     (["wide_detail", "reaction", allowMotionInsert ? "motion" : "detail_wide"] as const).map((cut, i) => ({
       cut, ru: i === 0 ? topic : "Что изменилось после этого?", uz: "Bu qanday o‘zgarish?",
       seconds: i === 2 ? 4 : 6, stagingRu: ["Предмет", "Реакция", "Результат"][i],
@@ -56,7 +56,7 @@ test("a standard 48-second board has 16 views; a scoreboard must reproduce its c
     visualDirection: `Illustration ${i}`, editorialPanel:{...first.editorialPanel!, cut:i % 2 ? "detail_wide" : "wide_detail"} }));
   order.scenes[0].editorialPanel!.figure = "2:1";
   assert.deepEqual(editorialIssues(order,order.scenes),[]);
-  assert.equal(estimateOrderCost(order).baseUsd, Math.round((8 * 0.0396 + 0.07 * THINKING_COST_FACTOR) * 100) / 100);
+  assert.equal(estimateOrderCost(order).baseUsd, Math.round((8 * 0.0396 + 0.07 * THINKING_COST_FACTOR + 48 * 0.0003 + 0.02 * THINKING_COST_FACTOR) * 100) / 100);
   order.scenes[0].editorialPanel!.figure = "1:2";
   assert.match(editorialIssues(order,order.scenes).join(),/экранное число/);
   order.scenes.forEach(s => { s.ruNarration = "Эта победа особенно важна"; });
@@ -133,4 +133,17 @@ test("actual vertical MP4 contains the detail cut and the original cast reaction
     delete scenes[0].visualAssets;
     await assert.rejects(renderSharedVisualTrack({orderDir:dir,scenes,sceneDurations:[1,1]}),/пропала иллюстрация/);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
+});
+
+test("the story must fit one conflict and one payoff, and the board must open on the conflict and close on the payoff", () => {
+  const order = pilot("Победа в шахматах", "Победа");
+  const say = (i: number, t: string) => { order.scenes[i].ruNarration = t; };
+  say(0, "Половина очка решала судьбу турнира."); say(1, "Соперник был сильнее по рейтингу."); say(2, "Что изменилось после этого?");
+  const good = { conflictRu: "Половина очка решала, кто заберёт турнир у фаворита.", payoffRu: "Решающая ничья принесла турнир, а рейтинг больше ничего не значил." };
+  say(2, "Решающая ничья: турнир наш.");
+  assert.deepEqual(loglineIssues(good, order.scenes), []);
+  assert.match(loglineIssues(undefined, order.scenes).join(), /Конфликт/);
+  assert.match(loglineIssues({ ...good, payoffRu: "Он выиграл. Потом все праздновали." }, order.scenes).join(), /Развязку/);
+  assert.match(loglineIssues({ ...good, conflictRu: "Кто приготовит лучший плов в махалле." }, order.scenes).join(), /не ставят заявленный конфликт/);
+  assert.match(loglineIssues({ ...good, payoffRu: "Зрители разошлись по домам довольными." }, order.scenes).join(), /не приходят к заявленной развязке/);
 });

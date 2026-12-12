@@ -86,6 +86,8 @@ const ROLE_MODELS: Record<string, string> = {
   // Owner's decision (2026-12-03): the prompts for pictures and the choice of takes are Haiku's.
   animation_director: "claude-haiku-5-5",
   take_judge: "claude-haiku-5-5",
+  // Owner's decision (2026-12-12): one strong writer pass on Sonnet instead of rounds of critics.
+  editorial_script: "claude-sonnet-5-5",
 };
 
 /** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else its pinned model, else the studio model. */
