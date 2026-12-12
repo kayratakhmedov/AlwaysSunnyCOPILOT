@@ -4,7 +4,10 @@
     "paper": "#F1E9D8",
     "archive": "#D8C8A8",
     "graphite": "#2B2B30",
-    "accents": ["#C9432B", "#2E6E8E"]
+    "accents": [
+      "#C9432B",
+      "#2E6E8E"
+    ]
   },
   "illustrationStyleEn": "muted paper, archive-beige and graphite palette with at most two accents (brick red #C9432B, ink blue #2E6E8E); one consistent hand-drawn editorial illustration style",
   "font": {
@@ -24,9 +27,12 @@
     "sizePx": 108
   },
   "safeZone": {
-    "bottom": 0.2,
+    "top": 0.14,
+    "bottom": 0.25,
+    "left": 0.06,
     "right": 0.15,
-    "marginPx": 24
+    "marginPx": 24,
+    "platforms": "Одна зона на YouTube Shorts, Instagram Reels, TikTok и Telegram: по каждому краю берётся самая закрытая из площадок (верх — шапка Reels/TikTok, низ — подпись, ник и звук Reels/TikTok, справа — кнопки, слева — запас Reels)."
   },
   "channelMark": {
     "textRu": "Всё солнечно",

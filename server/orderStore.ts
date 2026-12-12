@@ -9,6 +9,7 @@ import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getChara
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
 import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { safeZonePromptEn } from "./safeZone.js";
 import {
   LOOK_LABEL_RU,
   buildPlaceSample3dPrompt,
@@ -1957,7 +1958,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       }
       continue;
     }
-    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). ${scene.editorialPanel.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. Keep the main subject away from the bottom fifth and the right-hand ${Math.round(brand().safeZone.right * 100)}% of the frame (phone interface covers them). ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
+    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). ${scene.editorialPanel.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
       (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
     const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
     const name = `editorial_${i}_${key}.png`;

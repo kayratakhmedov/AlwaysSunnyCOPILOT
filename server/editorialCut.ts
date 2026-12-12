@@ -5,7 +5,7 @@ import { packFor, PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
 import { faceLockViolations } from "./faceLock.js";
 import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
 import { captionChunks, lineWords, proportionalWords } from "./wordTiming.js";
-import { captionSafeIssues } from "./safeZone.js";
+import { captionSafeIssues, safeFocusBox } from "./safeZone.js";
 import { wrapSubtitleLines } from "./editorialRules.js";
 import { detectToneViolations, LIVE_SPEECH_RULES, MOCKERY_PATTERNS, STEREOTYPE_MISSION } from "./tone.js";
 import type { CharacterCard, SceneItem, VideoOrder } from "./types.js";
@@ -189,8 +189,9 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
         ![p.focusX,p.focusY].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) {
       issues.push(`${label}: неверно задан монтаж или точка укрупнения.`); continue;
     }
-    if (p.focusX > 1 - z.right || p.focusY > 1 - z.bottom)
-      issues.push(`${label}: главная деталь под кнопками или подписью Shorts — держите её левее ${Math.round((1 - z.right) * 100)}% и выше ${Math.round((1 - z.bottom) * 100)}% кадра.`);
+    const f = safeFocusBox();
+    if (p.focusX > f.maxX || p.focusX < f.minX || p.focusY > f.maxY || p.focusY < f.minY)
+      issues.push(`${label}: главная деталь под интерфейсом площадок — держите её между ${Math.round(f.minX * 100)}% и ${Math.round(f.maxX * 100)}% по ширине и между ${Math.round(f.minY * 100)}% и ${Math.round(f.maxY * 100)}% по высоте кадра (одна зона на Shorts, Reels и TikTok).`);
     screens += isPair(p.cut) ? 2 : 1;
     const image = s.visualDirection?.trim().toLowerCase();
     if (!image || !s.stagingRu?.trim() || (setups.has(image) && !p.loop)) issues.push(`${label}: нужен самостоятельный зрительный образ.`);
@@ -369,7 +370,7 @@ ${LIVE_SPEECH_RULES}
 ФАКТЫ. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии. Цифры в репликах — только из этой строки. Не выдавай аналогию за хронику. Без придуманных очевидцев и чужих цитат.
 
 МОНТАЖ. Каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Героев студии и любые лица НЕ рисовать: лица героев студия подставляет только готовыми спрайтами из листа эмоций (cut=reaction, обложка); в imageEn — предметы, места, руки, силуэты со спины, без имён героев. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть; иначе пустая строка; для motion всегда пустая строка.
-Ритм как у эталонов: картинка меняется каждые 2–3 с. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом деталь; detail_wide — деталь, потом контекст; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. focusX и focusY — положение значимой детали от 0 до 1; держи её левее ${(1 - z.right).toFixed(2)} и выше ${(1 - z.bottom).toFixed(2)}: справа кнопки Shorts, снизу подпись и субтитры.
+Ритм как у эталонов: картинка меняется каждые 2–3 с. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом деталь; detail_wide — деталь, потом контекст; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. focusX и focusY — положение значимой детали от 0 до 1; держи focusX от ${z.left.toFixed(2)} до ${(1 - z.right).toFixed(2)}, focusY от ${z.top.toFixed(2)} до ${(1 - z.bottom).toFixed(2)}: сверху шапка Reels и TikTok, справа кнопки, снизу подпись площадок и субтитры.
 ${brief.allowMotionInsert ? "Допускается одна вставка cut=motion длиной 2–3 с только для действия, которое важно увидеть в движении. Опиши одно простое движение объекта в imageEn." : "cut=motion запрещён, лимит платных клипов нулевой."}
 Речь заполняет план: 2–2,6 слова на секунду, голос звучит почти всё время, как у эталонов. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
 ${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify({

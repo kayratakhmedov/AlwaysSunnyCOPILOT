@@ -3,7 +3,7 @@ import path from "node:path";
 
 /**
  * The studio's brand contract (brand/brand.json, described in brand/brand.md):
- * palette, the one font, caption look and the Shorts safe zone. Code reads
+ * palette, the one font, caption look and the one safe zone for Shorts, Reels, TikTok and Telegram. Code reads
  * it here so a brand change is a JSON edit, not a code change.
  */
 export interface Brand {
@@ -12,7 +12,7 @@ export interface Brand {
   font: { family: string; file: string };
   subtitles: { maxWords: number; maxChars: number; sizePx: number; outlinePx: number; shadowPx: number; colour: string; outlineColour: string };
   figure: { sizePx: number };
-  safeZone: { bottom: number; right: number; marginPx: number };
+  safeZone: { top: number; bottom: number; left: number; right: number; marginPx: number; platforms?: string };
   channelMark: { textRu: string; textUz: string };
 }
 
@@ -25,7 +25,7 @@ const DEFAULT_BRAND: Brand = {
   font: { family: "Inter ExtraBold", file: "brand/fonts/Inter-ExtraBold.otf" },
   subtitles: { maxWords: 3, maxChars: 18, sizePx: 84, outlinePx: 8, shadowPx: 2, colour: "#FFFFFF", outlineColour: "#000000" },
   figure: { sizePx: 108 },
-  safeZone: { bottom: 0.2, right: 0.15, marginPx: 24 },
+  safeZone: { top: 0.14, bottom: 0.25, left: 0.06, right: 0.15, marginPx: 24 },
   channelMark: { textRu: "Всё солнечно", textUz: "Hammasi quyoshli" },
 };
 

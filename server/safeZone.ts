@@ -1,26 +1,33 @@
 import { brand, FRAME_H, FRAME_W, textWidthPx } from "./brand.js";
 
 /**
- * Shorts safe zone. YouTube draws its buttons over the right edge and its
- * title, channel line and progress bar over the bottom of a vertical video:
- * nothing that must be read or seen goes into the bottom 20% or the right
- * 15% of the frame (brand/brand.json → safeZone). Every overlay the studio
- * draws is placed through these functions and checked before it is drawn.
+ * One safe zone for every platform the same .mp4 goes to: YouTube Shorts,
+ * Instagram Reels, TikTok and Telegram. Each edge takes the strictest of them
+ * (brand/brand.json → safeZone): top 14% (Reels/TikTok header), bottom 25%
+ * (Reels/TikTok caption, nick and audio line; Shorts title), right 15%
+ * (buttons), left 6%. Every overlay the studio draws is placed through these
+ * functions and checked before it is drawn, so one render fits all four.
  */
 export interface Rect { name: string; x: number; y: number; w: number; h: number }
 
 export function safeArea(W = FRAME_W, H = FRAME_H) {
   const z = brand().safeZone;
-  return { left: z.marginPx, top: z.marginPx, right: Math.floor(W * (1 - z.right)) - z.marginPx, bottom: Math.floor(H * (1 - z.bottom)) - z.marginPx };
+  return {
+    left: Math.ceil(W * z.left) + z.marginPx, top: Math.ceil(H * z.top) + z.marginPx,
+    right: Math.floor(W * (1 - z.right)) - z.marginPx, bottom: Math.floor(H * (1 - z.bottom)) - z.marginPx,
+  };
 }
 
 export function safeZoneIssues(rects: Rect[], W = FRAME_W, H = FRAME_H): string[] {
   const a = safeArea(W, H);
   const out: string[] = [];
+  const z = brand().safeZone;
+  const pc = (v: number) => Math.round(v * 100);
   for (const r of rects) {
-    if (r.x + r.w > a.right) out.push(`${r.name}: заходит в правые ${Math.round(brand().safeZone.right * 100)}% кадра под кнопки Shorts.`);
-    if (r.y + r.h > a.bottom) out.push(`${r.name}: заходит в нижние ${Math.round(brand().safeZone.bottom * 100)}% кадра под подпись и полосу Shorts.`);
-    if (r.x < 0 || r.y < 0) out.push(`${r.name}: выходит за край кадра.`);
+    if (r.x + r.w > a.right) out.push(`${r.name}: заходит в правые ${pc(z.right)}% кадра под кнопки Shorts, Reels и TikTok.`);
+    if (r.y + r.h > a.bottom) out.push(`${r.name}: заходит в нижние ${pc(z.bottom)}% кадра под подпись, ник и звук Reels/TikTok и название Shorts.`);
+    if (r.y < a.top) out.push(`${r.name}: заходит в верхние ${pc(z.top)}% кадра под шапку Reels и TikTok.`);
+    if (r.x < a.left) out.push(`${r.name}: заходит в левые ${pc(z.left)}% кадра — край, который Reels закрывает.`);
   }
   return out;
 }
@@ -32,7 +39,7 @@ export function safeZoneIssues(rects: Rect[], W = FRAME_W, H = FRAME_H): string[
  */
 export function captionLayout(W = FRAME_W, H = FRAME_H) {
   const a = safeArea(W, H);
-  const marginL = 72;
+  const marginL = a.left;
   return { marginL, marginR: W - a.right, marginV: H - a.bottom, maxWidth: a.right - marginL };
 }
 
@@ -65,7 +72,7 @@ export const CAPTION_BAND_PX = 250;
 /** The speaker's head on a reaction panel: opposite the picture's detail, inside the safe area, above the captions. */
 export function reactionHeadRect(focusX: number, W = FRAME_W, H = FRAME_H): Rect {
   const a = safeArea(W, H);
-  const x = focusX >= 0.5 ? Math.max(a.left, 64) : a.right - REACTION_HEAD_PX;
+  const x = focusX >= 0.5 ? a.left : a.right - REACTION_HEAD_PX;
   return { name: "Голова реакции", x, y: a.bottom - CAPTION_BAND_PX - REACTION_HEAD_PX - 20, w: REACTION_HEAD_PX, h: REACTION_HEAD_PX };
 }
 
@@ -73,7 +80,7 @@ export function reactionHeadRect(focusX: number, W = FRAME_W, H = FRAME_H): Rect
 export function figureLayout(figure: string, W = FRAME_W, H = FRAME_H): { rect: Rect; sizePx: number; border: number } {
   const a = safeArea(W, H);
   const border = 22;
-  const x = 72, y = 248;
+  const x = a.left, y = a.top;
   const sizePx = Math.max(56, Math.min(brand().figure.sizePx, Math.floor((a.right - x - 2 * border) / Math.max(1, textWidthPx(figure, 1)))));
   return { rect: { name: "Экранное число", x, y, w: Math.round(textWidthPx(figure, sizePx) + 2 * border), h: Math.round(sizePx * 1.2 + 2 * border) }, sizePx, border };
 }
@@ -85,7 +92,7 @@ export function coverHeadRects(W = FRAME_W, H = FRAME_H): [Rect, Rect] {
   const a = safeArea(W, H);
   const y = a.bottom - CAPTION_BAND_PX - COVER_HEAD_PX - 20;
   return [
-    { name: "Герой 1 на обложке", x: Math.max(a.left, 64), y, w: COVER_HEAD_PX, h: COVER_HEAD_PX },
+    { name: "Герой 1 на обложке", x: a.left, y, w: COVER_HEAD_PX, h: COVER_HEAD_PX },
     { name: "Герой 2 на обложке", x: a.right - COVER_HEAD_PX, y, w: COVER_HEAD_PX, h: COVER_HEAD_PX },
   ];
 }
@@ -96,4 +103,17 @@ export function coverHeadRects(W = FRAME_W, H = FRAME_H): [Rect, Rect] {
  */
 export function captionSafeIssues(text: string, pieces: string[][]): string[] {
   return pieces.flatMap((lines) => safeZoneIssues([captionRect(lines, captionFontSize(lines))]).map((m) => `Субтитр «${lines.join(" ")}» в «${text.slice(0, 40)}»: ${m}`));
+}
+
+/** Where the important detail of a picture may sit, as 0–1 of the frame (for the writer and the board check). */
+export function safeFocusBox() {
+  const z = brand().safeZone;
+  return { minX: z.left, maxX: 1 - z.right, minY: z.top, maxY: 1 - z.bottom };
+}
+
+/** One sentence for image prompts: keep the subject out of every platform's interface. */
+export function safeZonePromptEn(): string {
+  const z = brand().safeZone;
+  const pc = (v: number) => Math.round(v * 100);
+  return `Keep the main subject and any face inside the central safe area: away from the top ${pc(z.top)}%, the bottom ${pc(z.bottom)}%, the right-hand ${pc(z.right)}% and the left-hand ${pc(z.left)}% of the frame (phone interfaces of Shorts, Reels and TikTok cover them).`;
 }

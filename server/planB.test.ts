@@ -25,10 +25,15 @@ test("captions: 1–3 words per piece; Uzbek apostrophes never split a word", ()
   for (let i = 1; i < pieces.length; i++) assert.ok(pieces[i].from >= pieces[i - 1].from && pieces[i - 1].to <= pieces[i].from + 1e-9);
 });
 
-test("safe zone: captions, reaction heads, cover heads and figures stay out of the bottom 20% and right 15%", () => {
+test("one safe zone for Shorts, Reels, TikTok and Telegram: captions, heads and figures stay out of every interface", () => {
   const z = brand().safeZone;
-  assert.equal(z.bottom, 0.2);
-  assert.equal(z.right, 0.15);
+  assert.deepEqual([z.top, z.bottom, z.left, z.right], [0.14, 0.25, 0.06, 0.15]);
+  const a = safeArea();
+  assert.deepEqual([a.left, a.top, a.right, a.bottom], [89, 293, 894, 1416]);
+  // Reels/TikTok header, Reels left edge, Reels/TikTok caption line: each is caught on its own.
+  assert.ok(safeZoneIssues([{ name: "число в шапке", x: 200, y: 120, w: 200, h: 100 }]).some((m) => m.includes("верхние 14%")));
+  assert.ok(safeZoneIssues([{ name: "голова у края", x: 30, y: 700, w: 300, h: 300 }]).some((m) => m.includes("левые 6%")));
+  assert.ok(safeZoneIssues([{ name: "субтитр под ником Reels", x: 200, y: 1430, w: 600, h: 100 }]).some((m) => m.includes("нижние 25%")));
   // The old placements are exactly what the check exists for.
   assert.equal(safeZoneIssues([{ name: "старый субтитр", x: 72, y: FRAME_H - 150 - 80, w: 936, h: 80 }]).length > 0, true);
   assert.equal(safeZoneIssues([{ name: "старая голова", x: FRAME_W - 420 - 64, y: FRAME_H - 420 - 460, w: 420, h: 420 }]).length > 0, true);

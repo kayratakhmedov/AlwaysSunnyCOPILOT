@@ -70,8 +70,8 @@ test("«План Б» board: every broken rule is caught before any art is bough
   fails(DUO.slice(0, 7).concat([DUO[13]]), /от 45 до 115/);
   fails(DUO.map((r) => Object.assign([...r], { 3: r[3] + 2 }) as P).map((r) => (r[2] === "hold" ? r : r)), /По расчёту голоса|один ракурс/);
   fails(edit(0, 3, 4), /один ракурс держится 2–3 с/);
-  fails(edit(2, 6, { focusX: 0.95 }), /кнопками или подписью Shorts/);
-  fails(edit(2, 6, { focusY: 0.9 }), /кнопками или подписью Shorts/);
+  fails(edit(2, 6, { focusX: 0.95 }), /под интерфейсом площадок/);
+  fails(edit(2, 6, { focusY: 0.9 }), /под интерфейсом площадок/);
   fails(edit(3, 6, { pauseBefore: true }), /одна на выпуск/);
   fails(DUO, /разные люди/, ["P08", "P08"]);
   fails(DUO, /не из пула/, ["MASHA", "P03"]);
@@ -240,4 +240,11 @@ test("«План Б» board: an illustration that draws a hero's face is stopped
   const order = duo(DUO.map((r, i) => (i === 3 ? Object.assign([...r], { 6: { ...(r[6] ?? {}), imageEn: "Rustam's face, close-up" } }) as P : r)));
   const issues = editorialIssues(order, order.scenes);
   assert.ok(issues.some(i => i.startsWith("План 4") && i.includes("лица берутся только из листа эмоций")), issues.join("\n"));
+});
+
+test("«План Б» board: a focal detail under the Reels/TikTok header or the Reels left edge is stopped before payment", () => {
+  for (const [k, v, re] of [["focusY", 0.08, /между 14% и 75% по высоте/], ["focusX", 0.03, /между 6% и 85% по ширине/]] as const) {
+    const order = duo(DUO.map((r, i) => (i === 2 ? Object.assign([...r], { 6: { ...(r[6] ?? {}), [k]: v } }) as P : r)));
+    assert.ok(editorialIssues(order, order.scenes).some((m) => m.startsWith("План 3") && re.test(m)), k);
+  }
 });
