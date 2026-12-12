@@ -419,3 +419,53 @@ test("the same file content is uploaded once and its link reused; a redrawn file
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+async function keyframeWith(root: string, inputPath: string, orderId: string, key: string) {
+  const service = new WaveSpeedVisualService({ pollIntervalMs: 0, ledgerPath: path.join(root, "ledger.json") });
+  return service.generateKeyframe({
+    kind: "start_frame", orderId, reservationKey: `${orderId}:${key}`, destPath: path.join(root, `${key}.png`),
+    inputImages: [{ path: inputPath }], prompt: "A frame", negativePrompt: "text",
+  });
+}
+
+test("money gate: a job whose live price exceeds the budget left is never submitted, nothing is held", async () => {
+  await withFixture(async ({ root, inputPath, outputBytes }) => {
+    const mock = installMockApi({ outputBytes, price: 0.5 });
+    const previousKey = process.env.WAVESPEED_API_KEY;
+    process.env.WAVESPEED_API_KEY = "fake-server-key";
+    try {
+      assert.ok(0.5 * 1_000_000 > WAVESPEED_BUDGET_MICROS);
+      await assert.rejects(keyframeWith(root, inputPath, "order-over", "s0"),
+        (e: unknown) => e instanceof WaveSpeedError && e.kind === "budget");
+      assert.equal(mock.calls.prices, 1, "the live price was asked first");
+      assert.equal(mock.calls.submissions, 0, "nothing was submitted");
+      assert.equal(await getWaveSpeedOrderCostMicros("order-over", path.join(root, "ledger.json")), 0);
+    } finally {
+      if (previousKey === undefined) delete process.env.WAVESPEED_API_KEY; else process.env.WAVESPEED_API_KEY = previousKey;
+      mock.restore();
+    }
+  });
+});
+
+test("money gate: the call cap stops the next job before submission; the ledger holds exactly the quoted prices", async () => {
+  await withFixture(async ({ root, inputPath, outputBytes }) => {
+    const mock = installMockApi({ outputBytes, price: 0.04 });
+    const saved = { key: process.env.WAVESPEED_API_KEY, cap: process.env.WAVESPEED_MAX_QWEN_CALLS };
+    process.env.WAVESPEED_API_KEY = "fake-server-key";
+    process.env.WAVESPEED_MAX_QWEN_CALLS = "1";
+    try {
+      await keyframeWith(root, inputPath, "order-cap", "s0");
+      await assert.rejects(keyframeWith(root, inputPath, "order-cap", "s1"),
+        (e: unknown) => e instanceof WaveSpeedError && e.kind === "budget" && /лимит/.test(e.message));
+      assert.equal(mock.calls.submissions, 1);
+      // A retry of the same step never pays twice.
+      await keyframeWith(root, inputPath, "order-cap", "s0");
+      assert.equal(mock.calls.submissions, 1);
+      assert.equal(await getWaveSpeedOrderCostMicros("order-cap", path.join(root, "ledger.json")), 40_000);
+    } finally {
+      for (const [k, v] of [["WAVESPEED_API_KEY", saved.key], ["WAVESPEED_MAX_QWEN_CALLS", saved.cap]] as const)
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      mock.restore();
+    }
+  });
+});

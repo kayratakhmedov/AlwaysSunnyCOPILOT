@@ -631,6 +631,22 @@ export function illustrationPriceUsd(imageModel?: string): number {
   return estimateImagePriceUsd(resolveWaveSpeedImageModel(imageModel), { width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h, refs: 1 });
 }
 
+/**
+ * Azure neural HD text-to-speech, USD per 1M characters. Microsoft's page did
+ * not show the rate in the session's region (2026-12-12): this is a
+ * conservative assumption, set the real one with AZURE_TTS_USD_PER_M_CHARS.
+ * The trial credit ($200) pays for it first.
+ */
+export function azureTtsUsdPerMChars(): number {
+  const v = Number(process.env.AZURE_TTS_USD_PER_M_CHARS);
+  return Number.isFinite(v) && v >= 0 ? v : 30;
+}
+
+/** Characters both languages send to the voice (narration and replies). */
+export function voiceCharacters(scenes: SceneItem[]): number {
+  return scenes.reduce((n, s) => n + [s.ruNarration, s.uzNarration, s.replyRu, s.replyUz].reduce((m, t) => m + (t?.trim().length ?? 0), 0), 0);
+}
+
 export function cueBoosts(cues: Array<unknown>, heard: Record<"ru" | "uz", number[]>): number[] {
   return cues.map((_, i) => {
     const worst = Math.min(heard.ru[i] ?? 99, heard.uz[i] ?? 99);
@@ -4447,10 +4463,12 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     // Music: ACE-Step $0.0003/s plus its brief (≈ $0.02 of the studio model).
     const musicUsd = musicOn ? order.scenes.reduce((a, s) => a + s.targetSeconds, 0) * 0.0003 + 0.02 * THINKING_COST_FACTOR : 0;
     const auditUsd = 0.07 * THINKING_COST_FACTOR + musicUsd;
+    const voiceUsd = voiceCharacters(order.scenes) / 1_000_000 * azureTtsUsdPerMChars();
+    const total = artUsd + motionUsd + auditUsd + voiceUsd;
     const round = (v: number) => Math.round(v * 100) / 100;
     return { provider, shots, imageModel: provider === "wavespeed" ? image.id : undefined, videoModel: motionUsd ? video.id : undefined,
-      baseUsd: round(artUsd + motionUsd + auditUsd), withReserveUsd: round((artUsd + motionUsd + auditUsd) * 1.3),
-      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка зависит от тарифа.` };
+      baseUsd: round(total), withReserveUsd: round(total * 1.3),
+      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет: перерисовка по замечанию — из запаса 30%. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка Azure ≈ $${voiceUsd.toFixed(2)} (${voiceCharacters(order.scenes)} знаков по $${azureTtsUsdPerMChars()} за 1M — оценка, сначала тратится пробный кредит Azure).` };
   }
   if (provider !== "wavespeed") {
     // No clip check on the free path; Sonnet-measured costs scaled to the studio model.

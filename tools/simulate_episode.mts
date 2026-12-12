@@ -160,7 +160,10 @@ const AUDIO_PER_SEC: Array<[RegExp, number]> = [
   [/ace-step/, 0.0003],
 ];
 function priceOf(model: string, kind: Job["kind"], input: Record<string, any>): number {
-  if (kind === "image") return PRICE.image;
+  // Nano Banana on sale, wavespeed.ai 2026-12-12: by output tier + per reference image.
+  if (kind === "image") return /nano-banana/.test(model)
+    ? ({ "1k": 0.036, "2k": 0.054, "4k": 0.1215 } as Record<string, number>)[String(input.resolution ?? "1k")] + 0.0018 * (Array.isArray(input.images) ? input.images.length : 0)
+    : PRICE.image;
   const seconds = Number(input.duration ?? 5);
   if (kind === "audio") {
     const rate = AUDIO_PER_SEC.find(([re]) => re.test(model))?.[1];
@@ -617,6 +620,9 @@ if (PREVIS && PHASE !== "budget" && !ILLUSTRATED) {
 if (geminiCalls.length) finding(`Gemini вызван ${geminiCalls.length} раз: ${[...new Set(geminiCalls)].join(", ")}`);
 const est = o.costEstimate;
 if (est) console.log(`Смета заказа: $${JSON.stringify(est).slice(0, 300)}`);
+// The bill must not exceed what the owner approved: WaveSpeed billed vs the estimate.
+if (est && usd > est.baseUsd + 0.01) finding(`WaveSpeed по прайсу $${usd.toFixed(2)} больше сметы $${est.baseUsd.toFixed(2)}: смета занижена`);
+if (est && usd > 0 && usd < est.baseUsd * 0.5) finding(`смета $${est.baseUsd.toFixed(2)} вдвое выше счёта WaveSpeed $${usd.toFixed(2)}: смета пугает зря`);
 console.log(`Статус: ${o.status}; выходы: ${o.outputs?.ru?.ready ? `RU ${o.outputs.ru.durationSec} с` : "нет"}, ${o.outputs?.uz?.ready ? `UZ ${o.outputs.uz.durationSec} с` : "нет"}`);
 console.log(`Время: ${Math.round((Date.now() - t0) / 1000)} с`);
 await fs.writeFile(path.join(OUT, "sim_report.json"), JSON.stringify({ order: o, jobs: [...jobs.entries()], azureCalls, claude: mock.requests.map((r) => ({ path: r.path, system: String(r.body.system?.[0]?.text ?? r.body.system ?? "").slice(0, 200), roleHint: JSON.stringify(r.body).slice(0, 400) })), findings }, null, 1));
