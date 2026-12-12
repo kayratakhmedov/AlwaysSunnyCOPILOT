@@ -167,3 +167,21 @@ export function detectToneViolations(scenes: SceneItem[]): string[] {
   });
   return issues;
 }
+
+/**
+ * Topics where a wrong number or a careless word hurts people or breaks law in
+ * Uzbekistan: religion, nationality and language, power and law, health,
+ * family and gender. A script on such a topic needs at least two checked
+ * facts with sources before it goes further (editorialIssues).
+ */
+const SENSITIVE_TOPICS: Array<[string, RegExp]> = [
+  ["религия", /религ|ислам|мусульман|намаз|молитв|рамадан|ураза|хиджаб|никаб|паранджа|мечет|имам|церк|христиан|\bdin\b|diniy|namoz|ro['‘ʻ]?za|hijob|masjid|imom/iu],
+  ["национальность и язык", /национальн|этни|межнац|таджик|казах|каракалпак|кыргыз|туркмен|корейц|русскоязычн|государственн\w* язык|millat|millatlar|qoraqalpoq|tojik|davlat tili/iu],
+  ["власть и закон", /президент|правительств|депутат|выбор|милици|полици|прокурат|суд\b|судеб|коррупц|взятк|цензур|prezident|hukumat|saylov|militsiya|politsiya|sud\b|korrupsiya|pora/iu],
+  ["здоровье", /болезн|рак\b|онколог|вакцин|прививк|лекарств|аборт|беременн|психическ|суицид|kasallik|emlash|dori|homilador/iu],
+  ["семья и пол", /развод|насили|домашн\w* насил|гендер|лгбт|многожен|никох|ajrashish|zo['‘ʻ]?ravonlik|gender/iu],
+];
+
+export function sensitiveTopicHits(text: string): string[] {
+  return SENSITIVE_TOPICS.filter(([, re]) => re.test(text)).map(([name]) => name);
+}

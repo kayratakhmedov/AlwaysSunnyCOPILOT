@@ -9,6 +9,7 @@ import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getChara
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
 import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { EDITORIAL_CANVAS } from "./editorialRender.js";
 import { safeZonePromptEn } from "./safeZone.js";
 import {
   LOOK_LABEL_RU,
@@ -148,6 +149,7 @@ import {
   isWaveSpeedVideoModel,
   DEFAULT_ORDER_IMAGE_MODEL,
   resolveWaveSpeedImageModel,
+  estimateImagePriceUsd,
   resolveWaveSpeedVideoModel,
   clipSecondsFor,
   estimateClipPriceUsd,
@@ -613,6 +615,22 @@ function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: numb
 
 /** Voice one shot in one language (line and answer); remembers where the answer starts. */
 /** Extra dB for each cue the voice masked: enough to reach the norm with a 2 dB margin, at most +9 dB. */
+/**
+ * The image model's task for one panel of the illustrated format: the subject,
+ * where its detail sits, the brand style for adults, the one safe zone of all
+ * platforms and the face lock (no hero, no face is ever drawn).
+ */
+export function illustrationPrompt(scene: SceneItem): string {
+  const p = scene.editorialPanel!;
+  return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ${p.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
+    (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+}
+
+/** One illustration of the illustrated format: camera-canvas size, one style reference. */
+export function illustrationPriceUsd(imageModel?: string): number {
+  return estimateImagePriceUsd(resolveWaveSpeedImageModel(imageModel), { width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h, refs: 1 });
+}
+
 export function cueBoosts(cues: Array<unknown>, heard: Record<"ru" | "uz", number[]>): number[] {
   return cues.map((_, i) => {
     const worst = Math.min(heard.ru[i] ?? 99, heard.uz[i] ?? 99);
@@ -1962,8 +1980,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       }
       continue;
     }
-    const prompt = `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${scene.editorialPanel.focusX}, y=${scene.editorialPanel.focusY} (0–1). ${scene.editorialPanel.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
-      (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+    const prompt = illustrationPrompt(scene);
     const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
     const name = `editorial_${i}_${key}.png`;
     const destPath = path.join(dir, name);
@@ -1971,7 +1988,9 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
     updateOrder(id, { status: "visual_generating", stageMessage: `Иллюстрация ${i+1} из ${scenes.length}`, progressPercent: 70 + Math.round(i / scenes.length * 12) });
     const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
       imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
-      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, duplicated faces, distorted eyes", width: 1080, height: 1920 });
+      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, people, faces, portraits, cartoon mascots",
+      // The camera canvas (1.5× the frame): pushes and drifts never enlarge a small picture.
+      width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
     scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: frame } };
     updateOrder(id, { scenes: [...scenes] });
     if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
@@ -1990,7 +2009,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       orderId: id, reservationKey: `${id}:${name}`, mode: "wan_fast", videoModelId: model.id,
       startFramePath: assets.startFrame!.localPath, destPath: path.join(dir, name),
       previewUrl: `/api/orders/${id}/visuals/${name}`, durationSeconds: clipSecondsFor(model, scene.shotSeconds ?? scene.targetSeconds),
-      prompt: `Animate only the depicted object's action. Keep framing, identity and lighting stable. ${scene.visualDirection}`,
+      prompt: `Animate only the depicted object's action. Keep framing and lighting stable. Do not add people, faces or characters. ${scene.visualDirection}`,
       withAudio: false, negativePrompt: "morphing, talking faces, lettering",
     });
     scenes[scene.index] = { ...scene, visualAssets: { ...assets, clip } };
@@ -3887,7 +3906,7 @@ async function runOrderFromCheckpointInLook(
     if (visualProvider === "wavespeed") {
       const est = estimateOrderCost(ordersMap.get(id)!);
       const short = budgetShortfall({
-        estimateUsd: current.productionFormat === "illustrated" ? paidIllustrations(current.scenes) * resolveWaveSpeedImageModel(current.imageModel).approxPriceUsd + editorialInsertCost(current) : est.baseUsd,
+        estimateUsd: current.productionFormat === "illustrated" ? paidIllustrations(current.scenes) * illustrationPriceUsd(current.imageModel) + editorialInsertCost(current) : est.baseUsd,
         spentByOrderUsd: (await getWaveSpeedOrderCostMicros(id)) / 1_000_000,
         leftUsd: await budgetLeftUsd(),
       });
@@ -4423,7 +4442,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const video = resolveWaveSpeedVideoModel(order.videoModel);
     const motionUsd = editorialInsertCost(order);
     const image = resolveWaveSpeedImageModel(order.imageModel);
-    const artUsd = provider === "wavespeed" ? paidIllustrations(order.scenes) * image.approxPriceUsd : 0;
+    const artUsd = provider === "wavespeed" ? paidIllustrations(order.scenes) * illustrationPriceUsd(order.imageModel) : 0;
     const musicOn = provider === "wavespeed" && process.env.WAVESPEED_SOUND !== "off" && process.env.WAVESPEED_MUSIC !== "off";
     // Music: ACE-Step $0.0003/s plus its brief (≈ $0.02 of the studio model).
     const musicUsd = musicOn ? order.scenes.reduce((a, s) => a + s.targetSeconds, 0) * 0.0003 + 0.02 * THINKING_COST_FACTOR : 0;

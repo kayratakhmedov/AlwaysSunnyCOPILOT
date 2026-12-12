@@ -7,7 +7,7 @@ import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
 import { captionChunks, lineWords, proportionalWords } from "./wordTiming.js";
 import { captionSafeIssues, safeFocusBox } from "./safeZone.js";
 import { wrapSubtitleLines } from "./editorialRules.js";
-import { detectToneViolations, LIVE_SPEECH_RULES, MOCKERY_PATTERNS, STEREOTYPE_MISSION } from "./tone.js";
+import { detectToneViolations, LIVE_SPEECH_RULES, MOCKERY_PATTERNS, sensitiveTopicHits, STEREOTYPE_MISSION } from "./tone.js";
 import type { CharacterCard, SceneItem, VideoOrder } from "./types.js";
 
 const cuts = ["hold", "wide_detail", "detail_wide", "reaction", "motion"] as const;
@@ -20,6 +20,8 @@ type Cut = typeof cuts[number];
  * substance), discussion fork (an open question, optionally looping to the
  * first frame). Universal: no topic is hard-coded anywhere.
  */
+/** The hook (stereotype + counter-question) is heard within the first 5 s (owner's brief). */
+export const HOOK_MAX_SPOKEN_SEC = 5;
 export const BEATS = ["hook", "stake", "fact", "math", "conclusion", "fork"] as const;
 export type Beat = typeof BEATS[number];
 const BEAT_RU: Record<Beat, string> = {
@@ -173,6 +175,10 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
   const anchors = topicWords(brief.topic);
   if (anchors.length && !anchors.some(w => opening.includes(w))) issues.push("В первых двух репликах зритель должен услышать предмет заказа.");
   const hasFacts = brief.verifiedFacts.some(f => /^ФАКТ\s*:/iu.test(f));
+  const sensitive = sensitiveTopicHits([brief.topic, brief.theses ?? "", brief.coreMessage ?? ""].join(" "));
+  const checkedFacts = brief.verifiedFacts.filter(f => /^ФАКТ\s*:/iu.test(f)).length;
+  if (sensitive.length && checkedFacts < 2)
+    issues.push(`Тема чувствительная (${sensitive.slice(0, 3).join(", ")}): нужно не меньше двух проверенных строк ФАКТ с источниками, сейчас ${checkedFacts}. Сценарий не идёт в работу до фактчека.`);
   if (!scenes.some(s => (s.editorialPanel?.fact ?? 0) > 0))
     issues.push(hasFacts ? "Опорный факт не прозвучал: поставьте в выпуск строку ФАКТ с датой или числом." : "Для факта-якоря нужен подтверждённый факт с датой или числом. Проверьте исходные тезисы и источники.");
   if (scenes.filter(s => s.editorialPanel?.cut === "reaction").length > Math.max(2, Math.ceil(scenes.length / 3)))
@@ -276,6 +282,10 @@ function beatIssues(scenes: SceneItem[]): string[] {
   const hookPanels = scenes.filter(s => s.editorialPanel?.beat === "hook");
   const hookSec = hookPanels.reduce((n, s) => n + s.targetSeconds, 0);
   if (hookSec > 6) issues.push(`Хук занимает ${hookSec} с: стереотип и встречный вопрос укладываются в первые 5–6 с.`);
+  // By the voice, not the plan: the counter-question must be heard within 5 s.
+  const hookSpoken = hookPanels.reduce((n, s, i) => n + Math.max(spokenSecondsEstimate(s.ruNarration), spokenSecondsEstimate(s.uzNarration)) + (i ? 0.13 : 0), 0);
+  if (hookSpoken > HOOK_MAX_SPOKEN_SEC)
+    issues.push(`Хук по расчёту голоса звучит ${hookSpoken.toFixed(1)} с: стереотип и встречный вопрос должны прозвучать за ${HOOK_MAX_SPOKEN_SEC} с — сократите реплики хука.`);
   if (scenes[0].editorialPanel?.speaker !== 1) issues.push("Выпуск открывает герой 1: он всерьёз произносит стереотип.");
   if (!hookPanels.some(s => s.editorialPanel?.speaker === 2 && /\?\s*$/u.test(s.ruNarration.trim())))
     issues.push("В хуке герой 2 должен ответить резким встречным вопросом.");

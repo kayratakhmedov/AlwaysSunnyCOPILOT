@@ -307,6 +307,24 @@ export interface WaveSpeedImageModel {
   /** Quote per image on 2026-12-01 (estimate only). */
   approxPriceUsd: number;
   buildInput(p: { prompt: string; images: string[]; seed: number; width: number; height: number }): Record<string, unknown>;
+  /** Estimate for one image at this size with this many reference images (approxPriceUsd when absent). */
+  priceUsd?(p: { width: number; height: number; refs: number }): number;
+}
+
+/**
+ * Nano Banana output tier for a requested size. Frame-size requests (≤ 1920
+ * long side: keyframes of the animated format) keep 1k as in every pilot; a
+ * request above the frame (the illustrated camera canvas, 1.5×) gets 2k
+ * (1536×2752), anything larger 4k.
+ */
+export function nanoBananaResolution(width: number, height: number): "1k" | "2k" | "4k" {
+  const long = Math.max(width, height);
+  return long <= 1920 * 1.05 ? "1k" : long <= 2752 * 1.05 ? "2k" : "4k";
+}
+
+/** Estimate for one image (the ledger always reserves the live quote; this is for the order's estimate). */
+export function estimateImagePriceUsd(model: WaveSpeedImageModel, p: { width: number; height: number; refs: number }): number {
+  return model.priceUsd ? model.priceUsd(p) : model.approxPriceUsd;
 }
 
 /**
@@ -324,7 +342,8 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     buildInput: (p) => ({
       prompt: p.prompt,
       images: p.images,
-      size: `${p.width}*${p.height}`,
+      // Never more than the 1080×1920 the model was run at in the pilots.
+      size: (() => { const k = Math.min(1, 1920 / Math.max(p.width, p.height)); return `${Math.round(p.width * k)}*${Math.round(p.height * k)}`; })(),
       output_format: "png",
       seed: p.seed,
     }),
@@ -335,13 +354,16 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     label: "Nano Banana 2.1 ($0.04)",
     // Live catalog: up to 14 input images.
     maxImages: 14,
+    // 1K is 768×1376 for 9:16, below the frame; the camera canvas asks for 2K.
     buildInput: (p) => ({
       prompt: p.prompt,
       images: p.images,
       aspect_ratio: "9:16",
       output_format: "png",
-      resolution: "1k",
+      resolution: nanoBananaResolution(p.width, p.height),
     }),
+    // List prices on wavespeed.ai 2026-12-12 (the live quote before each job is lower on sale).
+    priceUsd: (p) => ({ "1k": 0.04, "2k": 0.06, "4k": 0.135 })[nanoBananaResolution(p.width, p.height)] + 0.002 * p.refs,
   },
   "bytedance/seedream-v5.5/edit": {
     approxPriceUsd: 0.0342,

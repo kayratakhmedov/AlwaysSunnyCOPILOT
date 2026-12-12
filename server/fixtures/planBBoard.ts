@@ -6,7 +6,7 @@
 export const PLAN_B_FACT = "ФАКТ: С 2019 года в Узбекистане число гостей на свадьбе ограничено 200 человек.";
 export type PlanBRow = [beat: string, speaker: 1 | 2, cut: string, seconds: number, ru: string, uz: string, extra?: object];
 export const PLAN_B_ROWS: PlanBRow[] = [
-  ["hook", 1, "hold", 3, "Свадьба без тысячи гостей — это позор для семьи.", "Ming mehmonsiz to‘y — oilaga uyat."],
+  ["hook", 1, "hold", 3, "Свадьба без тысячи гостей — позор семье.", "Ming mehmonsiz to‘y — oilaga uyat."],
   ["hook", 2, "hold", 3, "Позор — это долг, который платят пять лет?", "Uyat — besh yil to‘lanadigan qarzmi?"],
   ["stake", 2, "wide_detail", 5, "На кону не вечер, а годы: зарплата уходит банку, а не детям.", "Gap bir kechada emas: maosh bankka ketadi, bolalarga emas."],
   ["stake", 1, "hold", 3, "Ну люди же скажут, что мы пожалели денег.", "Odamlar nima deydi, pulga achinishdi deydi-ku."],
