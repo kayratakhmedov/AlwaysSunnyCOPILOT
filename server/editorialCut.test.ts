@@ -53,7 +53,10 @@ test("«План Б» board: two pool heroes, six parts in order, 45–115 s —
   assert.ok(!editorialIssues(order, order.scenes).some((i) => /призыв/.test(i)));
 });
 
-test("«План Б» board: every broken rule is caught before any art is bought", () => {
+test("«План Б» board: every broken rule is caught before any art is bought", (t) => {
+  // The fact desk is off by default (owner, 2026-12-13); these rules are its own.
+  process.env.STUDIO_FACTCHECK = "on";
+  t.after(() => { delete process.env.STUDIO_FACTCHECK; });
   const fails = (rows: P[], re: RegExp, ids?: [string, string]) => {
     const o = duo(rows, ids);
     assert.match(editorialIssues(o, o.scenes).join(" "), re);
@@ -81,7 +84,10 @@ test("«План Б» board: every broken rule is caught before any art is bough
   fails(edit(5, 5, "Ushbu qoida mehmonlar sonini cheklaydi."), /газетное/);
 });
 
-test("a scoreboard must reproduce its cited score; the quote counts every paid illustration", () => {
+test("a scoreboard must reproduce its cited score; the quote counts every paid illustration", (t) => {
+  // The fact desk is off by default (owner, 2026-12-13); these rules are its own.
+  process.env.STUDIO_FACTCHECK = "on";
+  t.after(() => { delete process.env.STUDIO_FACTCHECK; });
   const order = duo();
   assert.equal(order.scenes[5].editorialPanel?.figure, "200");
   assert.deepEqual(editorialIssues(order, order.scenes), []);

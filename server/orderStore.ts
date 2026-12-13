@@ -1,3 +1,4 @@
+import { factCheckOn, thesesAsNotes } from "./factMode.js";
 import { lineWords, measureWordTimes, readWordsSidecar, tightenSpeechPauses, voiceIslands, wordsOffVoice, wordsSidecarPath, wordTimesIssues, type WordTime } from "./wordTiming.js";
 import type { EpisodeLines } from "./scriptQa.js";
 import { brand } from "./brand.js";
@@ -3782,7 +3783,10 @@ async function runOrderFromCheckpointInLook(
     // A fact check that could not search (no money or access at the time) is
     // done again on resume, not kept as the order's facts.
     const factsMissing = initial.verifiedFacts.length === 0 || initial.verifiedFacts.every((f) => /^НЕ ПРОВЕРЕНО: поиск недоступен \((на счёте|нет доступа)/.test(f));
-    if (factsMissing) {
+    if (factsMissing && !factCheckOn()) {
+      // Fact desk off (owner): the writer works from the owner's theses, nothing is searched or paid.
+      updateOrder(id, { verifiedFacts: thesesAsNotes(initial.theses, initial.coreMessage), sources: [] });
+    } else if (factsMissing) {
       updateOrder(id, {
         status: "fact_checking",
         stageMessage: "Проверяем факты по Узбекистану и подбираем источники",

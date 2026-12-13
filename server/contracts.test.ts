@@ -54,7 +54,10 @@ test("writer gate: the hook is heard within 5 s by the voice estimate", () => {
   assert.ok(issues.some((m) => m.includes(`за ${HOOK_MAX_SPOKEN_SEC} с`)), issues.join("\n"));
 });
 
-test("fact-check gate: a sensitive topic needs two checked facts before the script goes on", () => {
+test("fact-check gate: a sensitive topic needs two checked facts before the script goes on", (t) => {
+  // The fact desk is off by default (owner, 2026-12-13); these rules are its own.
+  process.env.STUDIO_FACTCHECK = "on";
+  t.after(() => { delete process.env.STUDIO_FACTCHECK; });
   assert.deepEqual(sensitiveTopicHits("Свадьба в долг"), []);
   assert.deepEqual(sensitiveTopicHits("Хиджаб и школа"), ["религия"]);
   assert.deepEqual(sensitiveTopicHits("Saylov va yoshlar"), ["власть и закон"]);

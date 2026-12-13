@@ -62,3 +62,18 @@ test("a figure written with the source's minus sign (25−26%) matches the fact 
     assert.ok(!issues.some((m) => m.includes("экранное число")), `${figure}: ${issues.join(" | ")}`);
   }
 });
+
+test("fact desk off (default): no ФАКТ line is demanded, a figure is not held to a source; on brings the rules back", async (t) => {
+  const { factCheckOn, thesesAsNotes } = await import("./factMode.js");
+  delete process.env.STUDIO_FACTCHECK;
+  assert.equal(factCheckOn(), false);
+  assert.deepEqual(thesesAsNotes("Свадьбы на сотни гостей; семьи берут кредиты"), ["ТЕЗИС: Свадьбы на сотни гостей", "ТЕЗИС: семьи берут кредиты"]);
+  assert.match(thesesAsNotes("")[0], /^ТЕЗИС:/);
+  const rows = PLAN_B_ROWS.map((r) => (r[6] && "fact" in (r[6] as object) ? [...r.slice(0, 6), { fact: 0, figure: "" }] : r)) as PlanBRow[];
+  const scenes = toEditorialScenes(planBBoard(rows) as never);
+  const off = { ...order, verifiedFacts: thesesAsNotes("Свадьбы на сотни гостей") };
+  assert.ok(!editorialIssues(off, scenes).some((m) => /факт/i.test(m)), editorialIssues(off, scenes).join(" | "));
+  process.env.STUDIO_FACTCHECK = "on";
+  t.after(() => { delete process.env.STUDIO_FACTCHECK; });
+  assert.ok(editorialIssues(off, scenes).some((m) => /факт/i.test(m)));
+});

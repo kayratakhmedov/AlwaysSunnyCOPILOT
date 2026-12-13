@@ -12,6 +12,7 @@
 | `CLAUDE_THINKING_EFFORT` | `server/llm.ts` | `server/llm.ts:106` — `const v = (process.env[key] ?? process.env.CLAUDE_THINKING_EFFORT ?? "high").trim();` |
 | `CLAUDE_THINKING_MODEL` | `server/llm.ts` | `server/llm.ts:62` — `export const THINKING_MODEL = process.env.CLAUDE_THINKING_MODEL?.trim() \|\| "claude-haiku-5-5";` |
 | `CLAUDE_WEB_SEARCH_TOOL` | `server/llm.ts` | `server/llm.ts:124` — `export const WEB_SEARCH_TOOL = process.env.CLAUDE_WEB_SEARCH_TOOL?.trim() \|\| "web_search_20250305";` |
+| `STUDIO_FACTCHECK` | `server/factMode.ts` | `on` — фактчек включён (поиск фактов, строки ФАКТ, сверка чисел, оценка аудитора). По умолчанию выключен (владелец, 13.12.2026): сценарист опирается на тезисы, без точных дат, законов и статистики. |
 | `FACTCHECK_PROVIDER` | `server/geminiPipeline.ts` | `server/geminiPipeline.ts:459` — `const v = process.env.FACTCHECK_PROVIDER?.trim().toLowerCase();` |
 | `AZURE_SPEECH_KEY` | `server/azureTts.ts` | секрет: ключ ресурса Azure Speech; в облачной сессии ключ подставляет прокси, в переменной — любая заглушка |
 | `AZURE_SPEECH_REGION` | `server/azureTts.ts` | регион ресурса, у владельца `switzerlandwest`; не секрет |
@@ -61,6 +62,7 @@ GEMINI_API_KEY=
 # Fact check: claude (default, Claude Haiku 5.5 with web search, ~$0.04),
 # auto (Google Search through Gemini first, Claude if Google is unavailable),
 # google (Google only, never a paid search).
+STUDIO_FACTCHECK=
 FACTCHECK_PROVIDER=
 
 # Optional Hugging Face token for personal free ZeroGPU quota (set via Settings > Secrets)
