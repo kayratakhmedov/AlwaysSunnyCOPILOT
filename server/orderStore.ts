@@ -4020,6 +4020,23 @@ async function runOrderFromCheckpointInLook(
       const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
       const total = Math.min(sum(langDurations.ru), sum(langDurations.uz));
       const longest = Math.max(sum(langDurations.ru), sum(langDurations.uz));
+      // Lines that stretch a view: the studio sends them back to the writer
+      // itself (once), then voices again; unchanged lines come from the cache.
+      if (over.length && longest <= EPISODE_MAX_SEC + 1 && total >= EPISODE_MIN_SEC && (current.voicePaceFixes ?? 0) < VOICE_PACE_FIX_ROUNDS) {
+        const instruction = voicePaceInstruction(over);
+        updateOrder(id, { status: "scripting", progressPercent: 46, voicePaceFixes: (current.voicePaceFixes ?? 0) + 1,
+          stageMessage: `Голос растянул планы ${over.map(s => s.index + 1).join(", ")}: сценарист сокращает реплики` });
+        const { board, spent } = await writeCheckedBoard(ordersMap.get(id)!, { scenes: scenesCopy, instruction });
+        saveEditorialBoard(id, board, instruction, spent);
+        if (ordersMap.get(id)!.scriptConverged) {
+          updateOrder(id, { scriptApproved: true, status: "queued", progressPercent: 50, errorMessage: undefined,
+            stageMessage: "Студия сократила реплики по голосу: озвучиваем заново" });
+          pendingReruns.set(id, spaceService);
+        } else {
+          updateOrder(id, { scriptApproved: false, stageMessage: "Сократите реплики, которые растянули монтаж: правка студии не прошла проверки." });
+        }
+        return;
+      }
       if (over.length || longest > EPISODE_MAX_SEC + 1 || total < EPISODE_MIN_SEC) {
         const where = over.length ? ` Планы, где голос держит картинку дольше 3 с на ракурс: ${over.map(s => s.index + 1).join(", ")}.` : "";
         const why = total < EPISODE_MIN_SEC ? ` Это короче ${EPISODE_MIN_SEC} с: добавьте мысль или расчёт.` : longest > EPISODE_MAX_SEC + 1 ? ` Это длиннее ${EPISODE_MAX_SEC} с: сократите.` : "";
@@ -4753,6 +4770,15 @@ export function recentEpisodes(order: Pick<VideoOrder, "id" | "createdAt">, limi
     .filter((o) => o.id !== order.id && o.productionFormat === "illustrated" && o.createdAt < order.createdAt && o.scenes.some((s) => s.editorialPanel))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit)
     .map((o) => ({ ru: o.scenes.map((s) => s.ruNarration), uz: o.scenes.map((s) => s.uzNarration) }));
+}
+
+/** Times the studio itself shortens lines the voice stretched before asking the owner. */
+export const VOICE_PACE_FIX_ROUNDS = 1;
+
+/** The writer's task for plans whose voiced line holds one view too long. */
+export function voicePaceInstruction(over: Array<Pick<SceneItem, "index" | "actualRuSeconds" | "actualUzSeconds">>): string {
+  const list = over.map(s => `план ${s.index + 1} (RU ${(s.actualRuSeconds ?? 0).toFixed(1)} с, UZ ${(s.actualUzSeconds ?? 0).toFixed(1)} с)`).join("; ");
+  return `Готовый голос растянул ракурс дольше 3 с: ${list}. Сократи реплики этих планов на обоих языках до 2,8 с голоса (6–7 слов), смысл и расчёт сохрани; либо сделай план парой wide_detail/detail_wide с detailEn. Остальные планы не меняй`;
 }
 
 type EditorialBoard = Awaited<ReturnType<typeof writeEditorialBoard>>;

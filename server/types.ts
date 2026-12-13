@@ -696,6 +696,8 @@ export interface VideoOrder {
   /** Automatic redraw rounds after a failed storyboard check (max 1). */
   storyboardAttempts?: number;
   scriptRevisions?: Array<{ instruction: string; appliedAt: string; summary: string }>;
+  /** Times the studio shortened lines after voicing (illustrated). */
+  voicePaceFixes?: number;
   costEstimate?: {
     baseUsd: number;
     withReserveUsd: number;

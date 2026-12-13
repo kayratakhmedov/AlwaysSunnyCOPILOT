@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { editorialIssues, hedgeIssues, toEditorialScenes } from "./editorialCut.js";
 import { planBBoard, PLAN_B_FACT, PLAN_B_ROWS, type PlanBRow } from "./fixtures/planBBoard.js";
-import { EDITORIAL_FIX_ROUNDS, writeCheckedBoard } from "./orderStore.js";
+import { EDITORIAL_FIX_ROUNDS, VOICE_PACE_FIX_ROUNDS, voicePaceInstruction, writeCheckedBoard } from "./orderStore.js";
 import type { VideoOrder } from "./types.js";
 
 const order = { id: "o1", createdAt: "2026-12-13", topic: "Свадьба", theses: "", coreMessage: "", verifiedFacts: [PLAN_B_FACT],
@@ -76,4 +76,21 @@ test("fact desk off (default): no ФАКТ line is demanded, a figure is not hel
   process.env.STUDIO_FACTCHECK = "on";
   t.after(() => { delete process.env.STUDIO_FACTCHECK; });
   assert.ok(editorialIssues(off, scenes).some((m) => /факт/i.test(m)));
+});
+
+test("a voice that stretches a view goes back to the writer with plans and measured seconds", () => {
+  const text = voicePaceInstruction([{ index: 13, actualRuSeconds: 4.21, actualUzSeconds: 4.6 }, { index: 16, actualRuSeconds: 3.9, actualUzSeconds: 4.02 }]);
+  assert.match(text, /план 14 \(RU 4\.2 с, UZ 4\.6 с\)/);
+  assert.match(text, /план 17/);
+  assert.match(text, /2,8 с/);
+  assert.match(text, /Остальные планы не меняй/);
+  // The studio tries itself, but only a bounded number of times before the owner.
+  assert.ok(VOICE_PACE_FIX_ROUNDS >= 1 && VOICE_PACE_FIX_ROUNDS <= 2);
+});
+
+test("the post-voice stop is preceded by the studio's own rewrite", async () => {
+  const src = await (await import("node:fs/promises")).readFile(new URL("./orderStore.ts", import.meta.url), "utf8");
+  const auto = src.indexOf("voicePaceInstruction(over)");
+  const stop = src.indexOf('"Сократите реплики, которые растянули монтаж."');
+  assert.ok(auto > 0 && stop > auto, "auto-shortening must run before the owner stop");
 });
