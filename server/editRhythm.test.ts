@@ -153,3 +153,59 @@ test("one language's cut: the meter's timeline is the renderer's (only that lang
   assert.deepEqual(pictureTimeline(sc, slots, "ru").cuts, rendered.cuts);
   assert.deepEqual(pictureTimeline(sc, slots, "ru").beats, rendered.beats);
 });
+
+test("finale: on the aphorism's last word the close-up opens to the two-shot of both heroes (the cover), so the loop is clean", async () => {
+  // Timeline: the cut sits on the last word of hero 2's last conclusion line, in the meter and the renderer alike.
+  const sc = scenes();
+  const k = sc.map((s) => s.editorialPanel?.beat).lastIndexOf("conclusion");
+  assert.equal(sc[k].editorialPanel?.speaker, 2);
+  const n = sc[k].ruNarration.split(/\s+/).length;
+  const words: WordTime[] = sc[k].ruNarration.split(/\s+/).map((w, i) => ({ w, t0: 0.2 + i * 0.28, t1: 0.45 + i * 0.28 }));
+  const withWords = sc.map((s, i) => (i === k ? { ...s, ruWords: words } : s));
+  const slots = sc.map((s) => s.targetSeconds);
+  const tl = pictureTimeline(withWords, slots, "ru");
+  assert.equal(tl.finale?.index, k);
+  const starts = tl.seconds.map((_, i) => tl.seconds.slice(0, i).reduce((a, b) => a + b, 0));
+  assert.ok(Math.abs(tl.finale!.at - (words[n - 1].t0 - tl.delay[k])) < 0.002);
+  assert.ok(tl.cuts.some((c) => Math.abs(c - (starts[k] + tl.finale!.at)) < 0.002), "the meter expects the two-shot cut");
+  // Without measured words there is no guess: no finale cut.
+  assert.equal(pictureTimeline(sc, slots, "ru").finale, undefined);
+
+  // Render: blur and the speaker's close-up before, the sharp picture with both heads after.
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "finale-"));
+  try {
+    const art = path.join(dir, "art.png");
+    await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920", "-frames:v", "1", art]);
+    const out = path.join(dir, "finale.mp4");
+    const panel = { cut: "hold", focusX: 0.5, focusY: 0.4, emotion: "calm", fact: 0, speaker: 2, beat: "conclusion" } as const;
+    await renderEditorialPanel(panel as never, art, 3, out, 0.6, { speakerId: "P03", punch: true,
+      twoShot: { fromFrame: 60, heads: [{ id: "P08", emotion: "talking" }, { id: "P03", emotion: "calm" }] } });
+    const gray = async (nf: number, r: { x: number; y: number; w: number; h: number }) =>
+      (await run("ffmpeg", ["-v", "error", "-i", out, "-vf", `select=eq(n\\,${nf}),crop=${r.w}:${r.h}:${r.x}:${r.y},format=gray`, "-frames:v", "1", "-f", "rawvideo", "pipe:1"], { encoding: "buffer", maxBuffer: 1 << 26 })).stdout as Buffer;
+    const sharp = (b: Buffer, w: number) => { let s = 0; for (let i = 1; i < b.length; i++) if (i % w) s += Math.abs(b[i] - b[i - 1]); return s / b.length; };
+    const [left] = (await import("./safeZone.js")).coverHeadRects();
+    const diff = (a: Buffer, b: Buffer) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+    const top = { x: 0, y: 300, w: 1080, h: 300 };
+    assert.ok(sharp(await gray(70, top), 1080) > sharp(await gray(40, top), 1080) * 1.4, "the blur behind the close-up is gone in the two-shot");
+    assert.ok(diff(await gray(40, left), await gray(70, left)) > 10, "hero 1's head appears on the left in the two-shot");
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("a label from the script is stamped over the art in the brand font on a paper plate, inside the safe zone", async () => {
+  const { signLayout } = await import("./safeZone.js");
+  const box = signLayout("Договор займа");
+  assert.deepEqual(safeZoneIssues([box.rect]), []);
+  const longOne = signLayout("Qarz shartnomasi va ilovalari");
+  assert.deepEqual(safeZoneIssues([longOne.rect]), [], "a long label shrinks to fit");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sign-"));
+  try {
+    const art = path.join(dir, "art.png");
+    await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=0x203040:s=1620x2880", "-frames:v", "1", art]);
+    const out = path.join(dir, "sign.mp4");
+    // Quotes, colons and a percent sign reach the frame as text, never as filter syntax.
+    await renderEditorialPanel({ cut: "hold", focusX: 0.5, focusY: 0.5, emotion: "calm", fact: 0 } as never, art, 1, out, 0.5, { sign: "Ставка: 25% 'годовых'" });
+    const { stdout } = await run("ffmpeg", ["-v", "error", "-ss", "0.5", "-i", out, "-vf", `crop=6:6:${box.rect.x + 4}:${box.rect.y + 4}`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { encoding: "buffer" });
+    const [r, g, b] = [...(stdout as Buffer)];
+    assert.ok(r > 200 && g > 200 && b > 180, `paper plate at the label's corner (${r},${g},${b})`);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});

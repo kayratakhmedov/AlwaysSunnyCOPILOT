@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 // Azure Speech voices for the studio (REST, no SDK).
 //
 // Why: Gemini TTS shares five voices among 14 heroes; Azure gives every hero
@@ -256,4 +257,131 @@ async function synthesizeAzureOnce(ssml: string, region: string, key: string, fe
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length < 1000 || buf.subarray(0, 4).toString("ascii") !== "RIFF") throw new AzureTtsError("Azure Speech вернул не WAV.");
   return buf;
+}
+
+// ---- Exact word times (Azure WordBoundary) -------------------------------
+// The REST endpoint returns sound only. The same voices over the service's
+// WebSocket return each word's offset in the audio (WordBoundary), so
+// captions, stamps, figures and sprite switches land on the spoken word
+// instead of an estimate from pauses (owner: the estimate drifted 0.1–0.2 s).
+
+/** The part of a WebSocket the client needs; a test or the simulator passes its own. */
+export interface SpeechSocket {
+  binaryType: string;
+  onopen: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  onclose: ((ev: { code?: number; reason?: string }) => void) | null;
+  send(data: string): void;
+  close(): void;
+}
+export type SpeechSocketFactory = (url: string, headers: Record<string, string>) => SpeechSocket;
+
+const defaultSocket: SpeechSocketFactory = (url, headers) =>
+  new (globalThis as unknown as { WebSocket: new (u: string, o: unknown) => SpeechSocket }).WebSocket(url, { headers });
+
+const TICKS = 10_000_000; // Azure offsets are in 100 ns
+
+function wsMessage(path: string, contentType: string, body: string, requestId: string): string {
+  return `Path: ${path}\r\nX-RequestId: ${requestId}\r\nX-Timestamp: ${new Date().toISOString()}\r\nContent-Type: ${contentType}\r\n\r\n${body}`;
+}
+
+/** Headers and body of a text frame. */
+export function parseTextFrame(frame: string): { path: string; body: string } {
+  const at = frame.indexOf("\r\n\r\n");
+  const head = at >= 0 ? frame.slice(0, at) : frame;
+  return { path: /^Path:\s*(.+)$/im.exec(head)?.[1].trim().toLowerCase() ?? "", body: at >= 0 ? frame.slice(at + 4) : "" };
+}
+
+/** Path and audio of a binary frame: 2 bytes header length (big-endian), the header, the audio. */
+export function parseBinaryFrame(buf: Buffer): { path: string; audio: Buffer } {
+  if (buf.length < 2) return { path: "", audio: Buffer.alloc(0) };
+  const n = buf.readUInt16BE(0);
+  const head = buf.subarray(2, 2 + n).toString("utf8");
+  return { path: /^Path:\s*(.+)$/im.exec(head)?.[1].trim().toLowerCase() ?? "", audio: buf.subarray(2 + n) };
+}
+
+/** Word boundaries of one audio.metadata body, seconds. */
+export function wordBoundaries(body: string): Array<{ text: string; t0: number; t1: number }> {
+  try {
+    const meta = JSON.parse(body)?.Metadata ?? [];
+    return meta
+      .filter((m: any) => m?.Type === "WordBoundary" && Number.isFinite(m?.Data?.Offset))
+      .map((m: any) => ({
+        text: String(m.Data.text?.Text ?? ""),
+        t0: m.Data.Offset / TICKS,
+        t1: (m.Data.Offset + (m.Data.Duration ?? 0)) / TICKS,
+      }))
+      .filter((b: { text: string }) => b.text && String(b.text).length);
+  } catch {
+    return [];
+  }
+}
+
+/** 24 kHz mono 16-bit WAV around raw PCM. */
+export function pcmToWav(pcm: Buffer, rate = 24000): Buffer {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8);
+  h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+/**
+ * One line through Azure's WebSocket: the same WAV as synthesizeAzure plus
+ * the time of every word. Throws on any failure; the caller then uses REST
+ * and measures the words from the pauses.
+ */
+export async function synthesizeAzureWithWords(
+  ssml: string,
+  env: NodeJS.ProcessEnv = process.env,
+  connect: SpeechSocketFactory = defaultSocket,
+  timeoutMs = 30_000,
+): Promise<{ audio: Buffer; boundaries: Array<{ text: string; t0: number; t1: number }> }> {
+  const region = env.AZURE_SPEECH_REGION?.trim();
+  const key = env.AZURE_SPEECH_KEY?.trim();
+  if (!region || !key) throw new AzureTtsError("Azure Speech не настроен (нужны AZURE_SPEECH_KEY и AZURE_SPEECH_REGION).");
+  const rid = randomUUID().replace(/-/g, "");
+  const url = `wss://${region}.tts.speech.microsoft.com/cognitiveservices/websocket/v1?X-ConnectionId=${randomUUID().replace(/-/g, "")}`;
+  return await new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const boundaries: Array<{ text: string; t0: number; t1: number }> = [];
+    let done = false;
+    const finish = (err?: Error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { ws.close(); } catch { /* already closed */ }
+      if (err) return reject(err);
+      const pcm = Buffer.concat(chunks);
+      if (pcm.length < 1000) return reject(new AzureTtsError("Azure Speech (WebSocket) не вернул звук."));
+      resolve({ audio: pcmToWav(pcm), boundaries });
+    };
+    const timer = setTimeout(() => finish(new AzureTtsError("Azure Speech (WebSocket): нет ответа", true)), timeoutMs);
+    const ws = connect(url, { "Ocp-Apim-Subscription-Key": key, "User-Agent": "sunny-studio" });
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      ws.send(wsMessage("speech.config", "application/json", JSON.stringify({
+        context: { system: { name: "SpeechSDK", version: "1.0", build: "JavaScript", lang: "JavaScript" }, os: { platform: "Node", name: "sunny-studio", version: "1" } },
+      }), rid));
+      ws.send(wsMessage("synthesis.context", "application/json", JSON.stringify({
+        synthesis: { audio: { metadataOptions: { wordBoundaryEnabled: true, sentenceBoundaryEnabled: false, punctuationBoundaryEnabled: false }, outputFormat: "raw-24khz-16bit-mono-pcm" } },
+      }), rid));
+      ws.send(wsMessage("ssml", "application/ssml+xml", ssml, rid));
+    };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === "string") {
+        const { path, body } = parseTextFrame(ev.data);
+        if (path === "audio.metadata") boundaries.push(...wordBoundaries(body));
+        else if (path === "turn.end") finish();
+        return;
+      }
+      const buf = Buffer.isBuffer(ev.data) ? ev.data : Buffer.from(ev.data as ArrayBuffer);
+      const { path, audio } = parseBinaryFrame(buf);
+      if (path === "audio" && audio.length) chunks.push(audio);
+    };
+    ws.onerror = () => finish(new AzureTtsError("Azure Speech (WebSocket): ошибка соединения", true));
+    ws.onclose = (ev) => finish(done ? undefined : new AzureTtsError(`Azure Speech (WebSocket) закрыл соединение${ev?.code ? ` (${ev.code}${ev.reason ? `: ${String(ev.reason).slice(0, 120)}` : ""})` : ""}`, true));
+  });
 }

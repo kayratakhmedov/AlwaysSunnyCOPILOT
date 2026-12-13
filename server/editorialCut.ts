@@ -4,7 +4,7 @@ import { js, modelLabel, runThinkingJson } from "./llm.js";
 import { brand } from "./brand.js";
 import { isFemaleCharacter, STUDIO_CAST } from "./cast.js";
 import { packFor, PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
-import { faceLockViolations } from "./faceLock.js";
+import { faceLockViolations, textInArtViolations } from "./faceLock.js";
 import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
 import { captionChunks, lineWords, proportionalWords } from "./wordTiming.js";
 import { captionSafeIssues, safeFocusBox } from "./safeZone.js";
@@ -77,6 +77,13 @@ export interface EditorialPanel {
    * enlarges a detail the model drew small. Older boards have none and crop.
    */
   detailEn?: string;
+  /**
+   * A meaningful label on a document, sign or screen in the picture (RU / UZ,
+   * up to SIGN_MAX_CHARS). The image model draws the surface blank; the edit
+   * lays the label over it in the brand font, so no model ever spells it.
+   */
+  signRu?: string;
+  signUz?: string;
 }
 
 interface Board {
@@ -101,7 +108,7 @@ const schema = js.obj({
     beat: js.oneOf(BEATS), speaker: js.int,
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
-    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool, detailEn: js.str,
+    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool, detailEn: js.str, signRu: js.str, signUz: js.str,
   })),
 });
 
@@ -129,7 +136,7 @@ export function toEditorialScenes(board: Board): SceneItem[] {
     // A loop is the last panel coming back to the first picture: same art, same opening frame.
     // Not after a macro pair: the episode opens on its close-up, which the wide art cannot land on.
     const loop = index === last && index > 0 && raw.loop === true && first.cut !== "reaction" && first.cut !== "motion" && !(isDetailPair(first.cut) && first.detailEn?.trim());
-    const p = loop ? { ...raw, cut: "hold" as Cut, imageEn: first.imageEn, focusX: first.focusX, focusY: first.focusY, figure: first.figure, fact: first.fact } : raw;
+    const p = loop ? { ...raw, cut: "hold" as Cut, imageEn: first.imageEn, focusX: first.focusX, focusY: first.focusY, figure: first.figure, fact: first.fact, signRu: first.signRu, signUz: first.signUz } : raw;
     const speaker = raw.speaker === 1 || raw.speaker === 2 ? raw.speaker : undefined;
     const id = duo && speaker ? duo[speaker - 1] : "MASHA";
     const name = duo ? castName(id) : { ru: "Маша", uz: "Masha" };
@@ -149,6 +156,7 @@ export function toEditorialScenes(board: Board): SceneItem[] {
         ...(speaker ? { speaker } : {}),
         ...(raw.pauseBefore ? { pauseBefore: true } : {}),
         ...(isDetailPair(p.cut) && raw.detailEn?.trim() ? { detailEn: raw.detailEn.trim() } : {}),
+        ...(p.signRu?.trim() && p.signUz?.trim() ? { signRu: p.signRu.trim(), signUz: p.signUz.trim() } : {}),
       },
     } as SceneItem;
   });
@@ -208,7 +216,21 @@ export const OPENING_TURNS = 3;
 export const APHORISM_MAX_WORDS = 14;
 /** Unique illustrations per second of episode: owner's floor 15 per 90 s, cost ceiling one per 2.5 s. */
 export const IMAGES_MIN_PER_SEC = 15 / 90;
+/** Budget guard only (not a script defect): the most illustrations an order may pay for. */
 export const IMAGES_MAX_PER_SEC = 1 / 2.5;
+/** In the explaining parts a new picture comes at least every this many seconds (a pair = two pictures). */
+export const PICTURE_MAX_SEC = 4;
+const EXPLAINING_BEATS: Beat[] = ["stake", "fact", "math", "conclusion"];
+/** A label laid over the art stays a short stamp. */
+export const SIGN_MAX_CHARS = 28;
+
+/** The budget guard of an order's illustrations: one per 2.5 s, or STUDIO_MAX_ILLUSTRATIONS. */
+export function illustrationCap(scenes: SceneItem[], env: NodeJS.ProcessEnv = process.env): number {
+  const set = Number(env.STUDIO_MAX_ILLUSTRATIONS);
+  if (Number.isFinite(set) && set > 0) return Math.floor(set);
+  const total = scenes.reduce((n, s) => n + s.targetSeconds, 0);
+  return Math.max(1, Math.floor(total * IMAGES_MAX_PER_SEC));
+}
 
 /**
  * A dialogue, not a lecture (second QA audit, reference @koshvkurse): neither
@@ -249,11 +271,15 @@ export function imageDensityIssues(scenes: SceneItem[]): string[] {
   if (!total || !scenes.some((s) => s.editorialPanel?.beat)) return [];
   const out: string[] = [];
   const images = paidIllustrations(scenes);
-  const lo = Math.ceil(total * IMAGES_MIN_PER_SEC), hi = Math.floor(total * IMAGES_MAX_PER_SEC);
+  const lo = Math.ceil(total * IMAGES_MIN_PER_SEC);
+  // The lower bound is hard; the upper one is the budget guard (illustrationCap), not a script defect.
   if (images < lo) out.push(`Иллюстраций ${images} на ${total} с: нужно не меньше ${lo} (15 на 90 с) — новый образ каждые 2,5–3,5 с в объяснении.`);
-  if (images > hi) out.push(`Иллюстраций ${images} на ${total} с: больше ${hi} (одна на 2,5 с) — смета растёт без пользы; дайте ритм реакциями героев.`);
   scenes.forEach((s, i) => {
     const p = s.editorialPanel;
+    // A reaction pair changes the picture with the head; a macro pair with its second drawing.
+    const pictures = p && (p.cut === "reaction" || (isDetailPair(p.cut) && p.detailEn)) ? 2 : 1;
+    if (p?.beat && EXPLAINING_BEATS.includes(p.beat) && s.targetSeconds / pictures > PICTURE_MAX_SEC)
+      out.push(`План ${i + 1}: в объяснении картинка держится ${(s.targetSeconds / pictures).toFixed(1)} с — новая сцена нужна не реже чем каждые ${PICTURE_MAX_SEC} с.`);
     if (p && isDetailPair(p.cut) && !p.detailEn)
       out.push(`План ${i + 1}: крупный план предмета — отдельной макро-иллюстрацией (detailEn), а не вырезкой из общего плана.`);
     if (p?.detailEn) {
@@ -301,7 +327,20 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: Episo
     if (!image || !s.stagingRu?.trim() || (setups.has(image) && !p.loop)) issues.push(`${label}: нужен самостоятельный зрительный образ.`);
     setups.add(image);
     const faces = faceLockViolations(s.visualDirection);
-    if (faces.length) issues.push(`${label}: иллюстрация не рисует героев и лица (${faces.join(", ")}) — лица берутся только из листа эмоций.`);
+    if (faces.length) issues.push(`${label}: иллюстрация не рисует наших героев и одиночные портреты (${faces.join(", ")}) — их лица только из листа эмоций; люди в сцене — обобщённая массовка.`);
+    const letters = [...textInArtViolations(s.visualDirection), ...textInArtViolations(p.detailEn)];
+    if (letters.length) issues.push(`${label}: модель картинок не пишет текст (${letters.join(", ")}) — поверхность чистая, осмысленная надпись идёт в signRu/signUz и накладывается монтажом.`);
+    if (p.signRu || p.signUz) {
+      if (!p.signRu?.trim() || !p.signUz?.trim()) issues.push(`${label}: надпись нужна на обоих языках (signRu и signUz).`);
+      for (const sign of [p.signRu, p.signUz]) if (sign && [...sign].length > SIGN_MAX_CHARS) issues.push(`${label}: надпись «${sign}» длиннее ${SIGN_MAX_CHARS} знаков — это штамп, а не абзац.`);
+      if (p.cut === "motion") issues.push(`${label}: на видеовставке надписи нет.`);
+      // A number on a label is a claim: the same digits in both languages, and said in the line or in the cited fact.
+      const digits = (x?: string) => (x?.match(/\d+/g) ?? []).sort().join(",");
+      if (digits(p.signRu) !== digits(p.signUz)) issues.push(`${label}: числа в надписи расходятся между RU и UZ.`);
+      const heard = new Set([...(s.ruNarration.match(/\d+/g) ?? []), ...((brief.verifiedFacts[p.fact - 1] ?? "").match(/\d+/g) ?? [])]);
+      const unsaid = (p.signRu?.match(/\d+/g) ?? []).filter((d) => !heard.has(d));
+      if (unsaid.length) issues.push(`${label}: число ${unsaid.join(", ")} в надписи не звучит в реплике и не стоит в проверенном факте.`);
+    }
     const [lo, hi] = isPair(p.cut) ? PAIR_VIEWS : SINGLE_VIEW;
     if (!Number.isInteger(s.targetSeconds) || s.targetSeconds < lo || s.targetSeconds > hi)
       issues.push(`${label}: один ракурс держится ${SINGLE_VIEW[0]}–${SINGLE_VIEW[1]} с, пара ракурсов — ${PAIR_VIEWS[0]}–${PAIR_VIEWS[1]} с.`);
@@ -481,8 +520,8 @@ ${avoidForWriter(recent)}
 
 ФАКТЫ. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии. Цифры в репликах — только из этой строки. Не выдавай аналогию за хронику. Без придуманных очевидцев и чужих цитат.
 
-МОНТАЖ. Каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Героев студии и любые лица НЕ рисовать: лица героев студия подставляет только готовыми спрайтами из листа эмоций (cut=reaction, обложка); в imageEn — предметы, места, руки, силуэты со спины, без имён героев. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть; иначе пустая строка; для motion всегда пустая строка.
-Ритм как у эталонов: картинка меняется каждые 2–3 с. Плотность: новая предметная или сюжетная иллюстрация каждые 2,5–3,5 с в объяснении — не меньше 15 уникальных рисунков на 90 с (10 на 60 с) и не больше одного на 2,5 с; в пинг-понге ритм держат реакции героев. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом макро-деталь; detail_wide — макро-деталь, потом контекст; у пары обязательно detailEn — отдельный макро-кадр предмета (монета, экран, документ, ключ, весы) по-английски: предмет крупно в центре, резкий, малая глубина резкости, задник — размытый намёк на место из imageEn; студия рисует его отдельно и не вырезает деталь из общего плана; у остальных cut detailEn — пустая строка; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. Голова говорящего стоит у его края кадра (герой 1 слева, герой 2 справа, внизу над субтитрами или вверху): значимую деталь держи по центру или у края собеседника. Реплика после драматической паузы — панчлайн: студия даёт на нём плотный крупный план говорящего. focusX и focusY — положение значимой детали от 0 до 1; держи focusX от ${z.left.toFixed(2)} до ${(1 - z.right).toFixed(2)}, focusY от ${z.top.toFixed(2)} до ${(1 - z.bottom).toFixed(2)}: сверху шапка Reels и TikTok, справа кнопки, снизу подпись площадок и субтитры.
+МОНТАЖ. Каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв и цифр: бумаги, экраны, вывески, ценники — чистые; если надпись важна по смыслу (заголовок договора, табличка «Касса», сумма на экране), не проси её в imageEn, а дай короткий штамп в signRu и signUz (до ${SIGN_MAX_CHARS} знаков), студия наложит его шрифтом бренда; иначе обе строки пустые. Наших героев (ведущих и героев пула) НЕ рисовать, их имена, роли и приметы в imageEn не называть: их лица студия подставляет только спрайтами из листа эмоций (cut=reaction, обложка). Обычные люди в сюжетной сцене — врачи, болельщики, семья, покупатели — нужны и разрешены как массовка и второстепенные: обобщённая внешность, средний или общий план, без одиночных портретов и крупных лиц. Свет и цветовая температура — по месту и времени действия (тёплый вечерний дом, холодная улица или прожекторы стадиона, светлая больница, тёмный офис): назови свет в imageEn; манера рисовки, линия и палитра бренда не меняются. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть; иначе пустая строка; для motion всегда пустая строка.
+Ритм как у эталонов: картинка меняется каждые 2–3 с. Плотность: новая предметная или сюжетная иллюстрация каждые 2,5–3,5 с в объяснении — не меньше 15 уникальных рисунков на 90 с (10 на 60 с); в частях stake, fact, math и conclusion картинка держится не дольше ${PICTURE_MAX_SEC} с (пара — две картинки). Верхнего предела в сценарии нет, но смета ограничена предохранителем (одна иллюстрация на 2,5 с): в пинг-понге ритм дешевле держать реакциями героев. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом макро-деталь; detail_wide — макро-деталь, потом контекст; у пары обязательно detailEn — отдельный макро-кадр предмета (монета, экран, документ, ключ, весы) по-английски: предмет крупно в центре, резкий, малая глубина резкости, задник — размытый намёк на место из imageEn; студия рисует его отдельно и не вырезает деталь из общего плана; у остальных cut detailEn — пустая строка; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. Голова говорящего стоит у его края кадра (герой 1 слева, герой 2 справа, внизу над субтитрами или вверху): значимую деталь держи по центру или у края собеседника. Реплика после драматической паузы — панчлайн: студия даёт на нём плотный крупный план говорящего. focusX и focusY — положение значимой детали от 0 до 1; держи focusX от ${z.left.toFixed(2)} до ${(1 - z.right).toFixed(2)}, focusY от ${z.top.toFixed(2)} до ${(1 - z.bottom).toFixed(2)}: сверху шапка Reels и TikTok, справа кнопки, снизу подпись площадок и субтитры.
 ${brief.allowMotionInsert ? "Допускается одна вставка cut=motion длиной 2–3 с только для действия, которое важно увидеть в движении. Опиши одно простое движение объекта в imageEn." : "cut=motion запрещён, лимит платных клипов нулевой."}
 Речь заполняет план: 2–2,6 слова на секунду, голос звучит почти всё время, как у эталонов. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
 ${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify({

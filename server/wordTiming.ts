@@ -211,6 +211,7 @@ export function pieceGraph(pieces: Span[]): string {
  * the file as it was.
  */
 export async function tightenSpeechPauses(wavPath: string): Promise<void> {
+  const sidecar = await readWordsSidecar(wavPath);
   const tmp = wavPath.replace(/\.wav$/u, "") + ".tight.wav";
   try {
     const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", wavPath, "-af",
@@ -225,8 +226,11 @@ export async function tightenSpeechPauses(wavPath: string): Promise<void> {
     if (!pieces.length) throw Error("silent");
     await run("ffmpeg", ["-y", "-v", "error", "-i", wavPath, "-filter_complex", pieceGraph(pieces), "-map", "[out]",
       "-ar", "24000", "-ac", "1", tmp]);
-    const { rename } = await import("node:fs/promises");
+    const { rename, writeFile } = await import("node:fs/promises");
     await rename(tmp, wavPath);
+    // Exact Azure word times follow the cut: each word is moved by the silence
+    // removed before it, never re-estimated, so no error builds up to the end.
+    if (sidecar) await writeFile(wordsSidecarPath(wavPath), JSON.stringify(remapWordTimes(sidecar, pieces)));
   } catch {
     const { rm } = await import("node:fs/promises");
     await rm(tmp, { force: true });
@@ -305,4 +309,102 @@ export function wordTimesIssues(words: WordTime[], durationSec: number): string[
     if (i > 0 && w.t0 < words[i - 1].t1 - 0.02) out.push(`слово «${w.w}» начинается раньше конца предыдущего`);
   });
   return out;
+}
+
+/** A word as the speech service reported it (Azure WordBoundary), seconds into the line's audio. */
+export interface Boundary { text: string; t0: number; t1: number }
+
+/** Letters and digits of a word, lower case; Uzbek apostrophes (oʻ, gʻ, ') and punctuation dropped. */
+export function wordKey(w: string): string {
+  return w.toLowerCase().replace(/[ʻʼ’‘'`´]/gu, "").replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * Azure word boundaries grouped into the words of the text that was spoken.
+ * Azure may report «oʻzbek» as «o» + «zbek» or skip punctuation; pieces are
+ * joined until their letters make the word, so a word with an apostrophe is
+ * one word (one caption), never two. When the spoken text was respelled for
+ * the voice (Uzbek alphabet), the times are given to the caption's words by
+ * position, which needs the same number of words. Undefined when the
+ * boundaries do not spell the text: the caller measures the recording instead.
+ */
+export function boundariesToWords(boundaries: Boundary[], spokenText: string, captionText = spokenText): WordTime[] | undefined {
+  const target = lineWords(spokenText);
+  const caption = lineWords(captionText);
+  if (!target.length || caption.length !== target.length) return undefined;
+  const parts = boundaries.filter((b) => wordKey(b.text)).sort((a, b) => a.t0 - b.t0);
+  const out: WordTime[] = [];
+  let k = 0;
+  for (let i = 0; i < target.length; i++) {
+    const want = wordKey(target[i]);
+    if (!want) return undefined;
+    let got = "";
+    let t0 = NaN, t1 = NaN;
+    while (k < parts.length && got.length < want.length) {
+      const key = wordKey(parts[k].text);
+      if (!want.startsWith(got + key)) break;
+      if (!got) t0 = parts[k].t0;
+      got += key;
+      t1 = parts[k].t1;
+      k++;
+    }
+    if (got !== want) return undefined;
+    out.push({ w: caption[i], t0: round(t0), t1: round(Math.max(t1, t0 + 0.02)) });
+  }
+  return k === parts.length ? out : undefined;
+}
+
+/**
+ * Word times after the recording was cut into `pieces` and joined: a time
+ * inside a kept piece moves by exactly the silence removed before it; a time
+ * inside a removed gap goes to the join. Exact per word, so the last word of
+ * a long line is as accurate as the first.
+ */
+export function remapWordTimes(words: WordTime[], pieces: Span[]): WordTime[] {
+  const map = (t: number) => {
+    let cum = 0;
+    for (const p of pieces) {
+      if (t < p.t0) return cum;
+      if (t <= p.t1) return cum + (t - p.t0);
+      cum += p.t1 - p.t0;
+    }
+    return cum;
+  };
+  return words.map((w) => {
+    const t0 = map(w.t0);
+    return { w: w.w, t0: round(t0), t1: round(Math.max(map(w.t1), t0 + 0.02)) };
+  });
+}
+
+/** Where a recording keeps the word times the speech service gave for it. */
+export const wordsSidecarPath = (wavPath: string) => `${wavPath}.words.json`;
+
+export async function readWordsSidecar(wavPath: string): Promise<WordTime[] | undefined> {
+  const { readFile } = await import("node:fs/promises");
+  try {
+    const v = JSON.parse(await readFile(wordsSidecarPath(wavPath), "utf8"));
+    return Array.isArray(v) && v.every((w) => typeof w?.w === "string" && Number.isFinite(w.t0) && Number.isFinite(w.t1)) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reported word times against the sound itself: each word must start where
+ * there is voice (within 60 ms of a speech island). Catches times taken from
+ * another take, or not moved after a cut.
+ */
+export function wordsOffVoice(words: WordTime[], islands: Span[], tol = 0.06): string[] {
+  return words.flatMap((w) =>
+    islands.some((s) => w.t0 >= s.t0 - tol && w.t0 <= s.t1 + tol) ? [] : [`слово «${w.w}» на ${w.t0.toFixed(2)} с попадает в тишину`]);
+}
+
+/** Speech islands of a recording (ffmpeg). */
+export async function voiceIslands(wavPath: string): Promise<Span[]> {
+  const { stderr } = await run("ffmpeg", ["-v", "info", "-i", wavPath, "-af", "silencedetect=noise=-38dB:d=0.05", "-f", "null", "-"],
+    { maxBuffer: 8 * 1024 * 1024 });
+  const duration = Number(/Duration: (\d+):(\d+):([\d.]+)/.exec(stderr)?.slice(1).reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i], 0) ?? 0);
+  const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, Number(m[1])));
+  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  return speechIslands(starts.map((t0, i) => ({ t0, t1: ends[i] ?? duration })), duration, 0.05);
 }

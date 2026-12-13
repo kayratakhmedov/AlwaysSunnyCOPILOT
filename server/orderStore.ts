@@ -1,4 +1,4 @@
-import { measureWordTimes, tightenSpeechPauses, wordTimesIssues, type WordTime } from "./wordTiming.js";
+import { lineWords, measureWordTimes, readWordsSidecar, tightenSpeechPauses, voiceIslands, wordsOffVoice, wordsSidecarPath, wordTimesIssues, type WordTime } from "./wordTiming.js";
 import type { EpisodeLines } from "./scriptQa.js";
 import { brand } from "./brand.js";
 import { execFile } from "node:child_process";
@@ -9,7 +9,7 @@ import path from "node:path";
 import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
-import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { CLEAN_SURFACES_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
 import { EDITORIAL_CANVAS, pictureTimeline } from "./editorialRender.js";
 import { safeZonePromptEn } from "./safeZone.js";
 import {
@@ -38,8 +38,9 @@ import {
   inspectTwinPortrait,
   listenToTrack,
   synthesizeSceneSpeechWithEngine,
+  type SpokenLine,
 } from "./geminiPipeline.js";
-import { DRAMATIC_PAUSE_SEC, editorialIssues, EPISODE_MAX_SEC, EPISODE_MIN_SEC, loglineIssues, paidIllustrations, writeEditorialBoard } from "./editorialCut.js";
+import { DRAMATIC_PAUSE_SEC, editorialIssues, EPISODE_MAX_SEC, EPISODE_MIN_SEC, loglineIssues, paidIllustrations, illustrationCap, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
@@ -489,24 +490,34 @@ export function speechSecondsUpperBound(text: string): number {
  * take means something else was said (or dragged out). It is voiced once more
  * without the stage note, and the shorter recording is kept.
  */
-async function keepSpeechInPace(wav: Buffer, text: string, tmpPath: string, again: () => Promise<Buffer>): Promise<Buffer> {
+async function keepSpeechInPace(take: SpokenLine, text: string, tmpPath: string, again: () => Promise<SpokenLine>): Promise<SpokenLine> {
   const bound = speechSecondsUpperBound(text);
   const seconds = async (b: Buffer) => {
     await fs.writeFile(tmpPath, b);
     return getAudioDuration(tmpPath);
   };
   try {
-    const first = await seconds(wav);
-    if (first <= bound) return wav;
+    const first = await seconds(take.audio);
+    if (first <= bound) return take;
     const retry = await again();
-    const second = await seconds(retry);
+    const second = await seconds(retry.audio);
     console.warn(`[voice] «${text.slice(0, 40)}»: ${first.toFixed(1)} с при норме до ${bound.toFixed(1)} с — переозвучено без ремарки (${second.toFixed(1)} с).`);
-    return second < first ? retry : wav;
+    return second < first ? retry : take;
   } catch {
-    return wav;
+    return take;
   } finally {
     await fs.unlink(tmpPath).catch(() => undefined);
   }
+}
+
+/** Word times moved later by `sec` (silence or a line put before them). */
+const shiftWords = (words: WordTime[], sec: number): WordTime[] =>
+  words.map((w) => ({ w: w.w, t0: Number((w.t0 + sec).toFixed(3)), t1: Number((w.t1 + sec).toFixed(3)) }));
+
+/** Saves the service's word times next to the recording, or removes stale ones when there are none. */
+async function saveWordTimes(outPath: string, words: WordTime[] | undefined): Promise<void> {
+  if (words?.length) await fs.writeFile(wordsSidecarPath(outPath), JSON.stringify(words));
+  else await fs.unlink(wordsSidecarPath(outPath)).catch(() => undefined);
 }
 
 async function writeVoiceOrSilence(params: {
@@ -526,6 +537,7 @@ async function writeVoiceOrSilence(params: {
 }): Promise<{ chars: number; replyStartSec?: number; engines: string[] }> {
   if (!params.text.trim()) {
     await createSilenceWav(params.outPath, params.targetSeconds);
+    await saveWordTimes(params.outPath, undefined);
     return { chars: 0, engines: [] };
   }
   // Every engine that voiced a take is recorded: Azure may fall back to Gemini line by line.
@@ -533,17 +545,19 @@ async function writeVoiceOrSilence(params: {
   const synthesizeSceneSpeech = async (...args: Parameters<typeof synthesizeSceneSpeechWithEngine>) => {
     const line = await synthesizeSceneSpeechWithEngine(...args);
     engines.add(line.engine);
-    return line.audio;
+    return line;
   };
-  const wav = await keepSpeechInPace(
+  const take = await keepSpeechInPace(
     await synthesizeSceneSpeech(params.text, params.speakerId, params.language, params.delivery, params.voice),
     params.text,
     `${params.outPath}.pace.wav`,
     () => synthesizeSceneSpeech(params.text, params.speakerId, params.language, undefined, params.voice)
   );
+  const wav = take.audio;
   const leadMs = Math.round(Math.max(0, params.leadSec ?? 0) * 1000);
   const lead = leadMs > 0 ? `,adelay=${leadMs}:all=1` : "";
   if (!params.reply?.text.trim()) {
+    await saveWordTimes(params.outPath, take.words && shiftWords(take.words, leadMs / 1000));
     if (!lead) {
       await fs.writeFile(params.outPath, wav);
       return { chars: params.text.length, engines: [...engines] };
@@ -559,15 +573,13 @@ async function writeVoiceOrSilence(params: {
   const replyPath = `${params.outPath}.reply.wav`;
   await fs.writeFile(firstPath, wav);
   const reply = params.reply;
-  await fs.writeFile(
-    replyPath,
-    await keepSpeechInPace(
-      await synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, reply.delivery, reply.voice),
-      reply.text,
-      `${replyPath}.pace.wav`,
-      () => synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, undefined, reply.voice)
-    )
+  const replyTake = await keepSpeechInPace(
+    await synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, reply.delivery, reply.voice),
+    reply.text,
+    `${replyPath}.pace.wav`,
+    () => synthesizeSceneSpeech(reply.text, reply.speakerId, params.language, undefined, reply.voice)
   );
+  await fs.writeFile(replyPath, replyTake.audio);
   const firstSec = await getAudioDuration(firstPath);
   await execFileAsync("ffmpeg", [
     "-y",
@@ -584,9 +596,13 @@ async function writeVoiceOrSilence(params: {
     params.outPath,
   ]);
   await Promise.allSettled([fs.unlink(firstPath), fs.unlink(replyPath)]);
+  const replyStart = leadMs / 1000 + firstSec + REPLY_GAP_SEC;
+  // Both voices must have exact times, else the shot is measured as a whole.
+  await saveWordTimes(params.outPath, take.words && replyTake.words
+    ? [...shiftWords(take.words, leadMs / 1000), ...shiftWords(replyTake.words, replyStart)] : undefined);
   return {
     chars: params.text.length + params.reply.text.length,
-    replyStartSec: Number((leadMs / 1000 + firstSec + REPLY_GAP_SEC).toFixed(2)),
+    replyStartSec: Number(replyStart.toFixed(2)),
     engines: [...engines],
   };
 }
@@ -630,9 +646,19 @@ function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: numb
  */
 export function illustrationPrompt(scene: SceneItem): string {
   const p = scene.editorialPanel!;
-  return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ${p.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
-    (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+  const note = scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "";
+  // Boards before the brand contract (no beat) keep their exact prompt, so their paid art is reused.
+  if (!p.beat) return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` + note;
+  return `Draw one full-bleed vertical editorial illustration. ${STYLE_REFERENCE_ROLE_EN} Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ` +
+    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${CLEAN_SURFACES_PROMPT_EN} No logos.` + note;
 }
+
+/** What the style picture may decide: the drawing, never the light of the place (owner: warm home, cold stadium, bright clinic, dark office). */
+const STYLE_REFERENCE_ROLE_EN = "The supplied image guides line weight, rendering and the palette family only, not the lighting.";
+/** Light follows the place and time; the drawing style stays the brand's. */
+export const LOCATION_LIGHT_EN = "Lighting and colour temperature follow this place and moment (warm lamp light at home, cool daylight or floodlights on a street or stadium, bright even light in a clinic, dim light in an office at night), in the same drawing style.";
+/** Negative prompt of the illustrated format: letters and portraits, not people (extras are allowed). */
+const EDITORIAL_NEGATIVE_EN = "watermark, text, letters, gibberish writing, pseudo-text, numbers, logos, portrait, face close-up, cartoon mascots";
 
 /**
  * The close view of a wide/detail pair: a macro illustration of its own, so
@@ -641,9 +667,9 @@ export function illustrationPrompt(scene: SceneItem): string {
  */
 export function macroPrompt(scene: SceneItem): string {
   const p = scene.editorialPanel!;
-  return `Draw one full-bleed vertical editorial illustration, a macro close-up. The supplied image guides line weight, palette and lighting only. ` +
+  return `Draw one full-bleed vertical editorial illustration, a macro close-up. ${STYLE_REFERENCE_ROLE_EN} ` +
     `The subject fills the centre of the frame, crisp and detailed: ${p.detailEn}. Shallow depth of field: the backdrop is a softly blurred hint of this setting: ${scene.visualDirection}. ` +
-    `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} No presenter, lettering, captions, readable scores or logos.` +
+    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${CLEAN_SURFACES_PROMPT_EN} No logos.` +
     (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
 }
 
@@ -702,8 +728,8 @@ export function inaudibleCues(cues: Array<{ tag: string; scene: number }>, heard
 async function attachWordTimes(scene: SceneItem, ruPath: string, uzPath: string): Promise<void> {
   const said = (line?: string, reply?: string) => [line ?? "", reply ?? ""].join(" ").trim();
   const [ru, uz] = await Promise.all([
-    measureWordTimes(ruPath, said(scene.ruNarration, scene.replyRu)).catch(() => []),
-    measureWordTimes(uzPath, said(scene.uzNarration, scene.replyUz)).catch(() => []),
+    wordTimesOf(ruPath, said(scene.ruNarration, scene.replyRu)),
+    wordTimesOf(uzPath, said(scene.uzNarration, scene.replyUz)),
   ]);
   // Measured on the final (pause-tightened) recording; a mismatch would put
   // captions and figures ahead of the voice, so such timings are not used.
@@ -711,6 +737,21 @@ async function attachWordTimes(scene: SceneItem, ruPath: string, uzPath: string)
   const fit = (w: WordTime[], d: number) => (w.length && d > 0 && wordTimesIssues(w, d).length === 0 ? w : undefined);
   scene.ruWords = fit(ru, ruDur);
   scene.uzWords = fit(uz, uzDur);
+}
+
+/**
+ * Word times of one recording: Azure's own (WordBoundary, moved with every
+ * pause cut) when they spell this text and sit on the voice; otherwise
+ * measured from the pauses.
+ */
+async function wordTimesOf(wavPath: string, text: string): Promise<WordTime[]> {
+  const exact = await readWordsSidecar(wavPath);
+  if (exact && exact.length === lineWords(text).length) {
+    const off = wordsOffVoice(exact, await voiceIslands(wavPath).catch(() => []));
+    if (!off.length) return exact;
+    console.warn(`[voice] тайминги Azure не легли на звук (${off[0]}); измеряю по паузам.`);
+  }
+  return measureWordTimes(wavPath, text).catch(() => []);
 }
 
 async function voiceScene(
@@ -2018,6 +2059,11 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
   const model = resolveWaveSpeedVideoModel(order.videoModel);
   if (inserts.length && order.visualProvider === "wavespeed" && (model.needsLayoutVideo || model.requiresLastImage))
     throw Error("Для вставки выберите видеомодель, работающую с одним исходным рисунком.");
+  // Budget guard (owner: the upper bound protects the bill, it is not a script defect):
+  // more art than one picture per 2.5 s stops before the first paid image.
+  const cap = illustrationCap(scenes);
+  if (scenes.some((s) => s.editorialPanel?.beat) && paidIllustrations(scenes) > cap)
+    throw Error(`Предохранитель сметы: ${paidIllustrations(scenes)} иллюстраций при пределе ${cap} (одна на 2,5 с; STUDIO_MAX_ILLUSTRATIONS). Ничего не оплачено — сократите пары или поднимите предел.`);
   const style = await getPeopleFreeStyleReference("study");
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
@@ -2038,7 +2084,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
     updateOrder(id, { status: "visual_generating", stageMessage: `Иллюстрация ${i+1} из ${scenes.length}`, progressPercent: 70 + Math.round(i / scenes.length * 12) });
     const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
       imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
-      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, people, faces, portraits, cartoon mascots",
+      inputImages: [{ path: style.path }], prompt, negativePrompt: scene.editorialPanel.beat ? EDITORIAL_NEGATIVE_EN : "watermark, text, people, faces, portraits, cartoon mascots",
       // The camera canvas (1.5× the frame): pushes and drifts never enlarge a small picture.
       width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
     scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: frame } };
@@ -2057,7 +2103,7 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
     updateOrder(id, { status: "visual_generating", stageMessage: `Крупный план ${i+1} из ${scenes.length}`, progressPercent: 82 });
     const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
       imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
-      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, people, faces, portraits, cartoon mascots, wide shot, cluttered background",
+      inputImages: [{ path: style.path }], prompt, negativePrompt: `${EDITORIAL_NEGATIVE_EN}, people, wide shot, cluttered background`,
       width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
     scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, detailFrame: frame } };
     updateOrder(id, { scenes: [...scenes] });
@@ -4539,7 +4585,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const round = (v: number) => Math.round(v * 100) / 100;
     return { provider, shots, imageModel: provider === "wavespeed" ? image.id : undefined, videoModel: motionUsd ? video.id : undefined,
       baseUsd: round(total), withReserveUsd: round(total * 1.3),
-      note: `${paidIllustrations(order.scenes)} иллюстраций (из них макро-кадров пар: ${order.scenes.filter((x) => x.editorialPanel?.detailEn && !x.editorialPanel.loop).length}) ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет: перерисовка по замечанию — из запаса 30%. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка Azure ≈ $${voiceUsd.toFixed(2)} (${voiceCharacters(order.scenes)} знаков по $${azureTtsUsdPerMChars()} за 1M — оценка, сначала тратится пробный кредит Azure).` };
+      note: `${paidIllustrations(order.scenes)} иллюстраций (из них макро-кадров пар: ${order.scenes.filter((x) => x.editorialPanel?.detailEn && !x.editorialPanel.loop).length}; предохранитель — не больше ${illustrationCap(order.scenes)}) ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет: перерисовка по замечанию — из запаса 30%. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка Azure ≈ $${voiceUsd.toFixed(2)} (${voiceCharacters(order.scenes)} знаков по $${azureTtsUsdPerMChars()} за 1M — оценка, сначала тратится пробный кредит Azure).` };
   }
   if (provider !== "wavespeed") {
     // No clip check on the free path; Sonnet-measured costs scaled to the studio model.

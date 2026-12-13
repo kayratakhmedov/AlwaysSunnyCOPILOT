@@ -114,3 +114,49 @@ test("image density: the quote counts every macro close-up; too few or too many 
   assert.match(prompt, /blurred/);
   assert.match(prompt, new RegExp(pair.editorialPanel!.detailEn!));
 });
+
+test("image floor is hard, ceiling is the budget guard: a held picture in the explanation is caught; many pictures are not a defect", async () => {
+  const { illustrationCap, PICTURE_MAX_SEC } = await import("./editorialCut.js");
+  const w = wedding();
+  // A single picture held 5 s in the explanation (fact) is too slow; a 5 s macro pair is two pictures.
+  const i = w.findIndex((s) => s.editorialPanel?.beat === "fact" && s.editorialPanel.cut === "hold");
+  const slow = w.map((s, k) => (k === i ? { ...s, targetSeconds: 5 } : s));
+  assert.match(imageDensityIssues(slow).join(), new RegExp(`План ${i + 1}: в объяснении картинка держится 5.0 с — новая сцена нужна не реже чем каждые ${PICTURE_MAX_SEC} с`));
+  assert.ok(!imageDensityIssues(w).some((m) => /держится/.test(m)));
+  // Every panel a macro pair: more art than one per 2.5 s is no longer a script defect…
+  const dense = w.map((s) => (s.editorialPanel?.loop ? s : { ...s, editorialPanel: { ...s.editorialPanel!, cut: "wide_detail" as const, detailEn: `macro ${s.index}` } }));
+  assert.ok(paidIllustrations(dense) > illustrationCap(dense));
+  assert.ok(!imageDensityIssues(dense).some((m) => /больше/.test(m)), imageDensityIssues(dense).join("\n"));
+  // …but the budget guard stops it before any paid picture (and the owner may raise it).
+  const total = w.reduce((n, s) => n + s.targetSeconds, 0);
+  assert.equal(illustrationCap(w), Math.floor(total / 2.5));
+  assert.equal(illustrationCap(w, { STUDIO_MAX_ILLUSTRATIONS: "40" } as NodeJS.ProcessEnv), 40);
+  const src = (await import("node:fs")).readFileSync("server/orderStore.ts", "utf8");
+  const guard = src.indexOf("Предохранитель сметы");
+  assert.ok(guard > 0 && guard < src.indexOf("getPeopleFreeStyleReference(\"study\");\n  for (let i = 0; i < scenes.length; i++)"), "the guard runs before the first paid illustration");
+});
+
+test("labels: a sign on a document or screen is a two-language stamp laid by the edit, never letters drawn by the model", () => {
+  const w = wedding();
+  const k = w.findIndex((s) => s.editorialPanel?.beat === "fact");
+  const withSign = (ru?: string, uz?: string, image?: string) =>
+    w.map((s, j) => (j === k ? { ...s, visualDirection: image ?? s.visualDirection, editorialPanel: { ...s.editorialPanel!, signRu: ru, signUz: uz } } : s));
+  const issues = (sc: ReturnType<typeof wedding>) => editorialIssues(brief({ ...SCRIPT_RENT, topic: "Свадьба в долг", fact: PLAN_B_FACT }, sc), sc).filter((m) => m.startsWith(`План ${k + 1}`));
+  assert.deepEqual(issues(withSign("Договор займа", "Qarz shartnomasi")), []);
+  assert.match(issues(withSign("Договор займа", undefined)).join(), /на обоих языках/);
+  assert.match(issues(withSign("Очень длинная надпись на целый абзац текста", "Juda uzun")).join(), /длиннее 28 знаков/);
+  assert.match(issues(withSign(undefined, undefined, 'a contract titled with the words "LOAN AGREEMENT"')).join(), /модель картинок не пишет текст/);
+  // The writer is told where a label goes.
+  const board = toEditorialScenes({ ...planBBoard(), panels: planBBoard().panels.map((p, j) => (j === k ? { ...p, signRu: "Касса", signUz: "Kassa" } : p)) } as never);
+  assert.deepEqual([board[k].editorialPanel!.signRu, board[k].editorialPanel!.signUz], ["Касса", "Kassa"]);
+});
+
+test("a number on a label is a checked claim: same digits in RU and UZ, said in the line or in the cited fact", () => {
+  const w = wedding();
+  const k = w.findIndex((s) => s.editorialPanel?.fact === 1);
+  const o = brief({ ...SCRIPT_RENT, topic: "Свадьба в долг", fact: PLAN_B_FACT }, w);
+  const at = (ru: string, uz: string) => editorialIssues(o, w.map((s, j) => (j === k ? { ...s, editorialPanel: { ...s.editorialPanel!, signRu: ru, signUz: uz } } : s))).filter((m) => m.startsWith(`План ${k + 1}`));
+  assert.deepEqual(at("Не больше 200 гостей", "200 mehmondan ko‘p emas"), []);
+  assert.match(at("Не больше 300 гостей", "300 mehmondan ko‘p emas").join(), /число 300 в надписи не звучит/);
+  assert.match(at("Не больше 200 гостей", "300 mehmon").join(), /расходятся между RU и UZ/);
+});

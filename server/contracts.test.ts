@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { brand } from "./brand.js";
 import { EDITORIAL_CANVAS } from "./editorialRender.js";
 import { editorialIssues, HOOK_MAX_SPOKEN_SEC, toEditorialScenes } from "./editorialCut.js";
-import { FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { CLEAN_SURFACES_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
 import { PLAN_B_FACT, PLAN_B_ROWS, planBBoard, type PlanBRow } from "./fixtures/planBBoard.js";
 import { illustrationPriceUsd, illustrationPrompt } from "./orderStore.js";
 import { sensitiveTopicHits } from "./tone.js";
@@ -14,7 +14,7 @@ const scenes = () => toEditorialScenes(planBBoard() as never);
 const brief = (topic = "Свадьба в долг", facts = [PLAN_B_FACT]) =>
   ({ topic, theses: "", coreMessage: "", verifiedFacts: facts, durationMode: "standard", scenes: scenes() } as unknown as VideoOrder);
 
-test("image prompt of every illustration: face lock, all-platform safe zone, adult brand style, no presenter", () => {
+test("image prompt of every illustration: main-cast lock with extras, clean surfaces, light of the place, safe zone, adult brand style", () => {
   for (const s of scenes()) {
     const p = illustrationPrompt(s);
     assert.ok(p.includes(FACE_LOCK_PROMPT_EN));
@@ -22,7 +22,13 @@ test("image prompt of every illustration: face lock, all-platform safe zone, adu
     assert.ok(p.includes(brand().illustrationStyleEn));
     assert.match(brand().illustrationStyleEn, /adult/);
     assert.match(brand().illustrationStyleEn, /no bright toy colours/);
-    assert.match(p, /No presenter/);
+    // Extras are allowed, the main cast is not; surfaces are blank (labels come from the edit).
+    assert.match(p, /background\/secondary characters only, generic appearances, no resemblance to main cast/);
+    assert.ok(p.includes(CLEAN_SURFACES_PROMPT_EN));
+    assert.match(p, /no gibberish letters, no pseudo-writing.*blank papers.*blank screens.*blank signs/);
+    // The light follows the place; the style picture no longer decides it.
+    assert.match(p, /Lighting and colour temperature follow this place and moment/);
+    assert.doesNotMatch(p, /palette and lighting only/);
     assert.doesNotMatch(p, /[А-Яа-яЁё]/, "only English reaches the image model");
   }
 });

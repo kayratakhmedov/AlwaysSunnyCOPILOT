@@ -117,3 +117,18 @@ export function safeZonePromptEn(): string {
   const pc = (v: number) => Math.round(v * 100);
   return `Keep the main subject and any face inside the central safe area: away from the top ${pc(z.top)}%, the bottom ${pc(z.bottom)}%, the right-hand ${pc(z.right)}% and the left-hand ${pc(z.left)}% of the frame (phone interfaces of Shorts, Reels and TikTok cover them).`;
 }
+
+/**
+ * A label stamped over the art (signRu / signUz): the brand font on a paper
+ * plate, right-aligned at the top of the safe area, under the on-screen
+ * figure when there is one. One line, shrunk to fit.
+ */
+export function signLayout(sign: string, figure?: Rect, W = FRAME_W, H = FRAME_H): { rect: Rect; sizePx: number; border: number } {
+  const a = safeArea(W, H);
+  const border = 18;
+  const room = a.right - a.left - 2 * border;
+  const sizePx = Math.max(36, Math.min(64, Math.floor(room / Math.max(1, textWidthPx(sign, 1)))));
+  const w = Math.round(Math.min(room, textWidthPx(sign, sizePx)) + 2 * border);
+  const y = figure ? figure.y + figure.h + 24 : a.top;
+  return { rect: { name: "Надпись", x: a.right - w, y, w, h: Math.round(sizePx * 1.25 + 2 * border) }, sizePx, border };
+}

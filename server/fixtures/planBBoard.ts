@@ -13,7 +13,7 @@ export const PLAN_B_ROWS: PlanBRow[] = [
   ["stake", 2, "detail_wide", 5, "Сын хочет учиться в Ташкенте, а деньги на контракт ушли на зал.", "O‘g‘il Toshkentda o‘qimoqchi, kontrakt puli esa zalga ketdi."],
   ["fact", 2, "detail_wide", 5, "С девятнадцатого года гостей можно звать не больше двухсот.", "Ikki yuzdan ortiq mehmon chaqirib bo‘lmaydi, qonun shunaqa.", { fact: 1, figure: "200" }],
   ["fact", 1, "hold", 3, "Так это закон, а родня всё равно обидится.", "Qonun-ku, lekin qarindoshlar baribir xafa bo‘ladi."],
-  ["math", 2, "wide_detail", 6, "Считаем: тысяча гостей на плов и зал — как машина в кредит на пять лет.", "Hisoblaymiz: ming kishiga osh va zal — besh yillik kreditdagi mashina.", { sfx: "ceramic_set_down" }],
+  ["math", 2, "wide_detail", 6, "Считаем: тысяча гостей на плов и зал — как машина в кредит на пять лет.", "Hisoblaymiz: ming kishiga osh va zal — besh yillik kreditdagi mashina.", { sfx: "ceramic_set_down", signRu: "Кредитный договор", signUz: "Kredit shartnomasi" }],
   ["math", 1, "hold", 3, "Пять лет? Я думал, отдадим за год.", "Besh yil? Men bir yilda uzamiz debman."],
   ["math", 2, "detail_wide", 5, "Двести гостей — это год без долга и отпуск всей семьёй.", "Ikki yuz mehmon — qarzsiz bir yil va butun oila bilan dam olish."],
   ["math", 1, "hold", 3, "А если гостей меньше, что скажут соседи?", "Mehmon kam bo‘lsa, qo‘shnilar nima deydi?"],
@@ -30,6 +30,6 @@ export function planBBoard(rows: PlanBRow[] = PLAN_B_ROWS, ids: [string, string]
     stereotypeId: ids[0], counterId: ids[1],
     panels: rows.map(([beat, speaker, cut, seconds, ru, uz, extra], i) => ({ beat, speaker, cut, seconds, ru, uz,
       imageEn: `illustration ${i}`, stagingRu: `образ ${i}`,
-      detailEn: cut === "wide_detail" || cut === "detail_wide" ? `macro close-up ${i}` : "", emotion: "talking", focusX: 0.4, focusY: 0.4, sfx: "", fact: 0, figure: "", loop: false, pauseBefore: false, ...extra })),
+      detailEn: cut === "wide_detail" || cut === "detail_wide" ? `macro close-up ${i}` : "", emotion: "talking", focusX: 0.4, focusY: 0.4, sfx: "", fact: 0, figure: "", loop: false, pauseBefore: false, signRu: "", signUz: "", ...extra })),
   };
 }

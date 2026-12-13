@@ -169,5 +169,40 @@ test("face lock: an illustration that names a hero or asks for a face is stopped
   assert.deepEqual(faceLockViolations("a ledger of wedding debts on a carpet, hands counting banknotes"), []);
   assert.ok(faceLockViolations("Rustam frowns at the bill").some(v => v.includes("Рустам")));
   assert.ok(faceLockViolations("P08 holds a pen").length > 0);
-  assert.ok(faceLockViolations("close-up portrait of an old man").some(v => v.startsWith("лицо")));
+  assert.ok(faceLockViolations("close-up portrait of an old man").some(v => v.startsWith("портрет")));
+});
+
+test("face lock is split: extras in a story scene are allowed, the main cast and lone portraits are not", async () => {
+  const { faceLockViolations, mainCast } = await import("./faceLock.js");
+  // The reference's ~75% of story pictures: ordinary people at medium or wide distance.
+  for (const ok of [
+    "doctors in white coats walking down a bright hospital corridor, medium shot",
+    "a crowd of football fans in the stands under floodlights, faces of fans in the distance",
+    "a family around a dastarkhan at dusk, warm lamp light",
+    "shoppers queueing at a bazaar stall, wide shot",
+    "a teacher at a blackboard seen from the back of the classroom",
+  ]) assert.deepEqual(faceLockViolations(ok), [], ok);
+  // Our heroes: names, codes and host roles; a lone portrait or face close-up.
+  assert.ok(faceLockViolations("Masha at her desk").some((v) => v.includes("Маша")));
+  assert.ok(faceLockViolations("MADINA in the studio").length > 0);
+  assert.ok(faceLockViolations("the host holds a microphone").some((v) => v.startsWith("роль")));
+  assert.ok(faceLockViolations("a close-up of a doctor, worried").some((v) => v.startsWith("портрет")));
+  assert.ok(faceLockViolations("her face fills the frame").some((v) => v.startsWith("портрет")));
+  // Guests and extras of the pool are generic people: their role words do not block a scene.
+  assert.ok(mainCast().every((c) => c.kind === "lead" || c.kind === "supporting"));
+  assert.ok(mainCast().some((c) => c.id === "MASHA") && mainCast().some((c) => c.id === "P12"));
+  assert.ok(!mainCast().some((c) => c.id.startsWith("MK") || c.id.startsWith("G0")));
+});
+
+test("no gibberish lettering: text asked of the image model is stopped, a label goes to the edit (signRu / signUz)", async () => {
+  const { textInArtViolations } = await import("./faceLock.js");
+  assert.deepEqual(textInArtViolations("a rental contract on a kitchen table, blank pages, a pen"), []);
+  assert.deepEqual(textInArtViolations("a man in reading glasses at a desk"), []);
+  for (const bad of [
+    'a sign that says "Касса"',
+    "a contract with the words RENT AGREEMENT",
+    "a phone screen showing the headline about salaries",
+    "a placard reads 'SALE'",
+    "handwritten note on the fridge",
+  ]) assert.ok(textInArtViolations(bad).length > 0, bad);
 });

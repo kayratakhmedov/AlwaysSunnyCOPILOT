@@ -1,4 +1,4 @@
-import { isBeatChange } from "./editRhythm.js";
+import { FPS, isBeatChange } from "./editRhythm.js";
 import { execFile } from "node:child_process";
 import { pictureTimeline, renderEditorialPanel } from "./editorialRender.js";
 import { cueAudibilityDb } from "./mediaMeter.js";
@@ -343,7 +343,12 @@ export async function renderSharedVisualTrack(params: {
           cover: i === 0 ? editorialCover(scenes) : undefined, punch: i === timeline.punch,
           whipIn: isBeatChange(scenes, i), whipOut: i + 1 < scenes.length && isBeatChange(scenes, i + 1),
           detailArt: scene.editorialPanel.detailEn && scene.visualAssets?.detailFrame?.localPath && await fileExists(scene.visualAssets.detailFrame.localPath)
-            ? scene.visualAssets.detailFrame.localPath : undefined });
+            ? scene.visualAssets.detailFrame.localPath : undefined,
+          sign: tag === "uz" ? scene.editorialPanel.signUz : scene.editorialPanel.signRu,
+          // The aphorism's last word opens to the cover's two-shot: the loop lands on the same composition.
+          twoShot: timeline.finale?.index === i && editorialCover(scenes)
+            ? { fromFrame: Math.round(timeline.finale.at * FPS), heads: editorialCover(scenes)!.map((h, k) => (k === 1 ? { ...h, emotion: scene.editorialPanel!.emotion } : h)) }
+            : undefined });
       clipPaths.push(outClipPath);
       resolvedModes.push("illustrated");
       continue;

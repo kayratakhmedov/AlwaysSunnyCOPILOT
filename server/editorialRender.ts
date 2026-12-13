@@ -1,14 +1,15 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { writeFile } from "node:fs/promises";
 import { brandFontFile } from "./brand.js";
 import { packCrop } from "./castPack.js";
 import type { EditorialPanel } from "./editorialCut.js";
 import type { SceneItem } from "./types.js";
-import { coverHeadRects, figureLayout, reactionHeadRect, safeZoneIssues, type Rect } from "./safeZone.js";
+import { coverHeadRects, figureLayout, reactionHeadRect, safeZoneIssues, signLayout, type Rect } from "./safeZone.js";
 import type { PackEmotion } from "./castPack.js";
 import { blurredBackdrop, clampFocus, HERO_SHADOW, softShadowChain } from "./layers.js";
 import { cameraKeys, easeExpr, FPS, jCutPictureSeconds, punchHeadRect, punchlineIndex, pushExpr, speakerHeadRect, WHIP_FRAMES, ZOOM_DETAIL, ZOOM_WIDE, zoomExpr } from "./editRhythm.js";
-import { figureWordAt, phraseBreakNear, wordsOfLine } from "./wordTiming.js";
+import { figureWordAt, phraseBreakNear, wordsOfLine, type WordTime } from "./wordTiming.js";
 
 const run = promisify(execFile);
 
@@ -45,6 +46,14 @@ export async function renderEditorialPanel(
     /** A new part of the story starts / the next one follows: whip in / out. */ whipIn?: boolean; whipOut?: boolean;
     /** Wide/detail pair: the macro close-up drawn on its own; the panel cuts between the two pictures on the beat. */
     detailArt?: string;
+    /** This language's label on the pictured document or screen (signRu / signUz), stamped in the brand font. */
+    sign?: string;
+    /**
+     * The aphorism's last word: from this frame the close-up gives way to the
+     * two-shot (the picture with both heroes' heads, as on the cover), so the
+     * short loops cleanly to its first frame.
+     */
+    twoShot?: { fromFrame: number; heads: Array<{ id: string; emotion: PackEmotion }> };
   } = {}
 ): Promise<void> {
   const frames = Math.max(1, Math.round(duration * FPS));
@@ -65,6 +74,11 @@ export async function renderEditorialPanel(
   if (fig) overlays.push(fig.rect);
   const speakerRect = speaker ? speakerHeadRect(speaker, panel.focusX, panel.focusY, panel.figure) : undefined;
   if (speakerRect) overlays.push(speakerRect);
+  const signBox = opts.sign?.trim() ? signLayout(opts.sign.trim(), fig?.rect) : undefined;
+  if (signBox) overlays.push(signBox.rect);
+  const two = opts.twoShot && opts.twoShot.heads.length === 2 && opts.twoShot.fromFrame > 0 && opts.twoShot.fromFrame < frames ? opts.twoShot : undefined;
+  const twoRects = two ? coverHeadRects() : undefined;
+  if (twoRects) overlays.push(...twoRects);
   const punchSprite = opts.punch && opts.speakerId ? await sprite(opts.speakerId, panel.emotion) : undefined;
   const punchRect = punchSprite ? punchHeadRect(await imageWidth(punchSprite)) : undefined;
   if (punchRect) overlays.push(punchRect);
@@ -99,7 +113,13 @@ export async function renderEditorialPanel(
   } else filter = cam(0, z, panel.focusX, panel.focusY, "l0");
   let layer = 0;
   // A round head from the sheet on a soft shadow; it pops 0.96 → 1 in 150 ms when it appears.
-  const addHead = (file: string, r: Rect, o: { fromFrame?: number; dim?: boolean } = {}) => {
+  // Close-up layers end where the two-shot begins.
+  const until = two?.fromFrame;
+  const enable = (from?: number, to?: number) => {
+    const parts = [from ? `gte(n,${from})` : "", to ? `lt(n,${to})` : ""].filter(Boolean);
+    return parts.length ? `:enable='${parts.join("*")}'` : "";
+  };
+  const addHead = (file: string, r: Rect, o: { fromFrame?: number; untilFrame?: number; dim?: boolean } = {}) => {
     inputs.push("-i", file);
     const k = inputs.length / 2 - 1, d = r.w, c = d / 2, m = HERO_SHADOW.margin, D = d + 2 * m;
     const t0 = ((o.fromFrame ?? 0) / FPS).toFixed(3);
@@ -109,7 +129,7 @@ export async function renderEditorialPanel(
       softShadowChain(`hr${k}`, `hs${k}`) +
       `;[hs${k}]scale=w='${D}*(0.96+0.04*${easeExpr(`(t-${t0})/0.15`)})':h=ow:eval=frame[h${k}]` +
       `;[l${layer}][h${k}]overlay=x='${r.x - m}+(${D}-overlay_w)/2':y='${r.y - m}+(${D}-overlay_h)/2':format=auto` +
-      (o.fromFrame ? `:enable='gte(n,${o.fromFrame})'` : "") + `[l${layer + 1}]`;
+      enable(o.fromFrame, o.untilFrame) + `[l${layer + 1}]`;
     layer++;
   };
   if (panel.cut === "reaction") {
@@ -126,14 +146,22 @@ export async function renderEditorialPanel(
       addHead(heads[k]!, { ...r, x: k === 0 ? r.x : r.x + r.w - d, y: r.y + r.h - d, w: d, h: d }, { dim: k === 1 });
     });
   }
-  if (speakerRect) addHead(await sprite(opts.speakerId!, panel.emotion), speakerRect);
+  if (speakerRect) addHead(await sprite(opts.speakerId!, panel.emotion), speakerRect, { untilFrame: until });
   if (punchSprite && punchRect) {
     // Depth: the picture behind the close-up is a blur made once, not per frame.
     inputs.push("-i", await blurredBackdrop(artwork, 10));
     const k = inputs.length / 2 - 1;
-    filter += `;[${k}:v]format=rgba[bd${k}];[l${layer}][bd${k}]overlay=0:0:enable='gte(n,${mid})'[l${layer + 1}]`;
+    filter += `;[${k}:v]format=rgba[bd${k}];[l${layer}][bd${k}]overlay=0:0${enable(mid, until)}[l${layer + 1}]`;
     layer++;
-    addHead(punchSprite, punchRect, { fromFrame: mid });
+    addHead(punchSprite, punchRect, { fromFrame: mid, untilFrame: until });
+  }
+  if (two && twoRects) {
+    // The two-shot: the picture itself (no blur) with both heroes, as on the cover: the speaker full, the listener dimmed.
+    const heads = await Promise.all(two.heads.map((h) => sprite(h.id, h.emotion)));
+    twoRects.forEach((r, k) => {
+      const sc = k === 0 ? 1 : 0.85, d = Math.round(r.w * sc);
+      addHead(heads[k], { ...r, x: k === 0 ? r.x : r.x + r.w - d, y: r.y + r.h - d, w: d, h: d }, { fromFrame: two.fromFrame, dim: k === 1 });
+    });
   }
   if (panel.figure) {
     // Never interpolate arbitrary text into a filtergraph (stored orders can predate validation).
@@ -143,6 +171,16 @@ export async function renderEditorialPanel(
     const face = font ? `fontfile='${font.replace(/[\\':]/g, "\\$&")}'` : "font='DejaVu Sans'";
     filter += `;[l${layer}]drawtext=${face}:text='${figure}':expansion=none:fontsize=${fig!.sizePx}:fontcolor=white:` +
       `box=1:boxcolor=black@0.72:boxborderw=${fig!.border}:x=${fig!.rect.x}:y=${fig!.rect.y}${opts.first || panel.loop ? "" : `:enable='gte(n,${mid})'`}[l${layer + 1}]`;
+    layer++;
+  }
+  if (signBox) {
+    // The label is read from a file, never interpolated into the filtergraph.
+    await writeFile(`${output}.sign.txt`, opts.sign!.trim().replace(/[\r\n]+/g, " "));
+    const font = brandFontFile();
+    const face = font ? `fontfile='${font.replace(/[\\':]/g, "\\$&")}'` : "font='DejaVu Sans'";
+    const file = `${output}.sign.txt`.replace(/[\\':]/g, "\\$&");
+    filter += `;[l${layer}]drawtext=${face}:textfile='${file}':expansion=none:fontsize=${signBox.sizePx}:fontcolor=0x1E1E1E:` +
+      `box=1:boxcolor=0xFBF0E1@0.94:boxborderw=${signBox.border}:x=${signBox.rect.x + signBox.border}:y=${signBox.rect.y + signBox.border}[l${layer + 1}]`;
     layer++;
   }
   // The whip: the frames either side of a cut between parts of the story smear along the move. No crossfade.
@@ -177,5 +215,31 @@ export function pictureTimeline(scenes: SceneItem[], slots: number[], lang?: "ru
   if (punch !== undefined) cuts.push(starts[punch] + beats[punch]);
   // A macro pair cuts from one picture to the other on its beat.
   scenes.forEach((s, i) => { if (s.editorialPanel?.detailEn && s.visualAssets?.detailFrame && !s.editorialPanel.loop && i !== punch) cuts.push(starts[i] + beats[i]); });
-  return { seconds, delay, beats, punch, cuts: cuts.sort((a, b) => a - b) };
+  const finale = illustrated ? finaleTwoShot(heard, seconds, delay, beats) : undefined;
+  if (finale) cuts.push(starts[finale.index] + finale.at);
+  return { seconds, delay, beats, punch, finale, cuts: cuts.sort((a, b) => a - b) };
+}
+
+/**
+ * The aphorism: the last line of the conclusion, said by hero 2. On its last
+ * word the picture opens to the two-shot (both heroes over the art), which is
+ * what the first frame shows, so the loop back to the start is clean.
+ * Seconds into the panel's picture; undefined when the word is not measured
+ * or lands too close to an edge.
+ */
+export function finaleTwoShot(scenes: SceneItem[], seconds: number[], delay: number[], beats: number[]): { index: number; at: number } | undefined {
+  let index = -1;
+  scenes.forEach((s, i) => { if (s.editorialPanel?.beat === "conclusion") index = i; });
+  const s = scenes[index];
+  if (!s || s.editorialPanel?.speaker !== 2 || s.editorialPanel.loop || s.editorialPanel.cut === "motion") return undefined;
+  const lastWord = (w?: WordTime[], line?: string) => {
+    const own = wordsOfLine(w, line ?? "", "")?.line ?? w;
+    return own?.length ? own[own.length - 1].t0 : undefined;
+  };
+  const at = [lastWord(s.ruWords, s.ruNarration), lastWord(s.uzWords, s.uzNarration)].filter((x): x is number => x !== undefined);
+  if (!at.length) return undefined;
+  const t = at.reduce((a, b) => a + b, 0) / at.length - delay[index];
+  // After the panel's own beat (the punch close-up lands first), before its end.
+  if (t <= beats[index] + 0.25 || t >= seconds[index] - 0.3) return undefined;
+  return { index, at: Math.round(t * 1000) / 1000 };
 }

@@ -1,7 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, buildWriterCastCatalog, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
-import { azureVoiceFor, buildSsml, synthesizeAzure, ttsProvider } from "./azureTts.js";
+import { azureVoiceFor, buildSsml, synthesizeAzure, synthesizeAzureWithWords, ttsProvider } from "./azureTts.js";
+import { boundariesToWords, type WordTime } from "./wordTiming.js";
 import { getEpisodeExtra } from "./cast.js";
 import { LIVE_SPEECH_RULES } from "./tone.js";
 import { soundMediumRu } from "./look.js";
@@ -855,7 +856,12 @@ ${currentScenesJson}
 }
 
 /** A line of speech and the engine that actually voiced it (Azure, or the Gemini model after a fallback). */
-export type SpokenLine = { audio: Buffer; engine: string };
+export type SpokenLine = {
+  audio: Buffer;
+  engine: string;
+  /** Exact word times from Azure WordBoundary, spelled as the caption text; absent when only measuring the pauses is possible. */
+  words?: WordTime[];
+};
 
 export async function synthesizeSceneSpeech(
   ...args: Parameters<typeof synthesizeSceneSpeechWithEngine>
@@ -880,7 +886,18 @@ export async function synthesizeSceneSpeechWithEngine(
       const voice = azureVoiceFor(speakerCharacterId, language, extra ? { gender: extra.gender, ageYears: extra.ageYears } : undefined);
       const spoken = language === "uz" ? uzbekForSpeech(text) : text;
       const how = process.env.TTS_DELIVERY === "off" ? undefined : delivery;
-      return { audio: await synthesizeAzure(buildSsml(spoken, language, voice, how)), engine: "azure-tts" };
+      const ssml = buildSsml(spoken, language, voice, how);
+      // WebSocket first: same voice, plus WordBoundary. Any failure there
+      // falls back to REST (sound only; words are then measured from pauses).
+      if (process.env.AZURE_WORD_BOUNDARY !== "off") {
+        try {
+          const r = await synthesizeAzureWithWords(ssml);
+          return { audio: r.audio, engine: "azure-tts", words: boundariesToWords(r.boundaries, spoken, text) };
+        } catch (err) {
+          console.warn(`[voice] Azure WordBoundary недоступен (${err instanceof Error ? err.message : String(err)}); озвучиваю через REST.`);
+        }
+      }
+      return { audio: await synthesizeAzure(ssml), engine: "azure-tts" };
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       // The backup is useful only when it is configured: otherwise say what

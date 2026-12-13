@@ -324,6 +324,82 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return realFetch(input as RequestInfo, init);
 }) as typeof fetch;
 
+// ---- Azure WebSocket (WordBoundary): speech-like bursts, one per word, with
+// pauses after punctuation and at <break>, and the exact time of every word.
+// An Uzbek word with an apostrophe is reported in two pieces, as Azure may do.
+const wordBoundaryStats = { lines: 0, words: 0 };
+function speechPcm(ssml: string): { pcm: Buffer; meta: Array<{ text: string; t0: number; t1: number }> } {
+  const rate = 24000;
+  const samples: number[] = [];
+  const meta: Array<{ text: string; t0: number; t1: number }> = [];
+  const pad = (sec: number) => { for (let i = 0; i < Math.round(sec * rate); i++) samples.push(0); };
+  const tone = (sec: number) => {
+    const n = Math.round(sec * rate);
+    for (let i = 0; i < n; i++) {
+      const env = Math.min(1, i / 120, (n - i) / 120);
+      samples.push(Math.round(9000 * env * Math.sin((2 * Math.PI * 220 * i) / rate)));
+    }
+  };
+  pad(0.12);
+  const body = ssml.replace(/<break time="(\d+)ms"\/>/g, " \u0000$1 ").replace(/<[^>]+>/g, " ");
+  for (const tok of body.split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith("\u0000")) { pad(Number(tok.slice(1)) / 1000); continue; }
+    const letters = tok.replace(/[^\p{L}\p{N}]/gu, "");
+    if (!letters) continue;
+    const t0 = samples.length / rate;
+    const d = Math.max(0.14, letters.length * 0.062);
+    tone(d);
+    const t1 = samples.length / rate;
+    const split = tok.match(/^([^ʻ'’]+)[ʻ'’](.+)$/u);
+    if (split) {
+      const mid = t0 + (d * split[1].length) / letters.length;
+      meta.push({ text: split[1], t0, t1: mid }, { text: split[2].replace(/[^\p{L}\p{N}]/gu, ""), t0: mid, t1 });
+    } else meta.push({ text: letters, t0, t1 });
+    pad(/[,.!?…:;—]$/u.test(tok) ? 0.32 : 0.08);
+  }
+  pad(0.25);
+  const pcm = Buffer.alloc(samples.length * 2);
+  samples.forEach((v, i) => pcm.writeInt16LE(v, i * 2));
+  return { pcm, meta };
+}
+class FakeAzureSocket {
+  binaryType = "arraybuffer";
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  onclose: ((ev: { code?: number }) => void) | null = null;
+  constructor(url: string) {
+    if (!new URL(url).hostname.endsWith("tts.speech.microsoft.com")) throw new Error(`sim: WebSocket to ${url}`);
+    setTimeout(() => this.onopen?.({}), 1);
+  }
+  send(frame: string) {
+    if (!/^Path: ssml/m.test(frame)) return;
+    if (HARD && PHASE !== "budget" && ++chaos.azure % 7 === 3) { setTimeout(() => this.onerror?.({}), 1); return; }
+    const ssml = frame.slice(frame.indexOf("\r\n\r\n") + 4);
+    const voice = ssml.match(/<voice name="([^"]+)"/)?.[1] ?? "?";
+    azureCalls.push({ voice, chars: ssml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length, ssml });
+    const { pcm, meta } = speechPcm(ssml);
+    wordBoundaryStats.lines++;
+    wordBoundaryStats.words += meta.length;
+    setTimeout(() => {
+      const md = { Metadata: meta.map((m) => ({ Type: "WordBoundary", Data: { Offset: Math.round(m.t0 * 1e7), Duration: Math.round((m.t1 - m.t0) * 1e7), text: { Text: m.text, Length: m.text.length, BoundaryType: "WordBoundary" } } })) };
+      this.onmessage?.({ data: `Path: audio.metadata\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(md)}` });
+      const head = Buffer.from("Path: audio\r\nContent-Type: audio/x-wav\r\n");
+      for (let at = 0; at < pcm.length; at += 9600) {
+        const len = Buffer.alloc(2); len.writeUInt16BE(head.length, 0);
+        this.onmessage?.({ data: Buffer.concat([len, head, pcm.subarray(at, at + 9600)]) });
+      }
+      this.onmessage?.({ data: "Path: turn.end\r\n\r\n{}" });
+      this.onclose?.({ code: 1000 });
+    }, 2);
+  }
+  close() {}
+}
+(globalThis as any).WebSocket = FakeAzureSocket;
+const warnsSeen: string[] = [];
+const realWarn = console.warn;
+console.warn = (...a: unknown[]) => { warnsSeen.push(a.map(String).join(" ")); realWarn(...a); };
+
 // ---- Claude mock
 const { startMockClaude } = await import("../server/mockClaudeApi.ts");
 const mock = await startMockClaude();
@@ -593,6 +669,41 @@ if (ILLUSTRATED) {
     if (!lines.length) finding(`нет субтитров ${lang}`);
     if (long.length) finding(`субтитры ${lang} длиннее 3 слов: ${long.slice(0, 3).join(" | ")}`);
   }
+  // Word times against the sound of the final (pause-tightened) voice files:
+  // every word onset must sit on its burst, the last word as exactly as the first.
+  const { voiceIslands, wordKey, lineWords } = await import("../server/wordTiming.ts");
+  const files = await fs.readdir(dir).catch(() => [] as string[]);
+  let worst = 0, worstLast = 0, checked = 0, exact = 0;
+  for (const lang of ["ru", "uz"] as const) {
+    for (const [i, sc] of o.scenes.entries()) {
+      const words = lang === "ru" ? sc.ruWords : sc.uzWords;
+      const file = files.find((f) => f.startsWith(`voice_${lang}_${i}_`) && f.endsWith(".wav"));
+      if (!words?.length || !file) { if ((lang === "ru" ? sc.ruNarration : sc.uzNarration).trim()) finding(`план ${i + 1} ${lang}: нет таймингов слов`); continue; }
+      if (files.includes(`${file}.words.json`)) exact++;
+      const isl = await voiceIslands(path.join(dir, file));
+      words.forEach((w, k) => {
+        // A lead shorter than the detector's 50 ms is not an island edge: such a word is not measured.
+        if (w.t0 < 0.06) return;
+        const err = Math.min(...isl.map((s) => Math.abs(s.t0 - w.t0)));
+        worst = Math.max(worst, err);
+        if (k === words.length - 1) worstLast = Math.max(worstLast, err);
+      });
+      checked++;
+    }
+  }
+  console.log(`Тайминги слов: WordBoundary в ${exact}/${checked} записях (${wordBoundaryStats.words} границ); худшее расхождение с началом слова ${(worst * 1000).toFixed(0)} мс, на последнем слове ${(worstLast * 1000).toFixed(0)} мс`);
+  if (!HARD && exact < checked) finding(`тайминги Azure есть не во всех записях: ${exact}/${checked}`);
+  if (worst > 0.03) finding(`слова расходятся со звуком до ${(worst * 1000).toFixed(0)} мс`);
+  for (const w of warnsSeen) if (/не легли на звук/.test(w)) finding(`студия: ${w}`);
+  // Uzbek captions: a word with oʻ / gʻ / ' is one caption word, never two pieces.
+  const uzKeys = new Set(o.scenes.flatMap((sc) => lineWords(`${sc.uzNarration} ${sc.replyUz ?? ""}`).map(wordKey)));
+  const uzAss = await fs.readFile(path.join(dir, "subtitles-uz.ass"), "utf8").catch(() => "");
+  const broken = uzAss.split("\n").filter((l) => l.startsWith("Dialogue:"))
+    .flatMap((l) => lineWords(l.split(",").slice(9).join(",").replace(/\{[^}]*\}/g, "").replace(/\\N/g, " ")))
+    .filter((w) => wordKey(w) && !uzKeys.has(wordKey(w)));
+  const apos = [...uzKeys].length && o.scenes.some((sc) => /[ʻ'’]/u.test(sc.uzNarration));
+  console.log(`Узбекские титры: слов с апострофом в тексте — ${apos ? "есть" : "нет"}; разорванных слов ${broken.length}`);
+  if (broken.length) finding(`узбекские титры рвут слова: ${broken.slice(0, 4).join(", ")}`);
   const shots = o.scenes.map((s) => s.shotSeconds ?? 0);
   const pauseAt = o.scenes.findIndex((s) => s.editorialPanel?.pauseBefore);
   console.log(`Планы: ${shots.length}, длина ${shots.reduce((a, b) => a + b, 0).toFixed(1)} с; самый длинный ${Math.max(...shots).toFixed(2)} с; драматическая пауза перед планом ${pauseAt + 1}`);

@@ -239,7 +239,7 @@ test("the loop panel ends on exactly the first frame of the episode; the cover s
 test("«План Б» board: an illustration that draws a hero's face is stopped before the art is paid", () => {
   const order = duo(DUO.map((r, i) => (i === 3 ? Object.assign([...r], { 6: { ...(r[6] ?? {}), imageEn: "Rustam's face, close-up" } }) as P : r)));
   const issues = editorialIssues(order, order.scenes);
-  assert.ok(issues.some(i => i.startsWith("План 4") && i.includes("лица берутся только из листа эмоций")), issues.join("\n"));
+  assert.ok(issues.some(i => i.startsWith("План 4") && i.includes("их лица только из листа эмоций")), issues.join("\n"));
 });
 
 test("«План Б» board: a focal detail under the Reels/TikTok header or the Reels left edge is stopped before payment", () => {
