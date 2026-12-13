@@ -1,4 +1,5 @@
 import { measureWordTimes, tightenSpeechPauses, wordTimesIssues, type WordTime } from "./wordTiming.js";
+import type { EpisodeLines } from "./scriptQa.js";
 import { brand } from "./brand.js";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
@@ -3745,7 +3746,7 @@ async function runOrderFromCheckpointInLook(
 
     if (current.productionFormat === "illustrated" && current.scenes.length === 0) {
       updateOrder(id, { status: "scripting", stageMessage: "Пишем дикторский текст и монтажный план", progressPercent: 36 });
-      const board = await writeEditorialBoard(current);
+      const board = await writeEditorialBoard(current, undefined, recentEpisodes(current));
       saveEditorialBoard(id, board);
     }
 
@@ -4621,7 +4622,7 @@ export async function approveScript(id: string): Promise<VideoOrder> {
     throw new Error("Сценарий не ждёт утверждения");
   }
   if (current.productionFormat === "illustrated") {
-    const issues = [...editorialIssues(current, current.scenes), ...loglineIssues(current.logline, current.scenes)];
+    const issues = [...editorialIssues(current, current.scenes, recentEpisodes(current)), ...loglineIssues(current.logline, current.scenes)];
     if (issues.length) throw Error(issues.join(" "));
   }
   const updated = updateOrder(id, {
@@ -4635,9 +4636,17 @@ export async function approveScript(id: string): Promise<VideoOrder> {
   return updated;
 }
 
+/** Lines of the studio's earlier illustrated episodes, newest first: the writer must not repeat them. */
+export function recentEpisodes(order: Pick<VideoOrder, "id" | "createdAt">, limit = 6): EpisodeLines[] {
+  return [...ordersMap.values()]
+    .filter((o) => o.id !== order.id && o.productionFormat === "illustrated" && o.createdAt < order.createdAt && o.scenes.some((s) => s.editorialPanel))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit)
+    .map((o) => ({ ru: o.scenes.map((s) => s.ruNarration), uz: o.scenes.map((s) => s.uzNarration) }));
+}
+
 function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEditorialBoard>>, instruction?: string) {
   const current = ordersMap.get(id)!;
-  const issues = [...editorialIssues(current, board.scenes), ...loglineIssues(board.logline, board.scenes)];
+  const issues = [...editorialIssues(current, board.scenes, recentEpisodes(current)), ...loglineIssues(board.logline, board.scenes)];
   const next = { ...current, scenes: board.scenes };
   updateOrder(id, {
     titleRu: board.titleRu, titleUz: board.titleUz, logline: board.logline,
@@ -4675,7 +4684,7 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
   void (async () => {
     try {
       if (current.productionFormat === "illustrated") {
-        const board = await writeEditorialBoard(current, { scenes: current.scenes, instruction: text });
+        const board = await writeEditorialBoard(current, { scenes: current.scenes, instruction: text }, recentEpisodes(current));
         saveEditorialBoard(id, board, text);
         return;
       }
@@ -4789,7 +4798,7 @@ export async function editScriptLine(
   }
   scenes[index] = next;
   return updateOrder(id, { scenes, ...(current.productionFormat === "illustrated" ? {
-    errorMessage: editorialIssues(current, scenes).join(" ") || undefined,
+    errorMessage: editorialIssues(current, scenes, recentEpisodes(current)).join(" ") || undefined,
     hookRu: scenes[0].ruNarration, hookUz: scenes[0].uzNarration,
   } : {}) })!;
 }
@@ -4981,7 +4990,7 @@ async function runPartialEditPipeline(
 
     const editRes = await applyPartialEdit(current, instruction);
     if (current.productionFormat === "illustrated") {
-      const issues = editorialIssues(current, editRes.scenes);
+      const issues = editorialIssues(current, editRes.scenes, recentEpisodes(current));
       if (issues.length) throw Error(issues.join(" "));
     }
     const diff = diffScenesForPartialEdit(

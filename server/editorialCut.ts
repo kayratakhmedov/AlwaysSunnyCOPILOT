@@ -1,4 +1,5 @@
 import { editRhythmIssues } from "./editRhythm.js";
+import { avoidForWriter, hookWarmupIssues, repetitionIssues, type EpisodeLines } from "./scriptQa.js";
 import { js, modelLabel, runThinkingJson } from "./llm.js";
 import { brand } from "./brand.js";
 import { STUDIO_CAST } from "./cast.js";
@@ -26,7 +27,7 @@ export const HOOK_MAX_SPOKEN_SEC = 5;
 export const BEATS = ["hook", "stake", "fact", "math", "conclusion", "fork"] as const;
 export type Beat = typeof BEATS[number];
 const BEAT_RU: Record<Beat, string> = {
-  hook: "хук", stake: "ставка", fact: "факт-якорь", math: "бытовая математика", conclusion: "вывод «оболочка и суть»", fork: "развилка",
+  hook: "хук", stake: "ставка", fact: "факт-якорь", math: "бытовая математика", conclusion: "вывод: сохранить или пересчитать", fork: "развилка",
 };
 
 /** Episode length (owner, 2026-12-12): the story decides, within 45–115 s. */
@@ -167,8 +168,8 @@ const isPair = (cut: Cut) => cut !== "hold" && cut !== "motion";
 const words = (t?: string) => lineWords(t).length;
 
 /** Executed for generated boards, owner revisions and approval, before purchasing artwork. */
-export function editorialIssues(brief: Brief, scenes: SceneItem[]): string[] {
-  const issues: string[] = [];
+export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: EpisodeLines[] = []): string[] {
+  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent)];
   const total = scenes.reduce((n,s) => n + s.targetSeconds, 0);
   if (!(total >= EPISODE_MIN_SEC && total <= EPISODE_MAX_SEC))
     issues.push(`Выпуск длится ${total} с: нужно от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с — длину выбирает история.`);
@@ -348,7 +349,7 @@ function rosterForWriter(): string {
   return duoRoster().map((c) => `${c.id} — ${c.nameRu} / ${c.nameUz}, ${c.ageYears ?? "?"} лет, ${c.occupation}. ${c.chooseWhen}`).join("\n");
 }
 
-export async function writeEditorialBoard(brief: Brief, revision?: { scenes: SceneItem[]; instruction: string }) {
+export async function writeEditorialBoard(brief: Brief, revision?: { scenes: SceneItem[]; instruction: string }, recent: EpisodeLines[] = []) {
   const { topic, theses, coreMessage, audience, editorialMode, viewerGoal, verifiedFacts } = brief;
   const input = { topic, theses, coreMessage, audience, editorialMode, viewerGoal, verifiedFacts };
   const missing = new Set(missingLibraryTagsSync([...SFX_VOCABULARY]));
@@ -372,12 +373,14 @@ ${rosterForWriter()}
 2) stake — до 15-й секунды: что на кону для зрителя — деньги, здоровье, дети, безопасность или достоинство.
 3) fact — факт-якорь и первоисточник: дата, число, кто и где это установил; местные реалии Узбекистана важнее чужих. Только строки ФАКТ.
 4) math — бытовая математика: простой расчёт в сумах, минутах, годах, который зритель повторит в уме.
-5) conclusion — вывод без нравоучения: «оболочка и суть» — что в обычае стоит сохранить, а что пересчитать.
+5) conclusion — вывод без нравоучения: что в обычае стоит сохранить, а что пересчитать, своими словами выпуска (не повторяй формулы прошлых выпусков).
 6) fork — развилка: последняя реплика — острый открытый вопрос, на который зрители ответят по-разному и захотят спорить. Без «подпишитесь», «ставьте лайк», «поделитесь». Если вопрос возвращает к образу начала, поставь последнему плану loop=true: монтаж повторит первую иллюстрацию и закончит ролик её первым кадром (новый рисунок не покупается). Иначе loop=false.
 Одна драматическая пауза ${DRAMATIC_PAUSE_SEC} с перед сломом — pauseBefore=true у плана с той репликой, что переворачивает спор; у остальных false.
 conflictRu — конфликт одной фразой, payoffRu — к чему приходит спор одной фразой; первые три реплики ставят этот конфликт, последние приходят к этой развязке.
 
 ${LIVE_SPEECH_RULES}
+Первая реплика — сам стереотип, без приветствия, «сегодня поговорим», «многие считают» и объявления темы: зритель решает за полторы секунды.
+${avoidForWriter(recent)}
 
 ФАКТЫ. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии. Цифры в репликах — только из этой строки. Не выдавай аналогию за хронику. Без придуманных очевидцев и чужих цитат.
 

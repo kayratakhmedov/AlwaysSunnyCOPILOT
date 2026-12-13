@@ -68,7 +68,7 @@ export const STEREOTYPE_MISSION = `МИССИЯ ВЫПУСКА
 - Герой 1 произносит стереотип всерьёз, своими словами, как говорит уважаемый и неглупый человек. У стереотипа есть понятная причина — назови её. Над ним не смеются, его не передразнивают.
 - Герой 2 ломает его резким встречным вопросом, потом фактом и простым расчётом. Он не лектор и не судья: спрашивает, считает, сомневается вместе со зрителем.
 - Ставка — то, что зритель потеряет или сохранит: деньги, здоровье, дети, безопасность, достоинство.
-- Вывод — «оболочка и суть»: что в обычае важно сохранить, а что стоит пересчитать. Без морали вслух и без «надо».
+- Вывод: что в обычае важно сохранить, а что стоит пересчитать — словами этого выпуска и этих героев. Слова «оболочка», «суть», «считаем», «ладно» — не шаблон: каждый выпуск находит свои. Без морали вслух и без «надо».
 - Финал — открытый вопрос, на который зрители ответят по-разному. Не «подпишитесь» и не «ставьте лайк».`;
 
 /** Contempt for the person who holds the stereotype (RU and UZ): a fail for this format. */
@@ -118,6 +118,11 @@ export const PREACHY_PATTERNS: Array<{ re: RegExp; why: string }> = [
   { re: /(?<![а-яё])молод(ец|цы)(?![а-яё])/i, why: "похвала сверху вниз" },
   { re: /правильно (сделал|поступил)/i, why: "оценка поступка вслух" },
   { re: /(урок|вывод) (такой|в том)/i, why: "вывод вслух" },
+  // Second QA audit: the stereotype is argued, its holder is not shamed.
+  { re: /(?<![а-яё])(стыдно (должно быть|вам|тебе)|как не стыдно)/i, why: "стыдят человека, а не разбирают стереотип" },
+  { re: /(пора бы|пора уже) (понять|запомнить|осознать)/i, why: "нотация «пора понять»" },
+  { re: /(каждый|все мы|мы все) (долж|обязан)/i, why: "призыв «каждый должен»" },
+  { re: /(?<![а-яё])(надо|нужно) (уважать|ценить|понимать|беречь)(?![а-яё])/i, why: "мораль вслух" },
 ];
 
 /** The same lecture marks in Uzbek; the text is normalised first (one apostrophe shape). */
@@ -128,6 +133,9 @@ export const PREACHY_PATTERNS_UZ: Array<{ re: RegExp; why: string }> = [
   { re: /(esda|yodda|yodingizda|yodingda) tut/iu, why: "«esda tut» — нотация" },
   { re: /shuning uchun (ham )?(kerak|lozim|muhim)/iu, why: "вывод вслух" },
   { re: /xulosa (shu|shuki)/iu, why: "вывод вслух" },
+  { re: /uyal(ish|ing|sang|masa)/iu, why: "стыдят человека, а не разбирают стереотип" },
+  { re: /(har bir(imiz)?|hammamiz|barchamiz)(\s+\p{L}+){0,3}\s+(kerak|shart|lozim|majbur)/iu, why: "призыв «каждый должен»" },
+  { re: /(hurmat qilish|qadrlash|tushunish) kerak/iu, why: "мораль вслух" },
 ];
 
 /**
@@ -141,6 +149,9 @@ export const BOOKISH_PATTERNS: Array<{ re: RegExp; why: string; lang: "ru" | "uz
   { lang: "ru", re: /(?<![а-яё])в (целях|рамках|связи с|соответствии с)(?![а-яё])/i, why: "канцелярит" },
   { lang: "uz", re: /(?<!\p{L})(?!(?:to|qay|qar|chaq)moqda)\p{L}+moqda/iu, why: "книжное время на -moqda (в речи -yap-)" },
   { lang: "uz", re: /(?<!\p{L})(ushbu|mazkur|hisoblanadi|amalga oshir)/iu, why: "газетное слово" },
+  // Second QA audit: more officialese that a person never says to another at home.
+  { lang: "ru", re: /(?<![а-яё])(следует отметить|необходимо отметить|в настоящее время|на сегодняшний день|в данном случае|является ли)(?![а-яё])/i, why: "канцелярит" },
+  { lang: "uz", re: /(?<!\p{L})(lozim|yuzasidan|maqsadida|tegishli tartibda|qayd etish|alohida ta\u02BBkidlash)(?!\p{L})/iu, why: "газетное слово" },
 ];
 
 export function detectToneViolations(scenes: SceneItem[]): string[] {
