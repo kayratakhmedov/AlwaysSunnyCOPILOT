@@ -60,7 +60,7 @@ if (HARD && PHASE === "normal") {
   await fs.writeFile(path.join(OUT, "sim_jobs.json"), "[]");
   for (const phase of ["crash", "resume", "budget"]) {
     console.log(`\n######## фаза: ${phase}`);
-    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--out", OUT, "--hard", "--phase", phase], { stdio: "inherit", env: process.env });
+    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--out", OUT, "--hard", "--phase", phase, ...["--illustrated", "--draft"].filter((f) => process.argv.includes(f))], { stdio: "inherit", env: process.env });
     console.log(`######## фаза ${phase}: код выхода ${r.status}`);
   }
   const all: Array<[string, any]> = JSON.parse(await fs.readFile(path.join(OUT, "sim_jobs.json"), "utf8").catch(() => "[]"));
@@ -624,8 +624,17 @@ if (geminiCalls.length) finding(`Gemini вызван ${geminiCalls.length} ра�
 const est = o.costEstimate;
 if (est) console.log(`Смета заказа: $${JSON.stringify(est).slice(0, 300)}`);
 // The bill must not exceed what the owner approved: WaveSpeed billed vs the estimate.
-if (est && usd > est.baseUsd + 0.01) finding(`WaveSpeed по прайсу $${usd.toFixed(2)} больше сметы $${est.baseUsd.toFixed(2)}: смета занижена`);
-if (est && usd > 0 && usd < est.baseUsd * 0.5) finding(`смета $${est.baseUsd.toFixed(2)} вдвое выше счёта WaveSpeed $${usd.toFixed(2)}: смета пугает зря`);
+// The whole order's bill is the studio's ledger (a resumed order paid part of it before the crash).
+const ledgerUsd = await fs.readFile(path.join(OUT, "data", "wavespeed-ledger.json"), "utf8")
+  .then((t) => (JSON.parse(t).reservations as Array<{ orderId: string; status: string; amountMicros: number }>)
+    .filter((r) => r.orderId === o.id && r.status === "completed").reduce((n, r) => n + r.amountMicros, 0) / 1e6)
+  .catch(() => undefined);
+const billed = Math.max(usd, ledgerUsd ?? 0);
+// Reworks (a rejected take, a failed job) are paid from the approved 30% reserve; beyond it the estimate was wrong.
+const cap = Math.max(est?.withReserveUsd ?? 0, (est?.baseUsd ?? 0) * 1.02 + 0.01);
+if (est && billed > cap) finding(`WaveSpeed по прайсу $${billed.toFixed(2)} больше сметы с запасом $${cap.toFixed(2)}: смета занижена`);
+else if (est && billed > est.baseUsd * 1.02 + 0.01) console.log(`Переделки из запаса: счёт $${billed.toFixed(2)} при смете $${est.baseUsd.toFixed(2)} (с запасом $${est.withReserveUsd?.toFixed(2)})`);
+if (est && billed > 0 && o.status === "completed" && billed < est.baseUsd * 0.5) finding(`смета $${est.baseUsd.toFixed(2)} вдвое выше счёта WaveSpeed $${billed.toFixed(2)}: смета пугает зря`);
 console.log(`Статус: ${o.status}; выходы: ${o.outputs?.ru?.ready ? `RU ${o.outputs.ru.durationSec} с` : "нет"}, ${o.outputs?.uz?.ready ? `UZ ${o.outputs.uz.durationSec} с` : "нет"}`);
 console.log(`Время: ${Math.round((Date.now() - t0) / 1000)} с`);
 await fs.writeFile(path.join(OUT, "sim_report.json"), JSON.stringify({ order: o, jobs: [...jobs.entries()], azureCalls, claude: mock.requests.map((r) => ({ path: r.path, system: String(r.body.system?.[0]?.text ?? r.body.system ?? "").slice(0, 200), roleHint: JSON.stringify(r.body).slice(0, 400) })), findings }, null, 1));

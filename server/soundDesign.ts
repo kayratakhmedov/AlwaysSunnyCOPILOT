@@ -472,8 +472,10 @@ export async function renderSoundBed(params: {
       inputs.push("-i", file);
       const idx = inputs.filter((x) => x === "-i").length - 1;
       // Into a pause of speech (both languages share this bed): a cue under the voice is not heard.
+      // An illustrated panel is one still picture, so its sound may go to any pause of the panel;
+      // a scene's sound stays within 0.4 s of its action.
       const planned = Math.min(sceneDurations[i] - 0.2, cue.atSec * stretch);
-      const at = cueInGap(planned, speechGaps([scene.ruWords, scene.uzWords], sceneDurations[i]), scene.editorialPanel ? 1.5 : 0.4);
+      const at = cueInGap(planned, speechGaps([scene.ruWords, scene.uzWords], sceneDurations[i], CUE_GAP_MIN_SEC), scene.editorialPanel ? Infinity : 0.4);
       placed.push({ tag: cue.tag, scene: i, atSec: Math.round((cursor + Math.max(0, at)) * 1000) / 1000 });
       const offsetMs = Math.round((cursor + Math.max(0, at)) * 1000);
       const lv = await measureLevels(file);
@@ -602,6 +604,14 @@ export async function mixVoiceOverBed(params: {
     params.outPath,
   ]);
 }
+
+/**
+ * Shortest pause of speech a sync sound may sit in. A click or a set-down
+ * needs ~0.1 s; the studio cuts pauses inside a line to 0.10–0.15 s, so a
+ * 0.25 s minimum found no place in a continuous line and the cue stayed
+ * under the words (+3.7 dB even at +15 dB of boost).
+ */
+export const CUE_GAP_MIN_SEC = 0.1;
 
 /** Where the whoosh is loudest: the middle of the whip, on the cut. */
 export const WHOOSH_PEAK_SEC = (WHIP_FRAMES / FPS) * 2;

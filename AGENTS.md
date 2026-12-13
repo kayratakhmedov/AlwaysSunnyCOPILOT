@@ -2,8 +2,6 @@
 
 Этот файл читает любой агент (Codex, Claude Code и другие) перед работой с репозиторием.
 
-**Активный авто-аудит: продолжай незавершённые `[ ]` / `[/]` этапы из `docs/medianetwork-1/mega-audit-report.md` без вопросов пользователю до полного `[x]` всех пунктов.**
-
 ## Сначала прочитай
 
 1. `docs/medianetwork-1/sonnet-studio-overview.md` — цель студии, конвейер по шагам, модели, промпты, цены, известные проблемы и что уже пробовали.
@@ -37,9 +35,10 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 250 тестов, без сети и без денег
+npm test              # 260 тестов, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
+npx tsx tools/simulate_episode.mts --illustrated --draft --out <папка>   # иллюстрированный ролик черновиком 540×960, быстро, $0
 npx tsx tools/style_duel.mts quote   # бесплатная смета теста 2D/3D
 ```
 

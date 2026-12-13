@@ -664,6 +664,8 @@ export function cueBoosts(cues: Array<unknown>, heard: Record<"ru" | "uz", numbe
 
 /** Most a cue is raised: beyond this it stops being a sound of the scene and becomes a bang. */
 export const MAX_CUE_BOOST_DB = 15;
+/** Raise → mix → measure rounds for a masked cue. */
+export const CUE_FIX_PASSES = 3;
 
 /** Warnings for cues that add less than CUE_AUDIBLE_DB over the voice in either language. */
 export function inaudibleCues(cues: Array<{ tag: string; scene: number }>, heard: Record<"ru" | "uz", number[]>): string[] {
@@ -4155,19 +4157,22 @@ async function runOrderFromCheckpointInLook(
     const uzBedNow: Bed = uzBedParams ? uzBed ?? {} : soundBed;
     let [mergedRuAudio, mergedUzAudio] = await mixBoth(soundBed, uzBedNow);
     let masked = inaudibleCues(soundBed.cues ?? [], heard);
-    // The studio fixes a masked cue itself: raise just that cue and measure again (once).
-    const boost = cueBoosts(soundBed.cues ?? [], heard);
-    if (masked.length && soundBed.path && boost.some((b) => b > 0)) {
+    // The studio fixes a masked cue itself: raise just that cue, mix, measure
+    // again — up to CUE_FIX_PASSES times, as a mixer would ($0, seconds each).
+    const before = masked.length;
+    const boost = (soundBed.cues ?? []).map(() => 0);
+    for (let pass = 0; pass < CUE_FIX_PASSES && masked.length && soundBed.path; pass++) {
+      const step = cueBoosts(soundBed.cues ?? [], heard);
+      if (!step.some((b, i) => b > 0 && boost[i] < MAX_CUE_BOOST_DB)) break;
+      step.forEach((b, i) => { boost[i] = Math.min(MAX_CUE_BOOST_DB, boost[i] + b); });
       const louder = await renderSoundBed({ ...bedParams, cueBoostDb: boost }).catch(() => undefined);
       const louderUz = uzBedParams ? await renderSoundBed({ ...uzBedParams, cueBoostDb: boost }).catch(() => undefined) : louder;
-      if (louder?.path && louder.cues?.length === boost.length && louderUz?.path) {
-        [mergedRuAudio, mergedUzAudio] = await mixBoth(louder, louderUz);
-        const before = masked.length;
-        masked = inaudibleCues(louder.cues ?? [], heard);
-        appendVisualLog(id, { level: "info", category: "sound", source: "wavespeed",
-          message: `Звук: студия подняла ${boost.filter((b) => b > 0).length} тихих звука под голосом; не слышно осталось ${masked.length} из ${before}.` });
-      }
+      if (!(louder?.path && louder.cues?.length === boost.length && louderUz?.path)) break;
+      [mergedRuAudio, mergedUzAudio] = await mixBoth(louder, louderUz);
+      masked = inaudibleCues(louder.cues ?? [], heard);
     }
+    if (boost.some((b) => b > 0)) appendVisualLog(id, { level: "info", category: "sound", source: "wavespeed",
+      message: `Звук: студия подняла ${boost.filter((b) => b > 0).length} тихих звука под голосом (до +${Math.max(...boost).toFixed(1)} дБ); не слышно осталось ${masked.length} из ${before}.` });
     if (masked.length) {
       const report = ordersMap.get(id)?.soundReport;
       if (report) updateOrder(id, { soundReport: { ...report, warnings: [...report.warnings, ...masked] } });

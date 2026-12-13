@@ -83,3 +83,14 @@ test("every cut into a new part of the story carries a synthesised whoosh peakin
     }
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
+
+test("a cue finds the short pause the studio leaves inside a line (0.10–0.15 s), not only long ones", async () => {
+  const { CUE_GAP_MIN_SEC } = await import("./soundDesign.js");
+  // One continuous line: the only breaks are a 0.12 s pause after the colon in RU and in UZ.
+  const ru = alignWords("Считаем: тысяча гостей на плов и зал.", [{ t0: 0.05, t1: 0.7 }, { t0: 0.82, t1: 5.8 }]);
+  const uz = alignWords("Hisoblaymiz: ming kishiga osh va zal.", [{ t0: 0.04, t1: 0.71 }, { t0: 0.83, t1: 5.9 }]);
+  const gaps = speechGaps([ru, uz], 6, CUE_GAP_MIN_SEC);
+  const at = cueInGap(0.35, gaps, 1.5);
+  assert.ok(at >= 0.71 && at <= 0.8, `cue at ${at}`);
+  assert.equal(cueInGap(0.35, speechGaps([ru, uz], 6), 1.5), 0.35, "the old 0.25 s minimum left it under the words");
+});
