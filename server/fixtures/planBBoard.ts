@@ -14,12 +14,12 @@ export const PLAN_B_ROWS: PlanBRow[] = [
   ["fact", 2, "detail_wide", 5, "С девятнадцатого года гостей можно звать не больше двухсот.", "Ikki yuzdan ortiq mehmon chaqirib bo‘lmaydi, qonun shunaqa.", { fact: 1, figure: "200" }],
   ["fact", 1, "hold", 3, "Так это закон, а родня всё равно обидится.", "Qonun-ku, lekin qarindoshlar baribir xafa bo‘ladi."],
   ["math", 2, "wide_detail", 6, "Считаем: тысяча гостей на плов и зал — как машина в кредит на пять лет.", "Hisoblaymiz: ming kishiga osh va zal — besh yillik kreditdagi mashina.", { sfx: "ceramic_set_down", signRu: "Кредитный договор", signUz: "Kredit shartnomasi" }],
-  ["math", 1, "hold", 3, "Пять лет? Я думал, отдадим за год.", "Besh yil? Men bir yilda uzamiz debman."],
+  ["math", 1, "reaction", 4, "Пять лет? Я думал, отдадим за год.", "Besh yil? Men bir yilda uzamiz debman."],
   ["math", 2, "detail_wide", 5, "Двести гостей — это год без долга и отпуск всей семьёй.", "Ikki yuz mehmon — qarzsiz bir yil va butun oila bilan dam olish."],
-  ["math", 1, "hold", 3, "А если гостей меньше, что скажут соседи?", "Mehmon kam bo‘lsa, qo‘shnilar nima deydi?"],
+  ["math", 1, "reaction", 4, "А если гостей меньше, что скажут соседи?", "Mehmon kam bo‘lsa, qo‘shnilar nima deydi?"],
   ["conclusion", 1, "hold", 3, "Ладно. А суть тогда в стульях?", "Mayli. Unda mohiyat stullardami?"],
   ["conclusion", 2, "detail_wide", 5, "Суть — люди за столом. Долг на пять лет — уже не обычай, а оболочка.", "Mohiyat — dasturxon atrofidagi odamlar. Besh yillik qarz esa odat emas, qobiq.", { pauseBefore: true }],
-  ["fork", 2, "hold", 3, "А вы бы пошли на свадьбу без плова?", "Siz oshsiz to‘yga borarmidingiz?"],
+  ["fork", 2, "reaction", 4, "А вы бы пошли на свадьбу без плова?", "Siz oshsiz to‘yga borarmidingiz?"],
 ];
 
 /** The opening alternates three compositions; the cycle never repeats one twice in a row. */

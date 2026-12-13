@@ -119,3 +119,14 @@ test("paid art is keyed by what it depicts, not by the studio's prompt wording",
   const src = await (await import("node:fs/promises")).readFile(new URL("./orderStore.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /JSON\.stringify\(\[prompt, order\.imageModel/);
 });
+
+test("heroes are seen: at least 3 reactions and one for every speaking hero", async () => {
+  const { reactionIssues } = await import("./editorialCut.js");
+  const sc = (cut: string, who: string) => ({ speakerRuId: who, editorialPanel: { cut } }) as never as SceneItem;
+  const allHold = Array.from({ length: 12 }, (_, i) => sc("hold", i % 2 ? "P08" : "MADINA"));
+  const found = reactionIssues(allHold);
+  assert.match(found.join(), /реакций 0, нужно не меньше 3/);
+  assert.match(found.join(), /MADINA нет ни одной реакции/);
+  const good = allHold.map((s, i) => (i === 3 || i === 6 || i === 11 ? sc("reaction", s.speakerRuId!) : s));
+  assert.deepEqual(reactionIssues(good), []);
+});
