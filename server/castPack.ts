@@ -37,9 +37,14 @@ export type PackEntry = {
   colours: { hair: number[] | null; top: number[] | null; bottom: number[] | null };
   /** Sprites from the sprite brief, each with its defects (tools/sprite_check.py); only clean ones are used. */
   sprites?: Record<string, string[]>;
+  /** Sprites named by an alias (portrait/front/calm.png -> portrait/front/neutral.png; tools/sprite_check.py ALIASES). */
+  sprite_files?: Record<string, string>;
+  /** The head square measured on this hero's front portraits (median of all emotions): one box, no jump between them. */
+  sprite_face_box?: Box;
 };
 
 /**
+ * Fallback head square when the index has no measured one (sprite_face_box).
  * The face on a chest-up portrait sprite (1536×2048; eye line y≈640, chin
  * y≈1060, pupils centred on x≈768 — sprite brief, section 4): a square from
  * above the headwear to under the chin, as the emotion sheet's head box.
@@ -51,9 +56,11 @@ const SHEET_CREAM = "FBF0E1";
 /** A clean sprite file of the hero, or undefined (missing, or the index lists a defect). */
 export function cleanSprite(id: string, rel: string, root = process.cwd()): string | undefined {
   const entry = packFor(id, root);
-  const defects = entry?.sprites?.[rel];
-  if (!entry || !defects || defects.length) return undefined;
-  const file = path.resolve(root, "cast", path.dirname(entry.turnaround), rel);
+  // The brief's name first, then the file the index lists for it under an alias.
+  const own = entry?.sprites?.[rel] ? rel : entry?.sprite_files?.[rel];
+  const defects = own ? entry?.sprites?.[own] : undefined;
+  if (!entry || !own || !defects || defects.length) return undefined;
+  const file = path.resolve(root, "cast", path.dirname(entry.turnaround), own);
   return fsSync.existsSync(file) ? file : undefined;
 }
 
@@ -193,11 +200,16 @@ export async function packCrop(
   const entry = packFor(id, root);
   if (!entry) return undefined;
   // A clean portrait sprite beats a face cut from the sheet: drop-in, no code change (sprite brief).
-  const sprite = kind === "emotion" ? cleanSprite(id, `portrait/front/${key}.png`, root) : undefined;
-  const box = sprite ? SPRITE_FACE_BOX : kind === "view" ? entry.views[key as PackView] : entry.emotions[key as PackEmotion];
+  // A hero drawn as sprites stays in that drawing: a missing emotion falls back to the
+  // neutral (calm) sprite, not to the sheet, whose style and scale differ.
+  const sprite = kind === "emotion"
+    ? cleanSprite(id, `portrait/front/${key}.png`, root) ?? cleanSprite(id, "portrait/front/calm.png", root)
+    : undefined;
+  const spriteKey = sprite && !cleanSprite(id, `portrait/front/${key}.png`, root) ? "calm" : key;
+  const box = sprite ? (entry.sprite_face_box ?? SPRITE_FACE_BOX) : kind === "view" ? entry.views[key as PackView] : entry.emotions[key as PackEmotion];
   const sheet = sprite ?? path.resolve(root, "cast", kind === "view" ? entry.turnaround : entry.emotions_sheet);
   if (!box || !fsSync.existsSync(sheet)) return undefined;
-  const dest = path.join(cropDir(root), id.toUpperCase(), `${sprite ? "sprite" : kind}_${key}.png`);
+  const dest = path.join(cropDir(root), id.toUpperCase(), `${sprite ? "sprite" : kind}_${sprite ? spriteKey : key}.png`);
   try {
     const [s, d] = [fsSync.statSync(sheet), fsSync.statSync(dest)];
     if (d.mtimeMs >= s.mtimeMs && d.size > 1024) return dest;
@@ -287,4 +299,12 @@ export async function heroReferences(params: {
 /** The emotions a director may ask for, one line for prompts. */
 export function emotionCatalogEn(): string {
   return PACK_EMOTIONS.map((e) => `${e} (${EMOTION_EN[e]})`).join("; ");
+}
+
+/** Heroes with a clean front portrait sprite: the pairs the owner can pin to an illustrated order. */
+export function spriteHeroIds(root = process.cwd()): string[] {
+  return Object.entries(packIndex(root))
+    .filter(([, e]) => Object.entries(e.sprites ?? {}).some(([rel, defects]) => rel.startsWith("portrait/front/") && !defects.length))
+    .map(([id]) => id)
+    .sort();
 }

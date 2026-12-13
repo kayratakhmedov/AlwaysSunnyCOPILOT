@@ -15,7 +15,10 @@ crops are not stored in git. Rerun after a sheet changes.
 Sprites (tz-sprites-chatgpt.md): packs/<ID>/portrait/<view>/<emotion>.png and
 packs/<ID>/gesture/<view>/<gesture>.png are checked by tools/sprite_check.py
 and listed under "sprites" with their defects. The studio takes a hero's head
-from portrait/front/<emotion>.png when it has no defects.
+from portrait/front/<emotion>.png when it has no defects; files named by an
+alias (neutral.png for calm, see sprite_check.ALIASES) are listed under
+"sprite_files", and the head square measured on the front portraits under
+"sprite_face_box".
 """
 import json
 import os
@@ -24,7 +27,7 @@ import sys
 
 from PIL import Image
 
-from sprite_check import check_pack
+from sprite_check import inspect_pack
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VIEWS = ["front", "three_quarter", "side", "back"]
@@ -141,9 +144,16 @@ def main():
             "colours": colours(turn, views["front"], tbg),
         }
         # Sprites from the sprite brief (portrait/, gesture/): each with its defects; the studio uses the clean ones.
-        sprites = check_pack(os.path.join(ROOT, "cast", os.path.dirname(pack["turnaround"])))
+        rep = inspect_pack(os.path.join(ROOT, "cast", os.path.dirname(pack["turnaround"])))
+        sprites = rep["sprites"]
         if sprites:
             out["characters"][cid]["sprites"] = sprites
+            # Files named by an alias (neutral.png for calm): the brief's name -> the file.
+            if rep["files"]:
+                out["characters"][cid]["sprite_files"] = rep["files"]
+            # One head square for all front portraits of the hero, measured on the sprites.
+            if rep["face_box"]:
+                out["characters"][cid]["sprite_face_box"] = rep["face_box"]
             bad = {k: v for k, v in sprites.items() if v}
             print(f"{cid}: спрайтов {len(sprites)}, с изъянами {len(bad)}", file=sys.stderr)
             for k, v in bad.items():

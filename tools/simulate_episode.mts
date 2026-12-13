@@ -50,6 +50,9 @@ const HARD = process.argv.includes("--hard");
 if (process.argv.includes("--draft")) process.env.STUDIO_DRAFT = "1";
 /** «План Б» explainer: two heroes argue over a stereotype, illustrated edit (productionFormat "illustrated"). */
 const ILLUSTRATED = process.argv.includes("--illustrated");
+/** --duo MADINA,P08: the owner's pinned pair (heroes drawn as sprites); the order carries duoIds. */
+const argDuo = process.argv.indexOf("--duo");
+const DUO = argDuo > 0 ? (process.argv[argDuo + 1].split(",").map((s) => s.trim().toUpperCase()) as [string, string]) : undefined;
 const argPhase = process.argv.indexOf("--phase");
 const PHASE: "normal" | "crash" | "resume" | "budget" = argPhase > 0 ? (process.argv[argPhase + 1] as any) : "normal";
 
@@ -543,7 +546,7 @@ if (ILLUSTRATED) {
   // The writer answers with the fixture board; the mock fact desk's one ФАКТ line has no figure.
   const { planBBoard, PLAN_B_ROWS } = await import("../server/fixtures/planBBoard.ts");
   const rows = PLAN_B_ROWS.map((r) => (r[6] && "figure" in (r[6] as object) ? [...r.slice(0, 6), { ...(r[6] as object), figure: "" }] : r)) as typeof PLAN_B_ROWS;
-  mock.responders.push((b) => (Object.keys(b.output_config?.format?.schema?.properties ?? {}).includes("stereotypeId") ? planBBoard(rows) : undefined));
+  mock.responders.push((b) => (Object.keys(b.output_config?.format?.schema?.properties ?? {}).includes("stereotypeId") ? planBBoard(rows, DUO ? [DUO[1], DUO[0]] : undefined) : undefined));
 }
 
 // ---- Blender blockout: real Blender when installed, a fake eye for the framing check
@@ -580,6 +583,7 @@ const order = resumed ?? (ILLUSTRATED ? await store.createOrder({
   editorialMode: "auto",
   visualProvider: "wavespeed",
   productionFormat: "illustrated",
+  ...(DUO ? { duoIds: DUO } : {}),
 } as never) : await store.createScriptedOrder({
   topic: "Ремесло во дворе: как дети учатся у мастеров",
   coreMessage: "Мастерство передаётся из рук в руки — и это видно в каждом дворе.",

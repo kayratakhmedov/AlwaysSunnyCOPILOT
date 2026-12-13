@@ -91,6 +91,9 @@ export const App: React.FC = () => {
   const [audience, setAudience] = useState<AudienceType>("adults");
   const [format, setFormat] = useState("illustrated");
   const [lengthMode, setLengthMode] = useState<"short" | "deep">("short");
+  /** "" — the writer picks the pair; "A,B" — the owner's pair of heroes drawn as sprites. */
+  const [duoPick, setDuoPick] = useState("");
+  const [spriteHeroes, setSpriteHeroes] = useState<string[]>([]);
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -166,8 +169,10 @@ export const App: React.FC = () => {
             cast: CharacterCard[];
             styleSheets: StyleSheetAsset[];
             backdropUrl: string;
+            spriteHeroes?: string[];
           };
           setCast(castJson.cast);
+          setSpriteHeroes(castJson.spriteHeroes ?? []);
           setStyleSheets(castJson.styleSheets ?? []);
           setBackdropUrl(castJson.backdropUrl || "/style/courtyard.png");
         }
@@ -272,6 +277,7 @@ export const App: React.FC = () => {
           productionFormat: format === "animated" ? "animated" : "illustrated",
           allowMotionInsert: format === "insert",
           ...(format === "animated" ? {} : { lengthMode }),
+          ...(format !== "animated" && duoPick ? { duoIds: duoPick.split(",") } : {}),
           // Provider, keyframe and video models are chosen by the server.
           idempotencyKey,
         }),
@@ -627,6 +633,19 @@ export const App: React.FC = () => {
                         <option value="short">Короткий · 45–65 с (Reels, TikTok)</option>
                         <option value="deep">Глубокий · 85–115 с (YouTube Shorts)</option>
                       </select>
+                      {spriteHeroes.length >= 2 && (
+                        <>
+                          <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="duo-pick">Кто спорит</label>
+                          <select id="duo-pick" value={duoPick} onChange={e => setDuoPick(e.target.value)}
+                            className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
+                            <option value="">Сценарист выбирает из пула</option>
+                            {spriteHeroes.flatMap((a, i) => spriteHeroes.slice(i + 1).map((b) => {
+                              const name = (id: string) => cast.find(c => c.id === id)?.nameRu ?? id;
+                              return <option key={`${a},${b}`} value={`${a},${b}`}>{name(a)} и {name(b)} · готовые спрайты</option>;
+                            }))}
+                          </select>
+                        </>
+                      )}
                     </>
                   )}
 

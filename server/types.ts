@@ -646,6 +646,8 @@ export interface VideoOrder {
   };
   /** Illustrated edit: short (45–65 s, Reels/TikTok) or deep (85–115 s, YouTube Shorts); none — the writer picks 45–115 s. */
   lengthMode?: "short" | "deep";
+  /** Illustrated edit: the two heroes chosen by the owner (the writer decides who is hero 1). */
+  duoIds?: [string, string];
   id: string;
   /** Voice of each speaker per language, fixed at the first voicing (no two speakers share one). */
   episodeVoices?: { ru?: Record<string, string>; uz?: Record<string, string> };

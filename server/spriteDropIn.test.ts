@@ -49,7 +49,9 @@ test("new sprites drop in: files in the folder are checked by name, canvas, alph
 
     // The index lists them; the studio takes the clean portrait as the head, the rest stays on the sheet.
     const real = JSON.parse(await fs.readFile("cast/pack_index.json", "utf8"));
-    const entry = { ...real.characters.P08, sprites: { "portrait/front/calm.png": [], "portrait/front/joy.png": rep.defects["portrait/front/joy.png"] } };
+    // A brief-size test sprite: the real pack's measured head square and aliases do not apply to it.
+    const { sprite_face_box: _box, sprite_files: _files, ...p08 } = real.characters.P08;
+    const entry = { ...p08, sprites: { "portrait/front/calm.png": [], "portrait/front/joy.png": rep.defects["portrait/front/joy.png"] } };
     await fs.writeFile(path.join(root, "cast/pack_index.json"), JSON.stringify({ characters: { P08: entry } }));
     packIndex(root);
     assert.ok(cleanSprite("P08", "portrait/front/calm.png", root));

@@ -1,0 +1,185 @@
+{
+  "status": "draft assets; technical alpha checks passed; native face width below requested 650px, not certified; visual and runtime acceptance pending",
+  "files": [
+    {
+      "path": "cast/packs/MADINA/portrait/front/neutral.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "d08f8d96cd6668c1adc76fbf909765b959e9db15e2c4e92bc37ad8ef245a707f"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/joy.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "8bf0bfd46bcb057c08a8fb21b9494a8b0719676e27a49f8ded4d292fdfac071e"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/sadness.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "bd9d7dbe12de3a394e0b2630e31e1970fedbf8660422be0e19d0caf4ac20f647"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/anger.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "0461059a8b601245451f7dcfd7cfc2493bd0eca9a843d288ed54e194f156883b"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/surprise.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "bc7e272e74f80f40be2ddb01aaf5a8fedaae12f38cd8ebe67692abdd626aa0d8"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/fear.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "581ba2cfdbd4666adf4423f2adbfcce6a37042d32992c7a75c076e366cc7b25d"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/speaking.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "f94f4cc8dd0d90cdf3375e76faa04d5f60ad2248b159cb264782f7140f9d5cbd"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/skepticism.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "ddd5e12e9e79a0be5b2bc5892678f1965e9be40e6b020953015a22ae604ad463"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/explaining.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "441201df1998464b1a90804d3bfb01a6b9c5e1aef7e5dba6a401f8b5dd16b334"
+    },
+    {
+      "path": "cast/packs/MADINA/portrait/front/discontent.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "ef434595a184e6f8bcbffe208fd33597e0a0c374bb537edacb6c96a531b4e7bc"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/neutral.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "620a2edf9cd99c2ef5d8aa59dfa14b5ff067cbef7fc2341a486cefb7562b899d"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/joy.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "bf280049e1917f5924cad11e35de15591678184ffb781a13e018e26042a2748e"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/sadness.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "f335afea73e3f4bef88228ff18c98d1ae7eae22d4eeb596c4acf4be1f5578c4d"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/anger.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "90e4a3656a01e43a40697c7fe40463510f908f4c372df16de3d3e2bde20fb37d"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/surprise.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "74057d51a35561f0c8e4009e407e5df7ab90bffd224d1ddc340cb211df504173"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/fear.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "9b96fc363c5c53b1d686d11738ab4b4cb36b88f3c315ae51841df9a4a1449c5f"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/speaking.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "e94ca55c237c96bcefedccedc9837a0cb954907746582363f7407653765825e1"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/skepticism.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "811364ac2f0ceb70665dc05490760af7cb49807766ac3a2afbcf0705f448e617"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/explaining.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "19bf0cb1bec1378a2bae2717da4c9176d6a5f1c6f6dba5229810831e40be22d4"
+    },
+    {
+      "path": "cast/packs/P08/portrait/front/discontent.png",
+      "size": [
+        1250,
+        1530
+      ],
+      "opaque_components": 1,
+      "sha256": "5e16b408bd2df181e328d132c7d6e2a23a1f3941282cf1e8d6f84cc28f5c833e"
+    }
+  ]
+}

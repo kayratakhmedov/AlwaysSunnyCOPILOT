@@ -317,6 +317,8 @@ export interface VideoOrder {
   allowMotionInsert?: boolean;
   /** Illustrated edit: short (45–65 s) or deep (85–115 s). */
   lengthMode?: "short" | "deep";
+  /** Illustrated edit: the two heroes chosen by the owner (the writer decides who is hero 1). */
+  duoIds?: [string, string];
   logline?: { conflictRu: string; payoffRu: string; subjectEn?: string; titlesRu?: string[]; titlesUz?: string[] };
   id: string;
   topic: string;

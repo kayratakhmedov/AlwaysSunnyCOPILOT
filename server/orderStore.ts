@@ -873,6 +873,7 @@ interface NewOrderParams {
   productionFormat?: VideoOrder["productionFormat"];
   allowMotionInsert?: boolean;
   lengthMode?: "short" | "deep";
+  duoIds?: [string, string];
   topic: string;
   theses: string;
   durationMode: DurationMode;
@@ -925,6 +926,7 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
     productionFormat: params.productionFormat,
     allowMotionInsert: params.productionFormat === "illustrated" && params.allowMotionInsert === true,
     ...(params.productionFormat === "illustrated" && (params.lengthMode === "short" || params.lengthMode === "deep") ? { lengthMode: params.lengthMode } : {}),
+    ...(params.productionFormat === "illustrated" && params.duoIds ? { duoIds: params.duoIds } : {}),
     idempotencyKey: params.idempotencyKey,
     topic: params.topic.trim(),
     theses: params.theses.trim(),

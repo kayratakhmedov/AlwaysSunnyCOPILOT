@@ -15,6 +15,8 @@ import {
 import { probeGeminiModels } from "./server/geminiPipeline.js";
 import { applyProxyKeys, ensureProxyRuntime } from "./server/proxyKeys.js";
 import { hasThinkingKey } from "./server/llm.js";
+import { duoPairIssues } from "./server/editorialCut.js";
+import { spriteHeroIds } from "./server/castPack.js";
 import { loadToneGuide, saveToneGuide } from "./server/tone.js";
 import {
   getConfiguredHfToken,
@@ -275,6 +277,8 @@ async function startServer(): Promise<void> {
       })),
       backdropUrl: STUDIO_BACKDROP_ASSET.imageUrl,
       assetsStatus,
+      // Heroes drawn as sprites: the order screen offers them as a pinned pair.
+      spriteHeroes: spriteHeroIds(),
     });
   });
 
@@ -375,6 +379,16 @@ async function startServer(): Promise<void> {
       }
     }
 
+    // Illustrated edit: the owner's pair of heroes, e.g. ["MADINA", "P08"]; the writer argues with these two only.
+    const rawDuo = req.body?.duoIds;
+    const duoIds = Array.isArray(rawDuo) && rawDuo.length === 2 && rawDuo.every((x: unknown) => typeof x === "string")
+      ? [String(rawDuo[0]).trim().toUpperCase(), String(rawDuo[1]).trim().toUpperCase()] as [string, string] : undefined;
+    const duoProblems = rawDuo === undefined || rawDuo === null ? [] : duoIds ? duoPairIssues(duoIds) : ["Пара героев — массив из двух id."];
+    if (duoProblems.length) {
+      res.status(400).json({ error: duoProblems.join(" ") });
+      return;
+    }
+
     try {
       const productionFormat = req.body?.productionFormat === "animated" ||
         (req.body?.productionFormat !== "illustrated" && (rawWanMode || videoModel || req.body?.pitchFirst === true))
@@ -382,6 +396,7 @@ async function startServer(): Promise<void> {
       const order = await createOrder({
         productionFormat, allowMotionInsert: req.body?.allowMotionInsert === true,
         lengthMode: req.body?.lengthMode === "deep" ? "deep" : req.body?.lengthMode === "short" ? "short" : undefined,
+        duoIds,
         topic,
         theses,
         durationMode,

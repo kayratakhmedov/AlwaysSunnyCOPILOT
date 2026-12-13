@@ -200,7 +200,35 @@
      0.353,
      0.157
     ]
-   }
+   },
+   "sprites": {
+    "portrait/front/anger.png": [],
+    "portrait/front/discontent.png": [],
+    "portrait/front/explaining.png": [],
+    "portrait/front/fear.png": [],
+    "portrait/front/joy.png": [],
+    "portrait/front/neutral.png": [],
+    "portrait/front/sadness.png": [],
+    "portrait/front/skepticism.png": [],
+    "portrait/front/speaking.png": [],
+    "portrait/front/surprise.png": []
+   },
+   "sprite_files": {
+    "portrait/front/afraid.png": "portrait/front/fear.png",
+    "portrait/front/angry.png": "portrait/front/anger.png",
+    "portrait/front/calm.png": "portrait/front/neutral.png",
+    "portrait/front/displeased.png": "portrait/front/discontent.png",
+    "portrait/front/sad.png": "portrait/front/sadness.png",
+    "portrait/front/skeptical.png": "portrait/front/skepticism.png",
+    "portrait/front/surprised.png": "portrait/front/surprise.png",
+    "portrait/front/talking.png": "portrait/front/speaking.png"
+   },
+   "sprite_face_box": [
+    256,
+    18,
+    972,
+    734
+   ]
   },
   "P01": {
    "turnaround": "packs/P01/turnaround.png",
@@ -944,7 +972,35 @@
      0.227,
      0.173
     ]
-   }
+   },
+   "sprites": {
+    "portrait/front/anger.png": [],
+    "portrait/front/discontent.png": [],
+    "portrait/front/explaining.png": [],
+    "portrait/front/fear.png": [],
+    "portrait/front/joy.png": [],
+    "portrait/front/neutral.png": [],
+    "portrait/front/sadness.png": [],
+    "portrait/front/skepticism.png": [],
+    "portrait/front/speaking.png": [],
+    "portrait/front/surprise.png": []
+   },
+   "sprite_files": {
+    "portrait/front/afraid.png": "portrait/front/fear.png",
+    "portrait/front/angry.png": "portrait/front/anger.png",
+    "portrait/front/calm.png": "portrait/front/neutral.png",
+    "portrait/front/displeased.png": "portrait/front/discontent.png",
+    "portrait/front/sad.png": "portrait/front/sadness.png",
+    "portrait/front/skeptical.png": "portrait/front/skepticism.png",
+    "portrait/front/surprised.png": "portrait/front/surprise.png",
+    "portrait/front/talking.png": "portrait/front/speaking.png"
+   },
+   "sprite_face_box": [
+    308,
+    24,
+    901,
+    617
+   ]
   },
   "P09": {
    "turnaround": "packs/P09/turnaround.png",

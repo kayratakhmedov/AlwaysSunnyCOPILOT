@@ -144,8 +144,18 @@ const schema = js.obj({
  * approved model sheet (their heads appear in reactions and on the cover).
  * Read from cast/cards at start: replacing a hero is a data change.
  */
-export function duoRoster(cast: CharacterCard[] = STUDIO_CAST): CharacterCard[] {
+export function duoRoster(cast: CharacterCard[] = STUDIO_CAST, duoIds?: readonly string[]): CharacterCard[] {
+  // The owner's pair wins over the pool (a host such as MADINA may argue too); each needs a card and a sheet.
+  if (duoIds?.length) return duoIds.map((id) => cast.find((c) => c.id === id)).filter((c): c is CharacterCard => !!c && !!packFor(c.id));
   return cast.filter((c) => c.kind === "supporting" && packFor(c.id));
+}
+
+/** The owner's pair is usable: two different heroes, each with a card and a sheet. Empty when fine. */
+export function duoPairIssues(duoIds: readonly string[] | undefined, cast: CharacterCard[] = STUDIO_CAST): string[] {
+  if (!duoIds) return [];
+  if (duoIds.length !== 2 || duoIds[0] === duoIds[1]) return ["Пара героев — два разных id."];
+  const missing = duoIds.filter((id) => !duoRoster(cast, [id]).length);
+  return missing.length ? [`Нет карточки или листа эмоций: ${missing.join(", ")}.`] : [];
 }
 
 function castName(id: string): { ru: string; uz: string } {
@@ -203,7 +213,7 @@ export function paidIllustrations(scenes: SceneItem[]): number {
  */
 const CALL_TO_ACTION = /подпиш|подписыва|став(ьте|ь) лайк|лайкни|лайк(ом|и)?(?![а-яё])|поделись|поделитесь|перешл(и|ите)|жми(те)? на|колокольч|наш(ем|ег)о? канал|obuna|layk|ulash(ing|ingiz)|kanalimiz|kanalga|qo[ʻ'‘`]ng[ʻ'‘`]iroqcha/iu;
 
-type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert" | "lengthMode">;
+type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert" | "lengthMode" | "duoIds">;
 
 function topicWords(s: string): string[] {
   return (s.toLowerCase().match(/[а-яёa-z]{4,}/gu) ?? [])
@@ -467,23 +477,23 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: Episo
   for (const s of scenes) for (const line of [s.ruNarration, s.uzNarration])
     if (CALL_TO_ACTION.test(line ?? "")) { issues.push(`План ${s.index + 1}: без призывов подписаться, ставить лайк или делиться — финал выпуска это вопрос зрителю.`); break; }
   scenes.forEach((s, i) => { if (s.editorialPanel?.loop && i !== scenes.length - 1) issues.push(`План ${i + 1}: петля возможна только в последнем плане.`); });
-  issues.push(...duoIssues(scenes), ...beatIssues(scenes), ...speechIssues(scenes));
+  issues.push(...duoIssues(scenes, brief.duoIds), ...beatIssues(scenes), ...speechIssues(scenes));
   issues.push(...editRhythmIssues(scenes, scenes.map((s) => s.targetSeconds)));
   return issues;
 }
 
 /** Two heroes from the pool argue; each is heard. */
-function duoIssues(scenes: SceneItem[]): string[] {
+function duoIssues(scenes: SceneItem[], duoIds?: readonly string[]): string[] {
   if (!scenes.length) return [];
   const issues: string[] = [];
   if (scenes.some(s => s.editorialPanel?.speaker !== 1 && s.editorialPanel?.speaker !== 2))
     return ["Укажите для каждой реплики, кто говорит: герой 1 (стереотип) или герой 2 (слом)."];
   const ids = [1, 2].map(n => scenes.find(s => s.editorialPanel?.speaker === n)?.speakerRuId);
-  const pool = new Set(duoRoster().map(c => c.id));
+  const pool = new Set(duoRoster(STUDIO_CAST, duoIds).map(c => c.id));
   if (!ids[0] || !ids[1]) issues.push("В выпуске должны говорить оба героя.");
   else {
     if (ids[0] === ids[1]) issues.push("Герой 1 и герой 2 — разные люди из пула студии.");
-    for (const id of ids) if (id && !pool.has(id)) issues.push(`Герой ${id} не из пула студии (нужна карточка и утверждённый лист эмоций).`);
+    for (const id of ids) if (id && !pool.has(id)) issues.push(duoIds ? `Герой ${id} не из пары заказа (${duoIds.join(" и ")}).` : `Герой ${id} не из пула студии (нужна карточка и утверждённый лист эмоций).`);
   }
   const by = [1, 2].map(n => scenes.filter(s => s.editorialPanel?.speaker === n).reduce((k, s) => k + words(s.ruNarration), 0));
   const all = by[0] + by[1];
@@ -565,8 +575,8 @@ export function loglineIssues(logline: { conflictRu?: string; payoffRu?: string;
   return issues;
 }
 
-function rosterForWriter(): string {
-  return duoRoster().map((c) => `${c.id} — ${c.nameRu} / ${c.nameUz}, ${c.ageYears ?? "?"} лет, ${c.occupation}. ${c.chooseWhen}`).join("\n");
+function rosterForWriter(duoIds?: readonly string[]): string {
+  return duoRoster(STUDIO_CAST, duoIds).map((c) => `${c.id} — ${c.nameRu} / ${c.nameUz}, ${c.ageYears ?? "?"} лет, ${c.occupation}. ${c.chooseWhen}`).join("\n");
 }
 
 export async function writeEditorialBoard(brief: Brief, revision?: { scenes: SceneItem[]; instruction: string }, recent: EpisodeLines[] = []) {
@@ -582,8 +592,8 @@ export async function writeEditorialBoard(brief: Brief, revision?: { scenes: Sce
 
 ${STEREOTYPE_MISSION}
 
-ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым. Спор должен звучать двумя разными людьми: герои разного пола или с разницей в возрасте от ${DUO_MIN_AGE_GAP} лет (голос героя не меняет темп и высоту).
-${rosterForWriter()}
+${brief.duoIds ? `ГЕРОИ. Пару выбрал заказчик — спорят только эти двое (id из списка), других не бери. Сам реши, кто из них stereotypeId — герой 1, он произносит стереотип, а кто counterId — герой 2, он его ломает; подбирай так` : `ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так`}, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым. Спор должен звучать двумя разными людьми: герои разного пола или с разницей в возрасте от ${DUO_MIN_AGE_GAP} лет (голос героя не меняет темп и высоту).
+${rosterForWriter(brief.duoIds)}
 У каждой реплики speaker: 1 или 2. Герой 2 говорит больше, но у героя 1 не меньше пятой части слов: он возражает, уточняет, сомневается — он не мишень.
 ДИАЛОГ, А НЕ ЛЕКЦИЯ. Никаких монологов эксперта: ни один герой не говорит дольше ${MAX_RUN_SEC} с подряд. Герой 1 вклинивается, перебивает, переспрашивает и возражает каждые 7–12 с на протяжении всего ролика; первые ${OPENING_SEC} с — быстрый пинг-понг, не меньше ${OPENING_TURNS} смен говорящего; в целом не меньше одной смены на 15 с (5–7 на 90 с). Герой 2 не читает доклад: коротко парирует каждый выпад, и последнюю реплику части conclusion говорит он — афоризм до ${APHORISM_MAX_WORDS} слов, который хочется повторить.
 
