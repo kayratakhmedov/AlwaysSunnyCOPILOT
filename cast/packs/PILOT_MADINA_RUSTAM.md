@@ -1,0 +1,7 @@
+# Pilot sprite integration — MADINA / P08
+
+**Status: PNG import pending.** The prepared archive pilot_madina_rustam.zip is provided separately in ChatGPT; binary upload is unavailable in that environment. Do not assume the new files are present until verified.
+
+Rustam is P08, not RUSTAM. Extract the archive at the repository root on this branch, preserving the existing turnaround.png, emotions.png and reference files. The expected locations are cast/packs/MADINA/portrait/front/ and cast/packs/P08/portrait/front/, each with neutral.png, joy.png, sadness.png, anger.png, surprise.png, fear.png, speaking.png, skepticism.png, explaining.png, discontent.png.
+
+Claude: verify the 20 PNG files against the included PILOT_MADINA_RUSTAM_MANIFEST.json; inspect existing character config, emotion enum, asset resolver and compositor; add only necessary mappings and neutral fallback. The names are proposed keys, not a confirmed runtime enum. Do not change other characters or replace existing reference assets. Test both characters in the vertical 1080x1920 pilot, with consistent placement and scale. The draft images have 1250x1530 RGBA canvases with transparent padding, but native face width does not meet the original 650px target; visual and runtime acceptance are pending. Commit the imported files and any required integration changes only after verification.
