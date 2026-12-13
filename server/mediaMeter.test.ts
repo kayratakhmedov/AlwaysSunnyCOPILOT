@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { clipDefects, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote } from "./mediaMeter.js";
+import { clipDefects, episodeWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, voiceTailWarning } from "./mediaMeter.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "meter-"));
 const ff = (args: string[]) => execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args]);
@@ -87,4 +87,17 @@ test("artifact autocheck on a mock episode: freeze, black frames, unplanned cut,
   const draft = await exportWarnings(out("draft.mp4"), { w: 540, h: 960 });
   assert.ok(draft.length === 1 && /черновик/.test(draft[0]), draft.join("; "));
   assert.ok((await exportWarnings(out("draft.mp4"))).some((x) => /размер 540×960/.test(x)), "a draft never passes as the publish file");
+});
+
+test("the last phrase must end before the loop: a word sounding to the very end is reported", async () => {
+  // 2 s of voice, then 0.4 s of silence (the edit's tail) vs a voice that runs to the last sample.
+  ff(["-f", "lavfi", "-i", "sine=frequency=220:duration=2:sample_rate=24000", "-af", "apad=pad_dur=0.4", out("tail_ok.wav")]);
+  ff(["-f", "lavfi", "-i", "sine=frequency=220:duration=2.4:sample_rate=24000", out("tail_cut.wav")]);
+  assert.deepEqual(await voiceTailWarning(out("tail_ok.wav"), 2.4, "RU"), []);
+  assert.match((await voiceTailWarning(out("tail_cut.wav"), 2.4, "UZ")).join(), /обрезана перед петлёй/);
+  // The video is shorter than the voice (a mux with -shortest): the phrase is cut too.
+  assert.match((await voiceTailWarning(out("tail_ok.wav"), 2.1, "RU")).join(), /обрезана/);
+  // A hook that starts after 0.4 s of silence is heard late.
+  ff(["-f", "lavfi", "-i", "sine=frequency=220:duration=2:sample_rate=24000", "-af", "adelay=400:all=1,apad=pad_dur=0.4", out("late.wav")]);
+  assert.match((await voiceTailWarning(out("late.wav"), 2.8, "RU")).join(), /первое слово на 0\.40/);
 });

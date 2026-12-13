@@ -45,7 +45,7 @@ import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
 import { recordDefect } from "./defectJournal.js";
 import { selfCheckOrder } from "./orderSelfCheck.js";
-import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, exportWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, speechPauseWarnings } from "./mediaMeter.js";
+import { CUE_AUDIBLE_DB, clipDefectFixEn, clipDefects, clipNotes, episodeWarnings, exportWarnings, measureAudio, measureVideo, measuredSmooth, motionNote, speechPauseWarnings, voiceTailWarning } from "./mediaMeter.js";
 import { geminiWatchEnabled, watchEpisode, watchWarnings } from "./geminiWatch.js";
 import {
   AMBIENCE_PROMPTS,
@@ -105,6 +105,7 @@ import type {
 } from "./types.js";
 import {
   createSilenceWav,
+  finalVideoName,
   extractAuditFrames,
   extractClipFrames,
   extractComparisonFrames,
@@ -4299,7 +4300,10 @@ async function runOrderFromCheckpointInLook(
       const dramatic = latestForAudit.scenes.filter((s) => s.editorialPanel?.pauseBefore).length;
       for (const lang of ["ru", "uz"] as const) {
         const voice = path.join(orderDir, `voice_only_${lang}.wav`);
-        if (await fileExists(voice)) meterWarnings.push(...await speechPauseWarnings(voice, lang === "ru" ? "RU" : "UZ", dramatic).catch(() => []));
+        if (!(await fileExists(voice))) continue;
+        meterWarnings.push(...await speechPauseWarnings(voice, lang === "ru" ? "RU" : "UZ", dramatic).catch(() => []));
+        const episodeSec = await measureVideo(lang === "ru" ? ruRender.mp4Path : uzRender.mp4Path).then((v) => v.seconds).catch(() => Infinity);
+        meterWarnings.push(...await voiceTailWarning(voice, episodeSec, lang === "ru" ? "RU" : "UZ").catch(() => []));
       }
     }
     // Gemini watches the episode with sound against the shot list (free tier).
@@ -5220,8 +5224,8 @@ async function runPartialEditPipeline(
       });
     }
 
-    const ruMp4Path = path.join(orderDir, "video-ru.mp4");
-    const uzMp4Path = path.join(orderDir, "video-uz.mp4");
+    const ruMp4Path = path.join(orderDir, finalVideoName("ru"));
+    const uzMp4Path = path.join(orderDir, finalVideoName("uz"));
     let needRuVideo = diff.ruVideoNeedsRender || needVisualRebuild;
     let needUzVideo = diff.uzVideoNeedsRender || needVisualRebuild;
 

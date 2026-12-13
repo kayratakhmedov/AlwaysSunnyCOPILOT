@@ -597,6 +597,8 @@ export const EXPORT_VIDEO_ARGS = [
  */
 export const draftMode = () => process.env.STUDIO_DRAFT === "1";
 export const DRAFT_SIZE = { w: 540, h: 960 };
+/** The finished file's name: a draft never takes the publish name, so a later full render never reuses it as final. */
+export const finalVideoName = (language: "ru" | "uz") => `video-${language}${draftMode() ? "-draft" : ""}.mp4`;
 export const exportSize = () => (draftMode() ? DRAFT_SIZE : { w: VIDEO_WIDTH, h: VIDEO_HEIGHT });
 export const exportVideoArgs = () => draftMode()
   ? EXPORT_VIDEO_ARGS.map((a, i, all) => (all[i - 1] === "-preset" ? "ultrafast" : all[i - 1] === "-crf" ? "26" : a))
@@ -633,7 +635,9 @@ export async function renderMergedLanguageAudio(params: {
       "-af",
       // Exactly the shot's length: a longer line would shift every later
       // line off its picture for the rest of the episode.
-      `${level}apad=whole_dur=${dur.toFixed(3)},atrim=0:${dur.toFixed(3)}`,
+      // A 12 ms fade at both edges: a word cut by the slot or a breath at its
+      // start would otherwise click at the join (second QA audit).
+      `${level}apad=whole_dur=${dur.toFixed(3)},atrim=0:${dur.toFixed(3)},afade=t=in:d=0.012,afade=t=out:st=${Math.max(0, dur - 0.012).toFixed(3)}:d=0.012`,
       "-ar",
       "24000",
       "-ac",
@@ -820,7 +824,7 @@ export async function muxLanguageVideoWithSubtitles(params: {
   await fs.writeFile(assPath, assLines.join("\n"), "utf8");
   await fs.writeFile(srtPath, srtBlocks.join("\n"), "utf8");
 
-  const finalMp4Path = path.join(orderDir, `video-${language}.mp4`);
+  const finalMp4Path = path.join(orderDir, finalVideoName(language));
   const escapedAssPath = assPath
     .replace(/\\/g, "/")
     .replace(/:/g, "\\:")

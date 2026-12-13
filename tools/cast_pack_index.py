@@ -11,6 +11,11 @@ Sheets (all 42 heroes, 1536x1024):
 
 The studio crops the boxes from this index at run time (ffmpeg), so the
 crops are not stored in git. Rerun after a sheet changes.
+
+Sprites (tz-sprites-chatgpt.md): packs/<ID>/portrait/<view>/<emotion>.png and
+packs/<ID>/gesture/<view>/<gesture>.png are checked by tools/sprite_check.py
+and listed under "sprites" with their defects. The studio takes a hero's head
+from portrait/front/<emotion>.png when it has no defects.
 """
 import json
 import os
@@ -18,6 +23,8 @@ import statistics
 import sys
 
 from PIL import Image
+
+from sprite_check import check_pack
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VIEWS = ["front", "three_quarter", "side", "back"]
@@ -133,6 +140,14 @@ def main():
             "height_m": height_m(card.get("age_years"), female),
             "colours": colours(turn, views["front"], tbg),
         }
+        # Sprites from the sprite brief (portrait/, gesture/): each with its defects; the studio uses the clean ones.
+        sprites = check_pack(os.path.join(ROOT, "cast", os.path.dirname(pack["turnaround"])))
+        if sprites:
+            out["characters"][cid]["sprites"] = sprites
+            bad = {k: v for k, v in sprites.items() if v}
+            print(f"{cid}: спрайтов {len(sprites)}, с изъянами {len(bad)}", file=sys.stderr)
+            for k, v in bad.items():
+                print(f"  {k}: {'; '.join(v)}", file=sys.stderr)
         print(cid, out["characters"][cid]["colours"], out["characters"][cid]["height_m"])
     with open(os.path.join(ROOT, "cast/pack_index.json"), "w", encoding="utf8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

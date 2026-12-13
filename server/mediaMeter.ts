@@ -249,6 +249,32 @@ export async function speechPauseWarnings(voicePath: string, language: "RU" | "U
   return out;
 }
 
+/** The last word must end this long before the loop jumps back to the hook. */
+export const TAIL_MIN_SEC = 0.15;
+/** The hook is heard from the first frame: the first word starts by this time. */
+export const HEAD_MAX_SEC = 0.15;
+
+/**
+ * Where the voice really ends (last 10 ms frame above −40 dBFS) against the
+ * episode's length: a word still sounding in the last 150 ms is cut by the
+ * loop back to the hook (second QA audit).
+ */
+export async function voiceTailWarning(voicePath: string, episodeSec: number, language: "RU" | "UZ"): Promise<string[]> {
+  const x = await readPcm(voicePath);
+  const frame = 240, floor = 10 ** (-40 / 20);
+  let first = -1, last = 0;
+  for (let f = 0; f + frame <= x.length; f += frame) {
+    let s = 0;
+    for (let i = f; i < f + frame; i++) s += x[i] * x[i];
+    if (Math.sqrt(s / frame) > floor) { last = (f + frame) / 24000; if (first < 0) first = f / 24000; }
+  }
+  const end = Math.min(episodeSec, x.length / 24000);
+  const out: string[] = [];
+  if (first > HEAD_MAX_SEC) out.push(`Старт ${language}: первое слово на ${first.toFixed(2)} с — звук должен начинаться с первого кадра (до ${HEAD_MAX_SEC} с).`);
+  if (last > end - TAIL_MIN_SEC) out.push(`Хвост ${language}: голос звучит до ${last.toFixed(2)} с при длине ролика ${end.toFixed(2)} с — последняя фраза обрезана перед петлёй.`);
+  return out;
+}
+
 /**
  * The finished file against the one export preset for Shorts, Reels, TikTok
  * and Telegram (videoRenderer EXPORT_*): H.264 yuv420p 1080×1920, constant

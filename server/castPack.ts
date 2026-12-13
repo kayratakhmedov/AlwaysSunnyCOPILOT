@@ -35,7 +35,27 @@ export type PackEntry = {
   gender: "female" | "male";
   height_m: number;
   colours: { hair: number[] | null; top: number[] | null; bottom: number[] | null };
+  /** Sprites from the sprite brief, each with its defects (tools/sprite_check.py); only clean ones are used. */
+  sprites?: Record<string, string[]>;
 };
+
+/**
+ * The face on a chest-up portrait sprite (1536×2048; eye line y≈640, chin
+ * y≈1060, pupils centred on x≈768 — sprite brief, section 4): a square from
+ * above the headwear to under the chin, as the emotion sheet's head box.
+ */
+export const SPRITE_FACE_BOX: Box = [318, 190, 1218, 1090];
+/** The cream of the emotion sheets (tools/alpha_edge.py CREAM). */
+const SHEET_CREAM = "FBF0E1";
+
+/** A clean sprite file of the hero, or undefined (missing, or the index lists a defect). */
+export function cleanSprite(id: string, rel: string, root = process.cwd()): string | undefined {
+  const entry = packFor(id, root);
+  const defects = entry?.sprites?.[rel];
+  if (!entry || !defects || defects.length) return undefined;
+  const file = path.resolve(root, "cast", path.dirname(entry.turnaround), rel);
+  return fsSync.existsSync(file) ? file : undefined;
+}
 
 /** What each face on the sheet looks like, in the words prompts use. */
 export const EMOTION_EN: Record<PackEmotion, string> = {
@@ -172,10 +192,12 @@ export async function packCrop(
 ): Promise<string | undefined> {
   const entry = packFor(id, root);
   if (!entry) return undefined;
-  const box = kind === "view" ? entry.views[key as PackView] : entry.emotions[key as PackEmotion];
-  const sheet = path.resolve(root, "cast", kind === "view" ? entry.turnaround : entry.emotions_sheet);
+  // A clean portrait sprite beats a face cut from the sheet: drop-in, no code change (sprite brief).
+  const sprite = kind === "emotion" ? cleanSprite(id, `portrait/front/${key}.png`, root) : undefined;
+  const box = sprite ? SPRITE_FACE_BOX : kind === "view" ? entry.views[key as PackView] : entry.emotions[key as PackEmotion];
+  const sheet = sprite ?? path.resolve(root, "cast", kind === "view" ? entry.turnaround : entry.emotions_sheet);
   if (!box || !fsSync.existsSync(sheet)) return undefined;
-  const dest = path.join(cropDir(root), id.toUpperCase(), `${kind}_${key}.png`);
+  const dest = path.join(cropDir(root), id.toUpperCase(), `${sprite ? "sprite" : kind}_${key}.png`);
   try {
     const [s, d] = [fsSync.statSync(sheet), fsSync.statSync(dest)];
     if (d.mtimeMs >= s.mtimeMs && d.size > 1024) return dest;
@@ -184,7 +206,12 @@ export async function packCrop(
   }
   await fs.mkdir(path.dirname(dest), { recursive: true });
   const [x0, y0, x1, y1] = box;
-  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", sheet, "-vf", `crop=${x1 - x0}:${y1 - y0}:${x0}:${y0}`, dest]);
+  // A sprite's transparent background goes onto the sheet's cream: the round head
+  // badge masks alpha by a circle, so transparent pixels would show black.
+  const crop = `crop=${x1 - x0}:${y1 - y0}:${x0}:${y0}`;
+  await run("ffmpeg", ["-y", "-loglevel", "error", "-i", sheet, ...(sprite
+    ? ["-filter_complex", `color=c=0x${SHEET_CREAM}:s=${x1 - x0}x${y1 - y0}[bg];[0:v]format=rgba,${crop}[f];[bg][f]overlay=format=auto,format=rgb24`, "-frames:v", "1"]
+    : ["-vf", crop]), dest]);
   return dest;
 }
 

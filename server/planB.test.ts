@@ -138,6 +138,32 @@ test("pauses inside a line are cut to 100–150 ms and the lead-in silence goes;
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
 
+test("cut pauses never click: every cut inside a breath or room tone is faded (12 ms)", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "clicks-"));
+  try {
+    const wav = path.join(dir, "line.wav");
+    // Words with soft edges; between them a 1 kHz breath at −48 dB, under the silence threshold, so the cut falls inside it.
+    const breath = (d: number) => ["-f", "lavfi", "-i", `aevalsrc=0.004*sin(2*PI*1000*t):s=24000:d=${d}`];
+    const word = (f: number) => ["-f", "lavfi", "-i", `aevalsrc=0.3*sin(2*PI*${f}*t):s=24000:d=0.6,afade=t=in:d=0.03,afade=t=out:st=0.57:d=0.03`];
+    await run("ffmpeg", ["-v", "error", "-y", ...breath(0.3), ...word(220), ...breath(0.7), ...word(300), ...breath(0.4), ...word(260), ...breath(0.3),
+      "-filter_complex", "[0][1][2][3][4][5][6]concat=n=7:v=0:a=1", wav]);
+    await tightenSpeechPauses(wav);
+    const { stdout } = await run("ffmpeg", ["-v", "error", "-i", wav, "-f", "s16le", "-ac", "1", "-"], { encoding: "buffer", maxBuffer: 64 << 20 });
+    const x = Array.from({ length: stdout.length / 2 }, (_, i) => stdout.readInt16LE(i * 2) / 32768);
+    // In the quiet stretches a sample may move only as fast as the breath itself does (2π·1000/24000·0.004 ≈ 0.001).
+    // Quiet = every sample within ±10 ms under 0.012 (a loud word's zero crossing is not quiet).
+    const W = 240;
+    let worst = 0;
+    for (let i = W; i < x.length - W; i++) {
+      let peak = 0;
+      for (let k = i - W; k <= i + W; k++) peak = Math.max(peak, Math.abs(x[k]));
+      if (peak < 0.012) worst = Math.max(worst, Math.abs(x[i] - x[i - 1]));
+    }
+    assert.ok(worst < 0.0016, `jump ${worst.toFixed(4)} at a cut — a click`);
+    assert.ok(Math.abs(x.length / 24000 - (1.8 + 2 * 0.14 + 0.03 + 0.07)) < 0.06, `length ${x.length / 24000}`);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
 test("face lock: an illustration that names a hero or asks for a face is stopped before payment", async () => {
   const { faceLockViolations } = await import("./faceLock.js");
   assert.deepEqual(faceLockViolations("a ledger of wedding debts on a carpet, hands counting banknotes"), []);

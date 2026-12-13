@@ -168,20 +168,62 @@ export function captionChunks(words: WordTime[], maxChars = 28, maxWords = Infin
   return out.map((c, i) => ({ text: c.text, from: c.from, to: i + 1 < out.length ? Math.max(c.last, out[i + 1].from) : c.last }));
 }
 
-/** Silence kept inside an explainer line (owner's brief: 100–150 ms); ffmpeg leaves ≈ 0.14 s with these settings. */
-const INNER_PAUSE = { detect: 0.05, keep: 0.07 };
+/** Silence kept inside an explainer line (owner's brief: 100–150 ms): 70 ms after a word and 70 ms before the next. */
+const INNER_PAUSE = { detect: 0.05, keep: 0.07, lead: 0.03 };
+/** Micro-fade at every cut (second QA audit): a hard cut in a breath or room tone clicks on a phone speaker. */
+export const JOIN_FADE_SEC = 0.012;
+
+/**
+ * Pieces of a recording to keep: the silence before the first word goes but
+ * for 30 ms, every inner silence longer than 0.14 s shrinks to 0.14 s, the
+ * tail keeps 70 ms. Each cut lies inside kept silence, so the fades at the
+ * cuts never touch a word.
+ */
+export function pauseCuts(silences: Span[], duration: number): Span[] {
+  const pieces: Span[] = [];
+  let from = 0;
+  for (const { t0, t1 } of silences) {
+    if (t0 <= 0.001) { from = Math.max(from, t1 - INNER_PAUSE.lead); continue; }
+    if (t1 >= duration - 0.001) { pieces.push({ t0: from, t1: Math.min(duration, t0 + INNER_PAUSE.keep) }); return pieces; }
+    if (t1 - t0 <= 2 * INNER_PAUSE.keep) continue;
+    pieces.push({ t0: from, t1: t0 + INNER_PAUSE.keep });
+    from = t1 - INNER_PAUSE.keep;
+  }
+  pieces.push({ t0: from, t1: duration });
+  return pieces.filter((p) => p.t1 - p.t0 > 2 * JOIN_FADE_SEC);
+}
+
+/** ffmpeg graph that keeps the pieces, each faded in and out by JOIN_FADE_SEC, and joins them. */
+export function pieceGraph(pieces: Span[]): string {
+  const f = JOIN_FADE_SEC;
+  const parts = pieces.map((p, i) => {
+    const len = p.t1 - p.t0;
+    return `[0:a]atrim=${p.t0.toFixed(4)}:${p.t1.toFixed(4)},asetpts=PTS-STARTPTS,afade=t=in:d=${f},afade=t=out:st=${(len - f).toFixed(4)}:d=${f}[p${i}]`;
+  });
+  return `${parts.join(";")};${pieces.map((_, i) => `[p${i}]`).join("")}concat=n=${pieces.length}:v=0:a=1[out]`;
+}
 
 /**
  * Shortens every silence in a recording to about 0.14 s and drops the
  * silence before the first word (the edit adds the gap between lines). The
  * voice keeps its words; Azure's 0.3–0.7 s sentence and comma pauses go.
- * In place; a failure leaves the file as it was.
+ * Every cut gets a 12 ms fade, so no join clicks. In place; a failure leaves
+ * the file as it was.
  */
 export async function tightenSpeechPauses(wavPath: string): Promise<void> {
   const tmp = wavPath.replace(/\.wav$/u, "") + ".tight.wav";
   try {
-    await run("ffmpeg", ["-y", "-v", "error", "-i", wavPath, "-af",
-      `silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03:stop_periods=-1:stop_duration=${INNER_PAUSE.detect}:stop_threshold=-45dB:stop_silence=${INNER_PAUSE.keep}`,
+    const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", wavPath, "-af",
+      `silencedetect=noise=-45dB:d=${INNER_PAUSE.detect}`, "-f", "null", "-"], { maxBuffer: 16 * 1024 * 1024 });
+    const probe = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", wavPath]);
+    const duration = Number(probe.stdout.trim());
+    const starts = [...stderr.matchAll(/silence_start: ([\d.e-]+)/g)].map((m) => Math.max(0, Number(m[1])));
+    const ends = [...stderr.matchAll(/silence_end: ([\d.e-]+)/g)].map((m) => Number(m[1]));
+    if (!(duration > 0)) throw Error("no duration");
+    const silences = starts.map((t0, i) => ({ t0, t1: ends[i] ?? duration }));
+    const pieces = pauseCuts(silences, duration);
+    if (!pieces.length) throw Error("silent");
+    await run("ffmpeg", ["-y", "-v", "error", "-i", wavPath, "-filter_complex", pieceGraph(pieces), "-map", "[out]",
       "-ar", "24000", "-ac", "1", tmp]);
     const { rename } = await import("node:fs/promises");
     await rename(tmp, wavPath);

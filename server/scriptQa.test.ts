@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { editorialIssues, loglineIssues, toEditorialScenes } from "./editorialCut.js";
+import { duoVoiceIssues, editorialIssues, loglineIssues, toEditorialScenes } from "./editorialCut.js";
 import { planBBoard, PLAN_B_FACT } from "./fixtures/planBBoard.js";
 import { fixtureBoard, SCRIPT_RENT, SCRIPT_TUTOR, type FixtureScript } from "./fixtures/planBScripts.js";
 import { avoidForWriter, hookWarmupIssues, repetitionIssues, type EpisodeLines } from "./scriptQa.js";
@@ -68,4 +68,14 @@ test("lectures, shaming and bookish lines are caught in RU and UZ; the fixture s
     assert.deepEqual(tone(ru, "ru"), [], ru);
     assert.deepEqual(tone(uz, "uz"), [], uz);
   }
+});
+
+test("the argument sounds like two people: a pair of one sex and close age is stopped before voicing", () => {
+  const pair = (a: string, b: string) => toEditorialScenes(planBBoard(undefined, [a, b]) as never);
+  assert.deepEqual(duoVoiceIssues(pair("P08", "P03")), [], "man 51 / woman 21");
+  assert.deepEqual(duoVoiceIssues(pair("P05", "P10")), [], "woman 29 / man 70");
+  assert.deepEqual(duoVoiceIssues(pair("P02", "P07")), [], "boy 17 / woman 43");
+  assert.match(duoVoiceIssues(pair("P04", "P06")).join(), /похожи/, "two men 23 and 35");
+  assert.match(duoVoiceIssues(pair("P03", "P05")).join(), /монолог/, "two women 21 and 29");
+  assert.match(duoVoiceIssues(pair("P08", "P08")).join(), /один и тот же/);
 });

@@ -2,7 +2,7 @@ import { editRhythmIssues } from "./editRhythm.js";
 import { avoidForWriter, hookWarmupIssues, repetitionIssues, type EpisodeLines } from "./scriptQa.js";
 import { js, modelLabel, runThinkingJson } from "./llm.js";
 import { brand } from "./brand.js";
-import { STUDIO_CAST } from "./cast.js";
+import { isFemaleCharacter, STUDIO_CAST } from "./cast.js";
 import { packFor, PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
 import { faceLockViolations } from "./faceLock.js";
 import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
@@ -168,8 +168,28 @@ const isPair = (cut: Cut) => cut !== "hold" && cut !== "motion";
 const words = (t?: string) => lineWords(t).length;
 
 /** Executed for generated boards, owner revisions and approval, before purchasing artwork. */
+/** Two heroes of one sex need at least this age gap to sound like two people (HD voices ignore SSML pace and pitch). */
+export const DUO_MIN_AGE_GAP = 15;
+
+/**
+ * The argument must sound like two people. Azure HD voices take no SSML
+ * pace or pitch, so only the voice itself tells the heroes apart: two of one
+ * sex and close in age sound like one person talking to himself (second QA audit).
+ */
+export function duoVoiceIssues(scenes: SceneItem[]): string[] {
+  const id = (n: 1 | 2) => scenes.find((s) => s.editorialPanel?.speaker === n)?.speakerRuId;
+  const a = id(1), b = id(2);
+  if (!a || !b) return [];
+  const ca = STUDIO_CAST.find((c) => c.id === a), cb = STUDIO_CAST.find((c) => c.id === b);
+  if (a === b) return ["Оба героя — один и тот же человек: спор ведут двое разных."];
+  if (ca?.ageYears == null || cb?.ageYears == null) return [];
+  if (isFemaleCharacter(a) === isFemaleCharacter(b) && Math.abs(ca.ageYears - cb.ageYears) < DUO_MIN_AGE_GAP)
+    return [`Голоса героев ${a} и ${b} похожи (один пол, разница ${Math.abs(ca.ageYears - cb.ageYears)} лет): спор прозвучит как монолог. Возьмите героев разного пола или с разницей в возрасте от ${DUO_MIN_AGE_GAP} лет.`];
+  return [];
+}
+
 export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: EpisodeLines[] = []): string[] {
-  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent)];
+  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent), ...duoVoiceIssues(scenes)];
   const total = scenes.reduce((n,s) => n + s.targetSeconds, 0);
   if (!(total >= EPISODE_MIN_SEC && total <= EPISODE_MAX_SEC))
     issues.push(`Выпуск длится ${total} с: нужно от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с — длину выбирает история.`);
@@ -362,7 +382,7 @@ export async function writeEditorialBoard(brief: Brief, revision?: { scenes: Sce
 
 ${STEREOTYPE_MISSION}
 
-ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым.
+ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым. Спор должен звучать двумя разными людьми: герои разного пола или с разницей в возрасте от ${DUO_MIN_AGE_GAP} лет (голос героя не меняет темп и высоту).
 ${rosterForWriter()}
 У каждой реплики speaker: 1 или 2. Герой 2 говорит больше, но у героя 1 не меньше пятой части слов: он возражает, уточняет, сомневается — он не мишень.
 
