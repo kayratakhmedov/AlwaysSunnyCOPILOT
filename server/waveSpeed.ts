@@ -599,6 +599,26 @@ export function budgetShortfall(p: { estimateUsd: number; spentByOrderUsd: numbe
   return needUsd > p.leftUsd + 1e-6 ? { needUsd, leftUsd: Math.max(0, p.leftUsd) } : undefined;
 }
 
+/** Image jobs still allowed under the call cap (all orders) and the ones this order already holds. */
+export async function imageCallRoom(orderId: string, ledgerPath = ledgerPathNow()): Promise<{ left: number; done: number }> {
+  const ledger = await readLedger(ledgerPath);
+  const live = ledger.reservations.filter((item) => item.status !== "rejected" && callClassOf(item.modelId) === "image");
+  return {
+    left: Math.max(0, maxCallsFor(WAVESPEED_QWEN_MODEL) - live.length),
+    done: live.filter((item) => item.orderId === orderId && item.status === "completed").length,
+  };
+}
+
+/**
+ * Whether the job cap lets the order finish. Like the budget, the cap stopped
+ * only at the call: live pilot 2026-12-13 drew 4 of 20 pictures, then hit
+ * "не более 4 заданий" — money spent on an episode that could not be finished.
+ */
+export function callsShortfall(p: { needCalls: number; doneByOrder: number; leftCalls: number }): { needCalls: number; leftCalls: number } | undefined {
+  const needCalls = Math.max(0, p.needCalls - p.doneByOrder);
+  return needCalls > p.leftCalls ? { needCalls, leftCalls: p.leftCalls } : undefined;
+}
+
 let waveSpeedQueue: Promise<void> = Promise.resolve();
 
 async function withWaveSpeedLock<T>(fn: () => Promise<T>): Promise<T> {

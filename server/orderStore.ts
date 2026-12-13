@@ -149,6 +149,8 @@ import {
   getWaveSpeedOrderCostMicros,
   budgetLeftUsd,
   budgetShortfall,
+  callsShortfall,
+  imageCallRoom,
   WaveSpeedError,
   isWaveSpeedVideoModel,
   DEFAULT_ORDER_IMAGE_MODEL,
@@ -4063,6 +4065,19 @@ async function runOrderFromCheckpointInLook(
           costEstimate: est,
           stageMessage: "Не хватает бюджета WaveSpeed на весь ролик: оплата не начиналась",
           errorMessage: `Чтобы закончить ролик, нужно около ${need} USD, а в лимите WAVESPEED_BUDGET_USD осталось ${left} USD. Поднимите лимит и нажмите «Продолжить сборку»: уже сделанное не оплачивается заново.`,
+        });
+        return;
+      }
+    }
+    // The job cap, like the money: all pictures fit, or none is bought.
+    if (visualProvider === "wavespeed" && current.productionFormat === "illustrated") {
+      const room = await imageCallRoom(id);
+      const shortCalls = callsShortfall({ needCalls: paidIllustrations(current.scenes), doneByOrder: room.done, leftCalls: room.left });
+      if (shortCalls) {
+        updateOrder(id, {
+          status: "failed",
+          stageMessage: "Не хватает лимита заданий WaveSpeed на все иллюстрации: новые не заказывались",
+          errorMessage: `Нужно ещё ${shortCalls.needCalls} иллюстраций, а лимит WAVESPEED_MAX_QWEN_CALLS позволяет ${shortCalls.leftCalls}. Поднимите лимит и нажмите «Продолжить сборку»: готовые иллюстрации не оплачиваются заново.`,
         });
         return;
       }

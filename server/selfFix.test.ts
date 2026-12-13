@@ -94,3 +94,15 @@ test("the post-voice stop is preceded by the studio's own rewrite", async () => 
   const stop = src.indexOf('"Сократите реплики, которые растянули монтаж."');
   assert.ok(auto > 0 && stop > auto, "auto-shortening must run before the owner stop");
 });
+
+test("the job cap is checked before the first paid picture, like the money", async () => {
+  const { callsShortfall } = await import("./waveSpeed.js");
+  // Pilot 2026-12-13: cap 4, episode 20 pictures — stop before buying any.
+  assert.deepEqual(callsShortfall({ needCalls: 20, doneByOrder: 0, leftCalls: 4 }), { needCalls: 20, leftCalls: 4 });
+  // A resumed order counts the pictures it already has.
+  assert.equal(callsShortfall({ needCalls: 20, doneByOrder: 4, leftCalls: 16 }), undefined);
+  const src = await (await import("node:fs/promises")).readFile(new URL("./orderStore.ts", import.meta.url), "utf8");
+  const check = src.indexOf("callsShortfall({ needCalls: paidIllustrations");
+  const buy = src.indexOf("const visualStatus = await generateOrderVisuals(id, current, spaceService)");
+  assert.ok(check > 0 && buy > check, "job-cap check must run before visuals are bought");
+});

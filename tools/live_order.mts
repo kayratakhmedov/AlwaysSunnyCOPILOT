@@ -42,6 +42,11 @@ if (cmd !== "status") {
   }
   process.env.WAVESPEED_BUDGET_USD = usd;
   process.env.STUDIO_CLAUDE_BUDGET_USD = claudeUsd;
+  // The owner approves dollars; the job caps only guard the server defaults
+  // and must not stop an approved episode half-drawn (pilot 2026-12-13).
+  process.env.WAVESPEED_MAX_QWEN_CALLS ??= "200";
+  process.env.WAVESPEED_MAX_VIDEO_CALLS ??= "100";
+  process.env.WAVESPEED_MAX_AUDIO_CALLS ??= "200";
 }
 
 const store = await import("../server/orderStore.ts");
