@@ -381,6 +381,7 @@ async function startServer(): Promise<void> {
         ? "animated" : "illustrated";
       const order = await createOrder({
         productionFormat, allowMotionInsert: req.body?.allowMotionInsert === true,
+        lengthMode: req.body?.lengthMode === "deep" ? "deep" : req.body?.lengthMode === "short" ? "short" : undefined,
         topic,
         theses,
         durationMode,

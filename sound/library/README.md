@@ -9,7 +9,10 @@
 
 - Фон локации: `ambience_<место>.wav` — `ambience_workshop`, `ambience_atelier`,
   `ambience_courtyard`, `ambience_bazaar`, `ambience_classroom`, `ambience_corridor`,
-  `ambience_library`, `ambience_shop`, `ambience_street`, `ambience_home`.
+  `ambience_library`, `ambience_shop`, `ambience_street`, `ambience_home`,
+  `ambience_hospital`, `ambience_stadium`, `ambience_office`. Заглушки hospital, stadium,
+  office, street синтезирует `python3 tools/make_ambience.py` (FFmpeg, своя лицензия);
+  запись CC0 с тем же именем их заменяет. Студия приводит фон к −27 дБ и приглушает под голосом.
   Длина 20–60 с, без речи, без ярко различимых событий (зацикливается).
 - Синхронные шумы: `<тег>.wav` (или .mp3/.ogg/.flac), 0.3–3 с:
   `brush_stroke`, `ceramic_set_down`, `ceramic_tap`, `paper_rustle`, `page_turn`,

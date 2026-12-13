@@ -34,6 +34,9 @@ export const AMBIENCE_VOCABULARY = [
   "shop",
   "street",
   "home",
+  "hospital",
+  "stadium",
+  "office",
   "none",
 ] as const;
 
@@ -93,6 +96,12 @@ export const AMBIENCE_PROMPTS: Record<Exclude<AmbienceTag, "none">, string> = {
     "Residential street in Tashkent: light traffic far away, birds, breeze in trees, no voices, no music",
   home:
     "Quiet family home room tone: kettle far away, birds outside, no voices, no music",
+  hospital:
+    "Hospital ward room tone: steady heart monitor beep, soft ventilation, distant corridor, no voices, no music",
+  stadium:
+    "Football stadium crowd roar from the stands, wordless, distant chants as noise, no music",
+  office:
+    "Quiet office room tone: air conditioning hum, papers shuffled, a keyboard far away, no voices, no music",
 };
 export type SfxTag = (typeof SFX_VOCABULARY)[number];
 
@@ -202,7 +211,8 @@ export function normalizeSfxCues(
 }
 
 /** Loudness targets of the bed under the voice (TTS speech averages about -19 dB). */
-export const AMBIENCE_TARGET_MEAN_DB = -34;
+/** Room sound of the place at -24…-28 dB (owner, Dec 2026: the bed was too quiet to feel); the voice ducks it further. */
+export const AMBIENCE_TARGET_MEAN_DB = -27;
 export const SFX_TARGET_PEAK_DB = -8;
 /** Effects generated from the picture: one track, peaks a little under the library sounds. */
 export const PICTURE_SFX_TARGET_PEAK_DB = -10;
@@ -276,6 +286,9 @@ const AMBIENCE_SYNONYMS: Array<[RegExp, AmbienceTag]> = [
   [/street|road|park|square|bus|улиц|дорог|парк/, "street"],
   [/atelier|sewing|tailor|ателье|швей/, "atelier"],
   [/shop|store|kiosk|магаз|лавк/, "shop"],
+  [/hospital|clinic|ward|doctor|больниц|клиник|поликлин|врач/, "hospital"],
+  [/stadium|arena|football|match|стадион|матч|футбол/, "stadium"],
+  [/office|bank|bureau|desk|офис|банк|контор/, "office"],
 ];
 
 /**

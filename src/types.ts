@@ -315,8 +315,9 @@ export interface EditHistoryEntry {
 export interface VideoOrder {
   productionFormat?: "illustrated" | "animated";
   allowMotionInsert?: boolean;
-  /** Illustrated edit: the story in two sentences, checked before anything is paid. */
-  logline?: { conflictRu: string; payoffRu: string };
+  /** Illustrated edit: short (45–65 s) or deep (85–115 s). */
+  lengthMode?: "short" | "deep";
+  logline?: { conflictRu: string; payoffRu: string; subjectEn?: string; titlesRu?: string[]; titlesUz?: string[] };
   id: string;
   topic: string;
   theses: string;

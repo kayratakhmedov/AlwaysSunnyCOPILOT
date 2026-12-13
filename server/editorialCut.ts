@@ -5,7 +5,7 @@ import { brand } from "./brand.js";
 import { isFemaleCharacter, STUDIO_CAST } from "./cast.js";
 import { packFor, PACK_EMOTIONS, type PackEmotion } from "./castPack.js";
 import { faceLockViolations, textInArtViolations } from "./faceLock.js";
-import { missingLibraryTagsSync, SFX_VOCABULARY } from "./soundDesign.js";
+import { AMBIENCE_VOCABULARY, missingLibraryTagsSync, SFX_VOCABULARY, type AmbienceTag } from "./soundDesign.js";
 import { captionChunks, lineWords, proportionalWords } from "./wordTiming.js";
 import { captionSafeIssues, safeFocusBox } from "./safeZone.js";
 import { wrapSubtitleLines } from "./editorialRules.js";
@@ -84,6 +84,26 @@ export interface EditorialPanel {
    */
   signRu?: string;
   signUz?: string;
+  /** Composition of the picture: the opening alternates the three (reference: 8 set-ups before the explanation). */
+  framing?: Framing;
+  /** The place's room sound under this panel (sound/library/ambience_<tag>.wav). */
+  ambience?: AmbienceTag;
+}
+
+export const FRAMINGS = ["close", "wide", "over_shoulder"] as const;
+export type Framing = (typeof FRAMINGS)[number];
+/** What each framing asks of the image model. */
+export const FRAMING_EN: Record<Framing, string> = {
+  close: "Composition: a close view of the subject filling most of the frame.",
+  wide: "Composition: a wide view of the whole scene, the subject readable in it.",
+  over_shoulder: "Composition: over-the-shoulder view, a softly blurred shoulder and back of a generic person in the near foreground (no face), the subject sharp beyond it.",
+};
+
+/** Length the owner chose for the episode (order.lengthMode); none means the writer picks within the format's bounds. */
+export const LENGTH_MODES = { short: [45, 65], deep: [85, 115] } as const;
+export type LengthMode = keyof typeof LENGTH_MODES;
+export function episodeRange(mode?: LengthMode): [number, number] {
+  return mode && LENGTH_MODES[mode] ? [...LENGTH_MODES[mode]] as [number, number] : [EPISODE_MIN_SEC, EPISODE_MAX_SEC];
 }
 
 interface Board {
@@ -95,6 +115,11 @@ interface Board {
   /** Cast ids from the studio pool (cast/cards): who voices the stereotype, who breaks it. */
   stereotypeId?: string;
   counterId?: string;
+  /** The object of the dispute in English (smartphone, wedding invitation, rent contract): in the first picture. */
+  subjectEn?: string;
+  /** 3–5 titles as a life situation or a pain («Когда…», «Ловушка…»), RU and UZ. */
+  titlesRu?: string[];
+  titlesUz?: string[];
   panels: Array<Omit<EditorialPanel, "speaker"> & {
     ru: string; uz: string; imageEn: string; stagingRu: string;
     seconds: number; sfx: string; speaker?: number;
@@ -104,11 +129,13 @@ interface Board {
 const schema = js.obj({
   titleRu: js.str, titleUz: js.str, conflictRu: js.str, payoffRu: js.str,
   stereotypeId: js.str, counterId: js.str,
+  subjectEn: js.str, titlesRu: js.arr(js.str), titlesUz: js.arr(js.str),
   panels: js.arr(js.obj({
     beat: js.oneOf(BEATS), speaker: js.int,
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
     fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool, detailEn: js.str, signRu: js.str, signUz: js.str,
+    framing: js.oneOf(FRAMINGS), ambience: js.oneOf(AMBIENCE_VOCABULARY),
   })),
 });
 
@@ -157,6 +184,8 @@ export function toEditorialScenes(board: Board): SceneItem[] {
         ...(raw.pauseBefore ? { pauseBefore: true } : {}),
         ...(isDetailPair(p.cut) && raw.detailEn?.trim() ? { detailEn: raw.detailEn.trim() } : {}),
         ...(p.signRu?.trim() && p.signUz?.trim() ? { signRu: p.signRu.trim(), signUz: p.signUz.trim() } : {}),
+        ...(FRAMINGS.includes(raw.framing as Framing) ? { framing: raw.framing } : {}),
+        ...(AMBIENCE_VOCABULARY.includes(raw.ambience as AmbienceTag) ? { ambience: raw.ambience } : {}),
       },
     } as SceneItem;
   });
@@ -174,7 +203,7 @@ export function paidIllustrations(scenes: SceneItem[]): number {
  */
 const CALL_TO_ACTION = /подпиш|подписыва|став(ьте|ь) лайк|лайкни|лайк(ом|и)?(?![а-яё])|поделись|поделитесь|перешл(и|ите)|жми(те)? на|колокольч|наш(ем|ег)о? канал|obuna|layk|ulash(ing|ingiz)|kanalimiz|kanalga|qo[ʻ'‘`]ng[ʻ'‘`]iroqcha/iu;
 
-type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert">;
+type Brief = Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts" | "durationMode" | "audience" | "editorialMode" | "viewerGoal" | "allowMotionInsert" | "lengthMode">;
 
 function topicWords(s: string): string[] {
   return (s.toLowerCase().match(/[а-яёa-z]{4,}/gu) ?? [])
@@ -290,11 +319,67 @@ export function imageDensityIssues(scenes: SceneItem[]): string[] {
   return out;
 }
 
+/**
+ * The first 20 s (reference: 8 set-ups before the explanation) and the bridge
+ * into the facts. Only boards that carry framings (older ones have none).
+ * - the opening alternates three compositions: close, wide, over-the-shoulder;
+ * - the first part of the facts opens on a macro of one object (the coin
+ *   before the stadium): a detail_wide pair with its own macro.
+ */
+export function openingIssues(scenes: SceneItem[]): string[] {
+  if (!scenes.some((s) => s.editorialPanel?.framing)) return [];
+  const out: string[] = [];
+  let t = 0;
+  const opening: SceneItem[] = [];
+  for (const s of scenes) { if (t >= OPENING_SEC) break; opening.push(s); t += s.targetSeconds; }
+  const framed = opening.filter((s) => s.editorialPanel?.cut !== "reaction");
+  framed.forEach((s, i) => {
+    if (i && s.editorialPanel?.framing && s.editorialPanel.framing === framed[i - 1].editorialPanel?.framing)
+      out.push(`План ${s.index + 1}: в первые ${OPENING_SEC} с ракурс повторяется (${s.editorialPanel.framing}) — чередуйте крупный, общий и через плечо.`);
+  });
+  const used = new Set(framed.map((s) => s.editorialPanel?.framing).filter(Boolean));
+  if (framed.length >= 3 && used.size < 3) out.push(`В первые ${OPENING_SEC} с нужны все три композиции: close, wide, over_shoulder (сейчас: ${[...used].join(", ")}).`);
+  if (scenes[0]?.editorialPanel?.cut === "reaction") out.push("План 1: ролик открывается предметом спора, а не головой героя.");
+  const bridge = scenes.find((s) => s.editorialPanel?.beat === "fact");
+  if (bridge && !(bridge.editorialPanel?.cut === "detail_wide" && bridge.editorialPanel.detailEn))
+    out.push(`План ${bridge.index + 1}: в факты входят через предмет-мост — cut=detail_wide с макро-кадром предмета (detailEn), потом общий план факта.`);
+  return out;
+}
+
+/** The first picture shows the object of the dispute (the cover at 0:00). */
+export function subjectIssues(subjectEn: string | undefined, scenes: SceneItem[]): string[] {
+  if (subjectEn === undefined || !scenes.length) return [];
+  const words = subjectEn.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  if (!words.length) return ["Назовите предмет спора (subjectEn): телефон, договор, деньги, приглашение — он виден с 0-й секунды."];
+  const first = (scenes[0].visualDirection ?? "").toLowerCase();
+  return words.some((w) => first.includes(w.slice(0, Math.max(4, w.length - 1)))) ? []
+    : [`План 1: предмет спора («${subjectEn}») должен быть в первой иллюстрации — это обложка на 0:00.`];
+}
+
+/** Titles as a life situation or a pain, never an encyclopedia heading. */
+const ENCYCLOPEDIC = /^(о|об|про|обзор|анализ|история|роль|влияние|особенности|рынок|тема)\s/iu;
+const SITUATION = /^(когда|ловушка)/iu;
+export function titleIssues(titlesRu: string[] | undefined, titlesUz: string[] | undefined): string[] {
+  if (titlesRu === undefined) return [];
+  const out: string[] = [];
+  const ru = titlesRu.map((t) => t.trim()).filter(Boolean), uz = (titlesUz ?? []).map((t) => t.trim()).filter(Boolean);
+  if (ru.length < 3 || ru.length > 5) out.push(`Заголовков нужно 3–5, сейчас ${ru.length}.`);
+  if (uz.length !== ru.length) out.push("Узбекских заголовков столько же, сколько русских.");
+  if (ru.filter((t) => SITUATION.test(t)).length < 2) out.push("Хотя бы два заголовка — жизненная ситуация или боль: «Когда…» или «Ловушка…».");
+  for (const t of ru) {
+    if (ENCYCLOPEDIC.test(t)) out.push(`Заголовок «${t}» звучит как статья, а не как ситуация зрителя.`);
+    if ([...t].length > 70) out.push(`Заголовок «${t}» длиннее 70 знаков.`);
+  }
+  for (const t of uz) if ([...t].length > 80) out.push(`Sarlavha «${t}» длиннее 80 знаков.`);
+  return out;
+}
+
 export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: EpisodeLines[] = []): string[] {
-  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent), ...duoVoiceIssues(scenes), ...pingPongIssues(scenes), ...imageDensityIssues(scenes)];
+  const issues: string[] = [...hookWarmupIssues(scenes), ...openingIssues(scenes), ...repetitionIssues(scenes, recent), ...duoVoiceIssues(scenes), ...pingPongIssues(scenes), ...imageDensityIssues(scenes)];
   const total = scenes.reduce((n,s) => n + s.targetSeconds, 0);
-  if (!(total >= EPISODE_MIN_SEC && total <= EPISODE_MAX_SEC))
-    issues.push(`Выпуск длится ${total} с: нужно от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с — длину выбирает история.`);
+  const [minSec, maxSec] = episodeRange(brief.lengthMode);
+  if (!(total >= minSec && total <= maxSec))
+    issues.push(`Выпуск длится ${total} с: нужно от ${minSec} до ${maxSec} с${brief.lengthMode ? ` (режим «${brief.lengthMode === "deep" ? "глубокий" : "короткий"}»)` : " — длину выбирает история"}.`);
   const opening = scenes.slice(0,2).map(s => s.ruNarration).join(" ").toLowerCase();
   const anchors = topicWords(brief.topic);
   if (anchors.length && !anchors.some(w => opening.includes(w))) issues.push("В первых двух репликах зритель должен услышать предмет заказа.");
@@ -372,8 +457,8 @@ export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: Episo
   // The references speak 85–97% of the time: a thin script leaves silences the edit cannot hide.
   const ruWords = scenes.reduce((n, s) => n + words(s.ruNarration), 0);
   const expected = episodeSecondsEstimate(scenes);
-  if (scenes.length && (expected < EPISODE_MIN_SEC + 1 || expected > EPISODE_MAX_SEC - 1))
-    issues.push(`По расчёту голоса выпуск займёт около ${Math.round(expected)} с, а нужно ${EPISODE_MIN_SEC}–${EPISODE_MAX_SEC} с: монтаж идёт за речью, паузы не растягиваются. ${expected < EPISODE_MIN_SEC + 1 ? "Добавьте мысль, расчёт или реплику." : "Сократите."}`);
+  if (scenes.length && (expected < minSec + 1 || expected > maxSec - 1))
+    issues.push(`По расчёту голоса выпуск займёт около ${Math.round(expected)} с, а нужно ${minSec}–${maxSec} с: монтаж идёт за речью, паузы не растягиваются. ${expected < minSec + 1 ? "Добавьте мысль, расчёт или реплику." : "Сократите."}`);
   if (total && ruWords < total * 2) issues.push(`Речи мало: ${ruWords} слов на ${total} с. Голос должен звучать почти всё время — около 2–2,6 слова на секунду.`);
   // Hook: the first sentence fits in about three seconds.
   const hook = (scenes[0]?.ruNarration ?? "").split(/(?<=[.!?…])\s+/u)[0] ?? "";
@@ -464,14 +549,14 @@ function stems(line: string): Set<string> {
  * episode must actually open on that conflict and close on that payoff.
  * A board that cannot do this is a list of facts, not a story.
  */
-export function loglineIssues(logline: { conflictRu?: string; payoffRu?: string } | undefined, scenes: SceneItem[]): string[] {
-  const issues: string[] = [];
+export function loglineIssues(logline: { conflictRu?: string; payoffRu?: string; subjectEn?: string; titlesRu?: string[]; titlesUz?: string[] } | undefined, scenes: SceneItem[]): string[] {
+  const issues: string[] = [...subjectIssues(logline?.subjectEn, scenes), ...titleIssues(logline?.titlesRu, logline?.titlesUz)];
   const conflict = logline?.conflictRu?.trim() ?? "";
   const payoff = logline?.payoffRu?.trim() ?? "";
   const oneSentence = (t: string) => t.split(/[.!?…]+\s+(?=[А-ЯЁA-Z])/u).length === 1 && t.split(/\s+/u).length <= 22;
   if (!conflict || !oneSentence(conflict)) issues.push("Конфликт выпуска нужно сказать одной фразой до 22 слов: что поставлено на карту.");
   if (!payoff || !oneSentence(payoff)) issues.push("Развязку нужно сказать одной фразой до 22 слов: к чему приходит спор.");
-  if (issues.length || !scenes.length) return issues;
+  if (!conflict || !payoff || !oneSentence(conflict) || !oneSentence(payoff) || !scenes.length) return issues;
   const overlap = (a: Set<string>, text: string) => [...stems(text)].some((w) => a.has(w));
   const opening = scenes.slice(0, 3).map((s) => s.ruNarration).join(" ");
   const ending = scenes.slice(-3).map((s) => s.ruNarration).join(" ");
@@ -502,7 +587,12 @@ ${rosterForWriter()}
 У каждой реплики speaker: 1 или 2. Герой 2 говорит больше, но у героя 1 не меньше пятой части слов: он возражает, уточняет, сомневается — он не мишень.
 ДИАЛОГ, А НЕ ЛЕКЦИЯ. Никаких монологов эксперта: ни один герой не говорит дольше ${MAX_RUN_SEC} с подряд. Герой 1 вклинивается, перебивает, переспрашивает и возражает каждые 7–12 с на протяжении всего ролика; первые ${OPENING_SEC} с — быстрый пинг-понг, не меньше ${OPENING_TURNS} смен говорящего; в целом не меньше одной смены на 15 с (5–7 на 90 с). Герой 2 не читает доклад: коротко парирует каждый выпад, и последнюю реплику части conclusion говорит он — афоризм до ${APHORISM_MAX_WORDS} слов, который хочется повторить.
 
-ДЛИНА. Ты сам выбираешь длину по истории: от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с. Простой стереотип с одним расчётом — 45–60 с; спорный, с историей и двумя расчётами — 90–115 с. Не растягивай.
+${brief.lengthMode === "deep" ? `ДЛИНА. Глубокий выпуск: ${LENGTH_MODES.deep[0]}–${LENGTH_MODES.deep[1]} с (YouTube Shorts). Плотный спор с историей и двумя расчётами; больше выпадов героя 1, не длиннее реплики.` : brief.lengthMode === "short" ? `ДЛИНА. Короткий выпуск: ${LENGTH_MODES.short[0]}–${LENGTH_MODES.short[1]} с (Reels, TikTok). Один расчёт, один поворот.` : `ДЛИНА. Ты сам выбираешь длину по истории: от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с. Простой стереотип с одним расчётом — 45–60 с; спорный, с историей и двумя расчётами — 90–115 с. Не растягивай.`}
+
+ПЕРВЫЕ ${OPENING_SEC} СЕКУНД. Предмет спора виден с 0-й секунды: subjectEn — сам предмет по-английски (smartphone, rent contract, wedding invitation, banknotes), и он стоит в imageEn первого плана. framing у каждого плана: close — предмет крупно, wide — общий план места, over_shoulder — через плечо (размытое плечо обычного человека на переднем плане, без лица, предмет резкий за ним). В первые ${OPENING_SEC} с чередуй все три, не повторяя ракурс подряд.
+ПРЕДМЕТ-МОСТ. Первый план части fact — cut=detail_wide: макро-кадр одного предмета (монета, квитанция, ключ) в detailEn, через который зритель «проваливается» в факт, и потом общий план факта.
+ЗВУК МЕСТА. ambience у каждого плана — тихий фон места из ${AMBIENCE_VOCABULARY.join(", ")}: дом, улица, больница (писк монитора), стадион (гул), офис (бумаги). none — только если места нет.
+ЗАГОЛОВКИ. titlesRu — 3–5 вариантов названия как жизненная ситуация или боль («Когда футболист зарабатывает больше врача», «Ловушка своего жилья»), не меньше двух начинаются с «Когда» или «Ловушка», до 70 знаков, никогда как статья («О рынке труда»). titlesUz — столько же, по-узбекски, своими словами.
 
 ШЕСТЬ ЧАСТЕЙ (beat у каждого плана, строго по порядку):
 1) hook — 0–5 с. План 1: герой 1 всерьёз произносит стереотип (до 12 слов). Через 2–4 с герой 2 отвечает резким встречным вопросом (реплика с «?»). Первая иллюстрация — обложка: предмет спора виден сразу.
@@ -532,7 +622,12 @@ ${revision ? "Редактор просит: " + revision.instruction + ". Пр�
   });
   return {
     scenes: toEditorialScenes(res.data), titleRu: res.data.titleRu, titleUz: res.data.titleUz,
-    logline: { conflictRu: res.data.conflictRu?.trim() ?? "", payoffRu: res.data.payoffRu?.trim() ?? "" },
+    logline: {
+      conflictRu: res.data.conflictRu?.trim() ?? "", payoffRu: res.data.payoffRu?.trim() ?? "",
+      subjectEn: res.data.subjectEn?.trim() ?? "",
+      titlesRu: (res.data.titlesRu ?? []).map((t) => t.trim()).filter(Boolean),
+      titlesUz: (res.data.titlesUz ?? []).map((t) => t.trim()).filter(Boolean),
+    },
     model: modelLabel(res), usage: res.usage,
   };
 }

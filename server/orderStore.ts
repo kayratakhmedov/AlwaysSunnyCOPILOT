@@ -40,7 +40,7 @@ import {
   synthesizeSceneSpeechWithEngine,
   type SpokenLine,
 } from "./geminiPipeline.js";
-import { DRAMATIC_PAUSE_SEC, editorialIssues, EPISODE_MAX_SEC, EPISODE_MIN_SEC, loglineIssues, paidIllustrations, illustrationCap, writeEditorialBoard } from "./editorialCut.js";
+import { DRAMATIC_PAUSE_SEC, editorialIssues, EPISODE_MAX_SEC, EPISODE_MIN_SEC, loglineIssues, paidIllustrations, illustrationCap, FRAMING_EN, writeEditorialBoard } from "./editorialCut.js";
 import { generatePitches, generateScriptAndCast, reviseScriptForOwner } from "./writersRoom.js";
 import { THINKING_COST_FACTOR, THINKING_MODEL_LABEL, type ThinkingUsage } from "./llm.js";
 import { type MusicBrief, composeMusicBrief } from "./musicDirector.js";
@@ -649,7 +649,7 @@ export function illustrationPrompt(scene: SceneItem): string {
   const note = scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "";
   // Boards before the brand contract (no beat) keep their exact prompt, so their paid art is reused.
   if (!p.beat) return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` + note;
-  return `Draw one full-bleed vertical editorial illustration. ${STYLE_REFERENCE_ROLE_EN} Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ` +
+  return `Draw one full-bleed vertical editorial illustration. ${STYLE_REFERENCE_ROLE_EN} Depict this specific subject and setting: ${scene.visualDirection}. ${p.framing ? FRAMING_EN[p.framing] + " " : ""}Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ` +
     `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${CLEAN_SURFACES_PROMPT_EN} No logos.` + note;
 }
 
@@ -872,6 +872,7 @@ async function syncWaveSpeedCost(id: string): Promise<void> {
 interface NewOrderParams {
   productionFormat?: VideoOrder["productionFormat"];
   allowMotionInsert?: boolean;
+  lengthMode?: "short" | "deep";
   topic: string;
   theses: string;
   durationMode: DurationMode;
@@ -923,6 +924,7 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
     id,
     productionFormat: params.productionFormat,
     allowMotionInsert: params.productionFormat === "illustrated" && params.allowMotionInsert === true,
+    ...(params.productionFormat === "illustrated" && (params.lengthMode === "short" || params.lengthMode === "deep") ? { lengthMode: params.lengthMode } : {}),
     idempotencyKey: params.idempotencyKey,
     topic: params.topic.trim(),
     theses: params.theses.trim(),
@@ -1994,6 +1996,8 @@ async function ensureSfxInLibrary(id: string, scenes: SceneItem[]): Promise<stri
 /** Ambience of every shot: its place's (scene map), else the episode's. */
 export function ambienceByShotOf(order: Pick<VideoOrder, "scenes" | "sceneMaps" | "ambience">): string[] {
   return order.scenes.map((s) => {
+    // Illustrated edit: each panel names its place's sound.
+    if (s.editorialPanel?.ambience) return normalizeAmbience(s.editorialPanel.ambience);
     const own = order.sceneMaps?.find((m) => m.locationId && m.locationId === s.shotPlan?.locationId)?.ambience;
     return normalizeAmbience(own || order.ambience);
   });

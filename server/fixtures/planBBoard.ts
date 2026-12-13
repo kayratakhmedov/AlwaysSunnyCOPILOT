@@ -22,14 +22,27 @@ export const PLAN_B_ROWS: PlanBRow[] = [
   ["fork", 2, "hold", 3, "А вы бы пошли на свадьбу без плова?", "Siz oshsiz to‘yga borarmidingiz?"],
 ];
 
-export function planBBoard(rows: PlanBRow[] = PLAN_B_ROWS, ids: [string, string] = ["P08", "P03"]) {
+/** The opening alternates three compositions; the cycle never repeats one twice in a row. */
+const FRAMING_CYCLE = ["close", "over_shoulder", "wide"] as const;
+
+export interface PlanBExtras { subjectEn: string; titlesRu: string[]; titlesUz: string[]; ambience: string }
+export const PLAN_B_EXTRAS: PlanBExtras = {
+  subjectEn: "wedding invitation card",
+  titlesRu: ["Когда свадьба стоит пять лет зарплаты", "Ловушка тысячи гостей", "Свадьба в долг: кому это нужно"],
+  titlesUz: ["To‘y besh yillik maosh turganda", "Ming mehmon tuzog‘i", "Qarzga to‘y: bu kimga kerak"],
+  ambience: "home",
+};
+
+export function planBBoard(rows: PlanBRow[] = PLAN_B_ROWS, ids: [string, string] = ["P08", "P03"], extras: PlanBExtras = PLAN_B_EXTRAS) {
   return {
+    subjectEn: extras.subjectEn, titlesRu: extras.titlesRu, titlesUz: extras.titlesUz,
     titleRu: "Свадьба в долг", titleUz: "Qarzga to‘y",
     conflictRu: "Свадьба на тысячу гостей кажется долгом чести, а оборачивается долгом банку на пять лет.",
     payoffRu: "Суть обычая — люди, а не число стульев, и каждый решает, что для него оболочка.",
     stereotypeId: ids[0], counterId: ids[1],
     panels: rows.map(([beat, speaker, cut, seconds, ru, uz, extra], i) => ({ beat, speaker, cut, seconds, ru, uz,
-      imageEn: `illustration ${i}`, stagingRu: `образ ${i}`,
+      imageEn: i ? `illustration ${i}` : `${extras.subjectEn} on the table, illustration 0`,
+      framing: FRAMING_CYCLE[i % 3], ambience: extras.ambience, stagingRu: `образ ${i}`,
       detailEn: cut === "wide_detail" || cut === "detail_wide" ? `macro close-up ${i}` : "", emotion: "talking", focusX: 0.4, focusY: 0.4, sfx: "", fact: 0, figure: "", loop: false, pauseBefore: false, signRu: "", signUz: "", ...extra })),
   };
 }

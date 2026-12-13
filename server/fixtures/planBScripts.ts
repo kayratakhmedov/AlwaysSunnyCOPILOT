@@ -6,14 +6,17 @@
  *
  * The ФАКТ lines here are TEST EXAMPLES, not verified facts: never publish them.
  */
-import { planBBoard, type PlanBRow } from "./planBBoard.js";
+import { planBBoard, type PlanBExtras, type PlanBRow } from "./planBBoard.js";
 
-export interface FixtureScript { topic: string; fact: string; ids: [string, string]; rows: PlanBRow[]; conflictRu: string; payoffRu: string }
+export interface FixtureScript { topic: string; fact: string; ids: [string, string]; rows: PlanBRow[]; conflictRu: string; payoffRu: string; extras: PlanBExtras }
 
 export const SCRIPT_RENT: FixtureScript = {
   topic: "Снимать квартиру — деньги на ветер",
   fact: "ФАКТ: Пример для тестов: банк просит первый взнос по ипотеке 25% цены квартиры.",
   ids: ["P05", "P10"],
+  extras: { subjectEn: "apartment keys", ambience: "street",
+    titlesRu: ["Когда ипотека съедает зарплату", "Ловушка своих стен", "Снимать или брать в долг"],
+    titlesUz: ["Ipoteka maoshni yeb qo‘yganda", "O‘z devorlari tuzog‘i", "Ijara yoki qarz"] },
   conflictRu: "Снимать квартиру кажется деньгами на ветер, а ипотека без взноса держит семью у банка двадцать лет.",
   payoffRu: "Снимать — не стыд, а пауза, пока мечта не покупается в долг на полжизни.",
   rows: [
@@ -38,6 +41,9 @@ export const SCRIPT_TUTOR: FixtureScript = {
   topic: "Без репетитора в вуз не поступить",
   fact: "ФАКТ: Пример для тестов: в вузы подали около миллиона заявлений, а мест было около 300 тысяч.",
   ids: ["P02", "P07"],
+  extras: { subjectEn: "exam answer sheet", ambience: "office",
+    titlesRu: ["Когда репетитор дороже машины", "Ловушка платного спокойствия", "Поступить без репетитора"],
+    titlesUz: ["Repetitor mashinadan qimmat bo‘lganda", "Pullik xotirjamlik tuzog‘i", "Repetitorsiz kirish"] },
   conflictRu: "Без репетитора поступление кажется невозможным, а год занятий стоит как машина и ничего не гарантирует.",
   payoffRu: "Репетитор помогает, но бежать к тесту придётся самому, а платим мы за спокойствие.",
   rows: [
@@ -59,5 +65,5 @@ export const SCRIPT_TUTOR: FixtureScript = {
 };
 
 export function fixtureBoard(s: FixtureScript) {
-  return { ...planBBoard(s.rows, s.ids), titleRu: s.topic, titleUz: s.topic, conflictRu: s.conflictRu, payoffRu: s.payoffRu };
+  return { ...planBBoard(s.rows, s.ids, s.extras), titleRu: s.topic, titleUz: s.topic, conflictRu: s.conflictRu, payoffRu: s.payoffRu };
 }

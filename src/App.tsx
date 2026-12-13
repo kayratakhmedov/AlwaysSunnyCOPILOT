@@ -90,6 +90,7 @@ export const App: React.FC = () => {
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("adults");
   const [format, setFormat] = useState("illustrated");
+  const [lengthMode, setLengthMode] = useState<"short" | "deep">("short");
   const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -270,6 +271,7 @@ export const App: React.FC = () => {
           editorialMode,
           productionFormat: format === "animated" ? "animated" : "illustrated",
           allowMotionInsert: format === "insert",
+          ...(format === "animated" ? {} : { lengthMode }),
           // Provider, keyframe and video models are chosen by the server.
           idempotencyKey,
         }),
@@ -617,6 +619,16 @@ export const App: React.FC = () => {
                     <option value="insert">Иллюстрированный монтаж · до одной анимированной вставки</option>
                     <option value="animated">Игровая сценка · анимация каждого плана</option>
                   </select>
+                  {format !== "animated" && (
+                    <>
+                      <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="length-mode">Длина спора</label>
+                      <select id="length-mode" value={lengthMode} onChange={e => setLengthMode(e.target.value as "short" | "deep")}
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
+                        <option value="short">Короткий · 45–65 с (Reels, TikTok)</option>
+                        <option value="deep">Глубокий · 85–115 с (YouTube Shorts)</option>
+                      </select>
+                    </>
+                  )}
 
                   {showAdvanced && (
                     <div className="mt-3 space-y-3 pt-1">

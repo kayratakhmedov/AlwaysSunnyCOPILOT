@@ -637,7 +637,15 @@ export interface VideoOrder {
   productionFormat?: "illustrated" | "animated";
   allowMotionInsert?: boolean;
   /** Illustrated edit: the story in two sentences, checked before anything is paid. */
-  logline?: { conflictRu: string; payoffRu: string };
+  logline?: {
+    conflictRu: string; payoffRu: string;
+    /** The object of the dispute, in the first picture (the cover at 0:00). */
+    subjectEn?: string;
+    /** 3–5 titles as a life situation or pain («Когда…», «Ловушка…»). */
+    titlesRu?: string[]; titlesUz?: string[];
+  };
+  /** Illustrated edit: short (45–65 s, Reels/TikTok) or deep (85–115 s, YouTube Shorts); none — the writer picks 45–115 s. */
+  lengthMode?: "short" | "deep";
   id: string;
   /** Voice of each speaker per language, fixed at the first voicing (no two speakers share one). */
   episodeVoices?: { ru?: Record<string, string>; uz?: Record<string, string> };
