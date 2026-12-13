@@ -350,7 +350,7 @@ function speechPcm(ssml: string): { pcm: Buffer; meta: Array<{ text: string; t0:
     const d = Math.max(0.14, letters.length * 0.062);
     tone(d);
     const t1 = samples.length / rate;
-    const split = tok.match(/^([^ʻ'’]+)[ʻ'’](.+)$/u);
+    const split = tok.match(/^([^ʻʼ'’‘`]+)[ʻʼ'’‘`](.+)$/u);
     if (split) {
       const mid = t0 + (d * split[1].length) / letters.length;
       meta.push({ text: split[1], t0, t1: mid }, { text: split[2].replace(/[^\p{L}\p{N}]/gu, ""), t0: mid, t1 });
@@ -701,8 +701,16 @@ if (ILLUSTRATED) {
   const broken = uzAss.split("\n").filter((l) => l.startsWith("Dialogue:"))
     .flatMap((l) => lineWords(l.split(",").slice(9).join(",").replace(/\{[^}]*\}/g, "").replace(/\\N/g, " ")))
     .filter((w) => wordKey(w) && !uzKeys.has(wordKey(w)));
-  const apos = [...uzKeys].length && o.scenes.some((sc) => /[ʻ'’]/u.test(sc.uzNarration));
-  console.log(`Узбекские титры: слов с апострофом в тексте — ${apos ? "есть" : "нет"}; разорванных слов ${broken.length}`);
+  const aposWords = o.scenes.flatMap((sc) => lineWords(`${sc.uzNarration} ${sc.replyUz ?? ""}`)).filter((w) => /\p{L}[ʻʼ'’‘`]\p{L}/u.test(w));
+  console.log(`Узбекские титры: слов с апострофом ${aposWords.length} (Azure отдал их кусками), разорванных слов ${broken.length}`);
+  if (!aposWords.length) finding("в узбекском тексте нет слов с апострофом — проверка разрыва не сработала");
+  // The finale: the aphorism's last word opens to the two-shot, in both languages' timelines.
+  const { pictureTimeline } = await import("../server/editorialRender.ts");
+  for (const lang of ["ru", "uz"] as const) {
+    const tl = pictureTimeline(o.scenes, o.scenes.map((s) => s.shotSeconds ?? s.targetSeconds), lang);
+    console.log(`Финал ${lang}: ${tl.finale ? `общий план обоих героев с ${tl.finale.at.toFixed(2)} с плана ${tl.finale.index + 1}` : "нет"}`);
+    if (!tl.finale) finding(`финальный общий план не поставлен (${lang})`);
+  }
   if (broken.length) finding(`узбекские титры рвут слова: ${broken.slice(0, 4).join(", ")}`);
   const shots = o.scenes.map((s) => s.shotSeconds ?? 0);
   const pauseAt = o.scenes.findIndex((s) => s.editorialPanel?.pauseBefore);
