@@ -28,8 +28,8 @@ export const SCRIPT_RENT: FixtureScript = {
     ["math", 1, "hold", 3, "Восемь? Это же почти вся зарплата.", "Sakkiz? Bu deyarli butun maosh-ku."],
     ["math", 2, "detail_wide", 5, "Разницу в три миллиона откладывай, и через пять лет взнос твой.", "Uch million farqni chetga qo‘y, besh yilda boshlang‘ich to‘lov seniki."],
     ["math", 1, "hold", 3, "А если цены за пять лет улетят?", "Besh yilda narxlar osmonga chiqib ketsa-chi?"],
-    ["conclusion", 2, "detail_wide", 5, "Своё жильё — хорошая мечта. Плохо, когда мечту берут в долг на полжизни.", "O‘z uying — yaxshi orzu. Yomoni, orzuni yarim umrlik qarzga olishganda.", { pauseBefore: true }],
-    ["conclusion", 1, "hold", 3, "Выходит, снимать — не стыд, а пауза.", "Demak, ijara — uyat emas, tanaffus."],
+    ["conclusion", 1, "hold", 3, "Так что, всю жизнь по чужим углам?", "Nima, butun umr begona burchaklardami?"],
+    ["conclusion", 2, "detail_wide", 5, "Снимать — не стыд, а пауза. Плохо, когда мечту берут в долг на полжизни.", "Ijara — uyat emas, tanaffus. Yomoni, orzuni yarim umrlik qarzga olish.", { pauseBefore: true }],
     ["fork", 2, "hold", 3, "Вы бы взяли ипотеку на двадцать лет?", "Siz yigirma yillik ipotekaga rozi bo‘larmidingiz?"],
   ],
 };
@@ -52,8 +52,8 @@ export const SCRIPT_TUTOR: FixtureScript = {
     ["math", 1, "hold", 3, "А сам он что, учебник откроет?", "O‘zi darslik ochadimi, nima?"],
     ["math", 2, "detail_wide", 5, "Откроет, если час в день решать прошлые тесты. Бесплатно, на телефоне.", "Ochadi, agar kuniga bir soat o‘tgan testlarni yechsa. Bepul, telefonda."],
     ["math", 1, "hold", 3, "Час в день за целый год?", "Butun yil kuniga bir soatmi?"],
-    ["conclusion", 2, "detail_wide", 5, "Репетитор — костыль, а не ноги. Помогает, но бежать придётся самому.", "Repetitor — tayoq, oyoq emas. Yordam beradi, lekin yugurish o‘zingga qoladi.", { pauseBefore: true }],
-    ["conclusion", 1, "hold", 3, "Платим, значит, за спокойствие, а не за баллы.", "Demak, ballga emas, xotirjamlikka to‘laymiz."],
+    ["conclusion", 1, "hold", 3, "Так что, совсем без репетитора?", "Nima, umuman repetitorsizmi?"],
+    ["conclusion", 2, "detail_wide", 5, "Репетитор — костыль, а не ноги. Платим за спокойствие, а бежим сами.", "Repetitor — tayoq, oyoq emas. Xotirjamlikka to‘laymiz, yugurish esa o‘zimizga.", { pauseBefore: true }],
     ["fork", 2, "hold", 3, "Отдали бы эти деньги репетитору или ребёнку?", "Bu pulni repetitorga berardingizmi yoki bolaga?"],
   ],
 };

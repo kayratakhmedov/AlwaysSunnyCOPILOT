@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { duoVoiceIssues, editorialIssues, loglineIssues, toEditorialScenes } from "./editorialCut.js";
+import { duoVoiceIssues, editorialIssues, imageDensityIssues, loglineIssues, paidIllustrations, pingPongIssues, toEditorialScenes } from "./editorialCut.js";
+import { PLAN_B_ROWS, type PlanBRow } from "./fixtures/planBBoard.js";
+import { macroPrompt } from "./orderStore.js";
 import { planBBoard, PLAN_B_FACT } from "./fixtures/planBBoard.js";
 import { fixtureBoard, SCRIPT_RENT, SCRIPT_TUTOR, type FixtureScript } from "./fixtures/planBScripts.js";
 import { avoidForWriter, hookWarmupIssues, repetitionIssues, type EpisodeLines } from "./scriptQa.js";
@@ -78,4 +80,37 @@ test("the argument sounds like two people: a pair of one sex and close age is st
   assert.match(duoVoiceIssues(pair("P04", "P06")).join(), /похожи/, "two men 23 and 35");
   assert.match(duoVoiceIssues(pair("P03", "P05")).join(), /монолог/, "two women 21 and 29");
   assert.match(duoVoiceIssues(pair("P08", "P08")).join(), /один и тот же/);
+});
+
+test("a dialogue, not a lecture: long monologues, a slow opening and a closing line by hero 1 are caught", () => {
+  const board = (rows: PlanBRow[]) => toEditorialScenes(planBBoard(rows) as never);
+  for (const sc of [wedding(), scenesOf(SCRIPT_RENT), scenesOf(SCRIPT_TUTOR)]) assert.deepEqual(pingPongIssues(sc), []);
+  // Hero 2 lectures for 15 s: stake, stake, fact in a row.
+  const lecture = PLAN_B_ROWS.map((r, i) => (i === 3 || i === 6 ? [r[0], 2, ...r.slice(2)] as PlanBRow : r));
+  assert.match(pingPongIssues(board(lecture)).join(), /Лекция: герой 2 говорит/);
+  // The first 20 s with one change of speaker only.
+  const slow = PLAN_B_ROWS.map((r, i) => (i === 3 ? [r[0], 2, ...r.slice(2)] as PlanBRow : r));
+  assert.match(pingPongIssues(board(slow)).join(), /пинг-понг/);
+  // Hero 1 has the last word of the conclusion: the argument is not closed.
+  const open = PLAN_B_ROWS.map((r, i) => (i === 11 ? PLAN_B_ROWS[12] : i === 12 ? PLAN_B_ROWS[11] : r));
+  assert.match(pingPongIssues(board(open)).join(), /афористичной/);
+});
+
+test("image density: the quote counts every macro close-up; too few or too many pictures for the length are caught", () => {
+  const w = wedding();
+  assert.equal(paidIllustrations(w), 20, "14 panels + 6 macro close-ups");
+  assert.deepEqual(imageDensityIssues(w), []);
+  // A pair without its own macro: a crop of the wide picture is refused.
+  const crop = toEditorialScenes({ ...planBBoard(), panels: planBBoard().panels.map((p) => ({ ...p, detailEn: "" })) } as never);
+  assert.match(imageDensityIssues(crop).join(), /отдельной макро-иллюстрацией/);
+  // Too few: 3 pictures stretched over 50 s.
+  const few = w.slice(0, 3).map((s) => ({ ...s, targetSeconds: 17, editorialPanel: { ...s.editorialPanel!, detailEn: undefined, cut: "hold" as const } }));
+  assert.match(imageDensityIssues(few).join(), /нужно не меньше 9/);
+  // The macro prompt asks for a close-up with a blurred backdrop, never a face.
+  const pair = w.find((s) => s.editorialPanel?.detailEn)!;
+  const prompt = macroPrompt(pair);
+  assert.match(prompt, /macro close-up/);
+  assert.match(prompt, /Shallow depth of field/);
+  assert.match(prompt, /blurred/);
+  assert.match(prompt, new RegExp(pair.editorialPanel!.detailEn!));
 });

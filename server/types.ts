@@ -370,6 +370,8 @@ export interface VisualAssetRecord {
 export interface SceneVisualAssets {
   backdrop?: VisualAssetRecord;
   startFrame?: VisualAssetRecord;
+  /** Illustrated pair cut: the macro close-up of the subject, a generation of its own. */
+  detailFrame?: VisualAssetRecord;
   endFrame?: VisualAssetRecord;
   clip?: VisualAssetRecord;
   comparedFastClip?: VisualAssetRecord;

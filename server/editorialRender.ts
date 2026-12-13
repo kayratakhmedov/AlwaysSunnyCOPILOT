@@ -7,7 +7,7 @@ import type { SceneItem } from "./types.js";
 import { coverHeadRects, figureLayout, reactionHeadRect, safeZoneIssues, type Rect } from "./safeZone.js";
 import type { PackEmotion } from "./castPack.js";
 import { blurredBackdrop, clampFocus, HERO_SHADOW, softShadowChain } from "./layers.js";
-import { cameraKeys, easeExpr, FPS, jCutPictureSeconds, punchHeadRect, punchlineIndex, speakerHeadRect, WHIP_FRAMES, ZOOM_DETAIL, ZOOM_WIDE, zoomExpr } from "./editRhythm.js";
+import { cameraKeys, easeExpr, FPS, jCutPictureSeconds, punchHeadRect, punchlineIndex, pushExpr, speakerHeadRect, WHIP_FRAMES, ZOOM_DETAIL, ZOOM_WIDE, zoomExpr } from "./editRhythm.js";
 import { figureWordAt, phraseBreakNear, wordsOfLine } from "./wordTiming.js";
 
 const run = promisify(execFile);
@@ -43,6 +43,8 @@ export async function renderEditorialPanel(
     cover?: Array<{ id: string; emotion: PackEmotion }>;
     /** The punchline: the speaker goes to a tight close-up over a blurred picture on the beat. */ punch?: boolean;
     /** A new part of the story starts / the next one follows: whip in / out. */ whipIn?: boolean; whipOut?: boolean;
+    /** Wide/detail pair: the macro close-up drawn on its own; the panel cuts between the two pictures on the beat. */
+    detailArt?: string;
   } = {}
 ): Promise<void> {
   const frames = Math.max(1, Math.round(duration * FPS));
@@ -81,8 +83,20 @@ export async function renderEditorialPanel(
     ? `${openingZoom}+0.24*pow(1-on/${Math.max(1, frames - 1)},2)`
     : zoomExpr(cameraKeys(panel.cut, frames, mid), frames, { in: opts.whipIn, out: opts.whipOut && !panel.loop });
   const inputs = ["-i", artwork];
-  let filter = `[0:v]scale=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h}:force_original_aspect_ratio=increase,crop=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h},setsar=1,` +
-    `zoompan=z='${z}':x='(iw-iw/zoom)*${clampFocus(panel.focusX)}':y='(ih-ih/zoom)*${clampFocus(panel.focusY)}':d=${frames}:s=1080x1920:fps=${FPS}[l0]`;
+  const cam = (k: number, zoom: string, fx: number, fy: number, label: string) =>
+    `[${k}:v]scale=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h}:force_original_aspect_ratio=increase,crop=${EDITORIAL_CANVAS.w}:${EDITORIAL_CANVAS.h},setsar=1,` +
+    `zoompan=z='${zoom}':x='(iw-iw/zoom)*${clampFocus(fx)}':y='(ih-ih/zoom)*${clampFocus(fy)}':d=${frames}:s=1080x1920:fps=${FPS}[${label}]`;
+  const macro = opts.detailArt && (panel.cut === "wide_detail" || panel.cut === "detail_wide") && !panel.loop;
+  let filter: string;
+  if (macro) {
+    // Two pictures, a hard cut on the beat: the wide one and the macro close-up, each with a light push.
+    const wideFirst = panel.cut === "wide_detail";
+    inputs.push("-i", opts.detailArt!);
+    const at = (wide: boolean) => (wide ? [panel.focusX, panel.focusY] : [0.5, 0.5]) as [number, number];
+    filter = cam(wideFirst ? 0 : 1, pushExpr(0, mid, { in: opts.whipIn, frames }), ...at(wideFirst), "pa") + ";" +
+      cam(wideFirst ? 1 : 0, pushExpr(mid, frames, { out: opts.whipOut, frames }), ...at(!wideFirst), "pb") +
+      `;[pa][pb]overlay=0:0:enable='gte(n,${mid})'[l0]`;
+  } else filter = cam(0, z, panel.focusX, panel.focusY, "l0");
   let layer = 0;
   // A round head from the sheet on a soft shadow; it pops 0.96 → 1 in 150 ms when it appears.
   const addHead = (file: string, r: Rect, o: { fromFrame?: number; dim?: boolean } = {}) => {
@@ -153,10 +167,15 @@ async function imageWidth(file: string): Promise<number> {
 export function pictureTimeline(scenes: SceneItem[], slots: number[], lang?: "ru" | "uz") {
   const illustrated = scenes.length > 0 && scenes.every((s) => s.editorialPanel);
   const { seconds, delay } = illustrated ? jCutPictureSeconds(scenes, slots, lang) : { seconds: slots, delay: slots.map(() => 0) };
-  const beats = scenes.map((s, i) => Math.min(seconds[i] - 0.3, Math.max(0.3, (s.editorialPanel ? panelBeatSec(s, slots[i]) : seconds[i] / 2) - delay[i])));
+  // One language's own cut hears only its own words: the renderer and the meter of that file must agree
+  // (the meter once averaged RU and UZ and called a planned cut "extra").
+  const heard = lang ? scenes.map((s) => ({ ...s, ...(lang === "ru" ? { uzWords: undefined } : { ruWords: undefined }) })) : scenes;
+  const beats = heard.map((s, i) => Math.min(seconds[i] - 0.3, Math.max(0.3, (s.editorialPanel ? panelBeatSec(s, slots[i]) : seconds[i] / 2) - delay[i])));
   const punch = illustrated ? punchlineIndex(scenes) : undefined;
   const starts = seconds.map((_, i) => seconds.slice(0, i).reduce((a, b) => a + b, 0));
   const cuts = starts.slice(1);
   if (punch !== undefined) cuts.push(starts[punch] + beats[punch]);
+  // A macro pair cuts from one picture to the other on its beat.
+  scenes.forEach((s, i) => { if (s.editorialPanel?.detailEn && s.visualAssets?.detailFrame && !s.editorialPanel.loop && i !== punch) cuts.push(starts[i] + beats[i]); });
   return { seconds, delay, beats, punch, cuts: cuts.sort((a, b) => a - b) };
 }

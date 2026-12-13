@@ -17,8 +17,8 @@ export const PLAN_B_ROWS: PlanBRow[] = [
   ["math", 1, "hold", 3, "Пять лет? Я думал, отдадим за год.", "Besh yil? Men bir yilda uzamiz debman."],
   ["math", 2, "detail_wide", 5, "Двести гостей — это год без долга и отпуск всей семьёй.", "Ikki yuz mehmon — qarzsiz bir yil va butun oila bilan dam olish."],
   ["math", 1, "hold", 3, "А если гостей меньше, что скажут соседи?", "Mehmon kam bo‘lsa, qo‘shnilar nima deydi?"],
-  ["conclusion", 2, "detail_wide", 5, "Обычай — это встретить людей. Долг — уже не обычай, а оболочка.", "Odat — odamlarni kutib olish. Qarz esa odat emas, qobiq.", { pauseBefore: true }],
-  ["conclusion", 1, "hold", 3, "Ладно. Суть — люди, а не число стульев.", "Mayli. Mohiyati — odamlar, stullar soni emas."],
+  ["conclusion", 1, "hold", 3, "Ладно. А суть тогда в стульях?", "Mayli. Unda mohiyat stullardami?"],
+  ["conclusion", 2, "detail_wide", 5, "Суть — люди за столом. Долг на пять лет — уже не обычай, а оболочка.", "Mohiyat — dasturxon atrofidagi odamlar. Besh yillik qarz esa odat emas, qobiq.", { pauseBefore: true }],
   ["fork", 2, "hold", 3, "А вы бы пошли на свадьбу без плова?", "Siz oshsiz to‘yga borarmidingiz?"],
 ];
 
@@ -29,6 +29,7 @@ export function planBBoard(rows: PlanBRow[] = PLAN_B_ROWS, ids: [string, string]
     payoffRu: "Суть обычая — люди, а не число стульев, и каждый решает, что для него оболочка.",
     stereotypeId: ids[0], counterId: ids[1],
     panels: rows.map(([beat, speaker, cut, seconds, ru, uz, extra], i) => ({ beat, speaker, cut, seconds, ru, uz,
-      imageEn: `illustration ${i}`, stagingRu: `образ ${i}`, emotion: "talking", focusX: 0.4, focusY: 0.4, sfx: "", fact: 0, figure: "", loop: false, pauseBefore: false, ...extra })),
+      imageEn: `illustration ${i}`, stagingRu: `образ ${i}`,
+      detailEn: cut === "wide_detail" || cut === "detail_wide" ? `macro close-up ${i}` : "", emotion: "talking", focusX: 0.4, focusY: 0.4, sfx: "", fact: 0, figure: "", loop: false, pauseBefore: false, ...extra })),
   };
 }

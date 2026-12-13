@@ -34,6 +34,9 @@ const BEAT_RU: Record<Beat, string> = {
 export const EPISODE_MIN_SEC = 45;
 export const EPISODE_MAX_SEC = 115;
 /** One view on screen: 2–3 s, as in the references (median plan 1.5–2.2 s, no still longer than 3 s). */
+function isPair(cut: Cut) { return cut === "wide_detail" || cut === "detail_wide" || cut === "reaction"; }
+/** A wide view and a close view of one subject: the close one is a macro illustration of its own. */
+export function isDetailPair(cut: string) { return cut === "wide_detail" || cut === "detail_wide"; }
 const SINGLE_VIEW = [2, 3] as const;
 const PAIR_VIEWS = [4, 6] as const;
 /** Syllables a second of the studio's Azure voices at a normal pace (RU ≈ 5.5, UZ ≈ 5). */
@@ -68,6 +71,12 @@ export interface EditorialPanel {
   speaker?: 1 | 2;
   /** A held silence of DRAMATIC_PAUSE_SEC before this panel's line (the twist). At most one per episode. */
   pauseBefore?: boolean;
+  /**
+   * Pair cuts only: the close view is its own macro illustration (shallow
+   * depth of field, blurred backdrop), not a crop of the wide one — a crop
+   * enlarges a detail the model drew small. Older boards have none and crop.
+   */
+  detailEn?: string;
 }
 
 interface Board {
@@ -92,7 +101,7 @@ const schema = js.obj({
     beat: js.oneOf(BEATS), speaker: js.int,
     ru: js.str, uz: js.str, imageEn: js.str, stagingRu: js.str, seconds: js.int,
     cut: js.oneOf(cuts), focusX: js.num, focusY: js.num, emotion: js.oneOf(PACK_EMOTIONS),
-    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool,
+    fact: js.int, sfx: js.str, figure: js.str, loop: js.bool, pauseBefore: js.bool, detailEn: js.str,
   })),
 });
 
@@ -118,7 +127,8 @@ export function toEditorialScenes(board: Board): SceneItem[] {
   const duo = board.stereotypeId && board.counterId ? [board.stereotypeId.trim(), board.counterId.trim()] as const : undefined;
   return board.panels.map((raw, index) => {
     // A loop is the last panel coming back to the first picture: same art, same opening frame.
-    const loop = index === last && index > 0 && raw.loop === true && first.cut !== "reaction" && first.cut !== "motion";
+    // Not after a macro pair: the episode opens on its close-up, which the wide art cannot land on.
+    const loop = index === last && index > 0 && raw.loop === true && first.cut !== "reaction" && first.cut !== "motion" && !(isDetailPair(first.cut) && first.detailEn?.trim());
     const p = loop ? { ...raw, cut: "hold" as Cut, imageEn: first.imageEn, focusX: first.focusX, focusY: first.focusY, figure: first.figure, fact: first.fact } : raw;
     const speaker = raw.speaker === 1 || raw.speaker === 2 ? raw.speaker : undefined;
     const id = duo && speaker ? duo[speaker - 1] : "MASHA";
@@ -138,6 +148,7 @@ export function toEditorialScenes(board: Board): SceneItem[] {
         ...(raw.beat && BEATS.includes(raw.beat) ? { beat: raw.beat } : {}),
         ...(speaker ? { speaker } : {}),
         ...(raw.pauseBefore ? { pauseBefore: true } : {}),
+        ...(isDetailPair(p.cut) && raw.detailEn?.trim() ? { detailEn: raw.detailEn.trim() } : {}),
       },
     } as SceneItem;
   });
@@ -145,7 +156,7 @@ export function toEditorialScenes(board: Board): SceneItem[] {
 
 /** Panels that need their own art (a loop reuses the first illustration). */
 export function paidIllustrations(scenes: SceneItem[]): number {
-  return scenes.filter((s) => !s.editorialPanel?.loop).length;
+  return scenes.filter((s) => !s.editorialPanel?.loop).length + scenes.filter((s) => s.editorialPanel?.detailEn && !s.editorialPanel.loop).length;
 }
 
 /**
@@ -163,7 +174,7 @@ function topicWords(s: string): string[] {
     .map(w => w.slice(0, Math.max(4, w.length - 2)));
 }
 
-const isPair = (cut: Cut) => cut !== "hold" && cut !== "motion";
+
 /** Spoken words (a dash or other punctuation is not a word). */
 const words = (t?: string) => lineWords(t).length;
 
@@ -188,8 +199,73 @@ export function duoVoiceIssues(scenes: SceneItem[]): string[] {
   return [];
 }
 
+/** Longest stretch one hero may speak without the other cutting in (reference: interruptions every 7–12 s). */
+export const MAX_RUN_SEC = 12;
+/** Opening ping-pong: this many changes of speaker within the first OPENING_SEC. */
+export const OPENING_SEC = 20;
+export const OPENING_TURNS = 3;
+/** Closing aphorism: hero 2's last conclusion line, this many words at most. */
+export const APHORISM_MAX_WORDS = 14;
+/** Unique illustrations per second of episode: owner's floor 15 per 90 s, cost ceiling one per 2.5 s. */
+export const IMAGES_MIN_PER_SEC = 15 / 90;
+export const IMAGES_MAX_PER_SEC = 1 / 2.5;
+
+/**
+ * A dialogue, not a lecture (second QA audit, reference @koshvkurse): neither
+ * hero holds the floor longer than MAX_RUN_SEC; the first 20 s are a quick
+ * ping-pong; at least one change of speaker every 15 s; hero 2 closes the
+ * argument with a short aphorism (the last conclusion line).
+ */
+export function pingPongIssues(scenes: SceneItem[]): string[] {
+  const panels = scenes.map((s) => ({ who: s.editorialPanel?.speaker, sec: s.targetSeconds, beat: s.editorialPanel?.beat, ru: s.ruNarration }));
+  if (panels.length < 4 || panels.some((p) => p.who !== 1 && p.who !== 2)) return [];
+  const out: string[] = [];
+  const total = panels.reduce((n, p) => n + p.sec, 0);
+  let run = 0, runStart = 0, t = 0, turns = 0, opening = 0;
+  panels.forEach((p, i) => {
+    if (i && p.who !== panels[i - 1].who) {
+      turns++;
+      if (t < OPENING_SEC) opening++;
+      run = 0; runStart = t;
+    }
+    run += p.sec;
+    if (run > MAX_RUN_SEC && !out.some((m) => m.startsWith("Лекция")))
+      out.push(`Лекция: герой ${p.who} говорит ${run} с подряд (с ${runStart}-й секунды) — собеседник должен вклиниться, переспросить или возразить не реже чем раз в ${MAX_RUN_SEC} с.`);
+    t += p.sec;
+  });
+  if (opening < OPENING_TURNS) out.push(`Первые ${OPENING_SEC} с — быстрый пинг-понг: нужно не меньше ${OPENING_TURNS} смен говорящего, сейчас ${opening}.`);
+  const need = Math.max(4, Math.ceil(total / 15));
+  if (turns < need) out.push(`Смен говорящего ${turns} на ${total} с: нужно не меньше ${need} — спор, а не доклад.`);
+  const conclusion = panels.filter((p) => p.beat === "conclusion");
+  const last = conclusion[conclusion.length - 1];
+  if (conclusion.length && (last.who !== 2 || words(last.ru) > APHORISM_MAX_WORDS))
+    out.push(`Вывод закрывает герой 2 короткой афористичной репликой (до ${APHORISM_MAX_WORDS} слов): последняя реплика части conclusion — его.`);
+  return out;
+}
+
+/** Unique illustrations of the episode against its length (owner's floor, cost ceiling); a close-up of a small object is a macro of its own. */
+export function imageDensityIssues(scenes: SceneItem[]): string[] {
+  const total = scenes.reduce((n, s) => n + s.targetSeconds, 0);
+  if (!total || !scenes.some((s) => s.editorialPanel?.beat)) return [];
+  const out: string[] = [];
+  const images = paidIllustrations(scenes);
+  const lo = Math.ceil(total * IMAGES_MIN_PER_SEC), hi = Math.floor(total * IMAGES_MAX_PER_SEC);
+  if (images < lo) out.push(`Иллюстраций ${images} на ${total} с: нужно не меньше ${lo} (15 на 90 с) — новый образ каждые 2,5–3,5 с в объяснении.`);
+  if (images > hi) out.push(`Иллюстраций ${images} на ${total} с: больше ${hi} (одна на 2,5 с) — смета растёт без пользы; дайте ритм реакциями героев.`);
+  scenes.forEach((s, i) => {
+    const p = s.editorialPanel;
+    if (p && isDetailPair(p.cut) && !p.detailEn)
+      out.push(`План ${i + 1}: крупный план предмета — отдельной макро-иллюстрацией (detailEn), а не вырезкой из общего плана.`);
+    if (p?.detailEn) {
+      const faces = faceLockViolations(p.detailEn);
+      if (faces.length) out.push(`План ${i + 1}: макро-кадр не рисует героев и лица (${faces.join(", ")}).`);
+    }
+  });
+  return out;
+}
+
 export function editorialIssues(brief: Brief, scenes: SceneItem[], recent: EpisodeLines[] = []): string[] {
-  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent), ...duoVoiceIssues(scenes)];
+  const issues: string[] = [...hookWarmupIssues(scenes), ...repetitionIssues(scenes, recent), ...duoVoiceIssues(scenes), ...pingPongIssues(scenes), ...imageDensityIssues(scenes)];
   const total = scenes.reduce((n,s) => n + s.targetSeconds, 0);
   if (!(total >= EPISODE_MIN_SEC && total <= EPISODE_MAX_SEC))
     issues.push(`Выпуск длится ${total} с: нужно от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с — длину выбирает история.`);
@@ -385,6 +461,7 @@ ${STEREOTYPE_MISSION}
 ГЕРОИ. Выбери двух из пула студии (id из списка): stereotypeId — герой 1, он произносит стереотип; counterId — герой 2, он его ломает. Подбирай так, чтобы стереотип звучал естественно в устах героя 1 (возраст, занятие), а спор был узнаваемым. Спор должен звучать двумя разными людьми: герои разного пола или с разницей в возрасте от ${DUO_MIN_AGE_GAP} лет (голос героя не меняет темп и высоту).
 ${rosterForWriter()}
 У каждой реплики speaker: 1 или 2. Герой 2 говорит больше, но у героя 1 не меньше пятой части слов: он возражает, уточняет, сомневается — он не мишень.
+ДИАЛОГ, А НЕ ЛЕКЦИЯ. Никаких монологов эксперта: ни один герой не говорит дольше ${MAX_RUN_SEC} с подряд. Герой 1 вклинивается, перебивает, переспрашивает и возражает каждые 7–12 с на протяжении всего ролика; первые ${OPENING_SEC} с — быстрый пинг-понг, не меньше ${OPENING_TURNS} смен говорящего; в целом не меньше одной смены на 15 с (5–7 на 90 с). Герой 2 не читает доклад: коротко парирует каждый выпад, и последнюю реплику части conclusion говорит он — афоризм до ${APHORISM_MAX_WORDS} слов, который хочется повторить.
 
 ДЛИНА. Ты сам выбираешь длину по истории: от ${EPISODE_MIN_SEC} до ${EPISODE_MAX_SEC} с. Простой стереотип с одним расчётом — 45–60 с; спорный, с историей и двумя расчётами — 90–115 с. Не растягивай.
 
@@ -405,7 +482,7 @@ ${avoidForWriter(recent)}
 ФАКТЫ. fact — номер строки ФАКТ в общем массиве verifiedFacts (нумерация с 1) или 0 для наглядной аналогии. Цифры в репликах — только из этой строки. Не выдавай аналогию за хронику. Без придуманных очевидцев и чужих цитат.
 
 МОНТАЖ. Каждая иллюстрация отвечает на вопрос, который только что задала реплика; сначала буквальное (настоящий предмет, место, документ), метафора — только после. imageEn — конкретная самостоятельная композиция компактно по-английски; stagingRu — что зритель заметит и зачем. Рисунок без букв, цифр и портретов реальных людей. Героев студии и любые лица НЕ рисовать: лица героев студия подставляет только готовыми спрайтами из листа эмоций (cut=reaction, обложка); в imageEn — предметы, места, руки, силуэты со спины, без имён героев. figure — короткое число, процент или счёт ровно в написании строки ФАКТ, если его важно увидеть; иначе пустая строка; для motion всегда пустая строка.
-Ритм как у эталонов: картинка меняется каждые 2–3 с. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом деталь; detail_wide — деталь, потом контекст; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. Голова говорящего стоит у его края кадра (герой 1 слева, герой 2 справа, внизу над субтитрами или вверху): значимую деталь держи по центру или у края собеседника. Реплика после драматической паузы — панчлайн: студия даёт на нём плотный крупный план говорящего. focusX и focusY — положение значимой детали от 0 до 1; держи focusX от ${z.left.toFixed(2)} до ${(1 - z.right).toFixed(2)}, focusY от ${z.top.toFixed(2)} до ${(1 - z.bottom).toFixed(2)}: сверху шапка Reels и TikTok, справа кнопки, снизу подпись площадок и субтитры.
+Ритм как у эталонов: картинка меняется каждые 2–3 с. Плотность: новая предметная или сюжетная иллюстрация каждые 2,5–3,5 с в объяснении — не меньше 15 уникальных рисунков на 90 с (10 на 60 с) и не больше одного на 2,5 с; в пинг-понге ритм держат реакции героев. cut: hold — один ракурс 2–3 с; wide_detail — общий план, потом макро-деталь; detail_wide — макро-деталь, потом контекст; у пары обязательно detailEn — отдельный макро-кадр предмета (монета, экран, документ, ключ, весы) по-английски: предмет крупно в центре, резкий, малая глубина резкости, задник — размытый намёк на место из imageEn; студия рисует его отдельно и не вырезает деталь из общего плана; у остальных cut detailEn — пустая строка; reaction — иллюстрация, потом голова говорящего героя с эмоцией emotion; пары — 4–6 с. seconds — целое. Реакций не больше трети планов. Голова говорящего стоит у его края кадра (герой 1 слева, герой 2 справа, внизу над субтитрами или вверху): значимую деталь держи по центру или у края собеседника. Реплика после драматической паузы — панчлайн: студия даёт на нём плотный крупный план говорящего. focusX и focusY — положение значимой детали от 0 до 1; держи focusX от ${z.left.toFixed(2)} до ${(1 - z.right).toFixed(2)}, focusY от ${z.top.toFixed(2)} до ${(1 - z.bottom).toFixed(2)}: сверху шапка Reels и TikTok, справа кнопки, снизу подпись площадок и субтитры.
 ${brief.allowMotionInsert ? "Допускается одна вставка cut=motion длиной 2–3 с только для действия, которое важно увидеть в движении. Опиши одно простое движение объекта в imageEn." : "cut=motion запрещён, лимит платных клипов нулевой."}
 Речь заполняет план: 2–2,6 слова на секунду, голос звучит почти всё время, как у эталонов. sfx — один подходящий звук из ${sounds.join(", ")} либо пустая строка.
 ${revision ? "Редактор просит: " + revision.instruction + ". Предыдущая раскадровка: " + JSON.stringify({

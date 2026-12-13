@@ -341,7 +341,9 @@ export async function renderSharedVisualTrack(params: {
       await renderEditorialPanel(scene.editorialPanel, generatedStartFramePath, clipDuration, outClipPath, timeline.beats[i],
         { first: i === 0, opening: scenes[0]?.editorialPanel, speakerId: scene.editorialPanel.speaker ? scene.characterId : undefined,
           cover: i === 0 ? editorialCover(scenes) : undefined, punch: i === timeline.punch,
-          whipIn: isBeatChange(scenes, i), whipOut: i + 1 < scenes.length && isBeatChange(scenes, i + 1) });
+          whipIn: isBeatChange(scenes, i), whipOut: i + 1 < scenes.length && isBeatChange(scenes, i + 1),
+          detailArt: scene.editorialPanel.detailEn && scene.visualAssets?.detailFrame?.localPath && await fileExists(scene.visualAssets.detailFrame.localPath)
+            ? scene.visualAssets.detailFrame.localPath : undefined });
       clipPaths.push(outClipPath);
       resolvedModes.push("illustrated");
       continue;

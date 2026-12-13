@@ -60,6 +60,22 @@ export function longestStillSec(keys: CameraKey[], frames: number): number {
   return longest;
 }
 
+/** Light push on a macro close-up or its wide partner (owner: 5–12%): the picture is drawn for the frame, nothing is enlarged. */
+export const MACRO_PUSH = 0.08;
+
+/**
+ * Zoom of one of the two pictures of a macro pair: a slow eased push of
+ * MACRO_PUSH over its own part of the panel (frames from..to), with the
+ * panel's whip kick at its outer edge.
+ */
+export function pushExpr(from: number, to: number, whip: { in?: boolean; out?: boolean; frames: number }): string {
+  // A gentle quadratic ease: a slow push, not the snap of a framing change.
+  const parts = [`${ZOOM_WIDE}`, `${MACRO_PUSH}*(1-pow(1-clip((on-${from})/${Math.max(1, to - from)},0,1),2))`];
+  if (whip.in) parts.push(`0.08*(1-${easeExpr(`on/${WHIP_FRAMES * 2}`)})`);
+  if (whip.out) parts.push(`0.08*${easeExpr(`(on-${whip.frames - WHIP_FRAMES})/${WHIP_FRAMES}`)}`);
+  return parts.join("+");
+}
+
 /** The zoom of a panel as an FFmpeg zoompan expression: eased steps between framings, a slow drift, an optional whip kick. */
 export function zoomExpr(keys: CameraKey[], frames: number, whip: { in?: boolean; out?: boolean } = {}): string {
   const parts = [`${keys[0].zoom}`, `${DRIFT}*(0.5-0.5*cos(PI*on/${Math.max(1, frames - 1)}))`];

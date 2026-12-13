@@ -10,7 +10,7 @@ import {
   punchHeadRect, punchlineIndex, SPEAKER_HEAD_PX, speakerHeadRect, zoomExpr,
 } from "./editRhythm.js";
 import { toEditorialScenes } from "./editorialCut.js";
-import { renderEditorialPanel } from "./editorialRender.js";
+import { pictureTimeline, renderEditorialPanel } from "./editorialRender.js";
 import { planBBoard, PLAN_B_ROWS } from "./fixtures/planBBoard.js";
 import { safeArea, safeZoneIssues } from "./safeZone.js";
 import type { WordTime } from "./wordTiming.js";
@@ -112,4 +112,44 @@ test("render: whip blurs the cut frames, the speaker's head sits on their side, 
     const c = { x: 440, y: 900, w: 200, h: 200 };
     assert.ok(diff(await gray(punch, 10, c), await gray(punch, 50, c)) > 10, "close-up arrives on the beat, centred");
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("a macro pair is two pictures: the wide one, then a hard cut on the beat to its own close-up, each with a light push", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "macro-"));
+  try {
+    const art = async (name: string, color: string) => {
+      const f = path.join(dir, name);
+      await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${color}:s=1620x2880`, "-frames:v", "1", f]);
+      return f;
+    };
+    const wide = await art("wide.png", "red"), macro = await art("macro.png", "blue");
+    const out = path.join(dir, "pair.mp4");
+    await renderEditorialPanel({ cut: "wide_detail", focusX: 0.5, focusY: 0.5, emotion: "calm", fact: 0, detailEn: "a coin" },
+      wide, 2, out, 1, { detailArt: macro });
+    const at = async (t: number) => {
+      const { stdout } = await run("ffmpeg", ["-v", "error", "-ss", String(t), "-i", out, "-vf", "crop=2:2:540:960", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { encoding: "buffer" });
+      const [r, , b] = [...(stdout as Buffer)];
+      return r > b ? "wide" : "macro";
+    };
+    assert.equal(await at(0.4), "wide");
+    assert.equal(await at(1.5), "macro");
+    // The detail_wide order starts on the close-up.
+    await renderEditorialPanel({ cut: "detail_wide", focusX: 0.5, focusY: 0.5, emotion: "calm", fact: 0, detailEn: "a coin" },
+      wide, 2, out, 1, { detailArt: macro });
+    assert.equal(await at(0.4), "macro");
+    assert.equal(await at(1.5), "wide");
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test("one language's cut: the meter's timeline is the renderer's (only that language's words set the beat)", () => {
+  const sc = scenes().map((s) => ({
+    ...s,
+    ruWords: [{ w: "раз", t0: 0, t1: 0.4 }, { w: "два,", t0: 0.5, t1: 0.9 }, { w: "три", t0: 2.6, t1: 3 }],
+    uzWords: [{ w: "bir", t0: 0, t1: 0.4 }, { w: "ikki,", t0: 0.5, t1: 2.3 }, { w: "uch", t0: 2.5, t1: 3 }],
+  }));
+  const slots = sc.map(() => 4);
+  // What the renderer is given for the RU file: the scenes with the Uzbek words dropped.
+  const rendered = pictureTimeline(sc.map((s) => ({ ...s, uzWords: undefined })), slots, "ru");
+  assert.deepEqual(pictureTimeline(sc, slots, "ru").cuts, rendered.cuts);
+  assert.deepEqual(pictureTimeline(sc, slots, "ru").beats, rendered.beats);
 });

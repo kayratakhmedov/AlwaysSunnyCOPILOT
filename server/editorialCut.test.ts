@@ -46,7 +46,7 @@ test("«План Б» board: two pool heroes, six parts in order, 45–115 s —
   assert.deepEqual(order.scenes.map((s) => s.speakerRuId).slice(0, 2), ["P08", "P03"]);
   assert.equal(order.scenes[0].speakerUzId, "P08", "a hero speaks both languages in their own voice");
   assert.deepEqual(order.scenes[0].visibleIds, ["P08", "P03"], "the cover shows both heroes");
-  assert.equal(order.scenes[11].editorialPanel?.pauseBefore, true);
+  assert.equal(order.scenes[12].editorialPanel?.pauseBefore, true);
   assert.equal(slotMinSeconds(order, order.scenes[0]), 0);
   // A question for the comments is the format's ending, not a forbidden call to action.
   order.scenes[13].ruNarration = "Напишите в комментариях: а вы бы пошли на свадьбу без плова?";
@@ -87,7 +87,7 @@ test("a scoreboard must reproduce its cited score; the quote counts every paid i
   assert.deepEqual(editorialIssues(order, order.scenes), []);
   order.scenes[5].editorialPanel!.figure = "300";
   assert.match(editorialIssues(order, order.scenes).join(), /экранное число/);
-  assert.equal(paidIllustrations(order.scenes), 14);
+  assert.equal(paidIllustrations(order.scenes), 20, "14 panels + 6 macro close-ups of the wide/detail pairs");
 });
 
 test("paid calls match the quote, stop at the board and reuse results on restart", async () => {

@@ -176,6 +176,12 @@ const settingsFile = () => path.join(studioDataDir(), "studio-settings.json");
 
 const ordersMap = new Map<string, VideoOrder>();
 const activeRuns = new Set<string>();
+/**
+ * Заказы, которые попросили запустить, пока прошлый прогон ещё дописывал
+ * хвост (сверка резерва, снятие отметки). Без этой очереди утверждение,
+ * пришедшее в этот момент, молча терялось и заказ навсегда висел в «queued».
+ */
+const pendingReruns = new Map<string, VisualGenerationService>();
 const quotaTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -625,6 +631,19 @@ function voiceFile(dir: string, scene: SceneItem, lang: "ru" | "uz", index: numb
 export function illustrationPrompt(scene: SceneItem): string {
   const p = scene.editorialPanel!;
   return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ${p.beat ? /* boards before the brand contract keep their exact prompt, so their paid art is reused */ `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ` : ""}No presenter, lettering, captions, readable scores or logos.` +
+    (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+}
+
+/**
+ * The close view of a wide/detail pair: a macro illustration of its own, so
+ * the camera only pushes in 5–12% on it and nothing is enlarged (a crop of
+ * the wide picture blurs a detail the model drew small).
+ */
+export function macroPrompt(scene: SceneItem): string {
+  const p = scene.editorialPanel!;
+  return `Draw one full-bleed vertical editorial illustration, a macro close-up. The supplied image guides line weight, palette and lighting only. ` +
+    `The subject fills the centre of the frame, crisp and detailed: ${p.detailEn}. Shallow depth of field: the backdrop is a softly blurred hint of this setting: ${scene.visualDirection}. ` +
+    `Style: ${brand().illustrationStyleEn}. ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} No presenter, lettering, captions, readable scores or logos.` +
     (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
 }
 
@@ -2023,6 +2042,24 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       // The camera canvas (1.5× the frame): pushes and drifts never enlarge a small picture.
       width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
     scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: frame } };
+    updateOrder(id, { scenes: [...scenes] });
+    if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
+  }
+  // The macro close-ups of wide/detail pairs: generations of their own (counted in the quote by paidIllustrations).
+  for (let i = 0; i < scenes.length; i++) {
+    const scene = scenes[i];
+    if (!scene.editorialPanel?.detailEn || scene.editorialPanel.loop) continue;
+    const prompt = macroPrompt(scene);
+    const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
+    const name = `editorial_${i}_macro_${key}.png`;
+    const destPath = path.join(dir, name);
+    if (scene.visualAssets?.detailFrame?.localPath === destPath && await fileExists(destPath)) continue;
+    updateOrder(id, { status: "visual_generating", stageMessage: `Крупный план ${i+1} из ${scenes.length}`, progressPercent: 82 });
+    const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
+      imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
+      inputImages: [{ path: style.path }], prompt, negativePrompt: "watermark, text, people, faces, portraits, cartoon mascots, wide shot, cluttered background",
+      width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
+    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, detailFrame: frame } };
     updateOrder(id, { scenes: [...scenes] });
     if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
   }
@@ -3674,7 +3711,10 @@ async function runOrderFromCheckpointInLook(
   id: string,
   spaceService: VisualGenerationService
 ): Promise<void> {
-  if (activeRuns.has(id)) return;
+  if (activeRuns.has(id)) {
+    pendingReruns.set(id, spaceService);
+    return;
+  }
   activeRuns.add(id);
 
   const startTime = Date.now();
@@ -4409,7 +4449,17 @@ async function runOrderFromCheckpointInLook(
       }
     }
     activeRuns.delete(id);
+    resumePendingRun(id);
   }
+}
+
+/** Запускает отложенный прогон, если заказ всё ещё ждёт в очереди. */
+function resumePendingRun(id: string): void {
+  const service = pendingReruns.get(id);
+  if (!service) return;
+  pendingReruns.delete(id);
+  if (ordersMap.get(id)?.status !== "queued") return;
+  void runOrderFromCheckpoint(id, service);
 }
 
 /**
@@ -4489,7 +4539,7 @@ export function estimateOrderCost(order: VideoOrder): NonNullable<VideoOrder["co
     const round = (v: number) => Math.round(v * 100) / 100;
     return { provider, shots, imageModel: provider === "wavespeed" ? image.id : undefined, videoModel: motionUsd ? video.id : undefined,
       baseUsd: round(total), withReserveUsd: round(total * 1.3),
-      note: `${shots} иллюстраций ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет: перерисовка по замечанию — из запаса 30%. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка Azure ≈ $${voiceUsd.toFixed(2)} (${voiceCharacters(order.scenes)} знаков по $${azureTtsUsdPerMChars()} за 1M — оценка, сначала тратится пробный кредит Azure).` };
+      note: `${paidIllustrations(order.scenes)} иллюстраций (из них макро-кадров пар: ${order.scenes.filter((x) => x.editorialPanel?.detailEn && !x.editorialPanel.loop).length}) ≈ $${artUsd.toFixed(2)}; видеовставки ≈ $${motionUsd.toFixed(2)}. Дополнительных дублей нет: перерисовка по замечанию — из запаса 30%. Монтаж, звуки из библиотеки${musicOn ? `, фоновая музыка ≈ $${musicUsd.toFixed(2)}` : ""}. Финальный аудит ≈ $${(0.07 * THINKING_COST_FACTOR).toFixed(2)}. Уже учтённые расходы на фактчек и сценарий — $${(order.cost.thinkingUsd ?? 0).toFixed(2)} отдельно. Озвучка Azure ≈ $${voiceUsd.toFixed(2)} (${voiceCharacters(order.scenes)} знаков по $${azureTtsUsdPerMChars()} за 1M — оценка, сначала тратится пробный кредит Azure).` };
   }
   if (provider !== "wavespeed") {
     // No clip check on the free path; Sonnet-measured costs scaled to the studio model.
@@ -4965,6 +5015,9 @@ export async function enqueuePartialEdit(
   if (existing.status !== "completed" && existing.status !== "failed") {
     throw new Error("Дождитесь завершения текущей сборки перед правкой");
   }
+  if (activeRuns.has(id)) {
+    throw new Error("Сборка ещё дописывает итоги — повторите правку через несколько секунд");
+  }
 
   const updated = updateOrder(id, {
     status: "scripting",
@@ -4981,7 +5034,14 @@ async function runPartialEditPipeline(
   id: string,
   instruction: string
 ): Promise<void> {
-  if (activeRuns.has(id)) return;
+  if (activeRuns.has(id)) {
+    updateOrder(id, {
+      status: "failed",
+      stageMessage: "Правка не применена",
+      errorMessage: "Заказ ещё обрабатывался — повторите правку.",
+    });
+    return;
+  }
   activeRuns.add(id);
 
   const startTime = Date.now();
@@ -5381,5 +5441,6 @@ async function runPartialEditPipeline(
     });
   } finally {
     activeRuns.delete(id);
+    resumePendingRun(id);
   }
 }

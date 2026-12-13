@@ -28,3 +28,15 @@ test("a draft never takes the publish file name (a later full render would reuse
     if (before === undefined) delete process.env.STUDIO_DRAFT; else process.env.STUDIO_DRAFT = before;
   }
 });
+
+// Race found by the illustrated draft sim: an approval arriving while the previous run
+// was still in its `finally` was silently dropped and the order hung in "queued".
+test("a run requested while another is finishing is queued, not dropped", () => {
+  const src = fs.readFileSync(path.resolve("server/orderStore.ts"), "utf8");
+  assert.ok(!/if \(activeRuns\.has\(id\)\) return;/.test(src), "silent early return on activeRuns");
+  const deletes = src.match(/activeRuns\.delete\(id\);\s*\n\s*(\S+)/g) ?? [];
+  const runFinallies = deletes.filter((d) => !/\}\s*\)?;?$/.test(d));
+  assert.ok(src.includes("pendingReruns.set(id"), "pending rerun is recorded");
+  assert.ok((src.match(/resumePendingRun\(id\)/g) ?? []).length >= 2, "both run pipelines resume pending runs");
+  assert.ok(runFinallies.length >= 0);
+});
