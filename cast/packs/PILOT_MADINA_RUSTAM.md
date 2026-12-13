@@ -1,5 +1,7 @@
 # Pilot portrait assets: MADINA and P08 (Rustam)
 
+**Status: imported and integrated 2026-12-13** (all 20 PNG, SHA256 verified against PILOT_MADINA_RUSTAM_MANIFEST.json). The earlier note "PNG import pending" is resolved; see «Интеграция» below.
+
 Target: `feature/wavespeed-provider`. Exact paths: `cast/packs/<ID>/portrait/front/<emotion>.png`. Rustam is `P08`, never `RUSTAM`. Both use original supplied character references as visual guidance. Existing turnaround/emotions/reference assets must remain intact.
 
 10 states per ID: neutral, joy, sadness, anger, surprise, fear, speaking, skepticism, explaining, discontent. These file names are proposed keys; compare with actual runtime enum and map aliases explicitly. Do not silently change the existing enum. `speaking` is ordinary dialogue, `explaining` is a deliberate explanatory gesture, `discontent` is restrained dissatisfaction, `anger` is stronger anger.
