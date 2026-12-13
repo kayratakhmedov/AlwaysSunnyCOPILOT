@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { brand } from "./brand.js";
 import { EDITORIAL_CANVAS } from "./editorialRender.js";
 import { editorialIssues, HOOK_MAX_SPOKEN_SEC, toEditorialScenes } from "./editorialCut.js";
-import { CLEAN_SURFACES_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { ART_TEXT_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
 import { PLAN_B_FACT, PLAN_B_ROWS, planBBoard, type PlanBRow } from "./fixtures/planBBoard.js";
 import { illustrationPriceUsd, illustrationPrompt } from "./orderStore.js";
 import { sensitiveTopicHits } from "./tone.js";
@@ -22,10 +22,10 @@ test("image prompt of every illustration: main-cast lock with extras, clean surf
     assert.ok(p.includes(brand().illustrationStyleEn));
     assert.match(brand().illustrationStyleEn, /adult/);
     assert.match(brand().illustrationStyleEn, /no bright toy colours/);
-    // Extras are allowed, the main cast is not; surfaces are blank (labels come from the edit).
+    // Extras are allowed, the main cast is not; text in the drawing is allowed.
     assert.match(p, /background\/secondary characters only, generic appearances, no resemblance to main cast/);
-    assert.ok(p.includes(CLEAN_SURFACES_PROMPT_EN));
-    assert.match(p, /no gibberish letters, no pseudo-writing.*blank papers.*blank screens.*blank signs/);
+    assert.ok(p.includes(ART_TEXT_PROMPT_EN));
+    assert.doesNotMatch(p, /no gibberish letters|blank signs/);
     // The light follows the place; the style picture no longer decides it.
     assert.match(p, /Lighting and colour temperature follow this place and moment/);
     assert.doesNotMatch(p, /palette and lighting only/);

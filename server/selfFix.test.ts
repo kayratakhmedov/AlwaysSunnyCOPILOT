@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { editorialIssues, hedgeIssues, toEditorialScenes } from "./editorialCut.js";
 import { planBBoard, PLAN_B_FACT, PLAN_B_ROWS, type PlanBRow } from "./fixtures/planBBoard.js";
 import { EDITORIAL_FIX_ROUNDS, VOICE_PACE_FIX_ROUNDS, voicePaceInstruction, writeCheckedBoard } from "./orderStore.js";
-import type { VideoOrder } from "./types.js";
+import type { SceneItem, VideoOrder } from "./types.js";
 
 const order = { id: "o1", createdAt: "2026-12-13", topic: "Свадьба", theses: "", coreMessage: "", verifiedFacts: [PLAN_B_FACT],
   durationMode: "standard", lengthMode: "short", productionFormat: "illustrated", scenes: [] } as unknown as VideoOrder;
@@ -105,4 +105,17 @@ test("the job cap is checked before the first paid picture, like the money", asy
   const check = src.indexOf("callsShortfall({ needCalls: paidIllustrations");
   const buy = src.indexOf("const visualStatus = await generateOrderVisuals(id, current, spaceService)");
   assert.ok(check > 0 && buy > check, "job-cap check must run before visuals are bought");
+});
+
+test("paid art is keyed by what it depicts, not by the studio's prompt wording", async () => {
+  const { artContentKey } = await import("./orderStore.js");
+  const scene = { visualDirection: "a wedding hall with rows of chairs", editorialPanel: { beat: "hook", cut: "hold", focusX: 0.5, focusY: 0.5, detailEn: "a stack of chairs" } } as never as SceneItem;
+  const k = artContentKey(scene, "main", "m");
+  assert.equal(artContentKey(scene, "main", "m"), k);
+  assert.notEqual(artContentKey({ ...scene, visualDirection: "a bank office" }, "main", "m"), k, "new subject, new picture");
+  assert.notEqual(artContentKey({ ...scene, visualAssets: { startRejectNote: "fewer chairs", startAttempts: 1 } } as SceneItem, "main", "m"), k, "owner correction, new picture");
+  assert.notEqual(artContentKey(scene, "macro", "m"), k);
+  // The prompt text (rules, style phrases) is not part of the key.
+  const src = await (await import("node:fs/promises")).readFile(new URL("./orderStore.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /JSON\.stringify\(\[prompt, order\.imageModel/);
 });

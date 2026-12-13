@@ -14,9 +14,13 @@ export const FACE_LOCK_PROMPT_EN =
   "People may appear as background/secondary characters only, generic appearances, no resemblance to main cast: " +
   "seen at medium or wide distance, never a single-person portrait or a close-up of a face.";
 
-/** Чистые поверхности: модель картинок рисует псевдобуквы, осмысленный текст накладывает монтаж (signRu / signUz). */
-export const CLEAN_SURFACES_PROMPT_EN =
-  "No text anywhere: no text, no gibberish letters, no pseudo-writing, no numbers; blank papers, blank documents, blank screens, blank signs, blank labels and price tags.";
+/**
+ * Надписи на рисунке разрешены (владелец, 13.12.2026): документ, вывеска, экран
+ * могут нести короткий текст. Слово, которое зритель читает на своём языке,
+ * по-прежнему лучше дать штампом signRu / signUz: одна картинка идёт в оба ролика.
+ */
+export const ART_TEXT_PROMPT_EN =
+  "Text is allowed where the scene naturally has it (documents, signs, screens, price tags): keep it short and legible.";
 
 /**
  * Одиночный портрет или крупное лицо. Лица в толпе, люди в сцене и «faces of
@@ -59,19 +63,9 @@ export function faceLockViolations(imageEn: string | undefined, cast: CharacterC
 }
 
 /**
- * Текст, который модель картинок нарисовала бы буквами: кавычки, «надпись»,
- * «reads», кириллица. Осмысленная надпись идёт в signRu / signUz и
- * накладывается монтажом поверх чистой поверхности.
+ * Задание картинки идёт модели по-английски: кириллица в нём (в том числе
+ * надпись на рисунке по-русски) остановит заказ на языковом шлюзе.
  */
-const TEXT_REQUEST = /\b(lettering|inscriptions?|captions?|headlines?|slogans?|handwriting|handwritten|written (?:on|in|across)|that (?:says|reads)|which (?:says|reads)|saying ["“'«]|reads ["“'«]|labell?ed ["“'«]|with (?:the )?(?:words?|text|title|name)\b|text (?:on|reading|that)|the words?\b)/i;
-
 export function textInArtViolations(imageEn: string | undefined): string[] {
-  const text = imageEn ?? "";
-  const found: string[] = [];
-  const asked = text.match(TEXT_REQUEST)?.[0];
-  if (asked) found.push(`надпись («${asked}»)`);
-  const quoted = text.match(/["“«][^"”»]{2,}["”»]/u)?.[0];
-  if (quoted) found.push(`текст в кавычках (${quoted})`);
-  if (/\p{Script=Cyrillic}/u.test(text)) found.push("кириллица в задании");
-  return found;
+  return /\p{Script=Cyrillic}/u.test(imageEn ?? "") ? ["кириллица в задании"] : [];
 }

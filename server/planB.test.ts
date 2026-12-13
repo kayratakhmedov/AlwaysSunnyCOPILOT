@@ -194,15 +194,13 @@ test("face lock is split: extras in a story scene are allowed, the main cast and
   assert.ok(!mainCast().some((c) => c.id.startsWith("MK") || c.id.startsWith("G0")));
 });
 
-test("no gibberish lettering: text asked of the image model is stopped, a label goes to the edit (signRu / signUz)", async () => {
+test("text in the drawing is allowed (owner, 2026-12-13); only a Cyrillic prompt is stopped", async () => {
   const { textInArtViolations } = await import("./faceLock.js");
-  assert.deepEqual(textInArtViolations("a rental contract on a kitchen table, blank pages, a pen"), []);
-  assert.deepEqual(textInArtViolations("a man in reading glasses at a desk"), []);
-  for (const bad of [
-    'a sign that says "Касса"',
+  for (const ok of [
+    "a rental contract on a kitchen table, a pen",
     "a contract with the words RENT AGREEMENT",
-    "a phone screen showing the headline about salaries",
     "a placard reads 'SALE'",
     "handwritten note on the fridge",
-  ]) assert.ok(textInArtViolations(bad).length > 0, bad);
+  ]) assert.deepEqual(textInArtViolations(ok), [], ok);
+  assert.ok(textInArtViolations('a sign that says "Касса"').length > 0);
 });

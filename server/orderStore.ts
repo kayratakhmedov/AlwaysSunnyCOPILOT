@@ -10,7 +10,7 @@ import path from "node:path";
 import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getCharacterImageDiskPath, registerEpisodeExtras } from "./cast.js";
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
-import { CLEAN_SURFACES_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { ART_TEXT_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
 import { EDITORIAL_CANVAS, pictureTimeline } from "./editorialRender.js";
 import { safeZonePromptEn } from "./safeZone.js";
 import {
@@ -653,7 +653,7 @@ export function illustrationPrompt(scene: SceneItem): string {
   // Boards before the brand contract (no beat) keep their exact prompt, so their paid art is reused.
   if (!p.beat) return `Draw one full-bleed vertical editorial illustration. The supplied image guides line weight, palette and lighting only. Depict this specific subject and setting: ${scene.visualDirection}. Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). No presenter, lettering, captions, readable scores or logos.` + note;
   return `Draw one full-bleed vertical editorial illustration. ${STYLE_REFERENCE_ROLE_EN} Depict this specific subject and setting: ${scene.visualDirection}. ${p.framing ? FRAMING_EN[p.framing] + " " : ""}Keep the focal detail near x=${p.focusX}, y=${p.focusY} (0–1). ` +
-    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${CLEAN_SURFACES_PROMPT_EN} No logos.` + note;
+    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${ART_TEXT_PROMPT_EN} No logos.` + note;
 }
 
 /** What the style picture may decide: the drawing, never the light of the place (owner: warm home, cold stadium, bright clinic, dark office). */
@@ -661,7 +661,7 @@ const STYLE_REFERENCE_ROLE_EN = "The supplied image guides line weight, renderin
 /** Light follows the place and time; the drawing style stays the brand's. */
 export const LOCATION_LIGHT_EN = "Lighting and colour temperature follow this place and moment (warm lamp light at home, cool daylight or floodlights on a street or stadium, bright even light in a clinic, dim light in an office at night), in the same drawing style.";
 /** Negative prompt of the illustrated format: letters and portraits, not people (extras are allowed). */
-const EDITORIAL_NEGATIVE_EN = "watermark, text, letters, gibberish writing, pseudo-text, numbers, logos, portrait, face close-up, cartoon mascots";
+const EDITORIAL_NEGATIVE_EN = "watermark, logos, portrait, face close-up, cartoon mascots";
 
 /**
  * The close view of a wide/detail pair: a macro illustration of its own, so
@@ -672,8 +672,29 @@ export function macroPrompt(scene: SceneItem): string {
   const p = scene.editorialPanel!;
   return `Draw one full-bleed vertical editorial illustration, a macro close-up. ${STYLE_REFERENCE_ROLE_EN} ` +
     `The subject fills the centre of the frame, crisp and detailed: ${p.detailEn}. Shallow depth of field: the backdrop is a softly blurred hint of this setting: ${scene.visualDirection}. ` +
-    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${CLEAN_SURFACES_PROMPT_EN} No logos.` +
+    `Style: ${brand().illustrationStyleEn}. ${LOCATION_LIGHT_EN} ${safeZonePromptEn()} ${FACE_LOCK_PROMPT_EN} ${ART_TEXT_PROMPT_EN} No logos.` +
     (scene.visualAssets?.startRejectNote ? ` Owner correction: ${scene.visualAssets.startRejectNote}` : "");
+}
+
+/**
+ * What a paid picture depicts: the plan's own subject, framing, focus, owner
+ * correction, model and style — not the studio's shared prompt wording. A
+ * change of wording (a rule lifted, a phrase fixed) must not buy every picture
+ * of a waiting order again (pilot 2026-12-13: lifting the text ban would have
+ * redrawn 20 approved illustrations).
+ */
+export function artContentKey(scene: SceneItem, kind: "main" | "macro", imageModel?: string): string {
+  const p = scene.editorialPanel!;
+  return crypto.createHash("sha256").update(JSON.stringify([kind, scene.visualDirection, kind === "macro" ? p.detailEn : null,
+    p.framing ?? null, p.focusX, p.focusY, Boolean(p.beat), scene.visualAssets?.startRejectNote ?? null,
+    imageModel ?? null, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0, 20);
+}
+
+/** The picture already bought for this content: its file is there and it was drawn for the same content (or before keys, never redrawn). */
+async function keptArt(frame: VisualAssetRecord | undefined, contentKey: string, scene: SceneItem): Promise<boolean> {
+  if (!frame?.localPath || !(await fileExists(frame.localPath))) return false;
+  if (frame.contentKey) return frame.contentKey === contentKey;
+  return !(scene.visualAssets?.startAttempts) && !scene.visualAssets?.startRejectNote;
 }
 
 /** One illustration of the illustrated format: camera-canvas size, one style reference. */
@@ -2086,17 +2107,23 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
       continue;
     }
     const prompt = illustrationPrompt(scene);
-    const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
+    const key = artContentKey(scene, "main", order.imageModel);
     const name = `editorial_${i}_${key}.png`;
     const destPath = path.join(dir, name);
-    if (scene.visualAssets?.startFrame?.localPath === destPath && await fileExists(destPath)) continue;
+    if (await keptArt(scene.visualAssets?.startFrame, key, scene)) {
+      if (!scene.visualAssets!.startFrame!.contentKey) {
+        scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: { ...scene.visualAssets!.startFrame!, contentKey: key } } };
+        updateOrder(id, { scenes: [...scenes] });
+      }
+      continue;
+    }
     updateOrder(id, { status: "visual_generating", stageMessage: `Иллюстрация ${i+1} из ${scenes.length}`, progressPercent: 70 + Math.round(i / scenes.length * 12) });
     const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
       imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
       inputImages: [{ path: style.path }], prompt, negativePrompt: scene.editorialPanel.beat ? EDITORIAL_NEGATIVE_EN : "watermark, text, people, faces, portraits, cartoon mascots",
       // The camera canvas (1.5× the frame): pushes and drifts never enlarge a small picture.
       width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
-    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: frame } };
+    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, startFrame: { ...frame, contentKey: key } } };
     updateOrder(id, { scenes: [...scenes] });
     if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
   }
@@ -2105,16 +2132,22 @@ async function generateEditorialVisuals(id: string, service: Pick<WaveSpeedVisua
     const scene = scenes[i];
     if (!scene.editorialPanel?.detailEn || scene.editorialPanel.loop) continue;
     const prompt = macroPrompt(scene);
-    const key = crypto.createHash("sha256").update(JSON.stringify([prompt, order.imageModel, STYLE_REFERENCE_VERSION, scene.visualAssets?.startAttempts ?? 0])).digest("hex").slice(0,20);
+    const key = artContentKey(scene, "macro", order.imageModel);
     const name = `editorial_${i}_macro_${key}.png`;
     const destPath = path.join(dir, name);
-    if (scene.visualAssets?.detailFrame?.localPath === destPath && await fileExists(destPath)) continue;
+    if (await keptArt(scene.visualAssets?.detailFrame, key, scene)) {
+      if (!scene.visualAssets!.detailFrame!.contentKey) {
+        scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, detailFrame: { ...scene.visualAssets!.detailFrame!, contentKey: key } } };
+        updateOrder(id, { scenes: [...scenes] });
+      }
+      continue;
+    }
     updateOrder(id, { status: "visual_generating", stageMessage: `Крупный план ${i+1} из ${scenes.length}`, progressPercent: 82 });
     const frame = await service.generateKeyframe({ kind: "start_frame", destPath, orderId: id,
       imageModelId: order.imageModel, reservationKey: `${id}:${name}`, previewUrl: `/api/orders/${id}/visuals/${name}`,
       inputImages: [{ path: style.path }], prompt, negativePrompt: `${EDITORIAL_NEGATIVE_EN}, people, wide shot, cluttered background`,
       width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h });
-    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, detailFrame: frame } };
+    scenes[i] = { ...scene, visualAssets: { ...scene.visualAssets, detailFrame: { ...frame, contentKey: key } } };
     updateOrder(id, { scenes: [...scenes] });
     if (order.visualProvider === "wavespeed") await syncWaveSpeedCost(id);
   }

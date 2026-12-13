@@ -145,7 +145,9 @@ test("labels: a sign on a document or screen is a two-language stamp laid by the
   assert.deepEqual(issues(withSign("Договор займа", "Qarz shartnomasi")), []);
   assert.match(issues(withSign("Договор займа", undefined)).join(), /на обоих языках/);
   assert.match(issues(withSign("Очень длинная надпись на целый абзац текста", "Juda uzun")).join(), /длиннее 28 знаков/);
-  assert.match(issues(withSign(undefined, undefined, 'a contract titled with the words "LOAN AGREEMENT"')).join(), /модель картинок не пишет текст/);
+  // Text in the drawing is allowed (owner, 2026-12-13); only a Russian prompt is stopped.
+  assert.deepEqual(issues(withSign(undefined, undefined, 'a contract titled with the words "LOAN AGREEMENT"')), []);
+  assert.match(issues(withSign(undefined, undefined, 'a contract titled "Договор займа"')).join(), /только по-английски/);
   // The writer is told where a label goes.
   const board = toEditorialScenes({ ...planBBoard(), panels: planBBoard().panels.map((p, j) => (j === k ? { ...p, signRu: "Касса", signUz: "Kassa" } : p)) } as never);
   assert.deepEqual([board[k].editorialPanel!.signRu, board[k].editorialPanel!.signUz], ["Касса", "Kassa"]);

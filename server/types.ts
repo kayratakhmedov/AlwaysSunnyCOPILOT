@@ -341,6 +341,8 @@ export interface ShotPlan {
 
 export interface VisualAssetRecord {
   kind: "backdrop" | "start_frame" | "end_frame" | "clip";
+  /** Illustrated format: what the picture depicts (artContentKey); kept while it matches. */
+  contentKey?: string;
   mode?: ResolvedWanMode;
   localPath: string;
   previewUrl?: string;
