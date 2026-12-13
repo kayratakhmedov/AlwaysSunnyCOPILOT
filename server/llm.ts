@@ -486,7 +486,27 @@ export function relaxEnums(schema: JsonSchema): JsonSchema {
 }
 const schemaStep = new WeakMap<object, number>();
 
+/** Output ceiling of a retry after a cut-off answer (both studio models take 64K). */
+export const THINKING_MAX_TOKENS_CEILING = 64000;
+
+/**
+ * One call; an answer cut off by the output limit (long thinking at high effort)
+ * is asked again once with double the room, up to the ceiling, after the
+ * budget check for that bigger worst case. The order does not stop on a cut-off
+ * the studio can fix itself (live pilot 2026-12-13: the writer overran 32K).
+ */
 export async function runThinking(req: ThinkingRequest): Promise<ThinkingResult> {
+  try {
+    return await runThinkingOnce(req);
+  } catch (err) {
+    const used = Math.max(req.maxTokens ?? 16000, 32000);
+    if (!(err instanceof ThinkingUnavailableError) || err.kind !== "truncated" || used >= THINKING_MAX_TOKENS_CEILING) throw err;
+    console.warn(`[llm] ${req.role}: ответ обрезан на ${used} токенах — повтор с ${Math.min(used * 2, THINKING_MAX_TOKENS_CEILING)}`);
+    return runThinkingOnce({ ...req, maxTokens: Math.min(used * 2, THINKING_MAX_TOKENS_CEILING) });
+  }
+}
+
+async function runThinkingOnce(req: ThinkingRequest): Promise<ThinkingResult> {
   const client = getClient();
   {
     const s = modelForRole(req.role);

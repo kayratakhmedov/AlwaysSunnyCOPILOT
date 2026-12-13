@@ -35,7 +35,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 297 тестов, без сети и без денег
+npm test              # 302 теста, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
 npx tsx tools/simulate_episode.mts --illustrated --draft --out <папка>   # иллюстрированный ролик черновиком 540×960, быстро, $0
@@ -83,6 +83,8 @@ GitHub Codespaces: `.devcontainer/devcontainer.json` и инструкция `do
 Без них тесты и смета работают, живые шаги останавливаются до оплаты.
 
 На экране заказа по умолчанию выбран «Иллюстрированный монтаж». Студия пишет один двуязычный монтажный план, показывает его со сметой, затем рисует утверждённые иллюстрации. Склейки, цифры и реакции из листа Маши собирает FFmpeg. Для одного важного действия можно выбрать вариант с одной видеовставкой. На HTTP API это `productionFormat: "illustrated"` и необязательный `allowMotionInsert: true`. Игровая сценка доступна через `productionFormat: "animated"`. Порядок работы уже сохранённых заказов определяется их настройками.
+
+Живой заказ без веб-экрана: `npx tsx tools/live_order.mts create|status|revise|resume|approve-script|approve-storyboard --data <своя папка> --usd <лимит WaveSpeed> --claude-usd <лимит Claude>` — тот же код студии, жёсткие лимиты по журналам этой папки, остановки владельца сохраняются.
 
 Пару героев можно закрепить за заказом: `duoIds: ["MADINA", "P08"]` (на экране — «Кто спорит», только герои с готовыми спрайтами). Первые спрайты — Мадина и Рустам (P08): `cast/packs/PILOT_MADINA_RUSTAM.md`.
 

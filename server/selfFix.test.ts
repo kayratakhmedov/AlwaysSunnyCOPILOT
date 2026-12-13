@@ -1,0 +1,64 @@
+/**
+ * The studio fixes its own findings before the owner sees a script (live pilot
+ * 2026-12-13: one writer pass left 20 rule breaks and footnote-style lines).
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { editorialIssues, hedgeIssues, toEditorialScenes } from "./editorialCut.js";
+import { planBBoard, PLAN_B_FACT, PLAN_B_ROWS, type PlanBRow } from "./fixtures/planBBoard.js";
+import { EDITORIAL_FIX_ROUNDS, writeCheckedBoard } from "./orderStore.js";
+import type { VideoOrder } from "./types.js";
+
+const order = { id: "o1", createdAt: "2026-12-13", topic: "Свадьба", theses: "", coreMessage: "", verifiedFacts: [PLAN_B_FACT],
+  durationMode: "standard", lengthMode: "short", productionFormat: "illustrated", scenes: [] } as unknown as VideoOrder;
+
+const boardOf = (rows: PlanBRow[]) => {
+  const b = planBBoard(rows);
+  return { scenes: toEditorialScenes(b as never), titleRu: b.titleRu, titleUz: b.titleUz,
+    logline: { conflictRu: b.conflictRu, payoffRu: b.payoffRu, subjectEn: b.subjectEn, titlesRu: b.titlesRu, titlesUz: b.titlesUz },
+    model: "test", usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 0, usd: 0.01 } };
+};
+// A held picture of 6 s in the explanation: a finding the writer can fix.
+const broken = PLAN_B_ROWS.map((r, i) => (i === 3 ? [r[0], r[1], r[2], 6, r[4], r[5]] : r)) as PlanBRow[];
+
+test("findings go back to the writer; the fixed board is kept and every call is paid", async () => {
+  const asked: string[] = [];
+  const queue = [boardOf(broken), boardOf(PLAN_B_ROWS)];
+  const { board, spent } = await writeCheckedBoard(order, undefined, (async (_o: unknown, rev?: { instruction: string }) => {
+    if (rev) asked.push(rev.instruction);
+    return queue.shift()!;
+  }) as never);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /Проверки студии нашли замечания/);
+  assert.equal(board.scenes[3].targetSeconds, 3);
+  assert.equal(spent.length, 1, "the replaced board is paid too");
+});
+
+test("the writer gets at most the set number of rounds and the board with the fewest findings wins", async () => {
+  let calls = 0;
+  const worse = PLAN_B_ROWS.map((r, i) => (i === 3 || i === 6 ? [r[0], r[1], r[2], 6, r[4], r[5]] : r)) as PlanBRow[];
+  const { board, spent } = await writeCheckedBoard(order, undefined, (async () => (++calls === 1 ? boardOf(broken) : boardOf(worse))) as never);
+  assert.equal(calls, 1 + EDITORIAL_FIX_ROUNDS);
+  assert.equal(board.scenes[6].targetSeconds, 3, "the first, better board is kept");
+  assert.equal(spent.length, EDITORIAL_FIX_ROUNDS);
+});
+
+test("a fact-desk caveat spoken by a hero is caught in RU and UZ; a plain line is not", () => {
+  const rows = (ru: string, uz: string) => PLAN_B_ROWS.map((r, i) => (i === 5 ? [r[0], r[1], r[2], r[3], ru, uz, r[6]] : r)) as PlanBRow[];
+  const scenes = (ru: string, uz: string) => toEditorialScenes(planBBoard(rows(ru, uz)) as never);
+  assert.equal(hedgeIssues(scenes("По одной публикации — двадцать пять процентов. Не регулятор.", "Foiz yigirma besh.")).length, 1);
+  assert.equal(hedgeIssues(scenes("Двадцать пять процентов годовых.", "Bitta maqolada yozilgan — yigirma besh foiz.")).length, 1);
+  assert.equal(hedgeIssues(scenes("Местные СМИ писали — лимит не соблюдали.", "Limitga amal qilishmagan.")).length, 1);
+  assert.deepEqual(hedgeIssues(toEditorialScenes(planBBoard() as never)), []);
+});
+
+test("a figure written with the source's minus sign (25−26%) matches the fact whatever dash the writer used", () => {
+  const fact = "ФАКТ: Банки в среднем предлагают кредиты под 25−26% годовых сроком до пяти лет.";
+  const k = PLAN_B_ROWS.findIndex((r) => r[0] === "fact");
+  for (const figure of ["25−26%", "25–26%", "25-26%"]) {
+    const rows = PLAN_B_ROWS.map((r, i) => (i === k ? [r[0], r[1], r[2], r[3], r[4], r[5], { fact: 1, figure }] : r)) as PlanBRow[];
+    const scenes = toEditorialScenes(planBBoard(rows) as never);
+    const issues = editorialIssues({ ...order, verifiedFacts: [fact] }, scenes);
+    assert.ok(!issues.some((m) => m.includes("экранное число")), `${figure}: ${issues.join(" | ")}`);
+  }
+});

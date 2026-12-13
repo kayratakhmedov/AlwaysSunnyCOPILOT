@@ -3839,8 +3839,9 @@ async function runOrderFromCheckpointInLook(
 
     if (current.productionFormat === "illustrated" && current.scenes.length === 0) {
       updateOrder(id, { status: "scripting", stageMessage: "Пишем дикторский текст и монтажный план", progressPercent: 36 });
-      const board = await writeEditorialBoard(current, undefined, recentEpisodes(current));
-      saveEditorialBoard(id, board);
+      const { board, spent } = await writeCheckedBoard(current, undefined, writeEditorialBoard, (round, n) =>
+        updateOrder(id, { stageMessage: `Сценарист исправляет замечания проверок: ${n}, круг ${round} из ${EDITORIAL_FIX_ROUNDS}` }));
+      saveEditorialBoard(id, board, undefined, spent);
     }
 
     // 2. Script
@@ -4750,16 +4751,54 @@ export function recentEpisodes(order: Pick<VideoOrder, "id" | "createdAt">, limi
     .map((o) => ({ ru: o.scenes.map((s) => s.ruNarration), uz: o.scenes.map((s) => s.uzNarration) }));
 }
 
-function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEditorialBoard>>, instruction?: string) {
+type EditorialBoard = Awaited<ReturnType<typeof writeEditorialBoard>>;
+/** Rounds the writer gets to fix the studio's own findings before the owner sees the script. */
+export const EDITORIAL_FIX_ROUNDS = 2;
+
+/**
+ * The writer's board, then the studio's gates; findings go back to the writer
+ * (up to EDITORIAL_FIX_ROUNDS) and the board with the fewest findings is kept.
+ * The owner sees a script the studio already tried to fix, not a list of its
+ * own rule breaks (live pilot 2026-12-13: one pass left 20 findings).
+ */
+export async function writeCheckedBoard(
+  order: VideoOrder,
+  revision: { scenes: SceneItem[]; instruction: string } | undefined,
+  write: typeof writeEditorialBoard = writeEditorialBoard,
+  onRound: (round: number, findings: number) => void = () => {}
+): Promise<{ board: EditorialBoard; spent: EditorialBoard[] }> {
+  const recent = recentEpisodes(order);
+  const findings = (b: EditorialBoard) => [...editorialIssues(order, b.scenes, recent), ...loglineIssues(b.logline, b.scenes)];
+  let best = await write(order, revision, recent);
+  let bestIssues = findings(best);
+  const spent: EditorialBoard[] = [];
+  let last = best, lastIssues = bestIssues;
+  for (let round = 1; round <= EDITORIAL_FIX_ROUNDS && lastIssues.length; round++) {
+    onRound(round, lastIssues.length);
+    const next = await write(order, {
+      scenes: last.scenes,
+      instruction: `${revision ? revision.instruction + ". " : ""}Проверки студии нашли замечания — исправь каждое, остальное сохрани: ${lastIssues.join(" ")}`,
+    }, recent);
+    const nextIssues = findings(next);
+    if (nextIssues.length < bestIssues.length) { spent.push(best); best = next; bestIssues = nextIssues; }
+    else spent.push(next);
+    last = next; lastIssues = nextIssues;
+  }
+  return { board: best, spent };
+}
+
+function saveEditorialBoard(id: string, board: Awaited<ReturnType<typeof writeEditorialBoard>>, instruction?: string, spent: EditorialBoard[] = []) {
   const current = ordersMap.get(id)!;
   const issues = [...editorialIssues(current, board.scenes, recentEpisodes(current)), ...loglineIssues(board.logline, board.scenes)];
   const next = { ...current, scenes: board.scenes };
+  // Every writer call is paid, the kept board and the ones it replaced.
+  const cost = [...spent, board].reduce((c, b) => withThinkingCost(c, b.usage, b.model), current.cost);
   updateOrder(id, {
     titleRu: board.titleRu, titleUz: board.titleUz, logline: board.logline,
     hookRu: board.scenes[0].ruNarration, hookUz: board.scenes[0].uzNarration,
     scenes: board.scenes, selectedCharacterIds: [...new Set(board.scenes.map((s) => s.speakerRuId).filter(Boolean))] as string[],
     scriptConverged: !issues.length, scriptModel: board.model, costEstimate: estimateOrderCost(next),
-    cost: withThinkingCost(current.cost, board.usage, board.model),
+    cost,
     ...(instruction ? { scriptRevisions: [...(current.scriptRevisions ?? []), {
       instruction, appliedAt: new Date().toISOString(), summary: "Обновлён монтажный план"
     }] } : {}),
@@ -4790,8 +4829,9 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
   void (async () => {
     try {
       if (current.productionFormat === "illustrated") {
-        const board = await writeEditorialBoard(current, { scenes: current.scenes, instruction: text }, recentEpisodes(current));
-        saveEditorialBoard(id, board, text);
+        const { board, spent } = await writeCheckedBoard(current, { scenes: current.scenes, instruction: text }, writeEditorialBoard, (round, n) =>
+          updateOrder(id, { stageMessage: `Сценарист исправляет замечания проверок: ${n}, круг ${round} из ${EDITORIAL_FIX_ROUNDS}` }));
+        saveEditorialBoard(id, board, text, spent);
         return;
       }
       const concept =

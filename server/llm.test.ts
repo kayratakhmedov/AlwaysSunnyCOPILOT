@@ -167,10 +167,34 @@ test("fact desk: web search citations become sources and a paused turn is resume
   }
 });
 
+test("a cut-off answer is asked again once with double room; a second cut-off stops with a clear message", async () => {
+  const cut = () => message([{ type: "text", text: "{" }], { stop_reason: "max_tokens" });
+  const ok = message([{ type: "text", text: "готово" }]);
+  let fake = fakeClient([cut(), ok]);
+  setThinkingClientForTests(fake.client);
+  try {
+    const res = await runThinking({ role: "editorial_script", system: "S", prompt: "P" });
+    assert.equal(res.text, "готово");
+    assert.deepEqual(fake.calls.map((c) => c.max_tokens), [32000, 64000]);
+  } finally {
+    setThinkingClientForTests(null);
+  }
+  fake = fakeClient([cut(), cut()]);
+  setThinkingClientForTests(fake.client);
+  try {
+    await assert.rejects(
+      runThinking({ role: "editorial_script", system: "S", prompt: "P" }),
+      (err: unknown) => err instanceof ThinkingUnavailableError && err.kind === "truncated"
+    );
+    assert.equal(fake.calls.length, 2, "one retry, not a loop");
+  } finally {
+    setThinkingClientForTests(null);
+  }
+});
+
 test("refusal, truncation and billing errors stop with a clear message, no weaker model", async () => {
   for (const [resp, kind] of [
     [message([], { stop_reason: "refusal" }), "refusal"],
-    [message([{ type: "text", text: "{" }], { stop_reason: "max_tokens" }), "truncated"],
   ] as const) {
     const fake = fakeClient([resp]);
     setThinkingClientForTests(fake.client);
