@@ -63,7 +63,7 @@ export type HybridStop = "script_ready" | "storyboard_ready" | "completed";
 
 /** Issues that would buy known waste (blocked before approval); the rest are shown as advice. */
 export function hybridBlockingIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2|плашка-хук|опасная камера|мелкая моторика|читаемый текст|Сторителлер:|Живой спор:/.test(t));
+  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2|вводная фраза в хуке|опасная камера|мелкая моторика|читаемый текст/.test(t));
 }
 
 /**
@@ -106,7 +106,7 @@ export function hybridFramePrompt(scene: SceneItem): string {
   const h = scene.hybrid!;
   const look = "Juicy flat 2D editorial illustration, clean bold outlines, warm saturated Uzbek palette, soft daylight, vertical 9:16 composition, rich but readable background.";
   const plain = ` ${NO_SMALL_TEXT_EN}`;
-  const place = /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции/i.test(scene.ruNarration) ? "" : ` ${UZ_SETTING_EN}`;
+  const place = h.setting === "metaphor" || /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции/i.test(scene.ruNarration) ? "" : ` ${UZ_SETTING_EN}`;
   if (h.shotMode === "talking_closeup") {
     const who = speakerName(h.speakerId) === "Rustam" ? "the man" : "the woman";
     return `${look} ${h.visualPromptEn}${place}${plain} Medium close shot of ${who} from the portrait reference (same face, hair, age and clothes as the portrait), drawn in the style of the style reference, framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;

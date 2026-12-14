@@ -509,7 +509,10 @@ export interface HybridShot {
   /** Who speaks the line (on camera in talking_closeup, off camera in broll_motion): MADINA or P08 (Rustam). */
   speakerId: "MADINA" | "P08";
   emotion: string;
+  /** Off by default: only a badge the owner typed in at checkpoint 1. */
   badgeText?: string;
+  /** "metaphor": a parable, a world or sports example — no Uzbek setting forced into the frame. */
+  setting?: "uzbekistan" | "metaphor";
   visualPromptEn: string;
   motionPromptEn: string;
   location: string;

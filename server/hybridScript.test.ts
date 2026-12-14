@@ -10,7 +10,7 @@ test("a well-built hybrid beat sheet passes every studio check", () => {
   assert.deepEqual(hybridIssues(scenes, meta()), []);
   assert.equal(scenes[0].hybrid?.speakerId, "MADINA");
   assert.equal(scenes[3].hybrid?.speakerId, "P08", "Rustam is P08");
-  assert.equal(scenes[8].hybrid?.badgeText, "Лимит: 200 гостей");
+  assert.ok(scenes.every((s) => !s.hybrid?.badgeText), "the writer's badges are dropped: the screen stays clean");
 });
 
 test("routing: b-roll on Wan 2.2 ultra-fast 5 or 8 s, talking on MAGI-2 at least 4 s", () => {

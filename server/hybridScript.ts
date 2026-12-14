@@ -19,6 +19,7 @@ export const MAGI_MIN_AUDIO_SEC = 2;
 
 /** The two faces of the hybrid format (writer's names → cast ids). */
 export const HYBRID_SPEAKERS = { Madina: "MADINA", Rustam: "P08" } as const;
+export type HybridSetting = "uzbekistan" | "metaphor";
 export type HybridSpeakerName = keyof typeof HYBRID_SPEAKERS;
 export const speakerName = (id: string): HybridSpeakerName => (id === "P08" ? "Rustam" : "Madina");
 
@@ -42,8 +43,11 @@ export const MOTION_WORDS: [number, number] = [35, 65];
 export const HYBRID_SFX = SFX_VOCABULARY;
 /** Room tones of places (looped softly under the lines). */
 export const HYBRID_AMBIENCE = AMBIENCE_VOCABULARY.filter((t) => t !== "none");
-/** Transition swish: only at the main turns, at most twice an episode (owner, 2026-12-14). */
-export const WHOOSH_MAX = 2;
+/**
+ * Transition swish: off by default — clean hard cuts, room tone and music
+ * (owner, 2026-12-14, «Фон Барон»). STUDIO_HYBRID_WHOOSH=on allows two at the main turns.
+ */
+export const whooshMax = (): number => (process.env.STUDIO_HYBRID_WHOOSH === "on" ? 2 : 0);
 /** MAGI-2 gets only dense blocks of one hero's speech, 4–7 s (owner): no padded silence. */
 export const TALK_BLOCK_SEC: [number, number] = [4, 7];
 /** Lines shorter than this go off screen over b-roll. */
@@ -56,7 +60,10 @@ export interface HybridBeat {
   shotMode: HybridShotMode;
   speaker: HybridSpeakerName;
   emotion: HybridEmotion;
-  badgeText: string;
+  /** Not asked of the writer any more: badges are off by default, the owner may add one at checkpoint 1. */
+  badgeText?: string;
+  /** "uzbekistan": everyday life, people, streets, offices, events in Uzbekistan; "metaphor": a parable, a world or sports example. */
+  setting?: HybridSetting;
   location: string;
   visualPromptEn: string;
   motionPromptEn: string;
@@ -86,7 +93,7 @@ export const HYBRID_SCHEMA = js.obj({
     shotMode: js.oneOf(["talking_closeup", "broll_motion"]),
     speaker: js.oneOf(Object.keys(HYBRID_SPEAKERS)),
     emotion: js.oneOf(Object.keys(HYBRID_EMOTIONS)),
-    badgeText: js.str,
+    setting: js.oneOf(["uzbekistan", "metaphor"]),
     location: js.str,
     visualPromptEn: js.str,
     motionPromptEn: js.str,
@@ -121,11 +128,12 @@ export function hybridRoute(mode: HybridShotMode, audioSec: number): { modelId: 
 
 export function toHybridScenes(board: HybridBoard): SceneItem[] {
   if (!Array.isArray(board.scenes) || !board.scenes.length) throw Error("Сценарист вернул пустой список сцен.");
-  // The studio keeps the swish to the main turns by itself: never on the first beat, at most twice.
+  // The studio keeps the swish off by default (clean cuts); when switched on, never on the first beat, at most twice.
   let whooshes = 0;
+  const maxWhoosh = whooshMax();
   return board.scenes.map((b, index) => {
     const sfx = (b.sfx ?? []).filter((x) => (HYBRID_SFX as readonly string[]).includes(x))
-      .filter((x) => x !== "whoosh" || (index > 0 && whooshes++ < WHOOSH_MAX)).slice(0, 2);
+      .filter((x) => x !== "whoosh" || (index > 0 && whooshes++ < maxWhoosh)).slice(0, 2);
     // A place without a named room tone gets one from its name (chaikhana, bank hall, street…).
     const named = b.ambience && (HYBRID_AMBIENCE as readonly string[]).includes(b.ambience) ? b.ambience : normalizeAmbience(`${b.location} ${b.visualPromptEn}`);
     const speakerId = HYBRID_SPEAKERS[b.speaker] ?? "MADINA";
@@ -133,7 +141,8 @@ export function toHybridScenes(board: HybridBoard): SceneItem[] {
     const hybrid: HybridShot = {
       shotMode: b.shotMode === "talking_closeup" ? "talking_closeup" : "broll_motion",
       speakerId, emotion: b.emotion in HYBRID_EMOTIONS ? b.emotion : "serious",
-      ...(b.badgeText?.trim() ? { badgeText: b.badgeText.trim() } : {}),
+      // Writer's badges are dropped: the screen stays clean (picture + short captions); only the owner adds one.
+      ...(b.setting === "metaphor" ? { setting: "metaphor" as const } : {}),
       visualPromptEn: b.visualPromptEn.trim(), motionPromptEn: b.motionPromptEn.trim(), location: b.location.trim(),
       ...(sfx.length ? { sfx } : {}),
       ...(named && named !== "none" ? { ambience: named } : {}),
@@ -214,8 +223,8 @@ const HUMAN = /\b(man|woman|men|women|people|person|hands?|crowd|family|guests?|
 const DEPTH = /\b(foreground|midground|middle ground|mid-ground|background|in front|behind|depth|layers?)\b/i;
 /** Small finger gestures in front of the face on a talking shot. */
 const FACE_FINGERS = /\b(fingers?|thumbs?|points? at (?:his|her) (?:temple|head|face|eye)|touch(?:es|ing)? (?:his|her) (?:face|chin|nose|lips|cheek)|hand (?:over|on|to|covers) (?:his|her) (?:mouth|face|chin|eyes)|rubs? (?:his|her) (?:chin|eyes|nose)|chin in (?:his|her) hand)\b/i;
-/** The hook badge of scene 1: 2–4 words of intrigue. */
-export const HOOK_BADGE_WORDS: [number, number] = [2, 4];
+/** Warm-up openings that waste the first 3 seconds (owner, 2026-12-14: start straight with the sharp line). */
+export const HOOK_INTRO = /^\s*(привет\w*|здравствуйте|добрый (?:день|вечер)|сегодня (?:мы|я|поговорим|расскаж)|в этом (?:видео|ролике|выпуске)|давайте|поговорим|итак|знаете ли вы|вы знали|а вы знали|расскажу|друзья)(?=[\s,.!?:;—-]|$)/i;
 
 const CLOSE_FACE = /\b(close[- ]?ups? of (?:a |an |the |his |her )?(?:face|man|woman|person)|portrait|headshot|selfie|face fills)\b/i;
 
@@ -229,7 +238,7 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
   const out: string[] = [];
   out.push(...narrativeIssues(scenes, meta?.narrativeMode));
   const whooshes = scenes.filter((s) => s.hybrid?.sfx?.includes("whoosh")).length;
-  if (whooshes > WHOOSH_MAX) out.push(`Свист перехода в ${whooshes} сценах: не больше ${WHOOSH_MAX} за ролик, только на главных переломах.`);
+  if (whooshes > whooshMax()) out.push(`Свист перехода в ${whooshes} сценах: ${whooshMax() ? `не больше ${whooshMax()} за ролик` : "по умолчанию свистов нет — чистые склейки"}.`);
   if (!meta?.hookSummary?.trim()) out.push("Нет hookSummary: что зритель понимает за первые 4 с.");
   if (!meta?.oneLinePremise?.trim()) out.push("Нет oneLinePremise: суть ролика одной фразой.");
   if (!meta?.locationsList?.length) out.push("Нет списка локаций (locationsList).");
@@ -246,10 +255,8 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
   if (total > 0 && (talkSec / total < TALK_SHARE[0] || talkSec / total > TALK_SHARE[1]))
     out.push(`Крупные планы с речью занимают ${Math.round((talkSec / total) * 100)}% времени: нужно около 30–35%.`);
   const listed = new Set((meta?.locationsList ?? []).map((l) => l.trim().toLowerCase()));
-  const hook = scenes[0]?.hybrid?.badgeText?.trim() ?? "";
-  const hookWords = hook.split(/\s+/).filter(Boolean).length;
-  if (scenes.length && (hookWords < HOOK_BADGE_WORDS[0] || hookWords > HOOK_BADGE_WORDS[1]))
-    out.push(`Сцена 1: плашка-хук обязательна — ${HOOK_BADGE_WORDS[0]}–${HOOK_BADGE_WORDS[1]} слова интриги на первые 4 с (например «Свадьба в кредит», «Ничья = чемпион?»)${hook ? `, сейчас «${hook}»` : ""}.`);
+  const intro = scenes[0]?.ruNarration.match(HOOK_INTRO)?.[0];
+  if (intro) out.push(`Сцена 1: вводная фраза в хуке («${intro.trim()}») — первые 3 с начинаются сразу с абсурдной, острой или эмоциональной реплики.`);
   scenes.forEach((s, i) => {
     const h = s.hybrid;
     const label = `Сцена ${i + 1}`;
@@ -268,7 +275,7 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
       if (!h.ambience && !h.sfx?.length) out.push(`${label}: нет звука локации (ambience) и предметного звука (sfx).`);
     }
     const foreign = h.visualPromptEn.match(FOREIGN_SET)?.[0];
-    if (foreign && !FOREIGN_TOPIC.test(s.ruNarration)) out.push(`${label}: в кадре чужая среда («${foreign}») — современный Узбекистан: сум, локальные бланки без английских надписей, интерьеры Ташкента.`);
+    if (foreign && h.setting !== "metaphor" && !FOREIGN_TOPIC.test(s.ruNarration)) out.push(`${label}: в кадре чужая среда («${foreign}») — современный Узбекистан: сум, локальные бланки без английских надписей, интерьеры Ташкента.`);
     for (const [field, text] of [["visualPromptEn", h.visualPromptEn], ["motionPromptEn", h.motionPromptEn]] as const) {
       if (!text?.trim()) out.push(`${label}: пустой ${field}.`);
       if (/\p{Script=Cyrillic}/u.test(text ?? "")) out.push(`${label}: ${field} только по-английски.`);
@@ -280,7 +287,7 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
     const sticker = h.visualPromptEn.match(STICKER)?.[0];
     if (sticker) out.push(`${label}: никаких наклеек и кружков («${sticker}») — люди рисуются внутри сцены.`);
     const text = h.visualPromptEn.match(READABLE_TEXT)?.[0];
-    if (text) out.push(`${label}: читаемый текст в кадре («${text}») — на бумагах и вывесках только линии и простые значки, слово даёт плашка.`);
+    if (text) out.push(`${label}: читаемый текст в кадре («${text}») — на бумагах и вывесках только линии и простые значки, слово звучит в реплике и субтитре.`);
     if (h.shotMode === "broll_motion") {
       const face = h.visualPromptEn.match(CLOSE_FACE)?.[0];
       if (face) out.push(`${label}: на b-roll люди только на общем плане или со спины («${face}»).`);
@@ -420,18 +427,19 @@ export function hybridWriterPrompt(order: Pick<VideoOrder, "topic" | "theses" | 
 
 ИСТОРИЯ ДЛЯ ХОЛОДНОГО ЗРИТЕЛЯ. Зритель пришёл с улицы и ничего не знает. Это не подслушанный бытовой спор на лавочке, а короткая история с новостью внутри.
 СТРУКТУРА SHORTS: хук (0–4 с) → конфликт или суть новости простыми словами → эскалация с фактами и цифрами из заказа → финальный панч. В первые 5 секунд зрителю на 100% понятно, о ком или о чём речь и в чём суть.
-VISUAL-FIRST BEAT SHEET: ${HYBRID_SCENES_MIN}–${HYBRID_SCENES_MAX} сцен по 3–6 с (вся речь ${HYBRID_EPISODE_SEC[0]}–${HYBRID_EPISODE_SEC[1]} с). Одна и та же локация — не больше 2 сцен подряд. Локации назови коротко и одинаково в location и в locationsList.
+ХУК (первые 3 с, сцена 1): никаких вводных фраз («Привет», «Сегодня поговорим», «Давайте») и табличек — сразу абсурдная, провокационная или острая эмоциональная реплика или ситуация, на крупном эмоциональном плане или в действии.
+VISUAL-FIRST BEAT SHEET: ${HYBRID_SCENES_MIN}–${HYBRID_SCENES_MAX} сцен по 3–5 с (вся речь ${HYBRID_EPISODE_SEC[0]}–${HYBRID_EPISODE_SEC[1]} с). Одна и та же локация — не больше 2 сцен подряд. Локации назови коротко и одинаково в location и в locationsList.
 ${delivery}
 РЕЖИМЫ СЦЕН (shotMode):
 - talking_closeup — ${TALK_SCENES[0]}–${TALK_SCENES[1]} ключевых эмоциональных блоков, около 30–35% времени. Каждый — плотный цельный блок речи одного героя на ${TALK_BLOCK_SEC[0]}–${TALK_BLOCK_SEC[1]} с (2–3 связанные фразы подряд, без пауз). Короткие реплики и перебивки (меньше ${SHORT_LINE_SEC} с) — только broll_motion, голос за кадром. Говорит в кадр только Madina или Rustam: средний или крупный план (по грудь или по пояс), лицом в камеру или в 3/4, внутри сцены. В visualPromptEn опиши место, позу, руки, свет; героя называй «the woman» (Madina) или «the man» (Rustam) — их внешность студия даёт рисунком из листа героя.
 - broll_motion — 65–70% времени: многослойная сцена с глубиной — передний план (руки, предмет), средний (люди на общем плане или со спины), задний (зал, двор, улица). В кадре всегда есть человек или руки — не пустой натюрморт. Голос за кадром — тоже Madina или Rustam (speaker). Других людей крупно не рисуем.
 ДВИЖЕНИЕ B-ROLL (motionPromptEn): ровно одно понятное физическое действие в среднем темпе (рука кладёт папку, человек проходит, дверь открывается, пиалу наливают) — без мелкой работы пальцами (не печатать, не писать, не считать купюры) и без текста или печатей, возникающих из ниоткуда; безопасная камера — slow push-in, gentle pan, pull-back, subtle handheld или rack focus (никаких orbit, 360, whip-pan и быстрых вращений); лёгкая атмосфера фона — тени, свет, пар, гирлянды, силуэты не в фокусе.
 ИГРА В ГОВОРЯЩЕМ ПЛАНЕ (talking_closeup): живая мимика — брови, прищур, улыбка, движения головы и корпуса, умеренные открытые жесты на среднем плане; без мелких жестов пальцами прямо перед лицом.
-ТЕКСТ В КАДРЕ: на бумагах, экранах и вывесках — только линии, цветные блоки и простые значки, без читаемых слов и цифр; нужное слово даёт плашка badgeText.
+ТЕКСТ НА ЭКРАНЕ: экран чистый — только картинка и короткие субтитры, никаких плашек и табличек. На бумагах, экранах и вывесках внутри кадра — только линии, цветные блоки и простые значки, без читаемых слов и цифр; нужное слово звучит в реплике.
 Никаких круглых наклеек, кружков и аватаров: все персонажи нарисованы и двигаются внутри сцены.
-СРЕДА — СОВРЕМЕННЫЙ УЗБЕКИСТАН (если реплика не про явный зарубежный или исторический пример): архитектура, интерьеры, офисы, банки и госучреждения — современный Ташкент, а не американские мраморные холлы с решётками; деньги — сум или нейтральные бумаги, бланки без английских надписей, никаких долларов; улицы и быт — современный Ташкент, махаллинские дворы и айваны, чайхана, дастархан, местный транспорт, прохожие в современной одежде с аккуратными национальными деталями без лубка. Пиши это прямо в visualPromptEn (например "modern Tashkent bank branch", "Uzbek som banknotes").
-ЗВУК: ambience — фон места из словаря (${HYBRID_AMBIENCE.join(", ")}), мягко под речью; sfx — 0–2 предметных звука из словаря (${HYBRID_SFX.filter((t) => t !== "whoosh").join(", ")}), которые зритель «видит» в кадре: стук печати, щелчки калькулятора, звон пиал, шелест купюр, тиканье часов. whoosh — максимум 1–2 раза за ролик, только на главных смысловых переломах, не на каждой склейке.
-ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; в сцене 1 плашка-хук обязательна: 2–4 слова интриги (например «Свадьба в кредит», «Ничья = чемпион?»); visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая устная фраза до ${HYBRID_SPEECH_MAX_WORDS} слов: коротко, разговорно, с характером и иронией.
+СРЕДА — УЗБЕКИСТАН ТАМ, ГДЕ ЭТО УМЕСТНО. setting = "uzbekistan", если сцена про быт, людей, улицы, офисы, банки или события в Узбекистане: современный Ташкент — местная архитектура и интерьеры, сум или нейтральные бумаги, бланки без английских надписей, никаких долларов и американских мраморных банков; прохожие в современной одежде с аккуратными национальными деталями без лубка; пиши это прямо в visualPromptEn (например "modern Tashkent bank branch", "Uzbek som banknotes"). setting = "metaphor", если сцена — визуальная метафора, притча, мировой или спортивный пример: рисуй подходящую по смыслу локацию (стадион, шахматная доска, мировая биржа, сказочный лес) и не навязывай туда двор, чайхану или дастархан. Колорит — там, где он органичен по сюжету, а не в каждом кадре.
+ЗВУК: ambience — живой фон места из словаря (${HYBRID_AMBIENCE.join(", ")}), мягко под речью; sfx — 0–2 предметных звука из словаря (${HYBRID_SFX.filter((t) => t !== "whoosh").join(", ")}), которые зритель «видит» в кадре: стук печати, щелчки калькулятора, звон пиал, шелест купюр, тиканье часов. Переходных свистов (whoosh) нет: только чистые склейки, фон места и музыка.
+ПОЛЯ: emotion — эмоция героя на стартовом кадре; setting — "uzbekistan" или "metaphor" (см. СРЕДА); visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая устная фраза до ${HYBRID_SPEECH_MAX_WORDS} слов: коротко, разговорно, с характером и иронией.
 АНТИ-НЕЙРОСЛОП: запрещены канцелярит и учебниковые «вопрос — ответ» (« Пять лет — это сколько платежей?» — «Шестьдесят»); запрещены шаблоны ${SLOP_PATTERNS.map(([, n]) => n).join(", ")}.
 САМОПРОВЕРКА: narrativeMode — какая подача использована; hookSummary — что зритель понимает за первые 4 с; oneLinePremise — суть ролика одной фразой; locationsList — все локации.
 Без точных дат, номеров законов и статистики, которых нет в заказе.

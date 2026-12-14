@@ -38,7 +38,7 @@ export const HYBRID_BOARD: HybridBoard = {
   locationsList: ["wedding hall", "bank office", "courtyard", "kitchen", "street", "registry office"],
   scenes: ROWS.map(([shotMode, speaker, emotion, location, visualPromptEn, speechRu], i) => ({
     shotMode, speaker, emotion, location, visualPromptEn, speechRu, ...SOUND[i],
-    badgeText: i === 0 ? "Свадьба в кредит" : location === "registry office" && speechRu.includes("двумястами") ? "Лимит: 200 гостей" : "",
+    badgeText: location === "registry office" && speechRu.includes("двумястами") ? "Лимит: 200 гостей" : "",
     motionPromptEn: motion(visualPromptEn.split(",")[0]),
   })),
 };

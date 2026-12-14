@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { SceneItem } from "./types.js";
 import {
-  toHybridScenes, hybridIssues, narrativeIssues, hybridMetaOf, hybridWriterPrompt, WHOOSH_MAX, type HybridBoard,
+  toHybridScenes, hybridIssues, narrativeIssues, hybridMetaOf, hybridWriterPrompt, type HybridBoard,
 } from "./hybridScript.js";
 import { hybridBlockingIssues, hybridFramePrompt, UZ_SETTING_EN } from "./hybridPipeline.js";
 import { planBrollPieces, hybridFfmpegArgs, planHybridSlots } from "./hybridRender.js";
@@ -73,25 +73,33 @@ test("delivery modes: a storyteller needs one narrator, a debate needs both voic
   assert.doesNotMatch(hybridWriterPrompt({ ...order, narrativeMode: "storyteller" }), /ЖИВОЙ СПОР/);
 });
 
-test("sound: every place gets its room tone, the swish stays on at most two turns and never opens the episode", () => {
+test("sound: every place gets its room tone; no swish by default, at most two when switched on, never on the first beat", () => {
   const board: HybridBoard = {
     ...HYBRID_BOARD,
     scenes: HYBRID_BOARD.scenes.map((b, i) => ({ ...b, sfx: ["whoosh"], ambience: i === 2 ? undefined : b.ambience, location: i === 2 ? "chaikhana" : b.location })),
   };
+  const swishOf = (list: SceneItem[]) => list.map((s, i) => (s.hybrid!.sfx?.includes("whoosh") ? i : -1)).filter((i) => i >= 0);
   const scenes = toHybridScenes(board);
-  const swish = scenes.map((s, i) => (s.hybrid!.sfx?.includes("whoosh") ? i : -1)).filter((i) => i >= 0);
-  assert.equal(swish.length, WHOOSH_MAX);
-  assert.ok(!swish.includes(0));
+  assert.deepEqual(swishOf(scenes), [], "clean hard cuts by default");
   assert.equal(scenes[2].hybrid!.ambience, "chaikhana");
+  const prev = process.env.STUDIO_HYBRID_WHOOSH;
+  process.env.STUDIO_HYBRID_WHOOSH = "on";
+  try {
+    const on = swishOf(toHybridScenes(board));
+    assert.equal(on.length, 2);
+    assert.ok(!on.includes(0));
+  } finally {
+    if (prev === undefined) delete process.env.STUDIO_HYBRID_WHOOSH; else process.env.STUDIO_HYBRID_WHOOSH = prev;
+  }
 });
 
-test("b-roll changes picture every 2.5–4 s with clip fragments; cuts land in word pauses; talking shots stay whole", () => {
+test("b-roll plays its clip whole by default (no internal jump cuts, no punch-in); the optional split cuts in word pauses", () => {
   const [slot] = planHybridSlots([{ clipSec: 8, audioSec: 6.6 }]).slots;
   const pieces = planBrollPieces(slot, 8);
   assert.ok(pieces.length >= 2 && pieces.every((p) => p.dur >= 1.5 && p.dur <= 4));
   assert.ok(Math.abs(pieces.reduce((a, p) => a + p.dur, 0) - slot.slotSec) < 0.01, "no silence added, no time lost");
   assert.ok(pieces[1].from > pieces[0].to, "the second fragment is a later moment of the clip");
-  assert.equal(pieces[1].punch, true);
+  assert.ok(pieces.every((p) => !p.punch), "no artificial zoom inside one picture");
   const words = [{ w: "раз", t0: 0, t1: 1.2 }, { w: "два", t0: 1.3, t1: 3.0 }, { w: "три", t0: 3.4, t1: 6.6 }];
   const snapped = planBrollPieces(slot, 8, words);
   assert.ok(snapped.some((p) => Math.abs(p.at - 3.2) < 0.01), `cut in the pause at 3.2 s: ${snapped.map((p) => p.at)}`);
@@ -101,6 +109,14 @@ test("b-roll changes picture every 2.5–4 s with clip fragments; cuts land in w
     scenes: [{ mode, clipPath: "a.mp4", clipSec: 8, voicePath: "a.wav", audioSec: 6.6, text: "раз два три", location: "street", sfx: [] }],
     slots: [slot], assPath: "c.ass", badgeFiles: [undefined], libraryDir: "sound/library", outPath: "o.mp4",
   }).join(" ");
-  assert.match(args("broll_motion"), /:v\]split=2/);
-  assert.doesNotMatch(args("talking_closeup"), /:v\]split=/);
+  assert.doesNotMatch(args("broll_motion"), /:v\]split=|scale=1242/, "default: one continuous clip per scene");
+  const prev = process.env.STUDIO_BROLL_SPLIT;
+  process.env.STUDIO_BROLL_SPLIT = "on";
+  try {
+    assert.match(args("broll_motion"), /:v\]split=2/);
+    assert.doesNotMatch(args("broll_motion"), /scale=1242/);
+    assert.doesNotMatch(args("talking_closeup"), /:v\]split=/);
+  } finally {
+    if (prev === undefined) delete process.env.STUDIO_BROLL_SPLIT; else process.env.STUDIO_BROLL_SPLIT = prev;
+  }
 });

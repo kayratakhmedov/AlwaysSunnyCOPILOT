@@ -212,6 +212,7 @@ export interface HybridShot {
   speakerId: "MADINA" | "P08";
   emotion: string;
   badgeText?: string;
+  setting?: "uzbekistan" | "metaphor";
   visualPromptEn: string;
   motionPromptEn: string;
   location: string;

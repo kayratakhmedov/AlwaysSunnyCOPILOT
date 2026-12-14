@@ -161,7 +161,7 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
                       className="w-full rounded border border-[#D8CCBA] px-2 py-1 text-sm" aria-label={`Реплика ${i + 1}`} />
                     <input value={d.badgeText ?? h.badgeText ?? ""} maxLength={40}
                       onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], badgeText: e.target.value } }))}
-                      placeholder={i === 0 ? "Плашка-хук: 2–4 слова (обязательно)" : "Плашка (по желанию)"}
+                      placeholder="Плашка (по умолчанию нет — экран чистый)"
                       className="w-full rounded border border-[#D8CCBA] px-2 py-1 text-[11px]" aria-label={`Плашка ${i + 1}`} />
                     <textarea value={d.visualPromptEn ?? h.visualPromptEn} rows={3}
                       onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], visualPromptEn: e.target.value } }))}

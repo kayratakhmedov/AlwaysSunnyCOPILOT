@@ -57,8 +57,10 @@ const r3 = (v: number) => Number(v.toFixed(3));
 
 /** B-roll changes picture every 2.5–4 s (owner, 2026-12-14). */
 export const BROLL_MAX_SHOT_SEC = 4;
-/** Punch-in of every second fragment: a visible change of shot size at the internal cut. */
-export const PUNCH_IN = 1.15;
+/** Punch-in of fragments: off (owner, 2026-12-14) — no artificial jumps inside one picture. */
+export const PUNCH_IN = 1;
+/** Internal cuts of one b-roll clip: off by default, the pace comes from 3–5 s scenes. STUDIO_BROLL_SPLIT=on brings them back. */
+export const brollSplitOn = (): boolean => process.env.STUDIO_BROLL_SPLIT === "on";
 
 export interface BrollPiece { from: number; to: number; at: number; dur: number; punch: boolean }
 
@@ -87,7 +89,7 @@ export function planBrollPieces(slot: HybridSlot, clipSec: number, words?: WordT
     const dur = r3(bounds[k + 1] - bounds[k]);
     // Fragments spread over the whole clip: the picture jumps in time at each cut.
     const from = n === 1 ? 0 : r3(Math.max(0, ((clipSec - dur) * k) / (n - 1)));
-    pieces.push({ from, to: r3(Math.min(clipSec, from + dur)), at: r3(bounds[k]), dur, punch: k % 2 === 1 });
+    pieces.push({ from, to: r3(Math.min(clipSec, from + dur)), at: r3(bounds[k]), dur, punch: false });
   }
   return pieces;
 }
@@ -221,7 +223,7 @@ export function hybridFfmpegArgs(p: {
   scenes.forEach((s, i) => {
     const k = add(s.clipPath);
     const sl = slots[i];
-    const pieces = s.mode === "talking_closeup" ? [] : planBrollPieces(sl, s.clipSec, s.words);
+    const pieces = s.mode === "talking_closeup" || !brollSplitOn() ? [] : planBrollPieces(sl, s.clipSec, s.words);
     if (pieces.length > 1) {
       fg.push(`[${k}:v]split=${pieces.length}${pieces.map((_, j) => `[s${i}_${j}]`).join("")}`);
       pieces.forEach((p, j) => {
