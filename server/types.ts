@@ -502,7 +502,30 @@ export interface VisualLogEntry {
   message: string;
 }
 
+/** Hybrid RU pipeline (owner, 2026-12-14): how one beat is shot. */
+export type HybridShotMode = "talking_closeup" | "broll_motion";
+export interface HybridShot {
+  shotMode: HybridShotMode;
+  /** Who speaks the line (on camera in talking_closeup, off camera in broll_motion): MADINA or P08 (Rustam). */
+  speakerId: "MADINA" | "P08";
+  emotion: string;
+  badgeText?: string;
+  visualPromptEn: string;
+  motionPromptEn: string;
+  location: string;
+  /** Exact length of the RU line (ffprobe), set after voicing. */
+  audioDurationSec?: number;
+  /** Times the owner asked to reshoot this scene's clip. */
+  reshoots?: number;
+}
+export interface HybridMeta {
+  hookSummary: string;
+  oneLinePremise: string;
+  locationsList: string[];
+}
+
 export interface SceneItem {
+  hybrid?: HybridShot;
   editorialPanel?: import("../server/editorialCut.js").EditorialPanel;
   index: number;
   characterId: string;
@@ -636,7 +659,9 @@ export interface EditHistoryEntry {
 }
 
 export interface VideoOrder {
-  productionFormat?: "illustrated" | "animated";
+  productionFormat?: "illustrated" | "animated" | "hybrid";
+  /** Hybrid RU pipeline: the writer's self-check shown at checkpoint 1. */
+  hybridMeta?: HybridMeta;
   allowMotionInsert?: boolean;
   /** Illustrated edit: the story in two sentences, checked before anything is paid. */
   logline?: {
