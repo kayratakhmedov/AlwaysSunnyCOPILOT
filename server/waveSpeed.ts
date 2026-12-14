@@ -366,6 +366,26 @@ export function estimateImagePriceUsd(model: WaveSpeedImageModel, p: { width: nu
  * bowl of paint" three times despite explicit staging; models with stronger
  * instruction following are selectable per order.
  */
+/**
+ * A 4xx answer to a submitted job: only a money answer is a balance problem;
+ * a refused request body (size, field, model) is the task's own fault and says why.
+ */
+export function submitRejection(status: number, message?: string): { text: string; kind: "balance" | "task" } {
+  if (/top-?up/i.test(message ?? ""))
+    return { kind: "balance", text: "WaveSpeed требует пополнить счёт: пробные кредиты не работают через API. Пополните счёт на wavespeed.ai/top-up и нажмите «Продолжить» — заказ продолжится с этого шага." };
+  if (status === 402 || /insufficient (?:balance|credit|fund)/i.test(message ?? ""))
+    return { kind: "balance", text: "WaveSpeed отклонил задание: недостаточно доступного баланса/бонуса; резерв освобождён, повтор не выполнялся." };
+  return { kind: "task", text: `WaveSpeed отклонил задание (HTTP ${status}: ${(message ?? "").slice(0, 200)}); резерв освобождён, повтор не выполнялся.` };
+}
+
+/** Qwen Image Edit accepts each side within 256–1536 px: the request is scaled to fit, the aspect kept. */
+export const QWEN_SIDE: [number, number] = [256, 1536];
+export function qwenSize(width: number, height: number): string {
+  const k = Math.min(1, QWEN_SIDE[1] / Math.max(width, height));
+  const side = (v: number) => Math.max(QWEN_SIDE[0], Math.min(QWEN_SIDE[1], Math.round(v * k)));
+  return `${side(width)}*${side(height)}`;
+}
+
 export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
   [WAVESPEED_QWEN_MODEL]: {
     approxPriceUsd: 0.02,
@@ -375,8 +395,8 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     buildInput: (p) => ({
       prompt: p.prompt,
       images: p.images,
-      // Never more than the 1080×1920 the model was run at in the pilots.
-      size: (() => { const k = Math.min(1, 1920 / Math.max(p.width, p.height)); return `${Math.round(p.width * k)}*${Math.round(p.height * k)}`; })(),
+      // The API takes 256–1536 px a side (live answer 2026-12-14: 1080*1920 was refused); the aspect is kept.
+      size: qwenSize(p.width, p.height),
       output_format: "png",
       seed: p.seed,
     }),
@@ -1171,15 +1191,8 @@ async function obtainResult(
           amountMicros: 0,
           lastError: `HTTP ${response.status} ${payload.message ?? ""}`.trim(),
         }, ledgerPath);
-        const topUp = /top-?up/i.test(payload.message ?? "");
-        throw new WaveSpeedError(
-          topUp
-            ? "WaveSpeed требует пополнить счёт: пробные кредиты не работают через API. Пополните счёт на wavespeed.ai/top-up и нажмите «Продолжить» — заказ продолжится с этого шага."
-            : response.status === 402
-              ? "WaveSpeed отклонил задание: недостаточно доступного баланса/бонуса; резерв освобождён, повтор не выполнялся."
-              : `WaveSpeed отклонил задание (HTTP ${response.status}); повтор не выполнялся.`,
-          "balance"
-        );
+        const why = submitRejection(response.status, payload.message);
+        throw new WaveSpeedError(why.text, why.kind);
       }
       await updateReservation(reservationKey, {
         status: "unknown",

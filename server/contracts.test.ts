@@ -42,9 +42,14 @@ test("art headroom: the illustration is ordered at the 1.5× camera canvas (Nano
   // The estimate follows the tier the request gets (list price + one reference).
   assert.equal(illustrationPriceUsd("google/nano-banana-2.1/edit").toFixed(3), "0.062");
   assert.equal(estimateImagePriceUsd(nano, { width: 1080, height: 1920, refs: 2 }).toFixed(3), "0.044");
-  // Qwen never gets more than the frame it was piloted at.
+  // Qwen takes 256–1536 px a side (live refusal of 1080*1920 on 2026-12-14): every studio canvas is scaled to fit, 9:16 kept.
   const qwen = Object.values(WAVESPEED_IMAGE_MODELS).find((m) => /qwen/i.test(m.id))!;
-  assert.equal(qwen.buildInput({ prompt: "x", images: [], seed: 1, width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h }).size, "1080*1920");
+  assert.equal(qwen.buildInput({ prompt: "x", images: [], seed: 1, width: EDITORIAL_CANVAS.w, height: EDITORIAL_CANVAS.h }).size, "864*1536");
+  for (const [w, h] of [[1080, 1920], [720, 1280], [1920, 1080], [3000, 3000], [100, 160], [540, 960]]) {
+    const [sw, sh] = String(qwen.buildInput({ prompt: "x", images: [], seed: 1, width: w, height: h }).size).split("*").map(Number);
+    assert.ok(sw >= 256 && sw <= 1536 && sh >= 256 && sh <= 1536, `${w}×${h} → ${sw}×${sh}`);
+    if (Math.max(w, h) > 256) assert.ok(Math.abs(sw / sh - w / h) < 0.02 || Math.min(w, h) < 256, `aspect of ${w}×${h}`);
+  }
 });
 
 test("writer gate: the hook is heard within 5 s by the voice estimate", () => {
@@ -70,4 +75,13 @@ test("the writer's brief has no hard-coded topic list: any topic passes the same
     const issues = editorialIssues(brief(topic), scenes());
     assert.ok(!issues.some((m) => /тем[аы] (не из списка|запрещ)/i.test(m)), topic);
   }
+});
+
+test("a refused WaveSpeed job is named by its cause: money is a balance problem, a bad request body is not", async () => {
+  const { submitRejection } = await import("./waveSpeed.js");
+  const size = submitRejection(400, 'Invalid request body: field "size" 1080*1920 is out of range');
+  assert.equal(size.kind, "task");
+  assert.match(size.text, /size/);
+  assert.equal(submitRejection(402).kind, "balance");
+  assert.equal(submitRejection(400, "Please top-up your account").kind, "balance");
 });

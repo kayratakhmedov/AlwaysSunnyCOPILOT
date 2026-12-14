@@ -17,6 +17,7 @@ import {
   HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridVoicedLengthIssue, hybridMetaOf, hybridEstimate, hybridIssues, hybridRoute, speakerName,
   toHybridScenes, writeHybridBoard,
 } from "./hybridScript.js";
+import { checkLineFollow } from "./lineFollow.js";
 import { renderHybridEpisode, sfxFor, type HybridRenderScene } from "./hybridRender.js";
 
 export interface HybridCtx {
@@ -37,6 +38,8 @@ export interface HybridCtx {
   styleRef(scene?: SceneItem): Promise<string>;
   /** Free ffmpeg screening of a clip: defects as text (frozen, black, cut inside). */
   screenClip?(file: string): Promise<string[]>;
+  /** Talking clips: does the clip's own sound follow our line (free)? Defaults to the ffmpeg envelope check. */
+  lineFollow?(clipPath: string, linePath: string, seconds: number): Promise<{ r: number; warning?: string }>;
   music?(sceneSeconds: number[]): Promise<string | undefined>;
   /** Puts the episode's room tones and object sounds into sound/library (each made once, ~$0.04); returns those still missing. */
   ensureSounds?(ambience: string[], sfx: string[]): Promise<string[]>;
@@ -295,6 +298,10 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
     }
     // Free screening only: a defect is reported, never paid for again automatically.
     const defects = (await ctx.screenClip?.(dest).catch(() => [])) ?? [];
+    if (h.shotMode === "talking_closeup") {
+      const follow = await (ctx.lineFollow ?? checkLineFollow)(dest, path.join(ctx.orderDir, `scene_${i}_ru_magi.wav`), route.seconds).catch(() => undefined);
+      if (follow?.warning) defects.push(follow.warning);
+    }
     if (defects.length) ctx.log(`Сцена ${i + 1}: замер клипа — ${defects.join("; ")}. Клип сохранён; переснять можно кнопкой «Переснять сцену №${i + 1}».`);
     scenes[i] = { ...s, hybrid: { ...h, clipWarnings: defects.length ? defects : undefined }, visualAssets: { ...s.visualAssets, clip } };
     set(scenes);
