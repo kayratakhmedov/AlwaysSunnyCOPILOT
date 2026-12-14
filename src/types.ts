@@ -335,9 +335,12 @@ export interface EditHistoryEntry {
   preservedUzAudio?: boolean;
 }
 
+/** Checkpoint 1 verdict of a hybrid draft (POST /api/orders/:id/hybrid-check). */
+export interface HybridVerdict { blocking: string[]; advice: string[]; hard: string[]; overridable: boolean; ownerEdits: number }
+
 export interface VideoOrder {
   productionFormat?: "illustrated" | "animated" | "hybrid";
-  hybridMeta?: { hookSummary: string; oneLinePremise: string; locationsList: string[]; narrativeMode?: "storyteller" | "debate" };
+  hybridMeta?: { hookSummary: string; oneLinePremise: string; locationsList: string[]; narrativeMode?: "storyteller" | "debate"; writerPasses?: number; ownerEdits?: number; overriddenIssues?: string[] };
   narrativeMode?: "storyteller" | "debate" | "auto";
   allowMotionInsert?: boolean;
   /** Illustrated edit: short (45–65 s) or deep (85–115 s). */

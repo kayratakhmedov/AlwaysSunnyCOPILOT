@@ -89,7 +89,7 @@ test("hybrid order: two owner stops, then Wan/MAGI clips by the line's length an
     scenes.forEach((s, i) => {
       assert.ok(s.hybrid!.audioDurationSec! > 0);
       const talking = s.hybrid!.shotMode === "talking_closeup";
-      assert.equal(h.calls.frames[i].inputs, talking ? 3 : 1, "talking frames get the hero sheet + sprite + style");
+      assert.equal(h.calls.frames[i].inputs, talking ? 2 : 1, "every frame gets the style sheet; talking frames add one clean portrait");
       assert.doesNotMatch(h.calls.frames[i].prompt, /sticker|avatar|inset/i);
     });
 
@@ -106,12 +106,13 @@ test("hybrid order: two owner stops, then Wan/MAGI clips by the line's length an
       if (s.hybrid!.shotMode === "talking_closeup") {
         assert.equal(c.model, HYBRID_TALK_MODEL);
         assert.equal(c.seconds, Math.max(4, Math.ceil(sec)));
-        assert.equal(c.refs, 2);
+        assert.equal(c.refs, 0, "MAGI-2 sees only the start frame and the line");
         assert.match(String(c.voice), /scene_\d+_ru_magi\.wav$/);
       } else {
         assert.equal(c.model, HYBRID_BROLL_MODEL);
         assert.equal(c.seconds, sec <= 4.8 ? 5 : 8);
         assert.equal(c.voice, undefined);
+        assert.match(String(c.prompt), /2D ink-line illustration style and flat cel-shaded colors/);
       }
     });
     const out = path.join(dir, "video-ru-draft.mp4");
@@ -159,14 +160,15 @@ test("captions follow the words in pieces of up to three", () => {
   assert.ok(Math.abs(p[p.length - 1].t1 - 3.6) < 1e-6);
 });
 
-test("prompts: heroes drawn inside the scene from their sheet; MAGI gets the frame, the sheet and the line", () => {
+test("prompts: heroes drawn inside the scene from one portrait; MAGI gets only the frame and the line", () => {
   const scenes: SceneItem[] = toHybridScenes(HYBRID_BOARD);
   const talk = scenes.find((s) => s.hybrid!.shotMode === "talking_closeup")!;
-  assert.match(hybridFramePrompt(talk), /reference sheet/);
+  assert.match(hybridFramePrompt(talk), /portrait reference/);
   assert.match(hybridFramePrompt(talk), /inside the scene/);
-  const tp = hybridTalkPrompt(talk, 3);
+  for (const s of scenes) assert.match(hybridFramePrompt(s), /no readable words|style reference/);
+  const tp = hybridTalkPrompt(talk);
   assert.match(tp, /@Image1/);
-  assert.match(tp, /@Image2 and @Image3/);
+  assert.doesNotMatch(tp, /@Image2/);
   assert.match(tp, /audio reference/);
   assert.doesNotMatch(tp, /\b(no|not|without|never)\b/i);
   const magi = WAVESPEED_VIDEO_MODELS["sand-ai/magi-2/reference-to-video"];

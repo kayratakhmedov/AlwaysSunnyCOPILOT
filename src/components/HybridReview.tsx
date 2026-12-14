@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clapperboard, Loader2, Mic, Pencil, RefreshCw, Video } from "lucide-react";
-import type { VideoOrder } from "../types";
+import type { HybridVerdict, VideoOrder } from "../types";
 
 type Action = (orderId: string, action: string, body?: Record<string, unknown>) => Promise<void>;
 
@@ -8,7 +8,12 @@ interface HybridReviewProps {
   order: VideoOrder;
   withAuthToken: (url: string) => string;
   onAction: Action;
+  /** Free studio check of unsaved edits (same checks as approval). */
+  onCheck?: (orderId: string, patches: Array<Record<string, unknown>>) => Promise<HybridVerdict>;
 }
+
+type Draft = { speechRu?: string; visualPromptEn?: string; motionPromptEn?: string; badgeText?: string };
+const FIELDS = ["speechRu", "visualPromptEn", "motionPromptEn", "badgeText"] as const;
 
 const MODE_LABEL = {
   talking_closeup: { text: "Говорящий план · MAGI-2", cls: "bg-[#FDE7DA] text-[#9A3F12]", icon: Mic },
@@ -23,10 +28,26 @@ const usd = (v?: number) => `$${(v ?? 0).toFixed(2)}`;
  * descriptions editable), checkpoint 2 (every start frame, redraw any) and
  * the result (real cost from the WaveSpeed ledger, «Переснять сцену №X»).
  */
-export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken, onAction }) => {
+export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken, onAction, onCheck }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<number, { speechRu?: string; visualPromptEn?: string }>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [verdict, setVerdict] = useState<HybridVerdict | null>(null);
+  const checkSeq = useRef(0);
+
+  // Live validation: every edit (saved or not) is re-checked by the studio after a short pause.
+  const draftKey = JSON.stringify(drafts);
+  const scenesKey = order.status === "script_ready" ? JSON.stringify(order.scenes.map((s) => [s.ruNarration, s.hybrid?.visualPromptEn, s.hybrid?.motionPromptEn, s.hybrid?.badgeText])) : "";
+  useEffect(() => {
+    if (order.status !== "script_ready" || !onCheck) return;
+    const seq = ++checkSeq.current;
+    const t = setTimeout(() => {
+      const patches = Object.entries(drafts).filter(([, d]) => FIELDS.some((f) => d[f] !== undefined)).map(([k, d]) => ({ index: Number(k), ...d }));
+      onCheck(order.id, patches).then((v) => { if (seq === checkSeq.current) setVerdict(v); }).catch(() => undefined);
+    }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, scenesKey, order.id, order.status]);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [picked, setPicked] = useState<Record<number, boolean>>({});
   const [revision, setRevision] = useState("");
@@ -85,12 +106,24 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
         </div>
       )}
 
-      {order.errorMessage && phase !== "result" && (
+      {phase === "script" && verdict ? (
+        verdict.blocking.length ? (
+          <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4 shrink-0" /> Проверка студии (вживую): {verdict.blocking.length} блокирующих</div>
+            <ul className="list-disc space-y-0.5 pl-5">{verdict.blocking.map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 shrink-0" /> Проверка студии (вживую): блокирующих замечаний нет{verdict.advice.length ? `, советов: ${verdict.advice.length}` : ""}.
+          </div>
+        )
+      ) : order.errorMessage && phase !== "result" && (
         <div className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{order.errorMessage}</span>
         </div>
       )}
+      {phase === "script" && meta?.writerPasses === 2 && <p className="text-[11px] text-[#655240]">Сценарист сделал автоповтор: исправил блокирующие замечания первого прохода.</p>}
       {phase === "script" && est?.note && <p className="text-[11px] leading-relaxed text-[#655240]">{est.note}</p>}
 
       <ol className="space-y-3">
@@ -98,7 +131,8 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
           const h = s.hybrid;
           if (!h) return null;
           const d = drafts[i] ?? {};
-          const dirty = (d.speechRu !== undefined && d.speechRu !== s.ruNarration) || (d.visualPromptEn !== undefined && d.visualPromptEn !== h.visualPromptEn);
+          const dirty = (d.speechRu !== undefined && d.speechRu !== s.ruNarration) || (d.visualPromptEn !== undefined && d.visualPromptEn !== h.visualPromptEn)
+            || (d.motionPromptEn !== undefined && d.motionPromptEn !== h.motionPromptEn) || (d.badgeText !== undefined && d.badgeText !== (h.badgeText ?? ""));
           const frameUrl = s.visualAssets?.startFrame?.previewUrl;
           const clipUrl = s.visualAssets?.clip?.previewUrl;
           return (
@@ -125,9 +159,16 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
                     <textarea value={d.speechRu ?? s.ruNarration} rows={2}
                       onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], speechRu: e.target.value } }))}
                       className="w-full rounded border border-[#D8CCBA] px-2 py-1 text-sm" aria-label={`Реплика ${i + 1}`} />
+                    <input value={d.badgeText ?? h.badgeText ?? ""} maxLength={40}
+                      onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], badgeText: e.target.value } }))}
+                      placeholder={i === 0 ? "Плашка-хук: 2–4 слова (обязательно)" : "Плашка (по желанию)"}
+                      className="w-full rounded border border-[#D8CCBA] px-2 py-1 text-[11px]" aria-label={`Плашка ${i + 1}`} />
                     <textarea value={d.visualPromptEn ?? h.visualPromptEn} rows={3}
                       onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], visualPromptEn: e.target.value } }))}
                       className="w-full rounded border border-[#D8CCBA] px-2 py-1 font-mono text-[11px] text-[#4A3E33]" aria-label={`Кадр ${i + 1}`} />
+                    <textarea value={d.motionPromptEn ?? h.motionPromptEn} rows={2}
+                      onChange={(e) => setDrafts((p) => ({ ...p, [i]: { ...p[i], motionPromptEn: e.target.value } }))}
+                      className="w-full rounded border border-[#D8CCBA] px-2 py-1 font-mono text-[11px] text-[#6B5B4B]" aria-label={`Движение ${i + 1}`} />
                     {dirty && (
                       <button type="button" disabled={!!busy}
                         onClick={() => run(`save${i}`, async () => { await onAction(order.id, "hybrid-scene", { index: i, ...d }); setDrafts((p) => ({ ...p, [i]: {} })); })}
@@ -191,12 +232,26 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
               onClick={() => run("revise", async () => { await onAction(order.id, "revise-script", { instruction: revision }); setRevision(""); })}
               className="rounded-lg border border-[#D8CCBA] px-3 py-2 text-xs font-semibold disabled:opacity-50">Переписать</button>
           </div>
-          <button type="button" disabled={!!busy || Object.values(drafts).some((d) => d.speechRu !== undefined || d.visualPromptEn !== undefined)}
+          <button type="button" disabled={!!busy || Object.values(drafts).some((d) => FIELDS.some((f) => d[f] !== undefined)) || !!verdict?.blocking.length}
             onClick={() => run("approve", () => onAction(order.id, "approve-script"))}
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {busy === "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             Утвердить: озвучка и стартовые кадры
           </button>
+          {verdict && verdict.blocking.length > 0 && (
+            verdict.overridable ? (
+              <button type="button" disabled={!!busy || Object.values(drafts).some((d) => FIELDS.some((f) => d[f] !== undefined))}
+                onClick={() => run("override", () => onAction(order.id, "approve-script", { override: true }))}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50">
+                {busy === "override" ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
+                Я правил(а) текст сам(а) — утвердить вопреки замечаниям (запишется в журнал)
+              </button>
+            ) : (
+              <p className="text-[11px] text-[#655240]">
+                {verdict.hard.length ? "Эти замечания не снимаются утверждением вручную: исправьте реплику или описание." : "Утвердить вопреки замечаниям можно после своей правки текста (сохраните сцену)."}
+              </p>
+            )
+          )}
         </div>
       )}
 

@@ -246,7 +246,8 @@ export function hybridFfmpegArgs(p: {
     const file = p.badgeFiles[i];
     if (file) {
       const out = `vb${i}`;
-      fg.push(`[${vlast}]drawtext=${face}:textfile='${ffEsc(file)}':fontsize=64:fontcolor=white:box=1:boxcolor=0xE8452C@0.92:boxborderw=26:x=(w-text_w)/2:y=h*0.17:enable='between(t,${at.toFixed(3)},${(at + slots[i].slotSec - 0.04).toFixed(3)})'[${out}]`);
+      const { size, border, y } = i === 0 ? hookBadgeLook(scenes[0].badgeText ?? "") : { size: 64, border: 26, y: "h*0.17" };
+      fg.push(`[${vlast}]drawtext=${face}:textfile='${ffEsc(file)}':fontsize=${size}:fontcolor=white:box=1:boxcolor=0xE8452C@0.92:boxborderw=${border}:x=(w-text_w)/2:y=${y}:enable='between(t,${at.toFixed(3)},${(at + slots[i].slotSec - 0.04).toFixed(3)})'[${out}]`);
       vlast = out;
     }
     at += slots[i].slotSec;
@@ -309,6 +310,16 @@ export function hybridFfmpegArgs(p: {
 }
 
 /** Renders RU.mp4 of a hybrid order. Throws (nothing rendered) when a clip cannot cover its line. */
+/**
+ * Scene 1's hook badge (0–4 s) is the bigger one: 2–4 words of intrigue that
+ * must read on a phone in the first second; the size shrinks with length so it
+ * stays inside the 1080 px frame.
+ */
+export function hookBadgeLook(text: string): { size: number; border: number; y: string } {
+  const n = [...text.trim()].length;
+  return { size: n <= 12 ? 96 : n <= 18 ? 80 : 68, border: 30, y: "h*0.14" };
+}
+
 export async function renderHybridEpisode(p: {
   orderDir: string;
   scenes: HybridRenderScene[];

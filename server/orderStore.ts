@@ -77,8 +77,8 @@ import {
   type PrevisPerson,
 } from "./previs.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
-import { runHybridOrder, hybridBlockingIssues, type HybridCtx } from "./hybridPipeline.js";
-import { hybridIssues, hybridEstimate, writeHybridBoard, toHybridScenes, hybridMetaOf } from "./hybridScript.js";
+import { runHybridOrder, hybridBlockingIssues, hybridCheckpointVerdict, hybridStyleSheet, type HybridCtx } from "./hybridPipeline.js";
+import { hybridIssues, hybridEstimate, writeHybridBoard, toHybridScenes, hybridMetaOf, applyHybridPatch, hybridPatchChanges, type HybridScenePatch } from "./hybridScript.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -3830,7 +3830,7 @@ function hybridCtx(id: string, spaceService: VisualGenerationService): HybridCtx
     padAudio: async (inPath, outPath, seconds) => {
       await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", inPath, "-af", `aresample=24000,apad=whole_dur=${seconds}`, "-t", String(seconds), outPath]);
     },
-    styleRef: async () => (await getPeopleFreeStyleReference("study")).path,
+    styleRef: async (scene) => (await getPeopleFreeStyleReference(scene ? hybridStyleSheet(scene) : "courtyard")).path,
     screenClip: async (file) => clipDefects(await measureVideo(file)),
     music: wavespeed && process.env.WAVESPEED_MUSIC !== "off"
       ? async (sceneDurations) => (await generateEpisodeMusic({ id, orderDir: getOrderDir(id), order: ordersMap.get(id)!, sceneDurations }))?.path
@@ -3866,7 +3866,27 @@ function hybridCtx(id: string, spaceService: VisualGenerationService): HybridCtx
  * Owner's edit at checkpoint 1 of a hybrid order: the RU line and/or the
  * start frame's description of one scene. Free; the issues are counted again.
  */
-export async function editHybridScene(id: string, index: number, patch: { speechRu?: string; visualPromptEn?: string }): Promise<VideoOrder> {
+/**
+ * Live check of the owner's unsaved edits at checkpoint 1: the same studio
+ * checks as approval, run on the draft. Free, nothing is saved.
+ */
+export async function checkHybridDraft(id: string, patches: Array<HybridScenePatch & { index: number }>): Promise<ReturnType<typeof hybridCheckpointVerdict> & { ownerEdits: number }> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.productionFormat !== "hybrid") throw new Error("Это не гибридный заказ");
+  const scenes = [...current.scenes];
+  let drafted = 0;
+  for (const p of patches) {
+    if (!Number.isInteger(p.index) || !scenes[p.index]?.hybrid) continue;
+    if (hybridPatchChanges(scenes[p.index], p)) drafted++;
+    scenes[p.index] = applyHybridPatch(scenes[p.index], p);
+  }
+  const ownerEdits = (current.hybridMeta?.ownerEdits ?? 0) + drafted;
+  return { ...hybridCheckpointVerdict(hybridIssues(scenes, current.hybridMeta), ownerEdits), ownerEdits };
+}
+
+export async function editHybridScene(id: string, index: number, patch: HybridScenePatch): Promise<VideoOrder> {
   await initOrderStore();
   const current = ordersMap.get(id);
   if (!current) throw new Error("Заказ не найден");
@@ -3874,21 +3894,13 @@ export async function editHybridScene(id: string, index: number, patch: { speech
   const atStoryboard = current.status === "storyboard_ready";
   if (current.status !== "script_ready" && !atStoryboard) throw new Error("Сцены правятся до утверждения сценария или на раскадровке");
   if (atStoryboard && activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
-  if (atStoryboard && typeof patch.visualPromptEn === "string") throw new Error("На раскадровке кадр меняется перерисовкой с пометкой");
+  if (atStoryboard && (typeof patch.visualPromptEn === "string" || typeof patch.motionPromptEn === "string" || typeof patch.badgeText === "string"))
+    throw new Error("На раскадровке меняется только реплика; кадр — перерисовкой с пометкой");
   const scenes = [...current.scenes];
   const s = scenes[index];
   if (!s?.hybrid) throw new Error("Нет такой сцены");
-  const next: SceneItem = { ...s, hybrid: { ...s.hybrid } };
-  if (typeof patch.speechRu === "string" && patch.speechRu.trim()) {
-    next.ruNarration = patch.speechRu.trim().slice(0, 300);
-    next.ruSubtitle = next.ruNarration;
-    next.sceneTitleRu = next.ruNarration;
-  }
-  if (typeof patch.visualPromptEn === "string" && patch.visualPromptEn.trim()) {
-    next.hybrid!.visualPromptEn = patch.visualPromptEn.trim().slice(0, 1200);
-    next.visualDirection = next.hybrid!.visualPromptEn;
-  }
-  scenes[index] = next;
+  const changed = hybridPatchChanges(s, patch);
+  scenes[index] = applyHybridPatch(s, patch);
   const issues = hybridIssues(scenes, current.hybridMeta);
   const est = hybridEstimate(scenes, current.imageModel);
   if (atStoryboard) {
@@ -3901,6 +3913,7 @@ export async function editHybridScene(id: string, index: number, patch: { speech
   }
   return updateOrder(id, {
     scenes, hookRu: scenes[0].ruNarration,
+    hybridMeta: current.hybridMeta && changed ? { ...current.hybridMeta, ownerEdits: (current.hybridMeta.ownerEdits ?? 0) + 1 } : current.hybridMeta,
     errorMessage: hybridBlockingIssues(issues).join(" ") || undefined,
     costEstimate: current.costEstimate && { ...current.costEstimate, baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)) },
   })!;
@@ -4953,7 +4966,7 @@ export async function regeneratePitches(id: string, note?: string): Promise<Vide
 }
 
 /** Owner approves the script: voice, keyframes, clips and edit run now. */
-export async function approveScript(id: string): Promise<VideoOrder> {
+export async function approveScript(id: string, opts: { override?: boolean } = {}): Promise<VideoOrder> {
   await initOrderStore();
   const current = ordersMap.get(id);
   if (!current) throw new Error("Заказ не найден");
@@ -4966,8 +4979,15 @@ export async function approveScript(id: string): Promise<VideoOrder> {
   }
   if (current.productionFormat === "hybrid") {
     // Known waste is not paid for: prompts the models cannot read, lines no clip can cover.
-    const blocking = hybridBlockingIssues(hybridIssues(current.scenes, current.hybridMeta));
-    if (blocking.length) throw Error(blocking.join(" "));
+    // The owner who rewrote the text may approve over soft blocks (their call, recorded); hard blocks always stop.
+    const verdict = hybridCheckpointVerdict(hybridIssues(current.scenes, current.hybridMeta), current.hybridMeta?.ownerEdits ?? 0);
+    if (verdict.blocking.length) {
+      if (!opts.override) throw Error(verdict.blocking.join(" "));
+      if (verdict.hard.length) throw Error(`Это не снимается утверждением вручную: ${verdict.hard.join(" ")}`);
+      if (!verdict.overridable) throw Error("Утвердить вопреки замечаниям можно только после своей правки текста.");
+      updateOrder(id, { hybridMeta: { ...current.hybridMeta!, overriddenIssues: verdict.blocking } });
+      appendVisualLog(id, { level: "warn", category: "qa", source: "wavespeed", message: `Владелец утвердил сценарий вопреки замечаниям: ${verdict.blocking.join(" ")}` });
+    }
   }
   const updated = updateOrder(id, {
     scriptApproved: true,

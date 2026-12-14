@@ -200,6 +200,23 @@ const FOREIGN_TOPIC = /сша|америк|доллар|нью-йорк|евро
 
 const NEGATION = /\b(no|not|never|without|don'?t|doesn'?t|isn'?t|aren'?t|avoid|nothing|none)\b|n't\b/i;
 const STICKER = /\b(stickers?|avatars?|badges?|circle(?:d)? (?:portrait|frame|cut-?out)|round (?:portrait|frame|cut-?out)|picture[- ]in[- ]picture|inset)\b/i;
+/** Camera moves Wan 2.2 breaks on: orbits, whip-pans, fast rotations. */
+export const UNSAFE_CAMERA = /\b(orbit\w*|360|whip[- ]?pan\w*|(?:camera|view|shot|frame)\s+(?:\w+\s+){0,2}(?:spins?|spinning|rotates?|rotating|swirls?|flips?|barrel[- ]rolls?)|spins? around|rotates? around|dutch roll)\b/i;
+/** Fine finger work and text out of nothing: the video model makes it into mush. */
+export const FINE_MOTOR = /\b(typing|types on|writing|writes (?:on|in|a|the|down)|signing|signs (?:a|the|his|her)|counting (?:the )?(?:bills|banknotes|money|coins|notes)|counts (?:the )?(?:bills|banknotes|money|coins|notes)|threading|tying|knitting|scrolling|(?:text|words|letters|numbers|digits|signature|writing|stamp(?: mark| imprint)?) (?:appears?|materiali[sz]es?|forms?)|materiali[sz]e\w*|out of nowhere)\b/i;
+/** Readable words asked for on papers and signs (the image model writes gibberish). */
+export const READABLE_TEXT = /\b(text reads|that reads|which reads|saying ["“«]|with the words|written (?:on|in|across)|lettering|inscription|readable|legible|headline reads|spelled out)\b|["“«][^"”»]{3,}["”»]/i;
+/** A safe camera move from the owner's list. */
+const SAFE_CAMERA = /\b(push(?:es)?[- ]?in|pans?|panning|pull(?:s)?[- ]?back|pulling back|handheld|rack focus|racks? focus|dolly|dollies|tracks?|tracking|tilts?|camera drifts?|slow drift|slow zoom|zooms? (?:in|out))\b/i;
+/** Someone is in a b-roll shot: a person, hands, a crowd. */
+const HUMAN = /\b(man|woman|men|women|people|person|hands?|crowd|family|guests?|customers?|clerk|cashier|teller|vendor|seller|child|children|kids?|figures?|silhouettes?|couple|workers?|staff|elders?|grandmother|grandfather|boy|girl|bride|groom|someone|passers?-?by|neighbou?rs?|officials?|employees?)\b/i;
+/** Layers of depth named in a b-roll shot. */
+const DEPTH = /\b(foreground|midground|middle ground|mid-ground|background|in front|behind|depth|layers?)\b/i;
+/** Small finger gestures in front of the face on a talking shot. */
+const FACE_FINGERS = /\b(fingers?|thumbs?|points? at (?:his|her) (?:temple|head|face|eye)|touch(?:es|ing)? (?:his|her) (?:face|chin|nose|lips|cheek)|hand (?:over|on|to|covers) (?:his|her) (?:mouth|face|chin|eyes)|rubs? (?:his|her) (?:chin|eyes|nose)|chin in (?:his|her) hand)\b/i;
+/** The hook badge of scene 1: 2–4 words of intrigue. */
+export const HOOK_BADGE_WORDS: [number, number] = [2, 4];
+
 const CLOSE_FACE = /\b(close[- ]?ups? of (?:a |an |the |his |her )?(?:face|man|woman|person)|portrait|headshot|selfie|face fills)\b/i;
 
 /**
@@ -229,6 +246,10 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
   if (total > 0 && (talkSec / total < TALK_SHARE[0] || talkSec / total > TALK_SHARE[1]))
     out.push(`Крупные планы с речью занимают ${Math.round((talkSec / total) * 100)}% времени: нужно около 30–35%.`);
   const listed = new Set((meta?.locationsList ?? []).map((l) => l.trim().toLowerCase()));
+  const hook = scenes[0]?.hybrid?.badgeText?.trim() ?? "";
+  const hookWords = hook.split(/\s+/).filter(Boolean).length;
+  if (scenes.length && (hookWords < HOOK_BADGE_WORDS[0] || hookWords > HOOK_BADGE_WORDS[1]))
+    out.push(`Сцена 1: плашка-хук обязательна — ${HOOK_BADGE_WORDS[0]}–${HOOK_BADGE_WORDS[1]} слова интриги на первые 4 с (например «Свадьба в кредит», «Ничья = чемпион?»)${hook ? `, сейчас «${hook}»` : ""}.`);
   scenes.forEach((s, i) => {
     const h = s.hybrid;
     const label = `Сцена ${i + 1}`;
@@ -258,9 +279,21 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
     if (neg) out.push(`${label}: в motionPromptEn отрицание («${neg}») — опишите, что происходит, а не чего нет.`);
     const sticker = h.visualPromptEn.match(STICKER)?.[0];
     if (sticker) out.push(`${label}: никаких наклеек и кружков («${sticker}») — люди рисуются внутри сцены.`);
+    const text = h.visualPromptEn.match(READABLE_TEXT)?.[0];
+    if (text) out.push(`${label}: читаемый текст в кадре («${text}») — на бумагах и вывесках только линии и простые значки, слово даёт плашка.`);
     if (h.shotMode === "broll_motion") {
       const face = h.visualPromptEn.match(CLOSE_FACE)?.[0];
       if (face) out.push(`${label}: на b-roll люди только на общем плане или со спины («${face}»).`);
+      const cam = h.motionPromptEn.match(UNSAFE_CAMERA)?.[0];
+      if (cam) out.push(`${label}: опасная камера для Wan («${cam}») — только плавный наезд, мягкая панорама, отъезд, лёгкая ручная камера или перевод фокуса.`);
+      const fine = h.motionPromptEn.match(FINE_MOTOR)?.[0];
+      if (fine) out.push(`${label}: мелкая моторика или текст из ниоткуда («${fine}») — Wan не вытянет; одно крупное физическое действие в среднем темпе.`);
+      if (!SAFE_CAMERA.test(h.motionPromptEn)) out.push(`${label}: в motionPromptEn нет движения камеры — добавьте плавный наезд, панораму, отъезд, ручную камеру или перевод фокуса.`);
+      if (!HUMAN.test(h.visualPromptEn)) out.push(`${label}: b-roll без человека — неживой натюрморт; добавьте руки или людей на общем плане.`);
+      if (!DEPTH.test(h.visualPromptEn)) out.push(`${label}: b-roll без глубины — опишите передний, средний и задний план.`);
+    } else {
+      const fingers = h.motionPromptEn.match(FACE_FINGERS)?.[0] ?? h.visualPromptEn.match(FACE_FINGERS)?.[0];
+      if (fingers) out.push(`${label}: мелкий жест пальцами у лица («${fingers}») — лучше брови, прищур, улыбка, поворот головы и открытые жесты на уровне груди.`);
     }
     if (listed.size && !listed.has(h.location.trim().toLowerCase())) out.push(`${label}: локация «${h.location}» не из locationsList.`);
     if (i >= 2 && [0, 1, 2].every((k) => scenes[i - k].hybrid?.location.trim().toLowerCase() === h.location.trim().toLowerCase()))
@@ -333,7 +366,7 @@ export function hybridEstimate(scenes: SceneItem[], imageModelId?: string, missi
     { label: `Стартовые кадры: ${scenes.length} × ${image.label}`, usd: frames },
     { label: `B-roll: Wan 2.2 ultra-fast, ${brollSec} с клипов`, usd: broll },
     { label: `Говорящие планы: MAGI-2, ${talkSec} с клипов`, usd: talk },
-    { label: "Сценарист: один проход Claude Sonnet", usd: 0.08 },
+    { label: "Сценарист: Claude Sonnet, 1–2 прохода (второй — только автоисправление блокирующих замечаний)", usd: 0.16 },
     { label: `Озвучка Azure RU: ${chars} знаков`, usd: (chars / 1_000_000) * 30 },
     { label: "Фоновая музыка", usd: 0.02 },
     ...(missingSounds ? [{ label: `Новые звуки в библиотеку (один раз): ${missingSounds}`, usd: missingSounds * 0.04 }] : []),
@@ -343,7 +376,34 @@ export function hybridEstimate(scenes: SceneItem[], imageModelId?: string, missi
     note: lines.map((l) => `${l.label} ≈ $${l.usd.toFixed(2)}`).join("; ") + `. Итого ≈ $${totalUsd.toFixed(2)}, один дубль, без автопеределок.` };
 }
 
-/** The writer's task: a story for a cold viewer, visual first, in 10–14 beats. */
+/** What the owner may change by hand in a hybrid scene at checkpoint 1. */
+export interface HybridScenePatch { speechRu?: string; visualPromptEn?: string; motionPromptEn?: string; badgeText?: string }
+
+/** Applies the owner's text edits to a scene (pure: the same code saves and checks a draft). */
+export function applyHybridPatch(s: SceneItem, patch: HybridScenePatch): SceneItem {
+  if (!s.hybrid) return s;
+  const next: SceneItem = { ...s, hybrid: { ...s.hybrid } };
+  if (typeof patch.speechRu === "string" && patch.speechRu.trim()) {
+    next.ruNarration = patch.speechRu.trim().slice(0, 300);
+    next.ruSubtitle = next.ruNarration;
+    next.sceneTitleRu = next.ruNarration;
+  }
+  if (typeof patch.visualPromptEn === "string" && patch.visualPromptEn.trim()) {
+    next.hybrid!.visualPromptEn = patch.visualPromptEn.trim().slice(0, 1200);
+    next.visualDirection = next.hybrid!.visualPromptEn;
+  }
+  if (typeof patch.motionPromptEn === "string" && patch.motionPromptEn.trim()) next.hybrid!.motionPromptEn = patch.motionPromptEn.trim().slice(0, 1200);
+  if (typeof patch.badgeText === "string") next.hybrid!.badgeText = patch.badgeText.trim().slice(0, 40);
+  return next;
+}
+
+/** Whether a patch changes anything compared with the scene. */
+export function hybridPatchChanges(s: SceneItem, patch: HybridScenePatch): boolean {
+  const n = applyHybridPatch(s, patch);
+  return n.ruNarration !== s.ruNarration || n.hybrid?.visualPromptEn !== s.hybrid?.visualPromptEn || n.hybrid?.motionPromptEn !== s.hybrid?.motionPromptEn || (n.hybrid?.badgeText ?? "") !== (s.hybrid?.badgeText ?? "");
+}
+
+/** Delivery rules per narrative mode. */
 const NARRATIVE_RULES = {
   storyteller: `РЕЖИМ «СТОРИТЕЛЛЕР» (narrativeMode = "storyteller"): в начале (0–${STORY_HOOK_SEC} с) короткий диалог-хук Мадины и Рустама или парадоксальная сцена; дальше 70–80% ролика ведёт один харизматичный рассказчик (Madina или Rustam) — яркие примеры, визуальные метафоры, сильный финальный вывод. Второй герой — короткие реплики-уколы.`,
   debate: `РЕЖИМ «ЖИВОЙ СПОР» (narrativeMode = "debate"): острое столкновение двух разных позиций Мадины и Рустама. Каждая реплика двигает конфликт, вскрывает абсурд ситуации и ведёт к неожиданному панчу. Голос переходит от героя к герою часто, никто не говорит меньше трети времени.`,
@@ -364,11 +424,14 @@ VISUAL-FIRST BEAT SHEET: ${HYBRID_SCENES_MIN}–${HYBRID_SCENES_MAX} сцен п
 ${delivery}
 РЕЖИМЫ СЦЕН (shotMode):
 - talking_closeup — ${TALK_SCENES[0]}–${TALK_SCENES[1]} ключевых эмоциональных блоков, около 30–35% времени. Каждый — плотный цельный блок речи одного героя на ${TALK_BLOCK_SEC[0]}–${TALK_BLOCK_SEC[1]} с (2–3 связанные фразы подряд, без пауз). Короткие реплики и перебивки (меньше ${SHORT_LINE_SEC} с) — только broll_motion, голос за кадром. Говорит в кадр только Madina или Rustam: средний или крупный план (по грудь или по пояс), лицом в камеру или в 3/4, внутри сцены. В visualPromptEn опиши место, позу, руки, свет; героя называй «the woman» (Madina) или «the man» (Rustam) — их внешность студия даёт рисунком из листа героя.
-- broll_motion — 65–70% времени: предметы, документы, инфографика, залы, толпа, люди со спины или на общем плане. Голос за кадром — тоже Madina или Rustam (speaker). Других людей крупно не рисуем.
+- broll_motion — 65–70% времени: многослойная сцена с глубиной — передний план (руки, предмет), средний (люди на общем плане или со спины), задний (зал, двор, улица). В кадре всегда есть человек или руки — не пустой натюрморт. Голос за кадром — тоже Madina или Rustam (speaker). Других людей крупно не рисуем.
+ДВИЖЕНИЕ B-ROLL (motionPromptEn): ровно одно понятное физическое действие в среднем темпе (рука кладёт папку, человек проходит, дверь открывается, пиалу наливают) — без мелкой работы пальцами (не печатать, не писать, не считать купюры) и без текста или печатей, возникающих из ниоткуда; безопасная камера — slow push-in, gentle pan, pull-back, subtle handheld или rack focus (никаких orbit, 360, whip-pan и быстрых вращений); лёгкая атмосфера фона — тени, свет, пар, гирлянды, силуэты не в фокусе.
+ИГРА В ГОВОРЯЩЕМ ПЛАНЕ (talking_closeup): живая мимика — брови, прищур, улыбка, движения головы и корпуса, умеренные открытые жесты на среднем плане; без мелких жестов пальцами прямо перед лицом.
+ТЕКСТ В КАДРЕ: на бумагах, экранах и вывесках — только линии, цветные блоки и простые значки, без читаемых слов и цифр; нужное слово даёт плашка badgeText.
 Никаких круглых наклеек, кружков и аватаров: все персонажи нарисованы и двигаются внутри сцены.
 СРЕДА — СОВРЕМЕННЫЙ УЗБЕКИСТАН (если реплика не про явный зарубежный или исторический пример): архитектура, интерьеры, офисы, банки и госучреждения — современный Ташкент, а не американские мраморные холлы с решётками; деньги — сум или нейтральные бумаги, бланки без английских надписей, никаких долларов; улицы и быт — современный Ташкент, махаллинские дворы и айваны, чайхана, дастархан, местный транспорт, прохожие в современной одежде с аккуратными национальными деталями без лубка. Пиши это прямо в visualPromptEn (например "modern Tashkent bank branch", "Uzbek som banknotes").
 ЗВУК: ambience — фон места из словаря (${HYBRID_AMBIENCE.join(", ")}), мягко под речью; sfx — 0–2 предметных звука из словаря (${HYBRID_SFX.filter((t) => t !== "whoosh").join(", ")}), которые зритель «видит» в кадре: стук печати, щелчки калькулятора, звон пиал, шелест купюр, тиканье часов. whoosh — максимум 1–2 раза за ролик, только на главных смысловых переломах, не на каждой склейке.
-ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая устная фраза до ${HYBRID_SPEECH_MAX_WORDS} слов: коротко, разговорно, с характером и иронией.
+ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; в сцене 1 плашка-хук обязательна: 2–4 слова интриги (например «Свадьба в кредит», «Ничья = чемпион?»); visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая устная фраза до ${HYBRID_SPEECH_MAX_WORDS} слов: коротко, разговорно, с характером и иронией.
 АНТИ-НЕЙРОСЛОП: запрещены канцелярит и учебниковые «вопрос — ответ» (« Пять лет — это сколько платежей?» — «Шестьдесят»); запрещены шаблоны ${SLOP_PATTERNS.map(([, n]) => n).join(", ")}.
 САМОПРОВЕРКА: narrativeMode — какая подача использована; hookSummary — что зритель понимает за первые 4 с; oneLinePremise — суть ролика одной фразой; locationsList — все локации.
 Без точных дат, номеров законов и статистики, которых нет в заказе.

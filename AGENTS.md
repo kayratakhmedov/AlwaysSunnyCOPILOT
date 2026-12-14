@@ -35,7 +35,7 @@
 ```bash
 npm install
 npm run lint          # tsc --noEmit
-npm test              # 308 тестов, без сети и без денег
+npm test              # 337 тестов, без сети и без денег
 npx tsx tools/simulate_episode.mts --out <папка>   # полная симуляция ролика: все службы подменены, $0
 npx tsx tools/simulate_episode.mts --hard --out <папка>   # то же под сбоями: падение сервера, потерянные ответы, пустой бюджет, $0
 npx tsx tools/simulate_episode.mts --illustrated --draft --out <папка>   # иллюстрированный ролик черновиком 540×960, быстро, $0

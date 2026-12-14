@@ -536,6 +536,12 @@ export interface HybridMeta {
   locationsList: string[];
   /** The delivery the writer used (for "auto" orders: the one it chose). */
   narrativeMode?: Exclude<HybridNarrativeMode, "auto">;
+  /** Writer passes spent: 1, or 2 when the automatic fix pass ran. */
+  writerPasses?: number;
+  /** Text fields the owner changed by hand at checkpoint 1 (lets them approve over advisory-style blocks). */
+  ownerEdits?: number;
+  /** The owner approved over these blocking notes (their own call, recorded). */
+  overriddenIssues?: string[];
 }
 
 export interface SceneItem {

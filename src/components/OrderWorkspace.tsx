@@ -12,7 +12,7 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import type { CharacterCard, VideoOrder } from "../types";
+import type { CharacterCard, HybridVerdict, VideoOrder } from "../types";
 import { ScriptReview } from "./ScriptReview";
 import { StoryboardReview } from "./StoryboardReview";
 import { HybridReview } from "./HybridReview";
@@ -39,6 +39,7 @@ interface OrderWorkspaceProps {
   ) => Promise<void>;
   /** Any order action by its API name (hybrid: hybrid-scene, hybrid-redraw, reshoot…). */
   onOrderAction?: (orderId: string, action: string, body?: Record<string, unknown>) => Promise<void>;
+  onHybridCheck?: (orderId: string, patches: Array<Record<string, unknown>>) => Promise<HybridVerdict>;
 }
 
 type DetailTab = "sources" | "script" | "cost";
@@ -111,6 +112,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onReviseScript,
   onEditScriptLine,
   onOrderAction,
+  onHybridCheck,
 }) => {
   const hybrid = order.productionFormat === "hybrid";
   const withAuthToken = (url: string): string => {
@@ -345,7 +347,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
       )}
 
       {hybrid && onOrderAction && (
-        <HybridReview order={order} withAuthToken={withAuthToken} onAction={onOrderAction} />
+        <HybridReview order={order} withAuthToken={withAuthToken} onAction={onOrderAction} onCheck={onHybridCheck} />
       )}
 
       {!hybrid && onApproveScript &&

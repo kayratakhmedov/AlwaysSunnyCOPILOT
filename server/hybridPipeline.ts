@@ -33,8 +33,8 @@ export interface HybridCtx {
   durationOf(file: string): Promise<number>;
   /** Pads a recording with silence up to `seconds` (MAGI takes 2–30 s of audio). */
   padAudio(inPath: string, outPath: string, seconds: number): Promise<void>;
-  /** People-free style picture of the studio (2D look of «Свадьба в долг»). */
-  styleRef(): Promise<string>;
+  /** The studio's style sheet (style/*.png, people-free crop) that fits the scene's place. */
+  styleRef(scene?: SceneItem): Promise<string>;
   /** Free ffmpeg screening of a clip: defects as text (frozen, black, cut inside). */
   screenClip?(file: string): Promise<string[]>;
   music?(sceneSeconds: number[]): Promise<string | undefined>;
@@ -63,34 +63,82 @@ export type HybridStop = "script_ready" | "storyboard_ready" | "completed";
 
 /** Issues that would buy known waste (blocked before approval); the rest are shown as advice. */
 export function hybridBlockingIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2/.test(t));
+  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2|плашка-хук|опасная камера|мелкая моторика|читаемый текст|Сторителлер:|Живой спор:/.test(t));
+}
+
+/**
+ * Blocks no owner override lifts: prompts the models cannot read, empty or
+ * foreign-speaker lines, lines longer than any clip can carry.
+ */
+export function hybridHardIssues(issues: string[]): string[] {
+  return issues.filter((t) => /только по-английски|пустая реплика|пустой |говорят только|разделите её/.test(t));
+}
+
+/**
+ * Checkpoint 1 verdict on the current (or draft) plan: what blocks, what is
+ * advice, and whether the owner may approve over the blocks themselves
+ * (only after editing the text by hand, and never over hard blocks).
+ */
+export function hybridCheckpointVerdict(issues: string[], ownerEdits = 0): { blocking: string[]; advice: string[]; hard: string[]; overridable: boolean } {
+  const blocking = hybridBlockingIssues(issues);
+  const hard = hybridHardIssues(blocking);
+  return { blocking, advice: issues.filter((t) => !blocking.includes(t)), hard, overridable: blocking.length > 0 && hard.length === 0 && ownerEdits > 0 };
 }
 
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 
-export const HYBRID_FRAME_NEGATIVE = "stickers, round avatar, circular inset portrait, picture-in-picture, watermark, logo, photorealistic photo, 3D render, deformed hands, extra fingers, US dollar bills, English signage, English text on forms, American bank marble hall with teller bars";
+export const HYBRID_FRAME_NEGATIVE = "stickers, round avatar, circular inset portrait, picture-in-picture, watermark, logo, photorealistic photo, 3D render, deformed hands, extra fingers, US dollar bills, English signage, small readable text, lettering on papers, words on signs, American bank marble hall with teller bars";
+/** Small text on papers and signs comes out as gibberish: papers show plain lines, signs plain shapes (owner, 2026-12-14). */
+export const NO_SMALL_TEXT_EN = "Papers, screens and signs show only plain lines, blocks of colour and simple icons, with no readable words or numbers.";
+/** Wan 2.2 ultra-fast: a short style anchor and a compact negative (owner, 2026-12-14). */
+export const WAN_STYLE_ANCHOR_EN = "Preserve the exact 2D ink-line illustration style and flat cel-shaded colors of the source image.";
 /** Where every present-day scene happens unless the line names another country (owner, 2026-12-14). */
 export const UZ_SETTING_EN = "Setting: present-day Uzbekistan, modern Tashkent — local architecture and interiors, Uzbek som or plain papers, forms and signs in Uzbek or with no readable words, passers-by in modern clothes with tasteful national details.";
-export const HYBRID_BROLL_NEGATIVE = "talking to camera, lip movement, face close-up, morphing, warped text, flicker, extra limbs, stickers, watermark";
+export const HYBRID_BROLL_NEGATIVE = "photorealistic, 3D render, CGI, live action, blurry, distorted hands";
+
+/** Wan's task for a b-roll beat: the writer's motion plus the style anchor. */
+export function hybridBrollPrompt(scene: SceneItem): string {
+  return `${scene.hybrid!.motionPromptEn.trim()} ${WAN_STYLE_ANCHOR_EN}`;
+}
 
 /** The start frame's drawing task. */
 export function hybridFramePrompt(scene: SceneItem): string {
   const h = scene.hybrid!;
   const look = "Juicy flat 2D editorial illustration, clean bold outlines, warm saturated Uzbek palette, soft daylight, vertical 9:16 composition, rich but readable background.";
+  const plain = ` ${NO_SMALL_TEXT_EN}`;
   const place = /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции/i.test(scene.ruNarration) ? "" : ` ${UZ_SETTING_EN}`;
   if (h.shotMode === "talking_closeup") {
     const who = speakerName(h.speakerId) === "Rustam" ? "the man" : "the woman";
-    return `${look} ${h.visualPromptEn}${place} Medium close shot of ${who} from the reference sheet (same face, hair, age and clothes as the sheet), framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+    return `${look} ${h.visualPromptEn}${place}${plain} Medium close shot of ${who} from the portrait reference (same face, hair, age and clothes as the portrait), drawn in the style of the style reference, framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
   }
-  return `${look} ${h.visualPromptEn}${place} Any people stay small in a wide shot or are seen from behind. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+  return `${look} ${h.visualPromptEn}${place}${plain} Drawn in the style of the style reference. Any people stay small in a wide shot or are seen from behind. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
 }
 
-/** MAGI-2's task: the start frame is @Image1, the hero's sheet @Image2+, the line is the audio reference. */
-export function hybridTalkPrompt(scene: SceneItem, refs: number): string {
+/**
+ * MAGI-2's task: the scene's start frame (already 2D, already the hero's face)
+ * is the only picture — no multi-pose sheets that break the composition —
+ * and the line is the audio reference.
+ */
+export function hybridTalkPrompt(scene: SceneItem): string {
   const h = scene.hybrid!;
   const who = speakerName(h.speakerId) === "Rustam" ? "The man" : "The woman";
-  const sheet = refs > 1 ? ` Keep the character's face, hair and clothes exactly as on ${Array.from({ length: refs - 1 }, (_, k) => `@Image${k + 2}`).join(" and ")}.` : "";
-  return `Animate @Image1 as the opening frame in the same 2D illustrated style.${sheet} ${who} speaks the Russian line from the audio reference to the camera with natural facial expressions, mouth movement synced to the speech, small head nods, blinks and expressive hand gestures matching the emotion (${h.emotion.replace(/_/g, " ")}). The background stays in place with gentle ambient motion. ${h.motionPromptEn}`;
+  return `Animate @Image1 as the opening frame, keeping its exact 2D ink-line illustration style, flat cel-shaded colors, composition and the character's face. ${who} speaks the Russian line from the audio reference to the camera: natural acting with brows, a slight squint or smile, mouth movement synced to the speech, head and shoulder movement, moderate open hand gestures at chest height (emotion: ${h.emotion.replace(/_/g, " ")}). The background stays in place with gentle ambient motion. ${h.motionPromptEn}`;
+}
+
+/**
+ * Which studio style sheet (style/*.png) a scene's start frame follows. Only the
+ * courtyard and bazaar sheets have a people-free environment crop: street,
+ * market and chaikhana scenes follow the bazaar, everything else the courtyard.
+ */
+export function hybridStyleSheet(scene: SceneItem): "courtyard" | "bazaar" {
+  const h = scene.hybrid;
+  const text = `${h?.location ?? ""} ${h?.ambience ?? ""} ${h?.visualPromptEn ?? ""}`.toLowerCase();
+  return /базар|рынок|улиц|чайхан|bazaar|market|street|chaikhana|teahouse/.test(text) ? "bazaar" : "courtyard";
+}
+
+/** The one clean portrait of a talking hero for the start frame: the front sprite of the emotion. */
+export function heroPortraitPath(speakerId: string, emotion: string, root = process.cwd()): string {
+  return heroRefPaths(speakerId, emotion, root)[1];
 }
 
 /** Content key of a start frame: a changed prompt, emotion, speaker or redraw note buys a new one. */
@@ -105,6 +153,14 @@ async function exists(p?: string): Promise<boolean> {
 
 const libraryDirOf = (ctx: Pick<HybridCtx, "libraryDir" | "root">) => ctx.libraryDir ?? path.resolve(ctx.root ?? process.cwd(), "sound/library");
 
+/**
+ * The writer's automatic fix pass: the exact blocking notes, and a request to
+ * touch only the fields they name, keeping the rest of the plan as it is.
+ */
+export function hybridFixInstruction(blocking: string[]): string {
+  return `Автопроверка студии нашла блокирующие замечания. Исправь ТОЛЬКО поля, о которых они говорят (реплику, режим сцены, плашку, visualPromptEn или motionPromptEn названной сцены; при доле речи — кто говорит). Остальные сцены, порядок и смысл сохрани слово в слово.\n${blocking.map((t, k) => `${k + 1}. ${t}`).join("\n")}`;
+}
+
 export const hybridVoicePath = (dir: string, i: number) => path.join(dir, `scene_${i}_ru.wav`);
 
 /**
@@ -115,14 +171,32 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
   let order = ctx.get();
   const set = (scenes: SceneItem[], patch: Partial<VideoOrder> = {}) => { ctx.update({ scenes: [...scenes], ...patch }); order = ctx.get(); };
 
-  // 1. Writer: one Claude Sonnet pass.
+  // 1. Writer: one Claude Sonnet pass, plus one automatic fix pass if blocking checks fire.
   if (order.scenes.length === 0) {
-    ctx.update({ status: "scripting", stageMessage: "Сценарист пишет историю для холодного зрителя (один проход)", progressPercent: 30 });
-    const res = await (ctx.writeBoard ?? writeHybridBoard)(order);
+    ctx.update({ status: "scripting", stageMessage: "Сценарист пишет историю для холодного зрителя", progressPercent: 30 });
+    const write = ctx.writeBoard ?? writeHybridBoard;
+    let res = await write(order);
     ctx.addThinking(res.usage, res.model);
-    const scenes = toHybridScenes(res.board);
-    const meta = hybridMetaOf(res.board, order.narrativeMode);
-    set(scenes, { hybridMeta: meta, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "", scriptModel: res.model });
+    let scenes = toHybridScenes(res.board);
+    let meta = hybridMetaOf(res.board, order.narrativeMode);
+    let passes = 1;
+    const blocking = hybridBlockingIssues(hybridIssues(scenes, meta));
+    if (blocking.length) {
+      ctx.update({ stageMessage: `Сценарист исправляет ${blocking.length} блокирующих замечаний (один автоповтор)`, progressPercent: 35 });
+      ctx.log(`Гибрид: второй проход сценариста по ${blocking.length} блокирующим замечаниям.`);
+      try {
+        const fix = await write(order, { scenes, meta, instruction: hybridFixInstruction(blocking) });
+        ctx.addThinking(fix.usage, fix.model);
+        const fixedScenes = toHybridScenes(fix.board);
+        const fixedMeta = hybridMetaOf(fix.board, order.narrativeMode);
+        passes = 2;
+        // Keep the pass with fewer blocking notes; the owner sees what remains.
+        if (hybridBlockingIssues(hybridIssues(fixedScenes, fixedMeta)).length <= blocking.length) { res = fix; scenes = fixedScenes; meta = fixedMeta; }
+      } catch (e) {
+        ctx.log(`Гибрид: автоповтор сценариста не удался (${e instanceof Error ? e.message : String(e)}) — остаётся первый проход.`);
+      }
+    }
+    set(scenes, { hybridMeta: { ...meta, writerPasses: passes }, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "", scriptModel: res.model });
   }
 
   // Checkpoint 1: the owner reads, edits lines and frame prompts, approves.
@@ -153,7 +227,7 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
 
   // 3. Start frames: one 9:16 frame per scene, heroes from their sheets on talking shots.
   await fs.mkdir(ctx.visualsDir, { recursive: true });
-  const style = await ctx.styleRef();
+  // The studio's style sheet goes into 100% of the frames.
   const keyed = await Promise.all(scenes.map(async (s) => s.visualAssets?.startFrame?.contentKey === hybridFrameKey(s, order.imageModel) && (await exists(s.visualAssets.startFrame.localPath))));
   const needed = keyed.filter((k) => !k).length;
   if (needed) await ctx.checkImageRoom?.(needed);
@@ -162,14 +236,15 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
     const key = hybridFrameKey(s, order.imageModel);
     if (s.visualAssets?.startFrame?.contentKey === key && (await exists(s.visualAssets.startFrame.localPath))) continue;
     const talking = s.hybrid!.shotMode === "talking_closeup";
-    const refs = talking ? (await Promise.all(heroRefPaths(s.hybrid!.speakerId, s.hybrid!.emotion, ctx.root).map(async (p) => ((await exists(p)) ? p : undefined)))).filter(Boolean) as string[] : [];
-    if (talking && !refs.length) throw Error(`Сцена ${i + 1}: нет листа героя ${s.hybrid!.speakerId} в cast/packs — кадр не заказан.`);
+    const portrait = talking ? heroPortraitPath(s.hybrid!.speakerId, s.hybrid!.emotion, ctx.root) : undefined;
+    if (portrait && !(await exists(portrait))) throw Error(`Сцена ${i + 1}: нет портрета героя ${s.hybrid!.speakerId} (${path.basename(portrait)}) в cast/packs — кадр не заказан.`);
+    const style = await ctx.styleRef(s);
     const name = `hybrid_${i}_${key}.png`;
     ctx.update({ status: "visual_generating", stageMessage: `Стартовый кадр ${i + 1} из ${scenes.length}`, progressPercent: 55 + Math.round((i / scenes.length) * 15) });
     const frame = await ctx.visual.generateKeyframe({
       kind: "start_frame", destPath: path.join(ctx.visualsDir, name), orderId: order.id, imageModelId: order.imageModel,
       reservationKey: `${order.id}:${name}`, previewUrl: `/api/orders/${order.id}/visuals/${name}`,
-      inputImages: [...refs.map((p) => ({ path: p })), { path: style }],
+      inputImages: [{ path: style }, ...(portrait ? [{ path: portrait }] : [])],
       prompt: hybridFramePrompt(s),
       negativePrompt: talking ? HYBRID_FRAME_NEGATIVE : `${HYBRID_FRAME_NEGATIVE}, face close-up, portrait`,
       width: 1080, height: 1920,
@@ -203,20 +278,19 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
     ctx.update({ status: "visual_generating", stageMessage: `Клип ${i + 1} из ${scenes.length}: ${h.shotMode === "talking_closeup" ? "MAGI-2, говорящий план" : "Wan 2.2, b-roll"} ${route.seconds} с`, progressPercent: 74 + Math.round((i / scenes.length) * 16) });
     let clip: VisualAssetRecord;
     if (h.shotMode === "talking_closeup") {
-      const refs = (await Promise.all(heroRefPaths(h.speakerId, h.emotion, ctx.root).map(async (p) => ((await exists(p)) ? p : undefined)))).filter(Boolean) as string[];
       const padded = path.join(ctx.orderDir, `scene_${i}_ru_magi.wav`);
       await ctx.padAudio(hybridVoicePath(ctx.orderDir, i), padded, Math.max(MAGI_MIN_AUDIO_SEC, route.seconds));
       clip = await ctx.visual.generateMotionClip({
         mode: "wan_fast", orderId: order.id, reservationKey: `${order.id}:${name}`, videoModelId: route.modelId,
-        startFramePath: frame.localPath, referenceImagePaths: refs, voiceAudioPath: padded,
+        startFramePath: frame.localPath, referenceImagePaths: [], voiceAudioPath: padded,
         destPath: dest, previewUrl: `/api/orders/${order.id}/visuals/${name}`, durationSeconds: route.seconds,
-        prompt: hybridTalkPrompt(s, 1 + refs.length), negativePrompt: "", withAudio: true,
+        prompt: hybridTalkPrompt(s), negativePrompt: "", withAudio: true,
       });
     } else {
       clip = await ctx.visual.generateMotionClip({
         mode: "wan_fast", orderId: order.id, reservationKey: `${order.id}:${name}`, videoModelId: route.modelId,
         startFramePath: frame.localPath, destPath: dest, previewUrl: `/api/orders/${order.id}/visuals/${name}`,
-        durationSeconds: route.seconds, prompt: h.motionPromptEn, negativePrompt: HYBRID_BROLL_NEGATIVE, withAudio: false,
+        durationSeconds: route.seconds, prompt: hybridBrollPrompt(s), negativePrompt: HYBRID_BROLL_NEGATIVE, withAudio: false,
       });
     }
     // Free screening only: a defect is reported, never paid for again automatically.

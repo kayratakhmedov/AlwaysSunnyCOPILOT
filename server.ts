@@ -40,6 +40,7 @@ import {
   regeneratePitches,
   editScriptLine,
   editHybridScene,
+  checkHybridDraft,
   redrawHybridFrames,
   reshootHybridScene,
   redrawKeyframe,
@@ -446,7 +447,7 @@ async function startServer(): Promise<void> {
 
   app.post("/api/orders/:id/approve-script", requireStudioAuth, async (req, res) => {
     try {
-      const order = await approveScript(String(req.params.id));
+      const order = await approveScript(String(req.params.id), { override: req.body?.override === true });
       res.status(202).json({ order });
     } catch (err) {
       res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось утвердить сценарий" });
@@ -513,6 +514,21 @@ async function startServer(): Promise<void> {
   });
 
   // Hybrid checkpoint 1: the owner edits one scene's RU line and/or frame description.
+  // Live check of unsaved edits at checkpoint 1 (free, nothing saved).
+  app.post("/api/orders/:id/hybrid-check", requireStudioAuth, async (req, res) => {
+    const raw: unknown[] = Array.isArray(req.body?.patches) ? req.body.patches.slice(0, 40) : [];
+    const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+    const patches = raw.map((p) => {
+      const o = (p ?? {}) as Record<string, unknown>;
+      return { index: Number(o.index), speechRu: str(o.speechRu), visualPromptEn: str(o.visualPromptEn), motionPromptEn: str(o.motionPromptEn), badgeText: str(o.badgeText) };
+    });
+    try {
+      res.status(200).json(await checkHybridDraft(String(req.params.id), patches));
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось проверить" });
+    }
+  });
+
   app.post("/api/orders/:id/hybrid-scene", requireStudioAuth, async (req, res) => {
     const index = Number(req.body?.index);
     if (!Number.isInteger(index) || index < 0) {
@@ -523,6 +539,8 @@ async function startServer(): Promise<void> {
       const order = await editHybridScene(String(req.params.id), index, {
         speechRu: typeof req.body?.speechRu === "string" ? req.body.speechRu : undefined,
         visualPromptEn: typeof req.body?.visualPromptEn === "string" ? req.body.visualPromptEn : undefined,
+        motionPromptEn: typeof req.body?.motionPromptEn === "string" ? req.body.motionPromptEn : undefined,
+        badgeText: typeof req.body?.badgeText === "string" ? req.body.badgeText : undefined,
       });
       res.status(200).json({ order });
     } catch (err) {

@@ -14,6 +14,7 @@ import type {
   VideoOrder,
   WanMode,
   VisualProvider,
+  HybridVerdict,
 } from "./types";
 
 const QUICK_TOPICS = [
@@ -330,6 +331,17 @@ export const App: React.FC = () => {
       throw new Error(json.error || "Действие не выполнено");
     }
     setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
+  };
+
+  const checkHybridDraft = async (orderId: string, patches: Array<Record<string, unknown>>) => {
+    const res = await apiFetch(`/api/orders/${orderId}/hybrid-check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patches }),
+    });
+    const json = (await res.json().catch(() => ({}))) as HybridVerdict & { error?: string };
+    if (!res.ok) throw new Error(json.error || "Проверка не выполнена");
+    return json;
   };
 
   const handleLoadTone = useCallback(async () => {
@@ -837,6 +849,7 @@ export const App: React.FC = () => {
                   onReviseScript={handleReviseScript}
                   onEditScriptLine={handleEditScriptLine}
                   onOrderAction={postOrderAction}
+                  onHybridCheck={checkHybridDraft}
                 />
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">
