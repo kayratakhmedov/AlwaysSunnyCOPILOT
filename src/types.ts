@@ -207,7 +207,28 @@ export interface VisualLogEntry {
   message: string;
 }
 
+export interface HybridShot {
+  shotMode: "talking_closeup" | "broll_motion";
+  speakerId: "MADINA" | "P08";
+  emotion: string;
+  badgeText?: string;
+  visualPromptEn: string;
+  motionPromptEn: string;
+  location: string;
+  audioDurationSec?: number;
+  reshoots?: number;
+  sfx?: string[];
+  /** The line the recording was made from (an edited line is voiced again). */
+  voicedText?: string;
+  /** Owner's words for a redrawn start frame, and how many times it was redrawn. */
+  redrawNote?: string;
+  redraws?: number;
+  /** Free ffmpeg screening of the clip (frozen, black, cut inside); never retaken automatically. */
+  clipWarnings?: string[];
+}
+
 export interface SceneItem {
+  hybrid?: HybridShot;
   editorialPanel?: import("../server/editorialCut.js").EditorialPanel;
   index: number;
   characterId: string;
@@ -313,7 +334,8 @@ export interface EditHistoryEntry {
 }
 
 export interface VideoOrder {
-  productionFormat?: "illustrated" | "animated";
+  productionFormat?: "illustrated" | "animated" | "hybrid";
+  hybridMeta?: { hookSummary: string; oneLinePremise: string; locationsList: string[] };
   allowMotionInsert?: boolean;
   /** Illustrated edit: short (45–65 s) or deep (85–115 s). */
   lengthMode?: "short" | "deep";

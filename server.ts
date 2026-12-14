@@ -39,6 +39,9 @@ import {
   choosePitch,
   regeneratePitches,
   editScriptLine,
+  editHybridScene,
+  redrawHybridFrames,
+  reshootHybridScene,
   redrawKeyframe,
   resumeOrder,
   reviseScript,
@@ -390,9 +393,10 @@ async function startServer(): Promise<void> {
     }
 
     try {
-      const productionFormat = req.body?.productionFormat === "animated" ||
-        (req.body?.productionFormat !== "illustrated" && (rawWanMode || videoModel || req.body?.pitchFirst === true))
-        ? "animated" : "illustrated";
+      // Hybrid RU (Wan 2.2 + MAGI-2) is the default since 2026-12-14; the older formats stay by name.
+      const productionFormat = req.body?.productionFormat === "illustrated" ? "illustrated"
+        : req.body?.productionFormat === "animated" || (req.body?.productionFormat !== "hybrid" && (rawWanMode || videoModel || req.body?.pitchFirst === true))
+          ? "animated" : "hybrid";
       const order = await createOrder({
         productionFormat, allowMotionInsert: req.body?.allowMotionInsert === true,
         lengthMode: req.body?.lengthMode === "deep" ? "deep" : req.body?.lengthMode === "short" ? "short" : undefined,
@@ -504,6 +508,55 @@ async function startServer(): Promise<void> {
       res.status(200).json({ order });
     } catch (err) {
       res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось сохранить реплику" });
+    }
+  });
+
+  // Hybrid checkpoint 1: the owner edits one scene's RU line and/or frame description.
+  app.post("/api/orders/:id/hybrid-scene", requireStudioAuth, async (req, res) => {
+    const index = Number(req.body?.index);
+    if (!Number.isInteger(index) || index < 0) {
+      res.status(400).json({ error: "Укажите номер сцены" });
+      return;
+    }
+    try {
+      const order = await editHybridScene(String(req.params.id), index, {
+        speechRu: typeof req.body?.speechRu === "string" ? req.body.speechRu : undefined,
+        visualPromptEn: typeof req.body?.visualPromptEn === "string" ? req.body.visualPromptEn : undefined,
+      });
+      res.status(200).json({ order });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось сохранить сцену" });
+    }
+  });
+
+  // Hybrid checkpoint 2: redraw chosen start frames, each with the owner's note.
+  app.post("/api/orders/:id/hybrid-redraw", requireStudioAuth, async (req, res) => {
+    const raw = Array.isArray(req.body?.items) ? req.body.items : [];
+    const items = raw
+      .map((it: { sceneIndex?: unknown; note?: unknown }) => ({ sceneIndex: Number(it?.sceneIndex), note: typeof it?.note === "string" ? it.note : undefined }))
+      .filter((it: { sceneIndex: number }) => Number.isInteger(it.sceneIndex) && it.sceneIndex >= 0);
+    if (!items.length) {
+      res.status(400).json({ error: "Выберите кадры для перерисовки" });
+      return;
+    }
+    try {
+      res.status(202).json({ order: await redrawHybridFrames(String(req.params.id), items) });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось перерисовать кадры" });
+    }
+  });
+
+  // Result screen: «Переснять сцену №X» — one new clip, then only RU.mp4 is rebuilt.
+  app.post("/api/orders/:id/reshoot", requireStudioAuth, async (req, res) => {
+    const index = Number(req.body?.sceneIndex);
+    if (!Number.isInteger(index) || index < 0) {
+      res.status(400).json({ error: "Укажите номер сцены" });
+      return;
+    }
+    try {
+      res.status(202).json({ order: await reshootHybridScene(String(req.params.id), index) });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : "Не удалось переснять сцену" });
     }
   });
 

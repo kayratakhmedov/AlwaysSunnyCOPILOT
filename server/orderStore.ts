@@ -77,6 +77,8 @@ import {
   type PrevisPerson,
 } from "./previs.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
+import { runHybridOrder, hybridBlockingIssues, type HybridCtx } from "./hybridPipeline.js";
+import { hybridIssues, hybridEstimate, writeHybridBoard, toHybridScenes } from "./hybridScript.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -973,8 +975,8 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
             params.imageModel ?? process.env.WAVESPEED_IMAGE_MODEL ?? DEFAULT_ORDER_IMAGE_MODEL
           ).id
         : undefined,
-    approveScriptBeforeVisuals: params.productionFormat === "illustrated" || (params.approveScriptBeforeVisuals ?? false),
-    pitchFirst: params.productionFormat === "illustrated" ? false : params.pitchFirst ?? true,
+    approveScriptBeforeVisuals: params.productionFormat === "illustrated" || params.productionFormat === "hybrid" || (params.approveScriptBeforeVisuals ?? false),
+    pitchFirst: params.productionFormat === "illustrated" || params.productionFormat === "hybrid" ? false : params.pitchFirst ?? true,
     styleProfileVersion: STYLE_PROFILE_VERSION,
     status: "queued",
     stageMessage: "Заказ принят в фоновую очередь",
@@ -3792,6 +3794,125 @@ async function handleQuotaPause(
   return "paused_quota";
 }
 
+/** The order store's side of a hybrid run: state, voice, money and the services. */
+function hybridCtx(id: string, spaceService: VisualGenerationService): HybridCtx {
+  const order = ordersMap.get(id)!;
+  const wavespeed = (order.visualProvider ?? "gradio") === "wavespeed";
+  const log = (message: string, level: "info" | "warn" = "warn") => appendVisualLog(id, { level, category: "qa", source: "wavespeed", message });
+  return {
+    get: () => ordersMap.get(id)!,
+    update: (patch) => void updateOrder(id, patch),
+    log,
+    orderDir: getOrderDir(id),
+    visualsDir: getOrderVisualsDir(id),
+    visual: wavespeed ? defaultWaveSpeedVisualService : (spaceService as unknown as HybridCtx["visual"]),
+    addThinking: (usage, model) => {
+      const cur = ordersMap.get(id)!;
+      updateOrder(id, { cost: withThinkingCost(cur.cost, usage, model) });
+    },
+    voice: async (scene, outPath) => {
+      const res = await writeVoiceOrSilence({ text: scene.ruNarration, speakerId: scene.speakerRuId, language: "ru", targetSeconds: scene.targetSeconds, outPath });
+      const words = await wordTimesOf(outPath, scene.ruNarration).catch(() => [] as WordTime[]);
+      const dur = await getAudioDuration(outPath).catch(() => 0);
+      const fit = words.length && dur > 0 && wordTimesIssues(words, dur).length === 0 ? words : undefined;
+      const cur = ordersMap.get(id)!;
+      const usd = (res.chars / 1_000_000) * azureTtsUsdPerMChars();
+      updateOrder(id, { cost: withThinkingCost(cur.cost, { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 0, usd }, res.engines[0]) });
+      return { words: fit, chars: res.chars, engines: res.engines };
+    },
+    durationOf: async (file) => (/\.wav$/i.test(file) ? getAudioDuration(file) : (await probeMedia(file)).durationSec),
+    padAudio: async (inPath, outPath, seconds) => {
+      await execFileAsync("ffmpeg", ["-y", "-v", "error", "-i", inPath, "-af", `aresample=24000,apad=whole_dur=${seconds}`, "-t", String(seconds), outPath]);
+    },
+    styleRef: async () => (await getPeopleFreeStyleReference("study")).path,
+    screenClip: async (file) => clipDefects(await measureVideo(file)),
+    music: wavespeed && process.env.WAVESPEED_MUSIC !== "off"
+      ? async (sceneDurations) => (await generateEpisodeMusic({ id, orderDir: getOrderDir(id), order: ordersMap.get(id)!, sceneDurations }))?.path
+      : undefined,
+    checkImageRoom: wavespeed
+      ? async (needed) => {
+          const room = await imageCallRoom(id);
+          const short = callsShortfall({ needCalls: needed, doneByOrder: room.done, leftCalls: room.left });
+          if (short) throw Error(`Нужно ещё ${short.needCalls} кадров, а лимит WAVESPEED_MAX_QWEN_CALLS позволяет ${short.leftCalls}. Кадры не заказывались; поднимите лимит и продолжите.`);
+        }
+      : undefined,
+    syncCost: () => syncWaveSpeedCost(id),
+    probe: async (file) => probeMedia(file),
+  };
+}
+
+/**
+ * Owner's edit at checkpoint 1 of a hybrid order: the RU line and/or the
+ * start frame's description of one scene. Free; the issues are counted again.
+ */
+export async function editHybridScene(id: string, index: number, patch: { speechRu?: string; visualPromptEn?: string }): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (current.productionFormat !== "hybrid") throw new Error("Это не гибридный заказ");
+  if (current.status !== "script_ready") throw new Error("Сцены правятся до утверждения сценария");
+  const scenes = [...current.scenes];
+  const s = scenes[index];
+  if (!s?.hybrid) throw new Error("Нет такой сцены");
+  const next: SceneItem = { ...s, hybrid: { ...s.hybrid } };
+  if (typeof patch.speechRu === "string" && patch.speechRu.trim()) {
+    next.ruNarration = patch.speechRu.trim().slice(0, 300);
+    next.ruSubtitle = next.ruNarration;
+    next.sceneTitleRu = next.ruNarration;
+  }
+  if (typeof patch.visualPromptEn === "string" && patch.visualPromptEn.trim()) {
+    next.hybrid!.visualPromptEn = patch.visualPromptEn.trim().slice(0, 1200);
+    next.visualDirection = next.hybrid!.visualPromptEn;
+  }
+  scenes[index] = next;
+  const issues = hybridIssues(scenes, current.hybridMeta);
+  const est = hybridEstimate(scenes, current.imageModel);
+  return updateOrder(id, {
+    scenes, hookRu: scenes[0].ruNarration,
+    errorMessage: hybridBlockingIssues(issues).join(" ") || undefined,
+    costEstimate: current.costEstimate && { ...current.costEstimate, baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)) },
+  })!;
+}
+
+/** Owner redraws start frames of a hybrid storyboard (one image job each), with their notes. */
+export async function redrawHybridFrames(id: string, items: Array<{ sceneIndex: number; note?: string }>): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  if (current.productionFormat !== "hybrid") throw new Error("Это не гибридный заказ");
+  if (current.status !== "storyboard_ready" && current.status !== "failed") throw new Error("Кадры перерисовываются на раскадровке");
+  const scenes = [...current.scenes];
+  for (const it of items) {
+    const s = scenes[it.sceneIndex];
+    if (!s?.hybrid) throw new Error("Нет такой сцены");
+    scenes[it.sceneIndex] = { ...s, hybrid: { ...s.hybrid, redraws: (s.hybrid.redraws ?? 0) + 1, redrawNote: it.note?.trim().slice(0, 600) || s.hybrid.redrawNote } };
+  }
+  updateOrder(id, { scenes, status: "queued", stageMessage: "Перерисовываем выбранные кадры", errorMessage: undefined });
+  void runOrderFromCheckpoint(id);
+  return ordersMap.get(id)!;
+}
+
+/**
+ * «Переснять сцену №X»: one new clip for that scene (one paid job at the
+ * route's price), then only RU.mp4 is rebuilt; every other clip is kept.
+ */
+export async function reshootHybridScene(id: string, index: number): Promise<VideoOrder> {
+  await initOrderStore();
+  const current = ordersMap.get(id);
+  if (!current) throw new Error("Заказ не найден");
+  if (activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  if (current.productionFormat !== "hybrid") throw new Error("Это не гибридный заказ");
+  if (current.status !== "completed" && current.status !== "failed") throw new Error("Переснять сцену можно после сборки ролика");
+  const scenes = [...current.scenes];
+  const s = scenes[index];
+  if (!s?.hybrid || !s.visualAssets?.startFrame) throw new Error("Нет такой сцены или у неё нет кадра");
+  scenes[index] = { ...s, hybrid: { ...s.hybrid, reshoots: (s.hybrid.reshoots ?? 0) + 1, clipWarnings: undefined }, visualAssets: { ...s.visualAssets, clip: undefined } };
+  updateOrder(id, { scenes, status: "queued", stageMessage: `Переснимаем сцену №${index + 1}; остальные клипы сохраняются`, errorMessage: undefined });
+  void runOrderFromCheckpoint(id);
+  return ordersMap.get(id)!;
+}
+
 export async function runOrderFromCheckpoint(
   id: string,
   spaceService: VisualGenerationService = defaultSpaceVisualService
@@ -3839,6 +3960,12 @@ async function runOrderFromCheckpointInLook(
         sources: factRes.sources,
         cost: withThinkingCost(afterFacts.cost, factRes.usage, factRes.model),
       });
+    }
+
+    // Hybrid RU (owner, 2026-12-14): its own short pipeline, see hybridPipeline.ts.
+    if (ordersMap.get(id)!.productionFormat === "hybrid") {
+      await runHybridOrder(hybridCtx(id, spaceService));
+      return;
     }
 
     // 2a. Story pitches: the owner chooses a story; nothing else needs them.
@@ -4805,6 +4932,11 @@ export async function approveScript(id: string): Promise<VideoOrder> {
     const issues = [...editorialIssues(current, current.scenes, recentEpisodes(current)), ...loglineIssues(current.logline, current.scenes)];
     if (issues.length) throw Error(issues.join(" "));
   }
+  if (current.productionFormat === "hybrid") {
+    // Known waste is not paid for: prompts the models cannot read, lines no clip can cover.
+    const blocking = hybridBlockingIssues(hybridIssues(current.scenes, current.hybridMeta));
+    if (blocking.length) throw Error(blocking.join(" "));
+  }
   const updated = updateOrder(id, {
     scriptApproved: true,
     status: "queued",
@@ -4910,6 +5042,22 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
   activeRuns.add(id);
   void (async () => {
     try {
+      if (current.productionFormat === "hybrid") {
+        // One more writer pass with the owner's words; checkpoint 1 shows the result.
+        const res = await writeHybridBoard(current, { scenes: current.scenes, meta: current.hybridMeta, instruction: text });
+        const scenes = toHybridScenes(res.board);
+        const after = ordersMap.get(id)!;
+        updateOrder(id, {
+          scenes, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "",
+          hybridMeta: { hookSummary: res.board.hookSummary, oneLinePremise: res.board.oneLinePremise, locationsList: res.board.locationsList },
+          cost: withThinkingCost(after.cost, res.usage, res.model),
+          scriptRevisions: [...(after.scriptRevisions ?? []), { instruction: text, appliedAt: new Date().toISOString(), summary: res.board.titleRu }],
+          status: "queued",
+        });
+        activeRuns.delete(id);
+        await runOrderFromCheckpoint(id);
+        return;
+      }
       if (current.productionFormat === "illustrated") {
         const { board, spent } = await writeCheckedBoard(current, { scenes: current.scenes, instruction: text }, writeEditorialBoard, (round, n) =>
           updateOrder(id, { stageMessage: `Сценарист исправляет замечания проверок: ${n}, круг ${round} из ${EDITORIAL_FIX_ROUNDS}` }));

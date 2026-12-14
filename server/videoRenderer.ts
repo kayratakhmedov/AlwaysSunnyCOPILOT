@@ -176,7 +176,7 @@ export function captionStyleLine(): string {
 }
 
 /** libass looks for the brand font in its own folder, so every machine draws the same letters. */
-function captionFontsDir(): string {
+export function captionFontsDir(): string {
   const file = brandFontFile();
   if (!file) return "";
   return `:fontsdir='${path.dirname(file).replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")}'`;

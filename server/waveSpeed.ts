@@ -66,6 +66,8 @@ export interface WaveSpeedVideoModel {
   approxPriceUsd: number;
   /** Shortest and longest clip the model makes; the clip then lasts as long as the shot. */
   durationRange?: [number, number];
+  /** Only these clip lengths exist (e.g. Wan ultra-fast: 5 or 8 s); the shortest that covers the shot is asked for. */
+  durationChoices?: number[];
   /** Reference images (portraits, master frame) accepted besides the first and last frame. */
   maxReferenceImages?: number;
   /** Per-second and per-reference price, for estimates of variable-length clips. */
@@ -80,9 +82,13 @@ export interface WaveSpeedVideoModel {
 
 /** Clip length to ask for: the shot's length rounded up, within the model's range. */
 export function clipSecondsFor(model: WaveSpeedVideoModel, desiredSec?: number): number {
+  const want = Math.ceil((desiredSec ?? model.clipSeconds) - 0.05);
+  if (model.durationChoices?.length) {
+    const sorted = [...model.durationChoices].sort((a, b) => a - b);
+    return sorted.find((c) => c >= want) ?? sorted[sorted.length - 1];
+  }
   if (!model.durationRange) return model.clipSeconds;
   const [min, max] = model.durationRange;
-  const want = Math.ceil((desiredSec ?? model.clipSeconds) - 0.05);
   return Math.max(min, Math.min(max, want));
 }
 
@@ -195,19 +201,46 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       seed: p.seed,
     }),
   },
+  // Hybrid b-roll (owner, 2026-12-14): $0.02/s, 5 or 8 s only (catalog schema 2026-12-14).
   "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast": {
     approxPriceUsd: 0.1,
     id: "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast",
-    label: "Wan 2.2 720p ultra-fast ($0.10)",
+    label: "Wan 2.2 720p ultra-fast ($0.02/с, 5 или 8 с)",
     supportsLastImage: true,
     clipSeconds: 5,
+    durationRange: [5, 8],
+    durationChoices: [5, 8],
+    pricePerSecondUsd: 0.02,
     buildInput: (p) => ({
       image: p.image,
       ...(p.lastImage ? { last_image: p.lastImage } : {}),
       prompt: p.prompt,
       negative_prompt: wanNegative(p.negativePrompt),
-      duration: 5,
+      duration: (p.durationSec ?? 5) > 5 ? 8 : 5,
       seed: p.seed,
+    }),
+  },
+  // Hybrid talking close-ups (owner, 2026-12-14): reference-to-video at 1080p,
+  // $0.08/s, 4–30 s. The start frame is @Image1, the hero's sheet follows; the
+  // RU line goes as reference audio (2–30 s), the clip's own audio is replaced
+  // by the Azure recording in the edit. No negative list: the prompt says what happens.
+  "sand-ai/magi-2/reference-to-video": {
+    approxPriceUsd: 0.4,
+    id: "sand-ai/magi-2/reference-to-video",
+    label: "MAGI-2 1080p, говорящий план ($0.08/с)",
+    supportsLastImage: false,
+    clipSeconds: 5,
+    durationRange: [4, 30],
+    pricePerSecondUsd: 0.08,
+    maxReferenceImages: 4,
+    supportsVoiceAudio: true,
+    buildInput: (p) => ({
+      prompt: p.prompt,
+      images: [p.image, ...(p.referenceImages ?? [])],
+      ...(p.voiceAudio ? { audios: [p.voiceAudio] } : {}),
+      aspect_ratio: "9:16",
+      duration: Math.max(4, Math.min(30, Math.round(p.durationSec ?? 5))),
+      generate_audio: true,
     }),
   },
   "wavespeed-ai/wan-2.2/i2v-480p": {

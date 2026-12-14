@@ -517,6 +517,15 @@ export interface HybridShot {
   audioDurationSec?: number;
   /** Times the owner asked to reshoot this scene's clip. */
   reshoots?: number;
+  /** Library sound effects (file names in sound/library without .wav). */
+  sfx?: string[];
+  /** The line the recording was made from (an edited line is voiced again). */
+  voicedText?: string;
+  /** Owner's words for a redrawn start frame, and how many times it was redrawn. */
+  redrawNote?: string;
+  redraws?: number;
+  /** Free ffmpeg screening of the clip (frozen, black, cut inside); never retaken automatically. */
+  clipWarnings?: string[];
 }
 export interface HybridMeta {
   hookSummary: string;

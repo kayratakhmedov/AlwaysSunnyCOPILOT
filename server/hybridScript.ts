@@ -37,6 +37,9 @@ export const TALK_SHARE: [number, number] = [0.25, 0.42];
 export const TALK_SCENES: [number, number] = [3, 5];
 export const MOTION_WORDS: [number, number] = [35, 65];
 
+/** Effects in sound/library the writer may place under a beat (ambience comes by location by itself). */
+export const HYBRID_SFX = ["ceramic_set_down", "ceramic_tap", "fabric_slide", "footsteps", "tea_pour"] as const;
+
 export interface HybridBeat {
   shotMode: HybridShotMode;
   speaker: HybridSpeakerName;
@@ -46,6 +49,8 @@ export interface HybridBeat {
   visualPromptEn: string;
   motionPromptEn: string;
   speechRu: string;
+  /** Library sound effects for the beat (may be empty). */
+  sfx?: string[];
 }
 export interface HybridBoard {
   titleRu: string;
@@ -69,6 +74,7 @@ export const HYBRID_SCHEMA = js.obj({
     visualPromptEn: js.str,
     motionPromptEn: js.str,
     speechRu: js.str,
+    sfx: js.arr(js.oneOf([...HYBRID_SFX])),
   })),
 });
 
@@ -105,6 +111,7 @@ export function toHybridScenes(board: HybridBoard): SceneItem[] {
       speakerId, emotion: b.emotion in HYBRID_EMOTIONS ? b.emotion : "serious",
       ...(b.badgeText?.trim() ? { badgeText: b.badgeText.trim() } : {}),
       visualPromptEn: b.visualPromptEn.trim(), motionPromptEn: b.motionPromptEn.trim(), location: b.location.trim(),
+      ...(b.sfx?.length ? { sfx: b.sfx.filter((x) => (HYBRID_SFX as readonly string[]).includes(x)).slice(0, 2) } : {}),
     };
     return {
       index, characterId: speakerId, characterNameRu: nameRu, characterNameUz: nameRu,
@@ -220,7 +227,7 @@ VISUAL-FIRST BEAT SHEET: ${HYBRID_SCENES_MIN}–${HYBRID_SCENES_MAX} сцен п
 - talking_closeup — ${TALK_SCENES[0]}–${TALK_SCENES[1]} ключевых эмоциональных реплик, около 30–35% времени. Говорит в кадр только Madina или Rustam: средний или крупный план (по грудь или по пояс), лицом в камеру или в 3/4, внутри сцены. В visualPromptEn опиши место, позу, руки, свет; героя называй «the woman» (Madina) или «the man» (Rustam) — их внешность студия даёт рисунком из листа героя.
 - broll_motion — 65–70% времени: предметы, документы, инфографика, залы, толпа, люди со спины или на общем плане. Голос за кадром — тоже Madina или Rustam (speaker). Других людей крупно не рисуем.
 Никаких круглых наклеек, кружков и аватаров: все персонажи нарисованы и двигаются внутри сцены.
-ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая фраза до ${HYBRID_SPEECH_MAX_WORDS} слов, без учебниковых «вопрос-ответ».
+ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); sfx — 0–2 звука из библиотеки (${HYBRID_SFX.join(", ")}) только там, где действие их слышно, иначе пустой список; speechRu — живая фраза до ${HYBRID_SPEECH_MAX_WORDS} слов, без учебниковых «вопрос-ответ».
 САМОПРОВЕРКА: hookSummary — что зритель понимает за первые 4 с; oneLinePremise — суть ролика одной фразой; locationsList — все локации.
 Без точных дат, номеров законов и статистики, которых нет в заказе.
 
