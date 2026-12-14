@@ -13,7 +13,7 @@ import type { ThinkingUsage } from "./llm.js";
 import type { WordTime } from "./wordTiming.js";
 import type { WaveSpeedVisualService } from "./waveSpeed.js";
 import {
-  HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridEstimate, hybridIssues, hybridRoute, speakerName,
+  HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridVoicedLengthIssue, hybridEstimate, hybridIssues, hybridRoute, speakerName,
   toHybridScenes, writeHybridBoard,
 } from "./hybridScript.js";
 import { renderHybridEpisode, sfxFor, type HybridRenderScene } from "./hybridRender.js";
@@ -168,6 +168,7 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
     ctx.update({
       status: "storyboard_ready", progressPercent: 72,
       stageMessage: "Раскадровка готова. Перерисуйте неудачные кадры или утвердите — после этого оплачиваются клипы.",
+      errorMessage: hybridVoicedLengthIssue(scenes),
       costEstimate: { ...order.costEstimate!, baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)), note: `По реальной длине голоса: ${est.note}` },
     });
     return "storyboard_ready";

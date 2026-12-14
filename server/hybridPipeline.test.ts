@@ -193,3 +193,13 @@ test("approval is blocked only by known waste (Russian in prompts, stickers, lin
   soft[0] = { ...soft[0], hybrid: { ...soft[0].hybrid!, motionPromptEn: "short motion" } };
   assert.deepEqual(hybridBlockingIssues(hybridIssues(soft, meta)), [], "a short motion prompt is advice, not a stop");
 });
+
+test("checkpoint 2 tells the owner when the real voice makes the episode longer than 60 s", async () => {
+  const { hybridVoicedLengthIssue } = await import("./hybridScript.js");
+  const scenes = toHybridScenes(HYBRID_BOARD);
+  assert.equal(hybridVoicedLengthIssue(scenes), undefined, "not voiced yet: nothing to say");
+  const at = (sec: number) => scenes.map((s) => ({ ...s, hybrid: { ...s.hybrid!, audioDurationSec: sec } }));
+  assert.equal(hybridVoicedLengthIssue(at(4.5)), undefined);
+  assert.match(hybridVoicedLengthIssue(at(6))!, /дольше 60/);
+  assert.match(hybridVoicedLengthIssue(at(2.5))!, /короче 45/);
+});

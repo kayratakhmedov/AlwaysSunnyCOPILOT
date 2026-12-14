@@ -50,6 +50,8 @@ const HARD = process.argv.includes("--hard");
 if (process.argv.includes("--draft")) process.env.STUDIO_DRAFT = "1";
 /** «План Б» explainer: two heroes argue over a stereotype, illustrated edit (productionFormat "illustrated"). */
 const ILLUSTRATED = process.argv.includes("--illustrated");
+/** Hybrid RU (owner, 2026-12-14): Wan 2.2 b-roll + MAGI-2 talking shots, RU only. */
+const HYBRID = process.argv.includes("--hybrid");
 /** --duo MADINA,P08: the owner's pinned pair (heroes drawn as sprites); the order carries duoIds. */
 const argDuo = process.argv.indexOf("--duo");
 const DUO = argDuo > 0 ? (process.argv[argDuo + 1].split(",").map((s) => s.trim().toUpperCase()) as [string, string]) : undefined;
@@ -63,7 +65,7 @@ if (HARD && PHASE === "normal") {
   await fs.writeFile(path.join(OUT, "sim_jobs.json"), "[]");
   for (const phase of ["crash", "resume", "budget"]) {
     console.log(`\n######## фаза: ${phase}`);
-    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--out", OUT, "--hard", "--phase", phase, ...["--illustrated", "--draft"].filter((f) => process.argv.includes(f))], { stdio: "inherit", env: process.env });
+    const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--out", OUT, "--hard", "--phase", phase, ...["--illustrated", "--hybrid", "--draft"].filter((f) => process.argv.includes(f))], { stdio: "inherit", env: process.env });
     console.log(`######## фаза ${phase}: код выхода ${r.status}`);
   }
   const all: Array<[string, any]> = JSON.parse(await fs.readFile(path.join(OUT, "sim_jobs.json"), "utf8").catch(() => "[]"));
@@ -407,6 +409,11 @@ console.warn = (...a: unknown[]) => { warnsSeen.push(a.map(String).join(" ")); r
 const { startMockClaude } = await import("../server/mockClaudeApi.ts");
 const mock = await startMockClaude();
 process.env.CLAUDE_API_BASE_URL = mock.url;
+if (HYBRID) {
+  // The hybrid writer answers with the studio's reference beat sheet (it passes every check).
+  const { HYBRID_BOARD } = await import("../server/fixtures/hybridBoard.ts");
+  mock.responders.push((b) => (Object.keys(b.output_config?.format?.schema?.properties ?? {}).includes("hookSummary") ? (HYBRID_BOARD as never) : undefined));
+}
 if (HARD && PHASE !== "budget") {
   const props = (b: any) => Object.keys(b.output_config?.format?.schema?.properties ?? {});
   const count = { frame: 0, clip: 0, judge: 0, board: 0 };
@@ -574,7 +581,16 @@ console.log(`Симуляция: ${OUT}`);
 await store.initOrderStore();
 const resumed = PHASE === "resume" ? store.listOrders()[0] : undefined;
 if (PHASE === "resume") console.log(`после перезапуска: ${resumed?.status} · ${resumed?.stageMessage}`);
-const order = resumed ?? (ILLUSTRATED ? await store.createOrder({
+const order = resumed ?? (HYBRID ? await store.createOrder({
+  topic: "Свадьба в долг: стулья на пять лет",
+  theses: "",
+  coreMessage: "Обычай — встретить людей, а не взять кредит на пять лет.",
+  durationMode: "standard",
+  audience: "adults",
+  editorialMode: "auto",
+  visualProvider: "wavespeed",
+  productionFormat: "hybrid",
+} as never) : ILLUSTRATED ? await store.createOrder({
   topic: "Свадьба в долг: позор или расчёт",
   theses: "",
   coreMessage: "Обычай — встретить людей, а не взять кредит на пять лет.",
@@ -609,7 +625,7 @@ if (resumed) {
   console.log("  владелец нажимает «Продолжить сборку»");
   await store.resumeOrder(id).catch((e: Error) => finding(`resume: ${e.message}`));
   o = status();
-} else if (ILLUSTRATED) {
+} else if (ILLUSTRATED || HYBRID) {
   o = await (async () => { for (let k = 0; k < 400 && !["script_ready", "failed"].includes(status().status); k++) await new Promise((r) => setTimeout(r, 250)); return status(); })();
   console.log(`[1] ${o.status} · ${o.stageMessage}${o.errorMessage ? ` · ОШИБКА: ${o.errorMessage}` : ""}`);
 } else {

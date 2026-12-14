@@ -3850,7 +3850,10 @@ export async function editHybridScene(id: string, index: number, patch: { speech
   const current = ordersMap.get(id);
   if (!current) throw new Error("Заказ не найден");
   if (current.productionFormat !== "hybrid") throw new Error("Это не гибридный заказ");
-  if (current.status !== "script_ready") throw new Error("Сцены правятся до утверждения сценария");
+  const atStoryboard = current.status === "storyboard_ready";
+  if (current.status !== "script_ready" && !atStoryboard) throw new Error("Сцены правятся до утверждения сценария или на раскадровке");
+  if (atStoryboard && activeRuns.has(id)) throw new Error("Заказ сейчас обрабатывается");
+  if (atStoryboard && typeof patch.visualPromptEn === "string") throw new Error("На раскадровке кадр меняется перерисовкой с пометкой");
   const scenes = [...current.scenes];
   const s = scenes[index];
   if (!s?.hybrid) throw new Error("Нет такой сцены");
@@ -3867,6 +3870,14 @@ export async function editHybridScene(id: string, index: number, patch: { speech
   scenes[index] = next;
   const issues = hybridIssues(scenes, current.hybridMeta);
   const est = hybridEstimate(scenes, current.imageModel);
+  if (atStoryboard) {
+    // A shorter line is voiced again (Azure, cents); frames stay, no clip is paid yet.
+    const blocking = hybridBlockingIssues(issues);
+    if (blocking.length) throw Error(blocking.join(" "));
+    updateOrder(id, { scenes, hookRu: scenes[0].ruNarration, status: "queued", stageMessage: `Переозвучиваем сцену №${index + 1}` });
+    void runOrderFromCheckpoint(id);
+    return ordersMap.get(id)!;
+  }
   return updateOrder(id, {
     scenes, hookRu: scenes[0].ruNarration,
     errorMessage: hybridBlockingIssues(issues).join(" ") || undefined,

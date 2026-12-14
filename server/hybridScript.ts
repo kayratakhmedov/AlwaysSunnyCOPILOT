@@ -187,6 +187,20 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
   return out;
 }
 
+/**
+ * Length of the episode by the real recordings (after voicing, before any
+ * clip is paid): outside 45–60 s (with the cut's breaths) the owner is told
+ * at checkpoint 2 and can shorten lines (free) before approving.
+ */
+export function hybridVoicedLengthIssue(scenes: SceneItem[], tailSec = 0.25): string | undefined {
+  if (!scenes.every((s) => s.hybrid?.audioDurationSec)) return undefined;
+  const total = scenes.reduce((a, s) => a + s.hybrid!.audioDurationSec! + tailSec, 0);
+  const [min, max] = HYBRID_EPISODE_SEC;
+  if (total > max + 5) return `По реальной озвучке ролик ${total.toFixed(0)} с — дольше ${max} с. Сократите реплики (переозвучка бесплатна для клипов: они ещё не оплачены).`;
+  if (total < min - 5) return `По реальной озвучке ролик ${total.toFixed(0)} с — короче ${min} с.`;
+  return undefined;
+}
+
 export interface HybridCostLine { label: string; usd: number }
 
 /** What the episode costs before anything is paid (frames, clips, writer, voice, music). */

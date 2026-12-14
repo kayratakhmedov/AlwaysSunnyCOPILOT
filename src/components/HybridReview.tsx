@@ -132,6 +132,19 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
                       </button>
                     )}
                   </>
+                ) : phase === "storyboard" ? (
+                  <>
+                    <textarea value={d.speechRu ?? s.ruNarration} rows={2}
+                      onChange={(e) => setDrafts((p) => ({ ...p, [i]: { speechRu: e.target.value } }))}
+                      className="w-full rounded border border-[#D8CCBA] px-2 py-1 text-sm" aria-label={`Реплика ${i + 1}`} />
+                    {dirty && (
+                      <button type="button" disabled={!!busy}
+                        onClick={() => run(`save${i}`, async () => { await onAction(order.id, "hybrid-scene", { index: i, speechRu: d.speechRu }); setDrafts((p) => ({ ...p, [i]: {} })); })}
+                        className="inline-flex items-center gap-1 rounded bg-[#0D7377] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50">
+                        {busy === `save${i}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Mic className="h-3 w-3" />} Переозвучить реплику
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <p className="text-sm text-[#29231E]">{s.ruNarration}</p>
                 )}
