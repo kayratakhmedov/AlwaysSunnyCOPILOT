@@ -61,7 +61,7 @@ test("schema helper makes every property required and closes objects", () => {
   assert.deepEqual(inner.required, ["c"]);
 });
 
-test("Haiku 5.5 call: cached studio context first, JSON schema, effort high, Haiku prices, no fallback", async () => {
+test("Haiku 5.5 call: cached studio context first, JSON schema, default effort low, Haiku prices, no fallback", async () => {
   const fake = fakeClient([
     message([
       { type: "thinking", thinking: "" },
@@ -90,7 +90,7 @@ test("Haiku 5.5 call: cached studio context first, JSON schema, effort high, Hai
     assert.equal(system[1].text, "ROLE");
     assert.equal("cache_control" in system[1], false);
     const oc = p.output_config as Record<string, any>;
-    assert.equal(oc.effort, "high", "the studio runs every role at high effort, whatever the call asked");
+    assert.equal(oc.effort, "low", "routine calls run at low effort by default (owner, 2026-12-14), whatever the call asked");
     assert.equal(oc.format.type, "json_schema");
     assert.ok((p.max_tokens as number) >= 32000, "high effort gets room to think");
     assert.equal("betas" in p, false, "Haiku 5.5 has no server-side fallback");

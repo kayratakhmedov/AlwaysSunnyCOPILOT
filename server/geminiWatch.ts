@@ -11,11 +11,13 @@
 import path from "node:path";
 import type { GoogleGenAI, Part } from "@google/genai";
 import type { SceneItem } from "./types.js";
+import { geminiWatchOn } from "./studioMode.js";
 
 export const WATCH_MODELS = ["gemini-3.5-flash", "gemini-3.5-pro"];
 
 export function geminiWatchEnabled(): boolean {
-  if (process.env.STUDIO_GEMINI_WATCH?.trim().toLowerCase() === "off") return false;
+  // Off by default (owner, 2026-12-14): STUDIO_GEMINI_WATCH=on brings it back.
+  if (!geminiWatchOn()) return false;
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 

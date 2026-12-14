@@ -1,4 +1,5 @@
 import { factCheckOn } from "./factMode.js";
+import { aiJudgesOn } from "./studioMode.js";
 import { GoogleGenAI } from "@google/genai";
 import { STUDIO_CAST, buildWriterCastCatalog, getCharacterById, getCharacterImageDiskPath } from "./cast.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
@@ -1214,7 +1215,7 @@ export async function inspectKeyframe(params: {
   /** Fixed parts of the place (gate, doors, furniture) from the scene map: they must look as in the master frame. */
   setElements?: string[];
 }): Promise<KeyframeQaReport | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const { scene } = params;
   const plan = scene.shotPlan;
   const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
@@ -1358,7 +1359,7 @@ export async function inspectMasterFrame(params: {
   /** The episode's line-up sheet: sizes are compared with it. */
   lineupPath?: string;
 }): Promise<KeyframeQaReport | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const names = params.castIds.map((id) => `${id} (${getCharacterById(id).nameRu})`).join(", ");
   const places = (params.map?.placements ?? []).map((p) => `${p.characterId}: ${p.position}`).join("; ");
   const res = await runThinkingJson<{
@@ -1429,7 +1430,7 @@ export async function inspectTwinPortrait(params: {
   name: string;
   appearance: string;
 }): Promise<KeyframeQaReport | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const res = await runThinkingJson<{
     sameFace?: boolean; sameAge?: boolean; sameHair?: boolean; sameClothes?: boolean; onePerson?: boolean; rendered3d?: boolean; passed?: boolean; notes?: string; fixEn?: string;
   }>({
@@ -1496,7 +1497,7 @@ export async function inspectStoryboard(params: {
    */
   places?: Array<{ locationId: string; map?: SceneMap; masterFramePath?: string }>;
 }): Promise<StoryboardReport | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const { scenes } = params;
   const places = params.places?.length
     ? params.places
@@ -1611,7 +1612,7 @@ export async function inspectClip(params: {
   frames: Array<{ path: string; atSec: number }>;
   scene: SceneItem;
 }): Promise<ClipQaReport | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const { scene, frames } = params;
   const plan = scene.shotPlan;
   const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));
@@ -1739,7 +1740,7 @@ export async function judgeTakes(params: {
   wholeClip: boolean;
   look: "2d" | "3d";
 }): Promise<TakeJudgement | undefined> {
-  if (!hasThinkingKey()) return undefined;
+  if (!hasThinkingKey() || !aiJudgesOn()) return undefined;
   const { scene, takes } = params;
   const plan = scene.shotPlan;
   const expected = Array.from(new Set([scene.characterId, ...(scene.visibleIds ?? [])]));

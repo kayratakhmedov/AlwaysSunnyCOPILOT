@@ -11,6 +11,7 @@ import { episodeVoiceMap, getCharacter2dPortraitPath, getCharacterById, getChara
 import { composeDirectedPrompt, directMotion } from "./animationDirector.js";
 import { emotionFor, heroReferences, packCrop, packFor } from "./castPack.js";
 import { ART_TEXT_PROMPT_EN, FACE_LOCK_PROMPT_EN } from "./faceLock.js";
+import { autoRetakesOn } from "./studioMode.js";
 import { EDITORIAL_CANVAS, pictureTimeline } from "./editorialRender.js";
 import { safeZonePromptEn } from "./safeZone.js";
 import {
@@ -436,7 +437,8 @@ const REPLY_GAP_SEC = 0.35;
  */
 export function takesFor(scene: SceneItem, order: Pick<VideoOrder, "clipTakes">): number {
   const env = Number(process.env.WAVESPEED_TAKES);
-  const n = Math.max(1, Math.min(4, Math.round(order.clipTakes ?? (Number.isFinite(env) && env > 0 ? env : qualityProfile().takes))));
+  // One take per clip unless the order or WAVESPEED_TAKES asks for more (owner, 2026-12-14).
+  const n = Math.max(1, Math.min(4, Math.round(order.clipTakes ?? (Number.isFinite(env) && env > 0 ? env : autoRetakesOn() ? qualityProfile().takes : 1))));
   const plan = scene.shotPlan ?? buildDefaultShotPlan(scene);
   const still = /\b(holds?|stays?|remains?|keeps?)\b[^.,;]{0,24}\b(still|pose|motionless)\b|\b(stands|sits) still\b|\bmotionless\b/i.test(plan.observableAction ?? "");
   return still && !speaksOnCamera(scene) ? 1 : n;
@@ -3485,8 +3487,10 @@ async function generateWaveSpeedVisualsInLook(
         // moved to the rejected files, the redo was refused, the order failed).
         const takeCostUsd = takeCostFromNote(best.clip.costNote);
         const leftUsd = await budgetLeftUsd();
-        const redoAffordable = canAffordRedo(takeCostUsd, leftUsd);
-        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1 && !redoAffordable) {
+        // Paid redos only with STUDIO_AUTO_RETAKES=on (owner, 2026-12-14): one take, the owner reshoots by hand.
+        const redoAffordable = autoRetakesOn() && canAffordRedo(takeCostUsd, leftUsd);
+        if (!j.report.passed && takes.length === 1 && !autoRetakesOn()) log(`${label}: клип с замечанием сохранён; автоматическая переделка выключена — переснимите сцену вручную, если нужно.`, "warn", "qa");
+        if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1 && autoRetakesOn() && !redoAffordable) {
           log(`${label}: переделка не запускается — остаток лимита WaveSpeed $${Math.max(0, leftUsd ?? 0).toFixed(2)} меньше цены клипа $${takeCostUsd.toFixed(2)}; дубль сохранён.`, "warn", "qa");
         }
         if (!j.report.passed && takes.length === 1 && (assets.clipAttempts ?? 0) < 1 && redoAffordable) {

@@ -1,3 +1,4 @@
+import "./legacyStudioMode.js";
 /**
  * End-to-end check of the Claude integration through the official SDK
  * (streaming, headers, betas, images, web search, errors) against a local
@@ -213,7 +214,7 @@ test("writers' room: concept, script and critic share one cached studio bible", 
   assert.equal(res.scenes.length, 3);
   assert.equal(res.scenes[0].characterId, "P03");
   assert.equal(res.scriptCritique?.verdict, "approve");
-  assert.equal(res.scriptModel, "claude-haiku-5-5");
+  assert.equal(res.scriptModel, "claude-sonnet-5-5", "the writer is pinned to Sonnet (owner, 2026-12-14)");
   const calls = mock.requests.slice(from);
   assert.equal(calls.length, 3);
   const bibles = calls.map((c) => JSON.stringify(c.body.system[0]));

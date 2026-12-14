@@ -24,13 +24,13 @@ test("watch answer is parsed defensively and majors come first", () => {
   assert.ok(w[1].includes("губы"));
 });
 
-test("watch is off without a key or with STUDIO_GEMINI_WATCH=off", () => {
+test("watch is off by default (owner, 2026-12-14), on only with STUDIO_GEMINI_WATCH=on and a key", () => {
   const saved = { k: process.env.GEMINI_API_KEY, w: process.env.STUDIO_GEMINI_WATCH };
   try {
     process.env.GEMINI_API_KEY = "x";
-    process.env.STUDIO_GEMINI_WATCH = "off";
-    assert.equal(geminiWatchEnabled(), false);
     delete process.env.STUDIO_GEMINI_WATCH;
+    assert.equal(geminiWatchEnabled(), false);
+    process.env.STUDIO_GEMINI_WATCH = "on";
     assert.equal(geminiWatchEnabled(), true);
     delete process.env.GEMINI_API_KEY;
     assert.equal(geminiWatchEnabled(), false);

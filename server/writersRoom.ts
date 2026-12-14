@@ -1,3 +1,4 @@
+import { writersRoomFull } from "./studioMode.js";
 import {
   STUDIO_CAST,
   buildWriterCastCatalog,
@@ -1599,8 +1600,12 @@ export async function generateScriptAndCast(
   const issuesOf = (sc: SceneItem[]) => scriptIssues(resolveFormat(brief).kind, sc, longShots, normalizeSceneMaps(mapsRaw, sc), brief.facts);
 
   // 1. Concepts — or the story the owner chose among pitches.
+  // One writer pass by default (owner, 2026-12-14): no separate concept call; STUDIO_WRITERS_ROOM=full brings it back.
   const conceptParsed: { concepts?: StoryConcept[]; chosenIndex?: number; choiceReason?: string } = chosen.pitch
     ? { concepts: [chosen.pitch], chosenIndex: 0, choiceReason: "Сюжет выбран владельцем из предложенных." }
+    : !writersRoomFull()
+    ? { concepts: [{ logline: brief.topic, heroId: "MADINA", want: brief.coreMessage ?? "", obstacle: "", choice: "", visibleTurn: "",
+        howViewerGetsMessage: brief.coreMessage ?? "", whyNotPreachy: "", locationIdea: "" }], chosenIndex: 0, choiceReason: "Один проход сценариста: замысел — тема заказа." }
     : await (async () => {
         const conceptRes = await runThinkingJson<{
           concepts?: StoryConcept[];
@@ -1703,7 +1708,8 @@ export async function generateScriptAndCast(
   let critique: ScriptCritique | undefined;
   // Writer and critic finish the script together; the owner sees it only if
   // it does not converge (approve + no automatic check left) in three rounds.
-  const MAX_ROUNDS = 3;
+  // Critic rounds only with STUDIO_WRITERS_ROOM=full (owner, 2026-12-14: one pass).
+  const MAX_ROUNDS = writersRoomFull() ? 3 : 0;
   try {
     for (let round = 1; round <= MAX_ROUNDS; round++) {
       const critRes = await runThinkingJson<Partial<ScriptCritique>>({

@@ -1,3 +1,4 @@
+import "./legacyStudioMode.js";
 /**
  * The 2D/3D look switch, the animation director's text rules and the
  * best-of-N rules (takes, slots, the part that goes on screen). No network.

@@ -1,4 +1,5 @@
 import { FEMALE_VOICES, getCharacterById, getEpisodeExtra } from "./cast.js";
+import { endFramesOn } from "./studioMode.js";
 import { NEGATIVE_KEYFRAME_3D, NEGATIVE_MOTION_3D, PLACE_3D_PROFILE, STYLE_3D_PROFILE, currentLook, frameMedium } from "./look.js";
 import { EMOTION_EN, VIEW_EN, type PackEmotion, type PackView } from "./castPack.js";
 import type {
@@ -43,6 +44,8 @@ export function paletteSheetFor(settingSheet: string | undefined): string {
  * moves freely; a forced end frame made the moonwalk of the 2026-12-03 test.
  */
 export function needsEndFrame(scene: SceneItem): boolean {
+  // One start frame only (owner, 2026-12-14): no interpolation jumps. STUDIO_END_FRAMES=on brings them back.
+  if (!endFramesOn()) return false;
   return (scene.shotPlan ?? buildDefaultShotPlan(scene)).recommendedWanMode === "wan_first_last";
 }
 

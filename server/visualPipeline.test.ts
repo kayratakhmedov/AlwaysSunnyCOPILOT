@@ -1,3 +1,4 @@
+import "./legacyStudioMode.js";
 /**
  * The visual path of a WaveSpeed episode end to end, with a fake image/video
  * service and the local Claude mock: no key, no money, nothing in data/.

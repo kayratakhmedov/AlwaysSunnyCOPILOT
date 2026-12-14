@@ -17,6 +17,7 @@
 //   - as the layout video for wavespeed-ai/3d-to-video when that model is chosen.
 // Without Blender (or with STUDIO_PREVIS=off) the order runs as before.
 import fsSync from "node:fs";
+import { previsOn } from "./studioMode.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -636,7 +637,8 @@ export function shotSignature(shot: BlockoutShot, video: boolean): string {
 let blenderOk: boolean | undefined;
 /** Blender is installed and the blockout is not switched off (STUDIO_PREVIS=off). */
 export function previsEnabled(): boolean {
-  if (process.env.STUDIO_PREVIS?.trim().toLowerCase() === "off") return false;
+  // Off by default (owner, 2026-12-14): STUDIO_PREVIS=on brings the blockout back.
+  if (!previsOn()) return false;
   if (blenderOk === undefined) {
     const r = spawnSync(process.env.BLENDER_BIN?.trim() || "blender", ["--version"], { timeout: 20_000, encoding: "utf8" });
     blenderOk = r.status === 0 && /Blender/.test(r.stdout ?? "");

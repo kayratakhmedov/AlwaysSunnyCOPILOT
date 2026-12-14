@@ -86,6 +86,9 @@ const ROLE_MODELS: Record<string, string> = {
   // Owner's decision (2026-12-03): the prompts for pictures and the choice of takes are Haiku's.
   animation_director: "claude-haiku-5-5",
   take_judge: "claude-haiku-5-5",
+  // One writer pass on Sonnet (owner, 2026-12-14).
+  script: "claude-sonnet-5-5",
+  hybrid_script: "claude-sonnet-5-5",
 };
 
 /** Model of one role: CLAUDE_THINKING_MODEL_<ROLE>, else its pinned model, else the studio model. */
@@ -100,13 +103,15 @@ export const THINKING_MODEL_LABEL = specOf(THINKING_MODEL).label;
 export const THINKING_PRICE_PER_M: ThinkingPrice = specOf(THINKING_MODEL).price;
 
 /**
- * Effort of every role: high (owner's choice, 2026-12-02). CLAUDE_THINKING_EFFORT
- * changes it for every role, CLAUDE_THINKING_EFFORT_<ROLE> for one.
+ * Effort of every role: low (owner, 2026-12-14: routine calls without deep
+ * thinking; was high since 2026-12-02). CLAUDE_THINKING_EFFORT changes it for
+ * every role, CLAUDE_THINKING_EFFORT_<ROLE> for one.
  */
+export const DEFAULT_EFFORT: Effort = "low";
 export function effortForRole(role: string): Effort {
   const key = `CLAUDE_THINKING_EFFORT_${role.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
-  const v = (process.env[key] ?? process.env.CLAUDE_THINKING_EFFORT ?? "high").trim();
-  return (["low", "medium", "high", "xhigh", "max"].includes(v) ? v : "high") as Effort;
+  const v = (process.env[key] ?? process.env.CLAUDE_THINKING_EFFORT ?? DEFAULT_EFFORT).trim();
+  return (["low", "medium", "high", "xhigh", "max"].includes(v) ? v : DEFAULT_EFFORT) as Effort;
 }
 
 /**
