@@ -89,7 +89,7 @@ export const App: React.FC = () => {
   const [coreMessage, setCoreMessage] = useState("");
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("adults");
-  const [format, setFormat] = useState("illustrated");
+  const [format, setFormat] = useState("hybrid");
   const [lengthMode, setLengthMode] = useState<"short" | "deep">("short");
   /** "" — the writer picks the pair; "A,B" — the owner's pair of heroes drawn as sprites. */
   const [duoPick, setDuoPick] = useState("");
@@ -274,10 +274,10 @@ export const App: React.FC = () => {
           durationMode,
           audience,
           editorialMode,
-          productionFormat: format === "animated" ? "animated" : "illustrated",
+          productionFormat: format === "animated" ? "animated" : format === "hybrid" ? "hybrid" : "illustrated",
           allowMotionInsert: format === "insert",
-          ...(format === "animated" ? {} : { lengthMode }),
-          ...(format !== "animated" && duoPick ? { duoIds: duoPick.split(",") } : {}),
+          ...(format === "animated" || format === "hybrid" ? {} : { lengthMode }),
+          ...(format !== "animated" && format !== "hybrid" && duoPick ? { duoIds: duoPick.split(",") } : {}),
           // Provider, keyframe and video models are chosen by the server.
           idempotencyKey,
         }),
@@ -621,11 +621,12 @@ export const App: React.FC = () => {
                   <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="production-format">Формат выпуска</label>
                   <select id="production-format" value={format} onChange={e => setFormat(e.target.value)}
                     className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
+                    <option value="hybrid">Гибрид RU · Wan 2.2 + говорящие планы MAGI-2 (≈$3.4)</option>
                     <option value="illustrated">Иллюстрированный монтаж · без видеогенерации</option>
                     <option value="insert">Иллюстрированный монтаж · до одной анимированной вставки</option>
                     <option value="animated">Игровая сценка · анимация каждого плана</option>
                   </select>
-                  {format !== "animated" && (
+                  {format !== "animated" && format !== "hybrid" && (
                     <>
                       <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="length-mode">Длина спора</label>
                       <select id="length-mode" value={lengthMode} onChange={e => setLengthMode(e.target.value as "short" | "deep")}
@@ -822,6 +823,7 @@ export const App: React.FC = () => {
                   onRegeneratePitches={handleRegeneratePitches}
                   onReviseScript={handleReviseScript}
                   onEditScriptLine={handleEditScriptLine}
+                  onOrderAction={postOrderAction}
                 />
               ) : (
                 <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">

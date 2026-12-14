@@ -15,6 +15,7 @@ import {
 import type { CharacterCard, VideoOrder } from "../types";
 import { ScriptReview } from "./ScriptReview";
 import { StoryboardReview } from "./StoryboardReview";
+import { HybridReview } from "./HybridReview";
 import { PitchPicker } from "./PitchPicker";
 
 interface OrderWorkspaceProps {
@@ -36,6 +37,8 @@ interface OrderWorkspaceProps {
     index: number,
     patch: { ruNarration?: string; uzNarration?: string }
   ) => Promise<void>;
+  /** Any order action by its API name (hybrid: hybrid-scene, hybrid-redraw, reshoot…). */
+  onOrderAction?: (orderId: string, action: string, body?: Record<string, unknown>) => Promise<void>;
 }
 
 type DetailTab = "sources" | "script" | "cost";
@@ -107,7 +110,9 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
   onRegeneratePitches,
   onReviseScript,
   onEditScriptLine,
+  onOrderAction,
 }) => {
+  const hybrid = order.productionFormat === "hybrid";
   const withAuthToken = (url: string): string => {
     if (!authToken) return url;
     const sep = url.includes("?") ? "&" : "?";
@@ -339,7 +344,11 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
         </div>
       )}
 
-      {onApproveScript &&
+      {hybrid && onOrderAction && (
+        <HybridReview order={order} withAuthToken={withAuthToken} onAction={onOrderAction} />
+      )}
+
+      {!hybrid && onApproveScript &&
         onReviseScript &&
         onEditScriptLine &&
         order.scenes.length > 0 &&
@@ -358,7 +367,7 @@ export const OrderWorkspace: React.FC<OrderWorkspaceProps> = ({
         <PitchPicker order={order} onChoose={onChoosePitch} onRegenerate={onRegeneratePitches} />
       )}
 
-      {order.status === "storyboard_ready" && onApproveStoryboard && onRedrawFrame && (
+      {!hybrid && order.status === "storyboard_ready" && onApproveStoryboard && onRedrawFrame && (
         <StoryboardReview
           order={order}
           withAuthToken={withAuthToken}
