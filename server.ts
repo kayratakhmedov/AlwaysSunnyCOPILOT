@@ -399,6 +399,7 @@ async function startServer(): Promise<void> {
           ? "animated" : "hybrid";
       const order = await createOrder({
         productionFormat, allowMotionInsert: req.body?.allowMotionInsert === true,
+        narrativeMode: req.body?.narrativeMode === "storyteller" || req.body?.narrativeMode === "debate" ? req.body.narrativeMode : "auto",
         lengthMode: req.body?.lengthMode === "deep" ? "deep" : req.body?.lengthMode === "short" ? "short" : undefined,
         duoIds,
         topic,

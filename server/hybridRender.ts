@@ -55,6 +55,43 @@ export function planHybridSlots(items: Array<{ clipSec: number; audioSec: number
 
 const r3 = (v: number) => Number(v.toFixed(3));
 
+/** B-roll changes picture every 2.5–4 s (owner, 2026-12-14). */
+export const BROLL_MAX_SHOT_SEC = 4;
+/** Punch-in of every second fragment: a visible change of shot size at the internal cut. */
+export const PUNCH_IN = 1.15;
+
+export interface BrollPiece { from: number; to: number; at: number; dur: number; punch: boolean }
+
+/**
+ * Internal cuts of one b-roll slot: a slot longer than 4 s is shown as 2–3
+ * fragments of its clip, taken from different moments of it, every second one
+ * a little closer. A cut lands in a pause between words when one is near; the
+ * voice runs on untouched (no silence is added). Slowed clips stay whole.
+ */
+export function planBrollPieces(slot: HybridSlot, clipSec: number, words?: WordTime[]): BrollPiece[] {
+  if (slot.speed < 1 || slot.slotSec <= BROLL_MAX_SHOT_SEC) return [{ from: 0, to: slot.sourceSec, at: 0, dur: slot.slotSec, punch: false }];
+  // As few fragments as keep each one within 4 s: long enough to read, short enough to keep the pace.
+  const n = Math.max(2, Math.ceil(slot.slotSec / BROLL_MAX_SHOT_SEC));
+  const gaps = (words ?? []).slice(1).map((w, i) => (w.t0 + words![i].t1) / 2);
+  const cuts: number[] = [];
+  for (let k = 1; k < n; k++) {
+    const ideal = (slot.slotSec * k) / n;
+    const near = gaps.filter((g) => Math.abs(g - ideal) <= 0.6).sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal))[0];
+    const prev = cuts[cuts.length - 1] ?? 0;
+    const c = near !== undefined && near - prev >= 1.5 && slot.slotSec - near >= 1.5 ? near : ideal;
+    cuts.push(r3(c));
+  }
+  const bounds = [0, ...cuts, slot.slotSec];
+  const pieces: BrollPiece[] = [];
+  for (let k = 0; k < n; k++) {
+    const dur = r3(bounds[k + 1] - bounds[k]);
+    // Fragments spread over the whole clip: the picture jumps in time at each cut.
+    const from = n === 1 ? 0 : r3(Math.max(0, ((clipSec - dur) * k) / (n - 1)));
+    pieces.push({ from, to: r3(Math.min(clipSec, from + dur)), at: r3(bounds[k]), dur, punch: k % 2 === 1 });
+  }
+  return pieces;
+}
+
 /** Caption pieces of a line: up to 3 words / 20 letters each, timed by the measured words or by syllables. */
 export function captionPieces(text: string, audioSec: number, words?: WordTime[]): Array<{ text: string; t0: number; t1: number }> {
   const said = lineWords(text);
@@ -141,6 +178,10 @@ export function sfxFor(names: string[] | undefined, libraryDir: string): string[
 }
 
 export interface HybridRenderScene {
+  /** b-roll may be cut inside its slot; a talking shot never is (lips). */
+  mode?: "talking_closeup" | "broll_motion";
+  /** Room tone file of the scene's place (resolved by the pipeline); else matched by location words. */
+  ambiencePath?: string;
   clipPath: string;
   clipSec: number;
   voicePath: string;
@@ -174,13 +215,28 @@ export function hybridFfmpegArgs(p: {
     return n++;
   };
   const W = VIDEO_WIDTH, H = VIDEO_HEIGHT;
-  // Picture: each clip trimmed (or slowed ≤ 8 %) to its slot, filled to 9:16.
+  // Picture: each clip trimmed (or slowed ≤ 8 %) to its slot, filled to 9:16;
+  // a long b-roll slot is shown as 2–3 fragments of its clip (planBrollPieces).
+  const labels: string[] = [];
   scenes.forEach((s, i) => {
     const k = add(s.clipPath);
     const sl = slots[i];
+    const pieces = s.mode === "talking_closeup" ? [] : planBrollPieces(sl, s.clipSec, s.words);
+    if (pieces.length > 1) {
+      fg.push(`[${k}:v]split=${pieces.length}${pieces.map((_, j) => `[s${i}_${j}]`).join("")}`);
+      pieces.forEach((p, j) => {
+        const fill = p.punch
+          ? `scale=${Math.round(W * PUNCH_IN)}:${Math.round(H * PUNCH_IN)}:force_original_aspect_ratio=increase,crop=${W}:${H}`
+          : `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`;
+        fg.push(`[s${i}_${j}]trim=${p.from}:${p.to},setpts=PTS-STARTPTS,${fill},fps=${EXPORT_FPS},setsar=1,trim=0:${p.dur},setpts=PTS-STARTPTS[v${i}_${j}]`);
+        labels.push(`[v${i}_${j}]`);
+      });
+      return;
+    }
     fg.push(`[${k}:v]trim=0:${sl.sourceSec},setpts=(PTS-STARTPTS)/${sl.speed},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${EXPORT_FPS},setsar=1,trim=0:${sl.slotSec},setpts=PTS-STARTPTS[v${i}]`);
+    labels.push(`[v${i}]`);
   });
-  fg.push(`${scenes.map((_, i) => `[v${i}]`).join("")}concat=n=${scenes.length}:v=1:a=0[vcat]`);
+  fg.push(`${labels.join("")}concat=n=${labels.length}:v=1:a=0[vcat]`);
   // Badges: the scene's short text at the top of the safe zone, for its whole slot.
   const font = brandFontFile();
   const face = font ? `fontfile='${ffEsc(font)}'` : "font='DejaVu Sans'";
@@ -208,7 +264,7 @@ export function hybridFfmpegArgs(p: {
   const bed: string[] = [];
   at = 0;
   scenes.forEach((s, i) => {
-    const amb = ambienceFor(s.location, p.libraryDir);
+    const amb = s.ambiencePath ?? ambienceFor(s.location, p.libraryDir);
     if (amb) {
       const k = add(amb, true);
       const ms = Math.round(at * 1000);
@@ -217,8 +273,10 @@ export function hybridFfmpegArgs(p: {
     }
     s.sfx.forEach((f, j) => {
       const k = add(f);
-      const ms = Math.round((at + 0.1) * 1000);
-      fg.push(`[${k}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.5,adelay=${ms}|${ms}[sfx${i}_${j}]`);
+      // The swish crosses the cut into its scene; object sounds sit a beat after the cut, under the voice.
+      const swish = /whoosh/.test(path.basename(f));
+      const ms = Math.max(0, Math.round((at + (swish ? -0.25 : 0.3)) * 1000));
+      fg.push(`[${k}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${swish ? 0.35 : 0.45},adelay=${ms}|${ms}[sfx${i}_${j}]`);
       bed.push(`[sfx${i}_${j}]`);
     });
     at += slots[i].slotSec;

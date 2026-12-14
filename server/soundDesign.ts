@@ -37,6 +37,8 @@ export const AMBIENCE_VOCABULARY = [
   "hospital",
   "stadium",
   "office",
+  "chaikhana",
+  "hall",
   "none",
 ] as const;
 
@@ -70,6 +72,14 @@ export const SFX_VOCABULARY = [
   "chair_scrape",
   "laugh_short",
   "sigh",
+  "stamp_paper",
+  "calculator_clicks",
+  "piala_clink",
+  "banknotes_rustle",
+  "clock_ticking",
+  "keyboard_typing",
+  /** Transition swish: at most two per episode, only at the main turns (owner, 2026-12-14). */
+  "whoosh",
 ] as const;
 
 export type AmbienceTag = (typeof AMBIENCE_VOCABULARY)[number];
@@ -102,6 +112,10 @@ export const AMBIENCE_PROMPTS: Record<Exclude<AmbienceTag, "none">, string> = {
     "Football stadium crowd roar from the stands, wordless, distant chants as noise, no music",
   office:
     "Quiet office room tone: air conditioning hum, papers shuffled, a keyboard far away, no voices, no music",
+  chaikhana:
+    "Uzbek chaikhana teahouse at midday: wordless murmur of men talking far away, porcelain bowls clinking softly, a samovar bubbling, no clear words, no music",
+  hall:
+    "Busy public service hall in Tashkent: wordless crowd murmur, a queue ticket beep far away, footsteps on tiles, soft air conditioning, no clear words, no music",
 };
 export type SfxTag = (typeof SFX_VOCABULARY)[number];
 
@@ -136,6 +150,13 @@ export const SFX_PROMPTS: Record<SfxTag, { prompt: string; seconds: number }> = 
   chair_scrape: { prompt: "a wooden chair scraped back on a wooden floor", seconds: 1.5 },
   laugh_short: { prompt: "a short soft amused breath of an adult, no words", seconds: 1 },
   sigh: { prompt: "one quiet tired sigh of an adult, no words", seconds: 1.5 },
+  stamp_paper: { prompt: "a rubber office stamp pressed firmly onto a paper document on a desk, two thuds", seconds: 1.5 },
+  calculator_clicks: { prompt: "quick fingers typing numbers on a desktop calculator, plastic button clicks", seconds: 2 },
+  piala_clink: { prompt: "two porcelain tea bowls clinking lightly together, close up", seconds: 1 },
+  banknotes_rustle: { prompt: "a stack of paper banknotes counted quickly by hand, crisp rustle", seconds: 2 },
+  clock_ticking: { prompt: "a wall clock ticking steadily in a quiet room", seconds: 3 },
+  keyboard_typing: { prompt: "fast typing on a computer keyboard in an office", seconds: 2 },
+  whoosh: { prompt: "one short soft air swish transition, cinematic, no impact", seconds: 1 },
 };
 
 export interface SfxCue {

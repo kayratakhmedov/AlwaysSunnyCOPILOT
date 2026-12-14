@@ -519,6 +519,8 @@ export interface HybridShot {
   reshoots?: number;
   /** Library sound effects (file names in sound/library without .wav). */
   sfx?: string[];
+  /** Room tone of the place (AMBIENCE_VOCABULARY tag), looped softly under the line. */
+  ambience?: string;
   /** The line the recording was made from (an edited line is voiced again). */
   voicedText?: string;
   /** Owner's words for a redrawn start frame, and how many times it was redrawn. */
@@ -527,10 +529,13 @@ export interface HybridShot {
   /** Free ffmpeg screening of the clip (frozen, black, cut inside); never retaken automatically. */
   clipWarnings?: string[];
 }
+export type HybridNarrativeMode = "storyteller" | "debate" | "auto";
 export interface HybridMeta {
   hookSummary: string;
   oneLinePremise: string;
   locationsList: string[];
+  /** The delivery the writer used (for "auto" orders: the one it chose). */
+  narrativeMode?: Exclude<HybridNarrativeMode, "auto">;
 }
 
 export interface SceneItem {
@@ -671,6 +676,8 @@ export interface VideoOrder {
   productionFormat?: "illustrated" | "animated" | "hybrid";
   /** Hybrid RU pipeline: the writer's self-check shown at checkpoint 1. */
   hybridMeta?: HybridMeta;
+  /** Hybrid delivery chosen at the order: one storyteller, a live debate, or the writer's choice. */
+  narrativeMode?: "storyteller" | "debate" | "auto";
   allowMotionInsert?: boolean;
   /** Illustrated edit: the story in two sentences, checked before anything is paid. */
   logline?: {

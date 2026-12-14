@@ -90,6 +90,7 @@ export const App: React.FC = () => {
   const [durationMode, setDurationMode] = useState<DurationMode>("standard");
   const [audience, setAudience] = useState<AudienceType>("adults");
   const [format, setFormat] = useState("hybrid");
+  const [narrativeMode, setNarrativeMode] = useState<"auto" | "storyteller" | "debate">("auto");
   const [lengthMode, setLengthMode] = useState<"short" | "deep">("short");
   /** "" — the writer picks the pair; "A,B" — the owner's pair of heroes drawn as sprites. */
   const [duoPick, setDuoPick] = useState("");
@@ -276,6 +277,7 @@ export const App: React.FC = () => {
           editorialMode,
           productionFormat: format === "animated" ? "animated" : format === "hybrid" ? "hybrid" : "illustrated",
           allowMotionInsert: format === "insert",
+          ...(format === "hybrid" ? { narrativeMode } : {}),
           ...(format === "animated" || format === "hybrid" ? {} : { lengthMode }),
           ...(format !== "animated" && format !== "hybrid" && duoPick ? { duoIds: duoPick.split(",") } : {}),
           // Provider, keyframe and video models are chosen by the server.
@@ -626,6 +628,17 @@ export const App: React.FC = () => {
                     <option value="insert">Иллюстрированный монтаж · до одной анимированной вставки</option>
                     <option value="animated">Игровая сценка · анимация каждого плана</option>
                   </select>
+                  {format === "hybrid" && (
+                    <>
+                      <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="narrative-mode">Подача</label>
+                      <select id="narrative-mode" value={narrativeMode} onChange={e => setNarrativeMode(e.target.value as "auto" | "storyteller" | "debate")}
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
+                        <option value="auto">Авто · сценарист выберет под тему</option>
+                        <option value="storyteller">Сторителлер · хук, затем ведёт один рассказчик</option>
+                        <option value="debate">Живой спор · Мадина против Рустама</option>
+                      </select>
+                    </>
+                  )}
                   {format !== "animated" && format !== "hybrid" && (
                     <>
                       <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="length-mode">Длина спора</label>

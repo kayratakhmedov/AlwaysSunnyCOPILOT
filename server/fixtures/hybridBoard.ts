@@ -8,7 +8,7 @@ const motion = (subject: string) =>
 type Row = [HybridBeat["shotMode"], HybridBeat["speaker"], HybridBeat["emotion"], string, string, string];
 const ROWS: Row[] = [
   ["talking_closeup", "Madina", "surprised", "wedding hall", "the woman at a wedding hall table, waist-up, facing camera, holding a thick invitation card, garlands behind her", "Двести гостей, один вечер, а платить потом пять лет. Это свадьба или кредит?"],
-  ["broll_motion", "Madina", "serious", "bank office", "a bank counter with a loan contract, a pen and a stamp, a queue of people seen from behind", "В махалле всё чаще играют свадьбу в долг, и банк тут главный гость."],
+  ["broll_motion", "Madina", "serious", "bank office", "a modern Tashkent bank branch counter with a loan contract, Uzbek som banknotes and a stamp, a queue of people seen from behind", "В махалле всё чаще играют свадьбу в долг, и банк тут главный гость."],
   ["broll_motion", "Rustam", "serious", "courtyard", "a courtyard with long wedding tables under string lights, guests seen far away", "Зал, плов, музыканты, машины для кортежа. Счёт растёт быстрее, чем список гостей."],
   ["talking_closeup", "Rustam", "skeptical", "courtyard", "the man in a doppi cap in the courtyard, chest-up, three-quarter view, arms folded", "Ну а родня как же? Не позовёшь тётю из Самарканда — обидятся же все."],
   ["broll_motion", "Madina", "explaining", "kitchen", "a kitchen table with a notebook of handwritten sums and a calculator", "Давай посчитаем. Каждый миллион в долг на пять лет — это шестьдесят платежей подряд."],
@@ -21,13 +21,23 @@ const ROWS: Row[] = [
   ["talking_closeup", "Rustam", "warm_smile", "courtyard", "the man in a doppi cap at the family table, waist-up, facing camera, smiling", "Уважение — это люди за столом, Мадина, а не долг на целых пять лет."],
 ];
 
+/** Sounds the viewer «sees»: a stamp at the bank, the calculator in the kitchen, one swish at the turn. */
+const SOUND: Record<number, Pick<HybridBeat, "sfx" | "ambience">> = {
+  1: { sfx: ["stamp_paper"], ambience: "hall" },
+  4: { sfx: ["calculator_clicks"] },
+  5: { sfx: ["clock_ticking"] },
+  8: { sfx: ["whoosh", "stamp_paper"], ambience: "hall" },
+  10: { sfx: ["piala_clink"] },
+};
+
 export const HYBRID_BOARD: HybridBoard = {
   titleRu: "Свадьба в долг",
+  narrativeMode: "debate",
   hookSummary: "Свадьба на двести гостей, которую семья выплачивает пять лет.",
   oneLinePremise: "Пышная свадьба в кредит съедает пять лет бюджета семьи.",
   locationsList: ["wedding hall", "bank office", "courtyard", "kitchen", "street", "registry office"],
-  scenes: ROWS.map(([shotMode, speaker, emotion, location, visualPromptEn, speechRu]) => ({
-    shotMode, speaker, emotion, location, visualPromptEn, speechRu,
+  scenes: ROWS.map(([shotMode, speaker, emotion, location, visualPromptEn, speechRu], i) => ({
+    shotMode, speaker, emotion, location, visualPromptEn, speechRu, ...SOUND[i],
     badgeText: location === "registry office" && speechRu.includes("двумястами") ? "Лимит: 200 гостей" : "",
     motionPromptEn: motion(visualPromptEn.split(",")[0]),
   })),

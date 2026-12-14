@@ -218,6 +218,8 @@ export interface HybridShot {
   audioDurationSec?: number;
   reshoots?: number;
   sfx?: string[];
+  /** Room tone of the place (AMBIENCE_VOCABULARY tag), looped softly under the line. */
+  ambience?: string;
   /** The line the recording was made from (an edited line is voiced again). */
   voicedText?: string;
   /** Owner's words for a redrawn start frame, and how many times it was redrawn. */
@@ -335,7 +337,8 @@ export interface EditHistoryEntry {
 
 export interface VideoOrder {
   productionFormat?: "illustrated" | "animated" | "hybrid";
-  hybridMeta?: { hookSummary: string; oneLinePremise: string; locationsList: string[] };
+  hybridMeta?: { hookSummary: string; oneLinePremise: string; locationsList: string[]; narrativeMode?: "storyteller" | "debate" };
+  narrativeMode?: "storyteller" | "debate" | "auto";
   allowMotionInsert?: boolean;
   /** Illustrated edit: short (45–65 s) or deep (85–115 s). */
   lengthMode?: "short" | "deep";

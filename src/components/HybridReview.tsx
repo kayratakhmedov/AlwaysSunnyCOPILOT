@@ -78,6 +78,10 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
           <div><div className="font-semibold">Хук (0–4 с)</div><div className="text-[#655240]">{meta.hookSummary}</div></div>
           <div><div className="font-semibold">Суть одной фразой</div><div className="text-[#655240]">{meta.oneLinePremise}</div></div>
           <div><div className="font-semibold">Локации</div><div className="text-[#655240]">{meta.locationsList.join(" · ")}</div></div>
+          {meta.narrativeMode && (
+            <div className="sm:col-span-3"><span className="font-semibold">Подача: </span>
+              <span className="text-[#655240]">{meta.narrativeMode === "storyteller" ? "сторителлер — ведёт один рассказчик" : "живой спор Мадины и Рустама"}{order.narrativeMode === "auto" ? " (выбрал сценарист)" : ""}</span></div>
+          )}
         </div>
       )}
 
@@ -112,7 +116,7 @@ export const HybridReview: React.FC<HybridReviewProps> = ({ order, withAuthToken
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-semibold text-[#29231E]">№{i + 1}</span>
                   {modeChip(h.shotMode)}
-                  <span className="text-[#655240]">{NAME[h.speakerId] ?? h.speakerId} · {h.emotion} · {h.location}</span>
+                  <span className="text-[#655240]">{NAME[h.speakerId] ?? h.speakerId} · {h.emotion} · {h.location}{h.ambience ? ` · фон: ${h.ambience}` : ""}{h.sfx?.length ? ` · звук: ${h.sfx.join(", ")}` : ""}</span>
                   {h.audioDurationSec ? <span className="font-mono text-[#8B7865]">{h.audioDurationSec.toFixed(1)} с</span> : null}
                   {h.badgeText && <span className="rounded bg-[#E8452C] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{h.badgeText}</span>}
                 </div>

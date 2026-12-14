@@ -6,7 +6,8 @@ import path from "node:path";
 import { js, runThinkingJson, type ThinkingUsage } from "./llm.js";
 import { LIVE_SPEECH_RULES } from "./tone.js";
 import { DEFAULT_ORDER_IMAGE_MODEL, estimateImagePriceUsd, resolveWaveSpeedImageModel } from "./waveSpeed.js";
-import type { HybridMeta, HybridShot, HybridShotMode, SceneItem, VideoOrder } from "./types.js";
+import { AMBIENCE_VOCABULARY, SFX_VOCABULARY, normalizeAmbience } from "./soundDesign.js";
+import type { HybridMeta, HybridNarrativeMode, HybridShot, HybridShotMode, SceneItem, VideoOrder } from "./types.js";
 
 export const HYBRID_BROLL_MODEL = "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast";
 export const HYBRID_TALK_MODEL = "sand-ai/magi-2/reference-to-video";
@@ -37,8 +38,19 @@ export const TALK_SHARE: [number, number] = [0.25, 0.42];
 export const TALK_SCENES: [number, number] = [3, 5];
 export const MOTION_WORDS: [number, number] = [35, 65];
 
-/** Effects in sound/library the writer may place under a beat (ambience comes by location by itself). */
-export const HYBRID_SFX = ["ceramic_set_down", "ceramic_tap", "fabric_slide", "footsteps", "tea_pour"] as const;
+/** Effects the writer may place under a beat: the studio's closed vocabulary; a missing file is generated once for the library. */
+export const HYBRID_SFX = SFX_VOCABULARY;
+/** Room tones of places (looped softly under the lines). */
+export const HYBRID_AMBIENCE = AMBIENCE_VOCABULARY.filter((t) => t !== "none");
+/** Transition swish: only at the main turns, at most twice an episode (owner, 2026-12-14). */
+export const WHOOSH_MAX = 2;
+/** MAGI-2 gets only dense blocks of one hero's speech, 4–7 s (owner): no padded silence. */
+export const TALK_BLOCK_SEC: [number, number] = [4, 7];
+/** Lines shorter than this go off screen over b-roll. */
+export const SHORT_LINE_SEC = 3.5;
+/** Storyteller: one narrator carries 70–80% of the speech after the hook (0–8 s). */
+export const NARRATOR_SHARE = 0.68;
+export const STORY_HOOK_SEC = 8;
 
 export interface HybridBeat {
   shotMode: HybridShotMode;
@@ -51,9 +63,13 @@ export interface HybridBeat {
   speechRu: string;
   /** Library sound effects for the beat (may be empty). */
   sfx?: string[];
+  /** Room tone of the beat's place. */
+  ambience?: string;
 }
 export interface HybridBoard {
   titleRu: string;
+  /** The delivery the writer used. */
+  narrativeMode?: "storyteller" | "debate";
   hookSummary: string;
   oneLinePremise: string;
   locationsList: string[];
@@ -62,6 +78,7 @@ export interface HybridBoard {
 
 export const HYBRID_SCHEMA = js.obj({
   titleRu: js.str,
+  narrativeMode: js.oneOf(["storyteller", "debate"]),
   hookSummary: js.str,
   oneLinePremise: js.str,
   locationsList: js.arr(js.str),
@@ -74,6 +91,7 @@ export const HYBRID_SCHEMA = js.obj({
     visualPromptEn: js.str,
     motionPromptEn: js.str,
     speechRu: js.str,
+    ambience: js.oneOf([...HYBRID_AMBIENCE]),
     sfx: js.arr(js.oneOf([...HYBRID_SFX])),
   })),
 });
@@ -103,7 +121,13 @@ export function hybridRoute(mode: HybridShotMode, audioSec: number): { modelId: 
 
 export function toHybridScenes(board: HybridBoard): SceneItem[] {
   if (!Array.isArray(board.scenes) || !board.scenes.length) throw Error("Сценарист вернул пустой список сцен.");
+  // The studio keeps the swish to the main turns by itself: never on the first beat, at most twice.
+  let whooshes = 0;
   return board.scenes.map((b, index) => {
+    const sfx = (b.sfx ?? []).filter((x) => (HYBRID_SFX as readonly string[]).includes(x))
+      .filter((x) => x !== "whoosh" || (index > 0 && whooshes++ < WHOOSH_MAX)).slice(0, 2);
+    // A place without a named room tone gets one from its name (chaikhana, bank hall, street…).
+    const named = b.ambience && (HYBRID_AMBIENCE as readonly string[]).includes(b.ambience) ? b.ambience : normalizeAmbience(`${b.location} ${b.visualPromptEn}`);
     const speakerId = HYBRID_SPEAKERS[b.speaker] ?? "MADINA";
     const nameRu = speakerId === "P08" ? "Рустам" : "Мадина";
     const hybrid: HybridShot = {
@@ -111,7 +135,8 @@ export function toHybridScenes(board: HybridBoard): SceneItem[] {
       speakerId, emotion: b.emotion in HYBRID_EMOTIONS ? b.emotion : "serious",
       ...(b.badgeText?.trim() ? { badgeText: b.badgeText.trim() } : {}),
       visualPromptEn: b.visualPromptEn.trim(), motionPromptEn: b.motionPromptEn.trim(), location: b.location.trim(),
-      ...(b.sfx?.length ? { sfx: b.sfx.filter((x) => (HYBRID_SFX as readonly string[]).includes(x)).slice(0, 2) } : {}),
+      ...(sfx.length ? { sfx } : {}),
+      ...(named && named !== "none" ? { ambience: named } : {}),
     };
     return {
       index, characterId: speakerId, characterNameRu: nameRu, characterNameUz: nameRu,
@@ -128,6 +153,51 @@ export function toHybridScenes(board: HybridBoard): SceneItem[] {
   });
 }
 
+/**
+ * Neuro-slop in Russian lines (owner, 2026-12-14): bureaucratese, template
+ * openings and the textbook «question – answer». Checked on every line.
+ */
+export const SLOP_PATTERNS: Array<[RegExp, string]> = [
+  [/а\s+вы\s+знали/i, "«А вы знали…»"],
+  [/давайте\s+разбер[её]мся/i, "«Давайте разберёмся»"],
+  [/это\s+не\s+просто\s+[^,.!?]+[,—–-]\s*(?:а|это)\s/i, "«Это не просто X, это Y»"],
+  [/в\s+современном\s+мире/i, "«В современном мире»"],
+  [/в\s+наше\s+время/i, "«В наше время»"],
+  [/ни\s+для\s+кого\s+не\s+секрет/i, "«Ни для кого не секрет»"],
+  [/как\s+известно/i, "«Как известно»"],
+  [/стоит\s+отметить/i, "«Стоит отметить»"],
+  [/важно\s+понимать/i, "«Важно понимать»"],
+  [/в\s+(?:этом|сегодняшнем)\s+(?:видео|выпуске)/i, "«В этом видео»"],
+  [/дорогие\s+(?:зрители|друзья)/i, "«Дорогие зрители»"],
+  [/(?:^|[.!?]\s*)итак[,\s]/i, "«Итак,»"],
+  [/данн(?:ый|ая|ое|ые|ого|ой)\s/i, "канцелярит «данный»"],
+  [/осуществля|в\s+рамках|является\s+(?:одним|одной)|в\s+целях/i, "канцелярит"],
+];
+
+/** A textbook exchange: a «сколько/что такое…?» question answered by a bare number or a word or two. */
+function textbookPair(q: string, a: string): boolean {
+  if (!/\?\s*$/.test(q.trim()) || !/(?:сколько|что\s+такое|какой|какая|какое|кто\s+такой)/i.test(q)) return false;
+  const answer = a.trim().replace(/[.!…]+$/, "");
+  return words(answer).length <= 3;
+}
+
+/** Speech seconds per speaker (estimate from text, or the recordings). */
+function speakerSeconds(scenes: SceneItem[], fromSec = 0): Record<string, number> {
+  const out: Record<string, number> = {};
+  let at = 0;
+  for (const s of scenes) {
+    const d = beatSeconds(s);
+    const counted = Math.max(0, Math.min(d, at + d - fromSec));
+    if (s.hybrid) out[s.hybrid.speakerId] = (out[s.hybrid.speakerId] ?? 0) + counted;
+    at += d;
+  }
+  return out;
+}
+
+/** Imports from US/European stock that do not belong in a Tashkent scene. */
+const FOREIGN_SET = /\b(dollars?|usd|greenbacks?|american|manhattan|new york|wall street|teller (?:bars|cage)|bank form|english (?:signs?|signage|text))\b|\$\s?\d/i;
+const FOREIGN_TOPIC = /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции|в\s+росси/i;
+
 const NEGATION = /\b(no|not|never|without|don'?t|doesn'?t|isn'?t|aren'?t|avoid|nothing|none)\b|n't\b/i;
 const STICKER = /\b(stickers?|avatars?|badges?|circle(?:d)? (?:portrait|frame|cut-?out)|round (?:portrait|frame|cut-?out)|picture[- ]in[- ]picture|inset)\b/i;
 const CLOSE_FACE = /\b(close[- ]?ups? of (?:a |an |the |his |her )?(?:face|man|woman|person)|portrait|headshot|selfie|face fills)\b/i;
@@ -140,6 +210,9 @@ const CLOSE_FACE = /\b(close[- ]?ups? of (?:a |an |the |his |her )?(?:face|man|w
  */
 export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | undefined): string[] {
   const out: string[] = [];
+  out.push(...narrativeIssues(scenes, meta?.narrativeMode));
+  const whooshes = scenes.filter((s) => s.hybrid?.sfx?.includes("whoosh")).length;
+  if (whooshes > WHOOSH_MAX) out.push(`Свист перехода в ${whooshes} сценах: не больше ${WHOOSH_MAX} за ролик, только на главных переломах.`);
   if (!meta?.hookSummary?.trim()) out.push("Нет hookSummary: что зритель понимает за первые 4 с.");
   if (!meta?.oneLinePremise?.trim()) out.push("Нет oneLinePremise: суть ролика одной фразой.");
   if (!meta?.locationsList?.length) out.push("Нет списка локаций (locationsList).");
@@ -165,6 +238,16 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
     if (!w) out.push(`${label}: пустая реплика.`);
     if (w > HYBRID_SPEECH_MAX_WORDS) out.push(`${label}: реплика ${w} слов — не больше ${HYBRID_SPEECH_MAX_WORDS}.`);
     if (secs[i] > 7.5) out.push(`${label}: реплика звучит около ${secs[i].toFixed(1)} с — сцена держится 3–6 с, разделите её.`);
+    for (const [re, name] of SLOP_PATTERNS) if (re.test(s.ruNarration)) out.push(`${label}: шаблон нейрослопа ${name} — скажите живой фразой.`);
+    if (i > 0 && textbookPair(scenes[i - 1].ruNarration, s.ruNarration))
+      out.push(`${label}: учебниковый «вопрос — ответ» («${scenes[i - 1].ruNarration.trim()}» — «${s.ruNarration.trim()}»).`);
+    if (h.shotMode === "talking_closeup" && (secs[i] < TALK_BLOCK_SEC[0] - 0.3 || secs[i] > TALK_BLOCK_SEC[1] + 0.3))
+      out.push(`${label}: говорящий план MAGI-2 — только цельный блок речи ${TALK_BLOCK_SEC[0]}–${TALK_BLOCK_SEC[1]} с (сейчас около ${secs[i].toFixed(1)} с): ${secs[i] < TALK_BLOCK_SEC[0] ? "объедините 2–3 фразы героя или переведите реплику в b-roll" : "разделите"}.`);
+    if (h.shotMode === "broll_motion" || !h.ambience) {
+      if (!h.ambience && !h.sfx?.length) out.push(`${label}: нет звука локации (ambience) и предметного звука (sfx).`);
+    }
+    const foreign = h.visualPromptEn.match(FOREIGN_SET)?.[0];
+    if (foreign && !FOREIGN_TOPIC.test(s.ruNarration)) out.push(`${label}: в кадре чужая среда («${foreign}») — современный Узбекистан: сум, локальные бланки без английских надписей, интерьеры Ташкента.`);
     for (const [field, text] of [["visualPromptEn", h.visualPromptEn], ["motionPromptEn", h.motionPromptEn]] as const) {
       if (!text?.trim()) out.push(`${label}: пустой ${field}.`);
       if (/\p{Script=Cyrillic}/u.test(text ?? "")) out.push(`${label}: ${field} только по-английски.`);
@@ -188,6 +271,30 @@ export function hybridIssues(scenes: SceneItem[], meta: Partial<HybridMeta> | un
 }
 
 /**
+ * Delivery checks. Storyteller: after the hook (0–8 s) one narrator carries
+ * ~70–80% of the speech. Debate: both heroes speak, neither below a third,
+ * and the voice changes hands often.
+ */
+export function narrativeIssues(scenes: SceneItem[], mode?: "storyteller" | "debate"): string[] {
+  if (!mode || !scenes.length) return [];
+  if (mode === "storyteller") {
+    const after = speakerSeconds(scenes, STORY_HOOK_SEC);
+    const total = Object.values(after).reduce((a, b) => a + b, 0);
+    const lead = Math.max(0, ...Object.values(after));
+    return total > 0 && lead / total < NARRATOR_SHARE
+      ? [`Сторителлер: после хука один рассказчик ведёт ${Math.round((lead / total) * 100)}% речи — нужно 70–80%.`] : [];
+  }
+  const all = speakerSeconds(scenes);
+  const total = Object.values(all).reduce((a, b) => a + b, 0);
+  const out: string[] = [];
+  const minor = Math.min(all.MADINA ?? 0, all.P08 ?? 0);
+  if (total > 0 && minor / total < 0.3) out.push(`Живой спор: у одного из героев ${Math.round((minor / total) * 100)}% речи — позиции должны сталкиваться почти поровну.`);
+  const turns = scenes.slice(1).filter((s, i) => s.hybrid?.speakerId !== scenes[i].hybrid?.speakerId).length;
+  if (turns < 4) out.push(`Живой спор: голос переходит от героя к герою только ${turns} раз(а) — нужна перепалка, хотя бы 4 смены.`);
+  return out;
+}
+
+/**
  * Length of the episode by the real recordings (after voicing, before any
  * clip is paid): outside 45–60 s (with the cut's breaths) the owner is told
  * at checkpoint 2 and can shorten lines (free) before approving.
@@ -201,10 +308,16 @@ export function hybridVoicedLengthIssue(scenes: SceneItem[], tailSec = 0.25): st
   return undefined;
 }
 
+/** The self-check of a board; the order's explicit delivery wins over the writer's word. */
+export function hybridMetaOf(board: HybridBoard, orderMode?: HybridNarrativeMode): HybridMeta {
+  const chosen = orderMode && orderMode !== "auto" ? orderMode : board.narrativeMode === "debate" || board.narrativeMode === "storyteller" ? board.narrativeMode : undefined;
+  return { hookSummary: board.hookSummary, oneLinePremise: board.oneLinePremise, locationsList: board.locationsList, ...(chosen ? { narrativeMode: chosen } : {}) };
+}
+
 export interface HybridCostLine { label: string; usd: number }
 
 /** What the episode costs before anything is paid (frames, clips, writer, voice, music). */
-export function hybridEstimate(scenes: SceneItem[], imageModelId?: string): { lines: HybridCostLine[]; totalUsd: number; note: string } {
+export function hybridEstimate(scenes: SceneItem[], imageModelId?: string, missingSounds = 0): { lines: HybridCostLine[]; totalUsd: number; note: string } {
   // Start frames in the quality of the «Свадьба в долг» illustrations (Nano Banana), unless the order names another model.
   const image = resolveWaveSpeedImageModel(imageModelId ?? DEFAULT_ORDER_IMAGE_MODEL);
   const frame = (refs: number) => estimateImagePriceUsd(image, { width: 1080, height: 1920, refs });
@@ -223,6 +336,7 @@ export function hybridEstimate(scenes: SceneItem[], imageModelId?: string): { li
     { label: "Сценарист: один проход Claude Sonnet", usd: 0.08 },
     { label: `Озвучка Azure RU: ${chars} знаков`, usd: (chars / 1_000_000) * 30 },
     { label: "Фоновая музыка", usd: 0.02 },
+    ...(missingSounds ? [{ label: `Новые звуки в библиотеку (один раз): ${missingSounds}`, usd: missingSounds * 0.04 }] : []),
   ];
   const totalUsd = Number(lines.reduce((a, l) => a + l.usd, 0).toFixed(2));
   return { lines: lines.map((l) => ({ ...l, usd: Number(l.usd.toFixed(3)) })), totalUsd,
@@ -230,19 +344,33 @@ export function hybridEstimate(scenes: SceneItem[], imageModelId?: string): { li
 }
 
 /** The writer's task: a story for a cold viewer, visual first, in 10–14 beats. */
-export function hybridWriterPrompt(order: Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts">, revision?: { scenes: SceneItem[]; meta?: HybridMeta; instruction: string }): string {
+const NARRATIVE_RULES = {
+  storyteller: `РЕЖИМ «СТОРИТЕЛЛЕР» (narrativeMode = "storyteller"): в начале (0–${STORY_HOOK_SEC} с) короткий диалог-хук Мадины и Рустама или парадоксальная сцена; дальше 70–80% ролика ведёт один харизматичный рассказчик (Madina или Rustam) — яркие примеры, визуальные метафоры, сильный финальный вывод. Второй герой — короткие реплики-уколы.`,
+  debate: `РЕЖИМ «ЖИВОЙ СПОР» (narrativeMode = "debate"): острое столкновение двух разных позиций Мадины и Рустама. Каждая реплика двигает конфликт, вскрывает абсурд ситуации и ведёт к неожиданному панчу. Голос переходит от героя к герою часто, никто не говорит меньше трети времени.`,
+} as const;
+
+/** The writer's task: a story for a cold viewer, visual first, in 10–14 beats. */
+export function hybridWriterPrompt(order: Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts"> & { narrativeMode?: HybridNarrativeMode }, revision?: { scenes: SceneItem[]; meta?: HybridMeta; instruction: string }): string {
   const brief = { topic: order.topic, theses: order.theses, coreMessage: order.coreMessage, notes: order.verifiedFacts };
+  const mode = revision?.meta?.narrativeMode ?? (order.narrativeMode && order.narrativeMode !== "auto" ? order.narrativeMode : undefined);
+  const delivery = mode
+    ? NARRATIVE_RULES[mode]
+    : `ПОДАЧА: выбери лучшую для этой темы и назови её в narrativeMode.\n${NARRATIVE_RULES.storyteller}\n${NARRATIVE_RULES.debate}`;
   return `Заказ: ${JSON.stringify(brief)}.
 
 ИСТОРИЯ ДЛЯ ХОЛОДНОГО ЗРИТЕЛЯ. Зритель пришёл с улицы и ничего не знает. Это не подслушанный бытовой спор на лавочке, а короткая история с новостью внутри.
 СТРУКТУРА SHORTS: хук (0–4 с) → конфликт или суть новости простыми словами → эскалация с фактами и цифрами из заказа → финальный панч. В первые 5 секунд зрителю на 100% понятно, о ком или о чём речь и в чём суть.
 VISUAL-FIRST BEAT SHEET: ${HYBRID_SCENES_MIN}–${HYBRID_SCENES_MAX} сцен по 3–6 с (вся речь ${HYBRID_EPISODE_SEC[0]}–${HYBRID_EPISODE_SEC[1]} с). Одна и та же локация — не больше 2 сцен подряд. Локации назови коротко и одинаково в location и в locationsList.
+${delivery}
 РЕЖИМЫ СЦЕН (shotMode):
-- talking_closeup — ${TALK_SCENES[0]}–${TALK_SCENES[1]} ключевых эмоциональных реплик, около 30–35% времени. Говорит в кадр только Madina или Rustam: средний или крупный план (по грудь или по пояс), лицом в камеру или в 3/4, внутри сцены. В visualPromptEn опиши место, позу, руки, свет; героя называй «the woman» (Madina) или «the man» (Rustam) — их внешность студия даёт рисунком из листа героя.
+- talking_closeup — ${TALK_SCENES[0]}–${TALK_SCENES[1]} ключевых эмоциональных блоков, около 30–35% времени. Каждый — плотный цельный блок речи одного героя на ${TALK_BLOCK_SEC[0]}–${TALK_BLOCK_SEC[1]} с (2–3 связанные фразы подряд, без пауз). Короткие реплики и перебивки (меньше ${SHORT_LINE_SEC} с) — только broll_motion, голос за кадром. Говорит в кадр только Madina или Rustam: средний или крупный план (по грудь или по пояс), лицом в камеру или в 3/4, внутри сцены. В visualPromptEn опиши место, позу, руки, свет; героя называй «the woman» (Madina) или «the man» (Rustam) — их внешность студия даёт рисунком из листа героя.
 - broll_motion — 65–70% времени: предметы, документы, инфографика, залы, толпа, люди со спины или на общем плане. Голос за кадром — тоже Madina или Rustam (speaker). Других людей крупно не рисуем.
 Никаких круглых наклеек, кружков и аватаров: все персонажи нарисованы и двигаются внутри сцены.
-ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); sfx — 0–2 звука из библиотеки (${HYBRID_SFX.join(", ")}) только там, где действие их слышно, иначе пустой список; speechRu — живая фраза до ${HYBRID_SPEECH_MAX_WORDS} слов, без учебниковых «вопрос-ответ».
-САМОПРОВЕРКА: hookSummary — что зритель понимает за первые 4 с; oneLinePremise — суть ролика одной фразой; locationsList — все локации.
+СРЕДА — СОВРЕМЕННЫЙ УЗБЕКИСТАН (если реплика не про явный зарубежный или исторический пример): архитектура, интерьеры, офисы, банки и госучреждения — современный Ташкент, а не американские мраморные холлы с решётками; деньги — сум или нейтральные бумаги, бланки без английских надписей, никаких долларов; улицы и быт — современный Ташкент, махаллинские дворы и айваны, чайхана, дастархан, местный транспорт, прохожие в современной одежде с аккуратными национальными деталями без лубка. Пиши это прямо в visualPromptEn (например "modern Tashkent bank branch", "Uzbek som banknotes").
+ЗВУК: ambience — фон места из словаря (${HYBRID_AMBIENCE.join(", ")}), мягко под речью; sfx — 0–2 предметных звука из словаря (${HYBRID_SFX.filter((t) => t !== "whoosh").join(", ")}), которые зритель «видит» в кадре: стук печати, щелчки калькулятора, звон пиал, шелест купюр, тиканье часов. whoosh — максимум 1–2 раза за ролик, только на главных смысловых переломах, не на каждой склейке.
+ПОЛЯ: emotion — эмоция героя на стартовом кадре; badgeText — короткая плашка сверху (до 28 знаков, например «Лимит: 200 гостей») или пустая строка; visualPromptEn — стартовый 2D-кадр 9:16 по-английски, сочная 2D-иллюстрация; motionPromptEn — движение камеры и объектов, 40–60 слов, по-английски, без отрицаний (описывай, что происходит); speechRu — живая устная фраза до ${HYBRID_SPEECH_MAX_WORDS} слов: коротко, разговорно, с характером и иронией.
+АНТИ-НЕЙРОСЛОП: запрещены канцелярит и учебниковые «вопрос — ответ» (« Пять лет — это сколько платежей?» — «Шестьдесят»); запрещены шаблоны ${SLOP_PATTERNS.map(([, n]) => n).join(", ")}.
+САМОПРОВЕРКА: narrativeMode — какая подача использована; hookSummary — что зритель понимает за первые 4 с; oneLinePremise — суть ролика одной фразой; locationsList — все локации.
 Без точных дат, номеров законов и статистики, которых нет в заказе.
 
 ${LIVE_SPEECH_RULES}
@@ -250,7 +378,7 @@ ${revision ? `\nПРАВКА. Текущий план: ${JSON.stringify({ meta: 
 }
 
 export async function writeHybridBoard(
-  order: Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts">,
+  order: Pick<VideoOrder, "topic" | "theses" | "coreMessage" | "verifiedFacts"> & { narrativeMode?: HybridNarrativeMode },
   revision?: { scenes: SceneItem[]; meta?: HybridMeta; instruction: string }
 ): Promise<{ board: HybridBoard; usage: ThinkingUsage; model: string }> {
   const res = await runThinkingJson<HybridBoard>({

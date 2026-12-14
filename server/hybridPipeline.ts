@@ -7,13 +7,14 @@
 // so the whole run is tested and simulated without the network.
 import path from "node:path";
 import fs from "node:fs/promises";
+import fsSync from "node:fs";
 import crypto from "node:crypto";
 import type { SceneItem, VideoOrder, VisualAssetRecord } from "./types.js";
 import type { ThinkingUsage } from "./llm.js";
 import type { WordTime } from "./wordTiming.js";
 import type { WaveSpeedVisualService } from "./waveSpeed.js";
 import {
-  HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridVoicedLengthIssue, hybridEstimate, hybridIssues, hybridRoute, speakerName,
+  HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridVoicedLengthIssue, hybridMetaOf, hybridEstimate, hybridIssues, hybridRoute, speakerName,
   toHybridScenes, writeHybridBoard,
 } from "./hybridScript.js";
 import { renderHybridEpisode, sfxFor, type HybridRenderScene } from "./hybridRender.js";
@@ -37,6 +38,8 @@ export interface HybridCtx {
   /** Free ffmpeg screening of a clip: defects as text (frozen, black, cut inside). */
   screenClip?(file: string): Promise<string[]>;
   music?(sceneSeconds: number[]): Promise<string | undefined>;
+  /** Puts the episode's room tones and object sounds into sound/library (each made once, ~$0.04); returns those still missing. */
+  ensureSounds?(ambience: string[], sfx: string[]): Promise<string[]>;
   /** Job cap before the first paid picture: all frames fit, or none is bought (throws). */
   checkImageRoom?(needed: number): Promise<void>;
   syncCost(): Promise<void>;
@@ -47,27 +50,39 @@ export interface HybridCtx {
   root?: string;
 }
 
+/** Sounds of the board that sound/library does not hold yet (each is made once at render, ~$0.04). */
+export function missingHybridSounds(scenes: SceneItem[], libraryDir: string): string[] {
+  const tags = [
+    ...new Set(scenes.map((s) => s.hybrid?.ambience && `ambience_${s.hybrid.ambience}`).filter(Boolean) as string[]),
+    ...new Set(scenes.flatMap((s) => s.hybrid?.sfx ?? [])),
+  ];
+  return tags.filter((t) => ![".wav", ".mp3", ".ogg", ".flac"].some((e) => fsSync.existsSync(path.join(libraryDir, `${t}${e}`))));
+}
+
 export type HybridStop = "script_ready" | "storyboard_ready" | "completed";
 
 /** Issues that would buy known waste (blocked before approval); the rest are shown as advice. */
 export function hybridBlockingIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше/.test(t));
+  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2/.test(t));
 }
 
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 
-export const HYBRID_FRAME_NEGATIVE = "stickers, round avatar, circular inset portrait, picture-in-picture, watermark, logo, photorealistic photo, 3D render, deformed hands, extra fingers";
+export const HYBRID_FRAME_NEGATIVE = "stickers, round avatar, circular inset portrait, picture-in-picture, watermark, logo, photorealistic photo, 3D render, deformed hands, extra fingers, US dollar bills, English signage, English text on forms, American bank marble hall with teller bars";
+/** Where every present-day scene happens unless the line names another country (owner, 2026-12-14). */
+export const UZ_SETTING_EN = "Setting: present-day Uzbekistan, modern Tashkent — local architecture and interiors, Uzbek som or plain papers, forms and signs in Uzbek or with no readable words, passers-by in modern clothes with tasteful national details.";
 export const HYBRID_BROLL_NEGATIVE = "talking to camera, lip movement, face close-up, morphing, warped text, flicker, extra limbs, stickers, watermark";
 
 /** The start frame's drawing task. */
 export function hybridFramePrompt(scene: SceneItem): string {
   const h = scene.hybrid!;
   const look = "Juicy flat 2D editorial illustration, clean bold outlines, warm saturated Uzbek palette, soft daylight, vertical 9:16 composition, rich but readable background.";
+  const place = /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции/i.test(scene.ruNarration) ? "" : ` ${UZ_SETTING_EN}`;
   if (h.shotMode === "talking_closeup") {
     const who = speakerName(h.speakerId) === "Rustam" ? "the man" : "the woman";
-    return `${look} ${h.visualPromptEn} Medium close shot of ${who} from the reference sheet (same face, hair, age and clothes as the sheet), framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+    return `${look} ${h.visualPromptEn}${place} Medium close shot of ${who} from the reference sheet (same face, hair, age and clothes as the sheet), framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
   }
-  return `${look} ${h.visualPromptEn} Any people stay small in a wide shot or are seen from behind. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+  return `${look} ${h.visualPromptEn}${place} Any people stay small in a wide shot or are seen from behind. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
 }
 
 /** MAGI-2's task: the start frame is @Image1, the hero's sheet @Image2+, the line is the audio reference. */
@@ -88,6 +103,8 @@ async function exists(p?: string): Promise<boolean> {
   return Boolean(p) && (await fs.stat(p!).then(() => true).catch(() => false));
 }
 
+const libraryDirOf = (ctx: Pick<HybridCtx, "libraryDir" | "root">) => ctx.libraryDir ?? path.resolve(ctx.root ?? process.cwd(), "sound/library");
+
 export const hybridVoicePath = (dir: string, i: number) => path.join(dir, `scene_${i}_ru.wav`);
 
 /**
@@ -104,14 +121,14 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
     const res = await (ctx.writeBoard ?? writeHybridBoard)(order);
     ctx.addThinking(res.usage, res.model);
     const scenes = toHybridScenes(res.board);
-    const meta = { hookSummary: res.board.hookSummary, oneLinePremise: res.board.oneLinePremise, locationsList: res.board.locationsList };
+    const meta = hybridMetaOf(res.board, order.narrativeMode);
     set(scenes, { hybridMeta: meta, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "", scriptModel: res.model });
   }
 
   // Checkpoint 1: the owner reads, edits lines and frame prompts, approves.
   if (!order.scriptApproved) {
     const issues = hybridIssues(order.scenes, order.hybridMeta);
-    const est = hybridEstimate(order.scenes, order.imageModel);
+    const est = hybridEstimate(order.scenes, order.imageModel, missingHybridSounds(order.scenes, libraryDirOf(ctx)).length);
     ctx.update({
       status: "script_ready", progressPercent: 40,
       stageMessage: "Сценарий готов. Проверьте реплики и описания кадров; до утверждения деньги не тратятся.",
@@ -164,7 +181,7 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
 
   // Checkpoint 2: the owner looks at every frame and may redraw any.
   if (!order.storyboardApproved) {
-    const est = hybridEstimate(scenes, order.imageModel);
+    const est = hybridEstimate(scenes, order.imageModel, missingHybridSounds(scenes, libraryDirOf(ctx)).length);
     ctx.update({
       status: "storyboard_ready", progressPercent: 72,
       stageMessage: "Раскадровка готова. Перерисуйте неудачные кадры или утвердите — после этого оплачиваются клипы.",
@@ -213,12 +230,24 @@ export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
   // 5. RU.mp4 in one pass.
   ctx.update({ status: "rendering", stageMessage: "Собираем RU.mp4: голос, плашки, субтитры, звук, музыка", progressPercent: 92 });
   const music = await ctx.music?.(scenes.map((s) => (s.hybrid!.audioDurationSec ?? 4) + 0.25)).catch(() => undefined);
-  const libraryDir = ctx.libraryDir ?? path.resolve(ctx.root ?? process.cwd(), "sound/library");
+  const libraryDir = libraryDirOf(ctx);
+  const ambTags = [...new Set(scenes.map((s) => s.hybrid!.ambience).filter(Boolean) as string[])];
+  const sfxTags = [...new Set(scenes.flatMap((s) => s.hybrid!.sfx ?? []))];
+  const missing = (await ctx.ensureSounds?.(ambTags, sfxTags).catch(() => [...ambTags, ...sfxTags])) ?? [];
+  if (missing.length) ctx.log(`Нет в sound/library: ${missing.join(", ")} — ролик собран без них.`);
+  const ambienceFile = async (tag?: string) => {
+    for (const ext of [".wav", ".mp3", ".ogg", ".flac"]) {
+      const f = tag && path.join(libraryDir, `ambience_${tag}${ext}`);
+      if (f && (await exists(f))) return f;
+    }
+    return undefined;
+  };
   const parts: HybridRenderScene[] = [];
   for (let i = 0; i < scenes.length; i++) {
     const s = scenes[i];
     const clipPath = s.visualAssets!.clip!.localPath;
     parts.push({
+      mode: s.hybrid!.shotMode, ambiencePath: await ambienceFile(s.hybrid!.ambience),
       clipPath, clipSec: await ctx.durationOf(clipPath), voicePath: hybridVoicePath(ctx.orderDir, i), audioSec: s.hybrid!.audioDurationSec!,
       text: s.ruNarration, words: s.ruWords, badgeText: s.hybrid!.badgeText, location: s.hybrid!.location, sfx: sfxFor(s.hybrid!.sfx, libraryDir),
     });

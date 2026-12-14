@@ -78,7 +78,7 @@ import {
 } from "./previs.js";
 import { STYLE_REFERENCE_VERSION, environmentSheetFor, getPeopleFreeStyleReference } from "./styleReference.js";
 import { runHybridOrder, hybridBlockingIssues, type HybridCtx } from "./hybridPipeline.js";
-import { hybridIssues, hybridEstimate, writeHybridBoard, toHybridScenes } from "./hybridScript.js";
+import { hybridIssues, hybridEstimate, writeHybridBoard, toHybridScenes, hybridMetaOf } from "./hybridScript.js";
 import {
   GradioSpaceError,
   SpaceVisualService,
@@ -899,6 +899,7 @@ async function syncWaveSpeedCost(id: string): Promise<void> {
 
 interface NewOrderParams {
   productionFormat?: VideoOrder["productionFormat"];
+  narrativeMode?: VideoOrder["narrativeMode"];
   allowMotionInsert?: boolean;
   lengthMode?: "short" | "deep";
   duoIds?: [string, string];
@@ -952,6 +953,7 @@ function buildNewOrder(params: NewOrderParams): VideoOrder {
   return {
     id,
     productionFormat: params.productionFormat,
+    ...(params.productionFormat === "hybrid" ? { narrativeMode: params.narrativeMode === "storyteller" || params.narrativeMode === "debate" ? params.narrativeMode : "auto" } : {}),
     allowMotionInsert: params.productionFormat === "illustrated" && params.allowMotionInsert === true,
     ...(params.productionFormat === "illustrated" && (params.lengthMode === "short" || params.lengthMode === "deep") ? { lengthMode: params.lengthMode } : {}),
     ...(params.productionFormat === "illustrated" && params.duoIds ? { duoIds: params.duoIds } : {}),
@@ -1980,10 +1982,14 @@ async function generateEpisodeFoley(params: {
  * for all later episodes; it is never silently dropped.
  */
 async function ensureSfxInLibrary(id: string, scenes: SceneItem[]): Promise<string[]> {
+  return ensureSfxTags(id, requiredSoundTags(scenes, "none"));
+}
+
+/** Library sounds by tag: each missing one is generated once (~$0.04) and kept for every later episode. */
+async function ensureSfxTags(id: string, tags: string[]): Promise<string[]> {
   const libraryDir = soundLibraryDir();
   await fs.mkdir(libraryDir, { recursive: true });
   const failed: string[] = [];
-  const tags = requiredSoundTags(scenes, "none");
   for (const tag of tags) {
     if (await resolveSoundFile(tag)) continue;
     const spec = SFX_PROMPTS[tag as keyof typeof SFX_PROMPTS];
@@ -3838,6 +3844,21 @@ function hybridCtx(id: string, spaceService: VisualGenerationService): HybridCtx
       : undefined,
     syncCost: () => syncWaveSpeedCost(id),
     probe: async (file) => probeMedia(file),
+    ensureSounds: wavespeed && process.env.WAVESPEED_SOUND !== "off"
+      ? async (ambience, sfx) => {
+          const missing: string[] = [];
+          for (const tag of ambience) {
+            await ensureAmbienceInLibrary(id, tag).catch(() => undefined);
+            if (!(await resolveSoundFile(`ambience_${tag}`))) missing.push(`ambience_${tag}`);
+          }
+          return [...missing, ...(await ensureSfxTags(id, sfx))];
+        }
+      : async (ambience, sfx) => {
+          const out: string[] = [];
+          for (const t of ambience) if (!(await resolveSoundFile(`ambience_${t}`))) out.push(`ambience_${t}`);
+          for (const t of sfx) if (!(await resolveSoundFile(t))) out.push(t);
+          return out;
+        },
   };
 }
 
@@ -5060,7 +5081,7 @@ export async function reviseScript(id: string, instruction: string): Promise<Vid
         const after = ordersMap.get(id)!;
         updateOrder(id, {
           scenes, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "",
-          hybridMeta: { hookSummary: res.board.hookSummary, oneLinePremise: res.board.oneLinePremise, locationsList: res.board.locationsList },
+          hybridMeta: hybridMetaOf(res.board, current.narrativeMode ?? current.hybridMeta?.narrativeMode),
           cost: withThinkingCost(after.cost, res.usage, res.model),
           scriptRevisions: [...(after.scriptRevisions ?? []), { instruction: text, appliedAt: new Date().toISOString(), summary: res.board.titleRu }],
           status: "queued",
