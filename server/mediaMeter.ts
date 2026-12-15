@@ -144,6 +144,9 @@ export function clipDefectFixEn(defects: string[]): string {
   return parts.join(" ");
 }
 
+/** Loudness of the publish file (Shorts, Reels, TikTok play near −14 LUFS); the render normalises to it. */
+export const EXPORT_LUFS = -14;
+
 export type AudioMeasure = { lufs: number | undefined; silences: Array<[number, number]> };
 
 export async function measureAudio(file: string): Promise<AudioMeasure> {
@@ -308,7 +311,7 @@ export async function exportWarnings(file: string, size = process.env.STUDIO_DRA
     const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], { maxBuffer: 64 * 1024 * 1024 });
     const lufs = Number([...String(stderr).matchAll(/^\s*I:\s+(-?[0-9.]+) LUFS/gm)].pop()?.[1]);
     const peak = Number([...String(stderr).matchAll(/^\s*Peak:\s+(-?[0-9.]+|-inf) dBFS/gm)].pop()?.[1]);
-    if (Number.isFinite(lufs) && Math.abs(lufs - -14) > 1.5) out.push(`громкость ${lufs.toFixed(1)} LUFS, нужно −14 ±1,5`);
+    if (Number.isFinite(lufs) && Math.abs(lufs - EXPORT_LUFS) > 1.5) out.push(`громкость ${lufs.toFixed(1)} LUFS, нужно −14 ±1,5`);
     if (Number.isFinite(peak) && peak > -1) out.push(`пик ${peak.toFixed(1)} dBTP, нужно не выше −1`);
   }
   return out;

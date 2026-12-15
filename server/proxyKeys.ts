@@ -1,15 +1,14 @@
 // Keys in a Claude Code cloud session live in the session's network proxy,
 // not in the process: the proxy adds the real key to every request to
-// api.wavespeed.ai, generativelanguage.googleapis.com and the Azure speech
-// host. The studio decides whether a service is there by its variable, so
-// without a stand-in it thinks Gemini, WaveSpeed or Azure are missing.
+// api.wavespeed.ai, generativelanguage.googleapis.com and api.elevenlabs.io. The studio decides whether a service is there by its variable, so
+// without a stand-in it thinks Gemini, WaveSpeed or ElevenLabs are missing.
 //
 // In a cloud session (CCR_AGENT_PROXY_ENABLED) this happens by itself; also
 // STUDIO_PROXY_KEYS=1 or --proxy-keys; STUDIO_PROXY_KEYS=off turns it off.
 // A stand-in goes into each missing variable; the proxy replaces it on the way out.
 // One place for the server and every tool (each tool used to copy this).
 // Elsewhere (a laptop, Codespaces) real keys are set and nothing changes.
-export const PROXY_KEY_NAMES = ["WAVESPEED_API_KEY", "GEMINI_API_KEY", "AZURE_SPEECH_KEY"] as const;
+export const PROXY_KEY_NAMES = ["WAVESPEED_API_KEY", "GEMINI_API_KEY", "ELEVENLABS_API_KEY"] as const;
 export const PROXY_KEY_STANDIN = "proxy-injected";
 
 /** A Claude Code cloud session: its agent proxy holds the keys. */
@@ -48,7 +47,5 @@ export function applyProxyKeys(env: NodeJS.ProcessEnv = process.env, argv: strin
       set.push(name);
     }
   }
-  // The Azure key is useless without its region; the studio's resource is in switzerlandwest.
-  if (set.includes("AZURE_SPEECH_KEY") && !env.AZURE_SPEECH_REGION?.trim()) env.AZURE_SPEECH_REGION = "switzerlandwest";
   return set;
 }

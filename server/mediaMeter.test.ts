@@ -72,7 +72,9 @@ test("motion meter: smooth motion is told to the take judge; a jump or a cut is 
 
 test("artifact autocheck on a mock episode: freeze, black frames, unplanned cut, silent start and a draft are all reported; a clean draft only as a draft", async () => {
   const { exportWarnings } = await import("./mediaMeter.js");
-  const { EXPORT_AUDIO_ARGS, EXPORT_CONTAINER_ARGS, EXPORT_VIDEO_ARGS } = await import("./videoRenderer.js");
+  const EXPORT_VIDEO_ARGS = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", "30", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
+  const EXPORT_AUDIO_ARGS = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"];
+  const EXPORT_CONTAINER_ARGS = ["-movflags", "+faststart"];
   // 8 s: moving 0–2, frozen 2–6, black 6–6.5, a different scene 6.5–8; voice starts at 1 s.
   ff(["-f", "lavfi", "-i", "testsrc2=size=540x960:rate=30:duration=2", "-f", "lavfi", "-i", "mandelbrot=size=540x960:rate=30",
     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi", "-i", "sine=frequency=300:duration=7:sample_rate=48000",

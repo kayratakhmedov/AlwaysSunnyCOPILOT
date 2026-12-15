@@ -1,38 +1,19 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import {
-  DEFAULT_KEYFRAME_HEIGHT,
-  DEFAULT_KEYFRAME_WIDTH,
-  probeMediaDetails,
-  sha256Buffer,
-} from "./gradioSpaces.js";
-import type { SpaceVisualService } from "./gradioSpaces.js";
-import { englishModelInput, PromptLanguageError } from "./promptLanguage.js";
-import { probeMedia } from "./videoRenderer.js";
 import { studioDataDir } from "./libraryRoot.js";
-import { qualityProfile } from "./quality.js";
+import { probeMedia, sha256Hex } from "./media.js";
 import type { VisualAssetRecord } from "./types.js";
 
-export const WAVESPEED_QWEN_MODEL = "wavespeed-ai/qwen-image/edit-2511";
-export const WAVESPEED_WAN_MODEL = "wavespeed-ai/wan-2.2/i2v-5b-720p";
-export const WAVESPEED_FOLEY_MODEL = "wavespeed-ai/mmaudio-v2";
+/** Hybrid b-roll and talking close-ups: the only two video models of the studio. */
+export const HYBRID_BROLL_MODEL = "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast";
+export const HYBRID_TALK_MODEL = "sand-ai/magi-2/reference-to-video";
+/** Library room tones and object sounds (made once, kept in sound/library). */
 export const WAVESPEED_AMBIENCE_MODEL = "elevenlabs/sound-effects-v3";
-/** Sound effects generated from the edited picture: they land where the action is. */
-export const WAVESPEED_VIDEO_SFX_MODEL = "sonilo/v1/video-to-sfx";
-/** Splits a recording into voices and everything else: the guard against invented speech. */
-export const WAVESPEED_SEPARATE_MODEL = "bytedance/seed-audio-1.5/audio-separate";
 /** Background music from a text brief: ACE-Step first ($0.0003/s), Sonilo as the fallback. */
 export const WAVESPEED_MUSIC_MODEL = "wavespeed-ai/ace-step-1.5";
 export const WAVESPEED_MUSIC_FALLBACK_MODEL = "sonilo/text-to-music";
-const AUDIO_MODEL_IDS = new Set([
-  WAVESPEED_FOLEY_MODEL,
-  WAVESPEED_AMBIENCE_MODEL,
-  WAVESPEED_VIDEO_SFX_MODEL,
-  WAVESPEED_SEPARATE_MODEL,
-  WAVESPEED_MUSIC_MODEL,
-  WAVESPEED_MUSIC_FALLBACK_MODEL,
-]);
+const AUDIO_MODEL_IDS = new Set([WAVESPEED_AMBIENCE_MODEL, WAVESPEED_MUSIC_MODEL, WAVESPEED_MUSIC_FALLBACK_MODEL]);
 export const WAVESPEED_BUDGET_MICROS = 230_000;
 
 export interface VideoModelInputParams {
@@ -49,8 +30,6 @@ export interface VideoModelInputParams {
   withAudio?: boolean;
   /** Uploaded recording of the shot's line: the clip's lips follow it. */
   voiceAudio?: string;
-  /** Uploaded Blender blockout video of the shot (models with needsLayoutVideo). */
-  layoutVideo?: string;
 }
 
 export interface WaveSpeedVideoModel {
@@ -75,8 +54,6 @@ export interface WaveSpeedVideoModel {
   pricePerReferenceUsd?: number;
   /** Takes the shot's voice recording and moves the lips to it. */
   supportsVoiceAudio?: boolean;
-  /** Animates the shot's Blender blockout video (camera move and placement follow it). */
-  needsLayoutVideo?: boolean;
   buildInput(p: VideoModelInputParams): Record<string, unknown>;
 }
 
@@ -99,26 +76,6 @@ export function estimateClipPriceUsd(model: WaveSpeedVideoModel, seconds: number
 }
 
 /**
- * Lips from the voice (PRUNA_VOICE_REF=on): the shot's recorded line goes to
- * Pruna as its soundtrack (keep_audio). One picture serves both languages, so
- * the recording is the Russian one. +$0.0075 a speaking shot.
- *
- * Off until a fair live check. The check of 2026-12-03 was not one: the shot
- * was written as an off-screen line ("lips pressed" in its facial acting) and
- * only switched to on-screen speech for the test, so the prompt asked for
- * pressed lips and speech at the same moment. With the recording nobody's
- * lips moved; without it the mouth opened after the line.
- */
-export function voiceReferenceEnabled(): boolean {
-  return process.env.PRUNA_VOICE_REF === "on";
-}
-
-// Pruna's two modes differ only in queue priority and price (docs: "speed"
-// for faster generation, "cost" for lower price); the studio runs in the
-// background, so cost is the default.
-const PRUNA_MODE = process.env.WAVESPEED_PRUNA_MODE === "speed" ? "speed" : "cost";
-
-/**
  * Wan's authors publish its negative list in Chinese, and Wan reads it best
  * that way. The studio's own lists are English; the Chinese part is added
  * here, in the Wan adapter, and nowhere else.
@@ -135,72 +92,6 @@ export function wanNegative(negative?: string): string {
  * the code still asks for the live price before every job.
  */
 export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
-  "pruna-ai/p-video-2-pro/reference-to-video": {
-    // 2026-12-02 quote: $0.16 for 5 s at 768p in cost mode with the first and
-    // last frame and five portraits ($0.025/s + $0.005 per image).
-    // Resolution and price follow the quality profile at the moment of use
-    // (draft 480p by default while the studio is in tests).
-    get approxPriceUsd() {
-      return qualityProfile().prunaResolution === "480p" ? 0.105 : 0.16;
-    },
-    id: "pruna-ai/p-video-2-pro/reference-to-video",
-    get label() {
-      const r = qualityProfile().prunaResolution;
-      return `Pruna P-Video-2 Pro ${r}: начало + конец + портреты героев (≈ $${r === "480p" ? "0.016" : "0.025"}/с)`;
-    },
-    supportsLastImage: true,
-    clipSeconds: 5,
-    durationRange: [5, 15],
-    // image, last_image and images share one limit of 9.
-    maxReferenceImages: 7,
-    // Live quotes 2026-12-11, cost mode, 5 s: $0.08 at 480p, $0.13 at 768p.
-    get pricePerSecondUsd() {
-      const low = qualityProfile().prunaResolution === "480p";
-      return PRUNA_MODE === "speed" ? (low ? 0.022 : 0.035) : low ? 0.016 : 0.025;
-    },
-    pricePerReferenceUsd: PRUNA_MODE === "speed" ? 0.01 : 0.005,
-    supportsVoiceAudio: true,
-    buildInput: (p) => ({
-      prompt: p.prompt,
-      image: p.image,
-      ...(p.lastImage ? { last_image: p.lastImage } : {}),
-      ...(p.referenceImages?.length ? { images: p.referenceImages.slice(0, p.lastImage ? 7 : 8) } : {}),
-      duration: Math.max(5, Math.min(15, Math.round(p.durationSec ?? 5))),
-      resolution: qualityProfile().prunaResolution,
-      aspect_ratio: "9:16",
-      mode: PRUNA_MODE,
-      prompt_upsampler: "off",
-      // The recorded line as the clip's soundtrack: exactly one file, up to 15 s.
-      ...(p.voiceAudio ? { audios: [p.voiceAudio], keep_audio: true } : {}),
-      seed: p.seed,
-    }),
-  },
-  "wavespeed-ai/wan-2.2/i2v-5b-720p": {
-    approxPriceUsd: 0.05,
-    id: "wavespeed-ai/wan-2.2/i2v-5b-720p",
-    label: "Wan 2.2 5B 720p ($0.05, без конечного кадра)",
-    supportsLastImage: false,
-    clipSeconds: 5,
-    buildInput: (p) => ({ image: p.image, prompt: p.prompt, seed: p.seed }),
-  },
-  "vidu/q2-pro/start-end-to-video-fast": {
-    approxPriceUsd: 0.08,
-    id: "vidu/q2-pro/start-end-to-video-fast",
-    label: "Vidu Q2 Pro start-end fast 720p ($0.08)",
-    supportsLastImage: true,
-    requiresLastImage: true,
-    clipSeconds: 5,
-    buildInput: (p) => ({
-      image: p.image,
-      last_image: p.lastImage,
-      prompt: p.prompt,
-      duration: 5,
-      resolution: "720p",
-      movement_amplitude: "auto",
-      bgm: false,
-      seed: p.seed,
-    }),
-  },
   // Hybrid b-roll (owner, 2026-12-14): $0.02/s, 5 or 8 s only (catalog schema 2026-12-14).
   "wavespeed-ai/wan-2.2/i2v-720p-ultra-fast": {
     approxPriceUsd: 0.1,
@@ -220,10 +111,9 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       seed: p.seed,
     }),
   },
-  // Hybrid talking close-ups (owner, 2026-12-14): reference-to-video at 1080p,
-  // $0.08/s, 4–30 s. The start frame is @Image1, the hero's sheet follows; the
-  // RU line goes as reference audio (2–30 s), the clip's own audio is replaced
-  // by the Azure recording in the edit. No negative list: the prompt says what happens.
+  // Talking close-ups: reference-to-video at 1080p, $0.08/s, 4–30 s. The start
+  // frame is @Image1; the hero speaks the Uzbek line in the prompt with MAGI's
+  // own voice (generate_audio), no recording goes in. No negative list.
   "sand-ai/magi-2/reference-to-video": {
     approxPriceUsd: 0.4,
     id: "sand-ai/magi-2/reference-to-video",
@@ -243,95 +133,9 @@ export const WAVESPEED_VIDEO_MODELS: Record<string, WaveSpeedVideoModel> = {
       generate_audio: true,
     }),
   },
-  "wavespeed-ai/wan-2.2/i2v-480p": {
-    approxPriceUsd: 0.15,
-    id: "wavespeed-ai/wan-2.2/i2v-480p",
-    label: "Wan 2.2 480p ($0.15)",
-    supportsLastImage: true,
-    clipSeconds: 5,
-    buildInput: (p) => ({
-      image: p.image,
-      ...(p.lastImage ? { last_image: p.lastImage } : {}),
-      prompt: p.prompt,
-      negative_prompt: wanNegative(p.negativePrompt),
-      duration: 5,
-      seed: p.seed,
-    }),
-  },
-  "bytedance/seedance-v1.5-pro/image-to-video-fast": {
-    approxPriceUsd: 0.1,
-    id: "bytedance/seedance-v1.5-pro/image-to-video-fast",
-    label: "Seedance 1.5 Pro fast 720p ($0.10, со звуком $0.20)",
-    supportsLastImage: true,
-    clipSeconds: 5,
-    buildInput: (p) => ({
-      image: p.image,
-      ...(p.lastImage ? { last_image: p.lastImage } : {}),
-      prompt: p.prompt,
-      duration: 5,
-      resolution: "720p",
-      aspect_ratio: "9:16",
-      camera_fixed: Boolean(p.cameraFixed),
-      generate_audio: Boolean(p.withAudio),
-      seed: p.seed,
-    }),
-  },
-  // Blender blockout → clip: the camera move and who stands where follow the
-  // layout video, the look follows the drawn first and last frames. 720p is
-  // its lowest setting ($0.04/s, catalog 2026-12-11); the clip lasts as long
-  // as the layout video. Chosen per order or with WAVESPEED_VIDEO_MODEL.
-  "wavespeed-ai/3d-to-video": {
-    approxPriceUsd: 0.2,
-    id: "wavespeed-ai/3d-to-video",
-    label: "3D-to-Video 720p: движение по болванке Blender (≈ $0.04/с)",
-    supportsLastImage: true,
-    clipSeconds: 5,
-    durationRange: [2, 12],
-    pricePerSecondUsd: 0.04,
-    needsLayoutVideo: true,
-    buildInput: (p) => {
-      if (!p.layoutVideo) throw new WaveSpeedError("3D-to-Video требует видео болванки Blender; задание не отправлялось.", "configuration");
-      return {
-        video: p.layoutVideo,
-        image: p.image,
-        ...(p.lastImage ? { last_image: p.lastImage } : {}),
-        prompt: p.prompt,
-        target_resolution: "720p",
-        seed: p.seed,
-      };
-    },
-  },
-  "minimax/h3-lite/image-to-video": {
-    approxPriceUsd: 0.2,
-    id: "minimax/h3-lite/image-to-video",
-    label: "MiniMax H3 lite 768p ($0.20)",
-    supportsLastImage: true,
-    clipSeconds: 5,
-    buildInput: (p) => ({
-      image: p.image,
-      ...(p.lastImage ? { last_image: p.lastImage } : {}),
-      prompt: p.prompt,
-      duration: 5,
-      resolution: "768p",
-    }),
-  },
-  "kwaivgi/kling-v3.0-std/image-to-video": {
-    approxPriceUsd: 0.42,
-    id: "kwaivgi/kling-v3.0-std/image-to-video",
-    label: "Kling 3.0 Standard ($0.42, со звуком $0.63)",
-    supportsLastImage: true,
-    clipSeconds: 5,
-    buildInput: (p) => ({
-      image: p.image,
-      ...(p.lastImage ? { last_image: p.lastImage } : {}),
-      prompt: p.prompt,
-      duration: 5,
-      sound: Boolean(p.withAudio),
-    }),
-  },
 };
 
-export const DEFAULT_WAVESPEED_VIDEO_MODEL = "pruna-ai/p-video-2-pro/reference-to-video";
+export const DEFAULT_WAVESPEED_VIDEO_MODEL = HYBRID_BROLL_MODEL;
 
 export interface WaveSpeedImageModel {
   id: string;
@@ -361,12 +165,6 @@ export function estimateImagePriceUsd(model: WaveSpeedImageModel, p: { width: nu
 }
 
 /**
- * Keyframe (image edit) models, schemas from the live catalog 2026-12-01.
- * In the first live pilot Qwen Image Edit 2511 drew "a brush dipped into a
- * bowl of paint" three times despite explicit staging; models with stronger
- * instruction following are selectable per order.
- */
-/**
  * A 4xx answer to a submitted job: only a money answer is a balance problem;
  * a refused request body (size, field, model) is the task's own fault and says why.
  */
@@ -378,29 +176,7 @@ export function submitRejection(status: number, message?: string): { text: strin
   return { kind: "task", text: `WaveSpeed отклонил задание (HTTP ${status}: ${(message ?? "").slice(0, 200)}); резерв освобождён, повтор не выполнялся.` };
 }
 
-/** Qwen Image Edit accepts each side within 256–1536 px: the request is scaled to fit, the aspect kept. */
-export const QWEN_SIDE: [number, number] = [256, 1536];
-export function qwenSize(width: number, height: number): string {
-  const k = Math.min(1, QWEN_SIDE[1] / Math.max(width, height));
-  const side = (v: number) => Math.max(QWEN_SIDE[0], Math.min(QWEN_SIDE[1], Math.round(v * k)));
-  return `${side(width)}*${side(height)}`;
-}
-
 export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
-  [WAVESPEED_QWEN_MODEL]: {
-    approxPriceUsd: 0.02,
-    id: WAVESPEED_QWEN_MODEL,
-    label: "Qwen Image Edit 2511 ($0.02)",
-    maxImages: 3,
-    buildInput: (p) => ({
-      prompt: p.prompt,
-      images: p.images,
-      // The API takes 256–1536 px a side (live answer 2026-12-14: 1080*1920 was refused); the aspect is kept.
-      size: qwenSize(p.width, p.height),
-      output_format: "png",
-      seed: p.seed,
-    }),
-  },
   "google/nano-banana-2.1/edit": {
     approxPriceUsd: 0.0396,
     id: "google/nano-banana-2.1/edit",
@@ -418,33 +194,16 @@ export const WAVESPEED_IMAGE_MODELS: Record<string, WaveSpeedImageModel> = {
     // List prices on wavespeed.ai 2026-12-12 (the live quote before each job is lower on sale).
     priceUsd: (p) => ({ "1k": 0.04, "2k": 0.06, "4k": 0.135 })[nanoBananaResolution(p.width, p.height)] + 0.002 * p.refs,
   },
-  "bytedance/seedream-v5.5/edit": {
-    approxPriceUsd: 0.0342,
-    id: "bytedance/seedream-v5.5/edit",
-    label: "Seedream 5.5 ($0.034)",
-    maxImages: 6,
-    buildInput: (p) => ({
-      prompt: p.prompt,
-      images: p.images,
-      aspect_ratio: "9:16",
-      output_format: "png",
-      resolution: "1k",
-    }),
-  },
 };
 
-/**
- * Default keyframe model for new orders. Live pilot 2026-12-01: Qwen Image
- * Edit 2511 passed the keyframe check 0 of 4 times on a hands-and-prop shot,
- * Nano Banana 2.1 passed 4 of 4 (one rejection was a checker bug).
- */
+/** Start frames of every scene: Nano Banana 2.1 edit (the cast pictures go in as references). */
 export const DEFAULT_ORDER_IMAGE_MODEL = "google/nano-banana-2.1/edit";
 
 export function resolveWaveSpeedImageModel(requested?: string): WaveSpeedImageModel {
   for (const c of [requested, process.env.WAVESPEED_IMAGE_MODEL]) {
     if (c && WAVESPEED_IMAGE_MODELS[c]) return WAVESPEED_IMAGE_MODELS[c];
   }
-  return WAVESPEED_IMAGE_MODELS[WAVESPEED_QWEN_MODEL];
+  return WAVESPEED_IMAGE_MODELS[DEFAULT_ORDER_IMAGE_MODEL];
 }
 
 export function isWaveSpeedVideoModel(modelId: string | undefined): boolean {
@@ -463,8 +222,8 @@ export function resolveWaveSpeedVideoModel(requested?: string): WaveSpeedVideoMo
 // so a scratch run never writes reservations into the real ledger.
 export const ledgerPathNow = (): string => path.join(studioDataDir(), "wavespeed-ledger.json");
 const API_ROOT = "https://api.wavespeed.ai/api/v3";
-const DEFAULT_MAX_QWEN_CALLS = 4;
-const DEFAULT_MAX_WAN_CALLS = 3;
+const DEFAULT_MAX_IMAGE_CALLS = 4;
+const DEFAULT_MAX_VIDEO_CALLS = 3;
 const DEFAULT_MAX_AUDIO_CALLS = 4;
 
 function readPositiveIntEnv(name: string, fallback: number, max: number): number {
@@ -475,7 +234,7 @@ function readPositiveIntEnv(name: string, fallback: number, max: number): number
 /**
  * The budget and call caps are global for the whole ledger (all orders), not
  * per order. They stay at the original safe defaults unless the owner sets
- * WAVESPEED_BUDGET_USD / WAVESPEED_MAX_WAN_CALLS / WAVESPEED_MAX_QWEN_CALLS on
+ * WAVESPEED_BUDGET_USD / WAVESPEED_MAX_VIDEO_CALLS / WAVESPEED_MAX_IMAGE_CALLS on
  * the server. The budget is capped at $20 so a typo cannot unlock a large spend.
  */
 export function getConfiguredBudgetMicros(): number | undefined {
@@ -487,7 +246,7 @@ export function getConfiguredBudgetMicros(): number | undefined {
 export type CallClass = "image" | "video" | "audio";
 
 function callClassOf(modelId: string): CallClass {
-  if (modelId === WAVESPEED_QWEN_MODEL || WAVESPEED_IMAGE_MODELS[modelId]) return "image";
+  if (WAVESPEED_IMAGE_MODELS[modelId]) return "image";
   if (AUDIO_MODEL_IDS.has(modelId)) return "audio";
   return "video";
 }
@@ -495,14 +254,14 @@ function callClassOf(modelId: string): CallClass {
 function maxCallsFor(modelId: string): number {
   const cls = callClassOf(modelId);
   if (cls === "image") {
-    return readPositiveIntEnv("WAVESPEED_MAX_QWEN_CALLS", DEFAULT_MAX_QWEN_CALLS, 200);
+    return readPositiveIntEnv("WAVESPEED_MAX_IMAGE_CALLS", DEFAULT_MAX_IMAGE_CALLS, 200);
   }
   if (cls === "audio") {
     return readPositiveIntEnv("WAVESPEED_MAX_AUDIO_CALLS", DEFAULT_MAX_AUDIO_CALLS, 200);
   }
   return readPositiveIntEnv(
     "WAVESPEED_MAX_VIDEO_CALLS",
-    readPositiveIntEnv("WAVESPEED_MAX_WAN_CALLS", DEFAULT_MAX_WAN_CALLS, 100),
+    DEFAULT_MAX_VIDEO_CALLS,
     100
   );
 }
@@ -657,7 +416,7 @@ export async function imageCallRoom(orderId: string, ledgerPath = ledgerPathNow(
   const ledger = await readLedger(ledgerPath);
   const live = ledger.reservations.filter((item) => item.status !== "rejected" && callClassOf(item.modelId) === "image");
   return {
-    left: Math.max(0, maxCallsFor(WAVESPEED_QWEN_MODEL) - live.length),
+    left: Math.max(0, maxCallsFor(DEFAULT_ORDER_IMAGE_MODEL) - live.length),
     done: live.filter((item) => item.orderId === orderId && item.status === "completed").length,
   };
 }
@@ -1145,17 +904,9 @@ async function obtainResult(
       return;
     }
   } else {
-    // Nothing in Russian reaches a paid model, whatever wrote it.
-    try {
-      const checked = await englishModelInput(input);
-      if (checked.translated.length) {
-        console.warn(`[prompt language] ${stage} ${modelId}: переведено на английский — ${checked.translated.map((t) => `«${t.slice(0, 60)}»`).join("; ")}`);
-      }
-      input = checked.input;
-    } catch (error) {
-      if (error instanceof PromptLanguageError) throw new WaveSpeedError(error.message, "configuration");
-      throw error;
-    }
+    // Models read English prompts (an Uzbek line inside quotes is Latin): Cyrillic never reaches a paid model.
+    const cyr = cyrillicField(input);
+    if (cyr) throw new WaveSpeedError(`В задании для ${modelId} кириллица в поле ${cyr}; задание не отправлялось.`, "configuration");
     const amountMicros = await quotePrice(modelId, input);
     const currentLedger = await readLedger(ledgerPath);
     const heldMicros = currentLedger.reservations
@@ -1250,7 +1001,7 @@ async function recoverLostTask(reservationKey: string, stage: string, ledgerPath
 }
 
 async function assetRecord(params: {
-  kind: "backdrop" | "start_frame" | "end_frame" | "clip";
+  kind: "start_frame" | "clip";
   modelId: string;
   usedLastImage?: boolean;
   destPath: string;
@@ -1265,18 +1016,9 @@ async function assetRecord(params: {
     params.kind !== "clip" &&
     !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
   ) {
-    throw new WaveSpeedError("Qwen Image Edit вернул результат не в формате PNG.", "task");
+    throw new WaveSpeedError("Модель кадров вернула результат не в формате PNG.", "task");
   }
-  const media =
-    params.kind === "clip"
-      ? await probeMedia(params.destPath)
-      : await probeMediaDetails(params.destPath).then((details) => ({
-          width: details.width,
-          height: details.height,
-          durationSec: 0,
-          sizeBytes: bytes.length,
-          sha256: "",
-        }));
+  const media = await probeMedia(params.destPath);
   if (
     media.width < 64 ||
     media.height < 64 ||
@@ -1290,7 +1032,7 @@ async function assetRecord(params: {
       "task"
     );
   }
-  const sha256 = await sha256Buffer(bytes);
+  const sha256 = sha256Hex(bytes);
   return {
     kind: params.kind,
     ...(params.kind === "clip"
@@ -1316,10 +1058,26 @@ async function assetRecord(params: {
 }
 
 /**
- * Nano Banana and Pruna have no negative-prompt field: the list (dim
+ * Nano Banana has no negative-prompt field: the list (dim
  * colours, extra people, text, lips moving on silent people) was silently
  * dropped. For such models it becomes the last sentence of the prompt.
  */
+/**
+ * The first input field with Cyrillic text (pure, tested); URLs are skipped,
+ * and so is a spoken line in double quotes (a Russian-mode MAGI-2 line is
+ * meant to be said as written).
+ */
+export function cyrillicField(input: Record<string, unknown>, prefix = ""): string | undefined {
+  for (const [k, v] of Object.entries(input)) {
+    if (typeof v === "string" && !/^(https?|data):/.test(v) && /[\u0400-\u04ff]/.test(v.replace(/"[^"]*"/g, ""))) return prefix + k;
+    if (v && typeof v === "object") {
+      const inner = cyrillicField(v as Record<string, unknown>, `${prefix}${k}.`);
+      if (inner) return inner;
+    }
+  }
+  return undefined;
+}
+
 export function withAvoidList(input: Record<string, unknown>, negative: string | undefined): Record<string, unknown> {
   if (!negative?.trim() || "negative_prompt" in input || typeof input.prompt !== "string") return input;
   const items = Array.from(
@@ -1338,6 +1096,42 @@ function seedFor(reservationKey: string): number {
   return digest.readUInt32BE(0) & 0x7fffffff;
 }
 
+export interface KeyframeParams {
+  kind: "start_frame";
+  orderId?: string;
+  reservationKey?: string;
+  imageModelId?: string;
+  destPath: string;
+  previewUrl?: string;
+  inputImages: Array<{ path: string; caption?: string }>;
+  prompt: string;
+  negativePrompt: string;
+  width?: number;
+  height?: number;
+  onLog?: (msg: string, level?: "info" | "warn" | "error") => void;
+}
+
+export interface MotionClipParams {
+  orderId?: string;
+  reservationKey?: string;
+  videoModelId?: string;
+  destPath: string;
+  previewUrl?: string;
+  startFramePath: string;
+  endFramePath?: string;
+  prompt: string;
+  negativePrompt: string;
+  durationSeconds?: number;
+  cameraFixed?: boolean;
+  /** The model makes its own sound track (MAGI-2: the hero speaks the line). */
+  withAudio?: boolean;
+  /** Reference images for models that take them. */
+  referenceImagePaths?: string[];
+  /** A voice recording for models that take one (unused by the studio: MAGI-2 speaks with its own voice). */
+  voiceAudioPath?: string;
+  onLog?: (msg: string, level?: "info" | "warn" | "error") => void;
+}
+
 export class WaveSpeedVisualService {
   constructor(
     private readonly options: {
@@ -1347,11 +1141,7 @@ export class WaveSpeedVisualService {
   ) {}
 
   async generateKeyframe(
-    params: Parameters<SpaceVisualService["generateKeyframe"]>[0] & {
-      orderId?: string;
-      reservationKey?: string;
-      imageModelId?: string;
-    }
+    params: KeyframeParams
   ): Promise<VisualAssetRecord> {
     const model = resolveWaveSpeedImageModel(params.imageModelId);
     return withWaveSpeedLock(async () => {
@@ -1359,8 +1149,8 @@ export class WaveSpeedVisualService {
         params.reservationKey ?? `${path.basename(params.destPath)}:keyframe`;
       const ledger = await readLedger(this.options.ledgerPath);
       const existing = ledger.reservations.find((item) => item.key === reservationKey);
-      const width = params.width ?? DEFAULT_KEYFRAME_WIDTH;
-      const height = params.height ?? DEFAULT_KEYFRAME_HEIGHT;
+      const width = params.width ?? 1080;
+      const height = params.height ?? 1920;
       if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
         let input: Record<string, unknown> = {};
         if (!existing || existing.status === "rejected") {
@@ -1418,30 +1208,12 @@ export class WaveSpeedVisualService {
   }
 
   async generateMotionClip(
-    params: Parameters<SpaceVisualService["generateMotionClip"]>[0] & {
-      reservationKey?: string;
-      orderId?: string;
-      videoModelId?: string;
-      cameraFixed?: boolean;
-      withAudio?: boolean;
-      /** Portraits and the master frame, for models that take reference images. */
-      referenceImagePaths?: string[];
-      /** The shot's recorded line, already padded to the clip length (models with supportsVoiceAudio). */
-      voiceAudioPath?: string;
-      /** The shot's Blender blockout video (models with needsLayoutVideo). */
-      layoutVideoPath?: string;
-    }
+    params: MotionClipParams
   ): Promise<VisualAssetRecord> {
     const model = resolveWaveSpeedVideoModel(params.videoModelId);
     const refPaths = (params.referenceImagePaths ?? []).slice(0, model.maxReferenceImages ?? 0);
     const seconds = clipSecondsFor(model, params.durationSeconds);
     const useLast = model.supportsLastImage && Boolean(params.endFramePath);
-    if (model.needsLayoutVideo && !params.layoutVideoPath) {
-      throw new WaveSpeedError(
-        `${model.label}: нет видео болванки Blender (Blender не установлен или болванка не построилась); задание не отправлялось.`,
-        "configuration"
-      );
-    }
     if (model.requiresLastImage && !params.endFramePath) {
       throw new WaveSpeedError(
         `${model.label} требует конечный кадр; задание не отправлялось.`,
@@ -1460,14 +1232,12 @@ export class WaveSpeedVisualService {
           const lastImage = useLast ? await uploadMedia(params.endFramePath!) : undefined;
           const referenceImages = await Promise.all(refPaths.map((p) => uploadMedia(p)));
           const voiceAudio = model.supportsVoiceAudio && params.voiceAudioPath ? await uploadMedia(params.voiceAudioPath) : undefined;
-          const layoutVideo = model.needsLayoutVideo && params.layoutVideoPath ? await uploadMedia(params.layoutVideoPath) : undefined;
           input = withAvoidList(
             model.buildInput({
               image,
               lastImage,
               referenceImages,
               voiceAudio,
-              layoutVideo,
               durationSec: seconds,
               prompt: params.prompt,
               negativePrompt: params.negativePrompt,
@@ -1515,102 +1285,6 @@ export class WaveSpeedVisualService {
       );
       return record;
     });
-  }
-
-  /**
-   * Synchronised foley for an already edited (silent) visual track:
-   * MMAudio v2 hears nothing and sees everything, so the sound follows the
-   * visible action. ~$0.001 per second on 2026-12-01.
-   */
-  async generateFoley(params: {
-    orderId: string;
-    reservationKey: string;
-    videoPath: string;
-    destPath: string;
-    prompt: string;
-    negativePrompt?: string;
-    durationSec: number;
-  }): Promise<{ path: string; priceMicros: number }> {
-    return withWaveSpeedLock(async () => {
-      const ledger = await readLedger(this.options.ledgerPath);
-      const existing = ledger.reservations.find((item) => item.key === params.reservationKey);
-      const rawPath = `${params.destPath}.raw`;
-      if (!(await fs.stat(params.destPath).then(() => true).catch(() => false))) {
-        let input: Record<string, unknown> = {};
-        if (!existing) {
-          input = {
-            video: await uploadMedia(params.videoPath),
-            prompt: params.prompt,
-            negative_prompt: params.negativePrompt ?? "speech, talking, voices, singing, music",
-            duration: Math.max(1, Math.min(30, Math.ceil(params.durationSec))),
-          };
-        }
-        await obtainResult(
-          params.reservationKey,
-          params.orderId,
-          "foley",
-          WAVESPEED_FOLEY_MODEL,
-          input,
-          rawPath,
-          this.options.pollIntervalMs,
-          this.options.ledgerPath
-        );
-        await extractAudioToWav(rawPath, params.destPath);
-      }
-      const priceMicros =
-        (await readLedger(this.options.ledgerPath)).reservations.find(
-          (item) => item.key === params.reservationKey
-        )?.amountMicros ?? 0;
-      return { path: params.destPath, priceMicros };
-    });
-  }
-
-  /**
-   * Sound effects for the whole edited (silent) picture: the model sees the
-   * action and puts each sound where it happens, so nothing is planned by
-   * hand. Sonilo video-to-sfx, $0.009/s (≈ $0.45 for 50 s) on 2026-12-02.
-   */
-  async generateVideoSfx(params: {
-    orderId: string;
-    reservationKey: string;
-    videoPath: string;
-    destPath: string;
-    prompt: string;
-  }): Promise<{ path: string; priceMicros: number }> {
-    return this.runAudioJob(params.reservationKey, params.orderId, "video_sfx", WAVESPEED_VIDEO_SFX_MODEL, params.destPath, async () => ({
-      video: await uploadMedia(params.videoPath),
-      prompt: params.prompt,
-      audio_format: "wav",
-    }));
-  }
-
-  /**
-   * Keeps only the non-vocal part of a generated effects track. A model that
-   * hears no dialogue can still invent murmur when mouths move (MMAudio did);
-   * the separation removes any voice before the track reaches the mix.
-   * Seed Audio 1.5 separate, $0.006/s.
-   */
-  async removeVoices(params: {
-    orderId: string;
-    reservationKey: string;
-    audioPath: string;
-    destPath: string;
-  }): Promise<{ path: string; priceMicros: number }> {
-    return this.runAudioJob(
-      params.reservationKey,
-      params.orderId,
-      "voice_guard",
-      WAVESPEED_SEPARATE_MODEL,
-      params.destPath,
-      async () => ({
-        audio: await uploadMedia(params.audioPath),
-        prompt:
-          "Split into exactly two tracks. Track 1, named \"voices\": every human voice — speech, talking, whispering, murmur, singing, laughter, breathing. Track 2, named \"effects\": everything else — sound effects, foley, room tone and ambience.",
-        output_format: "wav",
-        sample_rate: 24000,
-      }),
-      pickEffectsTrack
-    );
   }
 
   /**
@@ -1773,47 +1447,16 @@ export class WaveSpeedVisualService {
   }
 }
 
-async function extractAudioToWav(inputPath: string, outPath: string): Promise<void> {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  await promisify(execFile)("ffmpeg", [
-    "-y",
-    "-v",
-    "error",
-    "-i",
-    inputPath,
-    "-vn",
-    "-ar",
-    "24000",
-    "-ac",
-    "1",
-    outPath,
-  ]);
-  await fs.rm(inputPath, { force: true });
-}
-
-/**
- * The "effects" track of a separation: by its name or description when the
- * model labels tracks, otherwise the second output (the prompt asks for
- * voices first, effects second).
- */
-export function pickEffectsTrack(outputs: unknown[]): unknown {
-  const label = (o: unknown) =>
-    o && typeof o === "object"
-      ? Object.entries(o as Record<string, unknown>)
-          .filter(([k]) => /name|label|title|description|track|stem/i.test(k))
-          .map(([, v]) => String(v))
-          .join(" ")
-      : "";
-  const named = outputs.find((o) => /effect|sfx|foley|ambien|background|non.?vocal|other/i.test(label(o)) && !/^\s*voice/i.test(label(o)));
-  if (named) return named;
-  // A single unnamed output is not a separation (it may be the input with
-  // the voices still in it): no track, so the library takes over.
-  return outputs.length >= 2 ? outputs[1] : undefined;
-}
-
 export const defaultWaveSpeedVisualService = new WaveSpeedVisualService();
 
 export function toWaveSpeedCostUsd(micros: number): number {
   return Number(formatUsd(micros));
+}
+
+/** A downloaded audio result as mono 24 kHz WAV (the raw download is removed). */
+async function extractAudioToWav(inputPath: string, outPath: string): Promise<void> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  await promisify(execFile)("ffmpeg", ["-y", "-v", "error", "-i", inputPath, "-vn", "-ar", "24000", "-ac", "1", outPath]);
+  await fs.rm(inputPath, { force: true });
 }

@@ -14,7 +14,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI, type Part } from "@google/genai";
 import { applyProxyKeys, ensureProxyRuntime } from "../server/proxyKeys.ts";
-import { videoPart as sharedVideoPart } from "../server/geminiWatch.ts";
 
 const argv = process.argv.slice(2);
 const mode = argv[0];
@@ -51,7 +50,18 @@ function isUrl(s: string): boolean {
   return /^https?:\/\//i.test(s);
 }
 
-const videoPart = (source: string): Promise<Part> => sharedVideoPart(ai, source, fps);
+/** A link Gemini reads itself, or a local file uploaded to the Files API (deleted there after 48 h). */
+async function videoPart(source: string): Promise<Part> {
+  if (/^https?:\/\//i.test(source)) return { fileData: { fileUri: source, mimeType: "video/*" }, videoMetadata: { fps } };
+  const file = await ai.files.upload({ file: source, config: { mimeType: "video/mp4", displayName: path.basename(source) } });
+  let state = file;
+  for (let i = 0; i < 60 && String(state.state) === "PROCESSING"; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    state = await ai.files.get({ name: file.name! });
+  }
+  if (String(state.state) !== "ACTIVE" || !state.uri) throw new Error(`Gemini не принял файл ${path.basename(source)} (состояние ${state.state}).`);
+  return { fileData: { fileUri: state.uri, mimeType: state.mimeType ?? "video/mp4" }, videoMetadata: { fps } };
+}
 
 /** Rubric for comparing our episode with a reference short, second by second. */
 const COMPARE_PROMPT = `You are a showrunner and film editor teaching an AI animation studio.

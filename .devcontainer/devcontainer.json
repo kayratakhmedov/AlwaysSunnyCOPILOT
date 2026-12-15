@@ -1,7 +1,7 @@
 {
   "name": "Sunny Studio",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg blender libegl1 libegl-mesa0 libgl1-mesa-dri && npm install",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && npm install",
   "postAttachCommand": "npm start",
   "forwardPorts": [
     3000
@@ -14,26 +14,32 @@
   },
   "containerEnv": {
     "STUDIO_DATA_DIR": "/workspaces/sunny-data",
-    "AZURE_SPEECH_REGION": "switzerlandwest",
-    "WAVESPEED_MAX_QWEN_CALLS": "60",
-    "WAVESPEED_MAX_VIDEO_CALLS": "20",
-    "WAVESPEED_MAX_AUDIO_CALLS": "6"
+    "STUDIO_LANGUAGE": "uz",
+    "WAVESPEED_MAX_IMAGE_CALLS": "40",
+    "WAVESPEED_MAX_VIDEO_CALLS": "40",
+    "WAVESPEED_MAX_AUDIO_CALLS": "20"
   },
   "secrets": {
     "WAVESPEED_API_KEY": {
-      "description": "WaveSpeed: картинки, клипы, звук"
+      "description": "WaveSpeed: кадры, клипы, музыка и звуки"
     },
     "WAVESPEED_BUDGET_USD": {
-      "description": "Лимит трат WaveSpeed в долларах на весь Codespace, например 3"
-    },
-    "AZURE_SPEECH_KEY": {
-      "description": "Azure Speech: голоса героев"
+      "description": "Лимит трат WaveSpeed в долларах на весь Codespace, например 5"
     },
     "ANTHROPIC_API_KEY": {
-      "description": "Claude: сценарист, проверки кадров и клипов"
+      "description": "Claude: сценарист"
     },
-    "GEMINI_API_KEY": {
-      "description": "Gemini: фактчек, запасная озвучка, сверка кадров с болванкой Blender (необязательно)"
+    "ELEVENLABS_API_KEY": {
+      "description": "ElevenLabs: голоса серии (необязательно — без него закадр ждёт)"
+    },
+    "ELEVENLABS_VOICE_KEEPER": {
+      "description": "voice_id Нашего Кощея"
+    },
+    "ELEVENLABS_VOICE_DAUGHTER": {
+      "description": "voice_id Девушки с махалли"
+    },
+    "ELEVENLABS_VOICE_MECHANIC": {
+      "description": "voice_id Трудяги с района"
     }
   }
 }

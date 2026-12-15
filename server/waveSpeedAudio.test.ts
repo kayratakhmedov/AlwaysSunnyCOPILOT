@@ -1,7 +1,6 @@
 /**
- * Paid audio jobs against a fetch mock of the WaveSpeed API: effects from the
- * picture, the voice guard that keeps only the effects track, and music with
- * the Sonilo fallback when ACE-Step fails. No key, no money.
+ * Paid audio jobs against a fetch mock of the WaveSpeed API: music with the
+ * Sonilo fallback when ACE-Step fails. No key, no money.
  */
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
@@ -13,11 +12,8 @@ import { promisify } from "node:util";
 import {
   WAVESPEED_MUSIC_FALLBACK_MODEL,
   WAVESPEED_MUSIC_MODEL,
-  WAVESPEED_SEPARATE_MODEL,
-  WAVESPEED_VIDEO_SFX_MODEL,
   WaveSpeedVisualService,
   outputUrlOf,
-  pickEffectsTrack,
 } from "./waveSpeed";
 
 const execFileAsync = promisify(execFile);
@@ -48,8 +44,6 @@ function installMock(opts: { aceFails?: boolean }) {
   const original = globalThis.fetch;
   const submitted: Array<{ model: string; input: Record<string, unknown> }> = [];
   const taskFor: Record<string, string> = {
-    [WAVESPEED_VIDEO_SFX_MODEL]: "pred_sfx",
-    [WAVESPEED_SEPARATE_MODEL]: "pred_sep",
     [WAVESPEED_MUSIC_MODEL]: "pred_ace",
     [WAVESPEED_MUSIC_FALLBACK_MODEL]: "pred_sonilo",
   };
@@ -95,34 +89,6 @@ async function seconds(file: string): Promise<number> {
   return Number(stdout.trim());
 }
 
-test("effects from the picture, then the voice guard keeps only the effects track", async () => {
-  const mock = installMock({});
-  try {
-    const service = new WaveSpeedVisualService({ pollIntervalMs: 0, ledgerPath: path.join(root, "ledger_sfx.json") });
-    const raw = await service.generateVideoSfx({
-      orderId: "o1",
-      reservationKey: "o1:sfx_picture_x",
-      videoPath: path.join(root, "picture.mp4"),
-      destPath: path.join(root, "out_raw.wav"),
-      prompt: "cups on a table",
-    });
-    assert.equal(mock.submitted[0].model, WAVESPEED_VIDEO_SFX_MODEL);
-    assert.equal(mock.submitted[0].input.video, "https://cdn.example.test/in.bin");
-    assert.ok(Math.abs((await seconds(raw.path)) - 4) < 0.1);
-    const clean = await service.removeVoices({
-      orderId: "o1",
-      reservationKey: "o1:sfx_voice_guard_x",
-      audioPath: raw.path,
-      destPath: path.join(root, "out_clean.wav"),
-    });
-    assert.equal(mock.submitted[1].model, WAVESPEED_SEPARATE_MODEL);
-    assert.match(String(mock.submitted[1].input.prompt), /voices.*effects/s);
-    assert.ok(Math.abs((await seconds(clean.path)) - 3) < 0.1, "the 3-second effects track, not the voices");
-  } finally {
-    mock.restore();
-  }
-});
-
 test("music: ACE-Step first; when it fails, Sonilo plays the same brief into its own file", async () => {
   const mock = installMock({ aceFails: true });
   try {
@@ -159,18 +125,7 @@ test("music: ACE-Step first; when it fails, Sonilo plays the same brief into its
   }
 });
 
-test("output helpers: the effects track is found by name, else the second; any https link counts", () => {
-  assert.deepEqual(
-    pickEffectsTrack([{ name: "Voices", url: "https://a/1" }, { name: "Sound effects", url: "https://a/2" }]),
-    { name: "Sound effects", url: "https://a/2" }
-  );
-  assert.deepEqual(pickEffectsTrack([{ track: "effects", url: "https://a/2" }, { track: "voices", url: "https://a/1" }]), {
-    track: "effects",
-    url: "https://a/2",
-  });
-  assert.equal(pickEffectsTrack(["https://a/1", "https://a/2"]), "https://a/2");
-  // One unnamed output is not a separation: the voices may still be in it.
-  assert.equal(pickEffectsTrack(["https://a/only"]), undefined);
+test("output helpers: any https link counts", () => {
   assert.equal(outputUrlOf({ audio_url: "https://x/y.wav" }), "https://x/y.wav");
   assert.equal(outputUrlOf({ meta: "z", link: "https://x/z.wav" }), "https://x/z.wav");
   assert.equal(outputUrlOf({ url: "http://insecure" }), "");

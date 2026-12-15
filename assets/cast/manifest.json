@@ -1,0 +1,203 @@
+{
+  "series": "В Узбекистане всегда солнечно",
+  "cast": {
+    "keeper": {
+      "name": "Наш Кощей",
+      "images": [
+        {
+          "file": "keeper/turnaround.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "keeper/hero_chest_up.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "keeper/emotion_01_wry.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Хитрая полуулыбка"
+        },
+        {
+          "file": "keeper/emotion_02_piercing.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Пронзительный взгляд"
+        },
+        {
+          "file": "keeper/emotion_03_skeptical.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Скептически поднятая бровь"
+        },
+        {
+          "file": "keeper/signature_action.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        }
+      ],
+      "voice": {
+        "engine": "Piper",
+        "voice": "ruslan",
+        "language": "ru-RU",
+        "text": "Чай ещё горячий. Рассказывай, я слушаю.",
+        "duration": 3.396,
+        "file": "keeper/keeper_voice_ref.mp3",
+        "probe_only": true,
+        "note_ru": "Временная проба Piper для прослушивания тембра. Не боевой голос: в конвейер не подаётся; голоса серии — ElevenLabs (ELEVENLABS_VOICE_KEEPER)."
+      }
+    },
+    "daughter": {
+      "name": "Заложница махалли",
+      "images": [
+        {
+          "file": "daughter/turnaround.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "daughter/hero_chest_up.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "daughter/emotion_01_concern.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Беспокойство"
+        },
+        {
+          "file": "daughter/emotion_02_objection.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Возражение с жестом"
+        },
+        {
+          "file": "daughter/emotion_03_realization.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Растерянное осознание"
+        },
+        {
+          "file": "daughter/signature_action.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        }
+      ],
+      "voice": {
+        "engine": "Piper",
+        "voice": "irina",
+        "language": "ru-RU",
+        "text": "Подожди. А что я теперь скажу соседям?",
+        "duration": 4.467,
+        "file": "daughter/daughter_voice_ref.mp3",
+        "probe_only": true,
+        "note_ru": "Временная проба Piper для прослушивания тембра. Не боевой голос: в конвейер не подаётся; голоса серии — ElevenLabs (ELEVENLABS_VOICE_DAUGHTER)."
+      }
+    },
+    "mechanic": {
+      "name": "Трудяга с района",
+      "images": [
+        {
+          "file": "mechanic/turnaround.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "mechanic/hero_chest_up.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        },
+        {
+          "file": "mechanic/emotion_01_pride.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Упрямая гордость"
+        },
+        {
+          "file": "mechanic/emotion_02_irritation.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Раздражение"
+        },
+        {
+          "file": "mechanic/emotion_03_embarrassed.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA",
+          "expression_ru": "Неловкое прозрение"
+        },
+        {
+          "file": "mechanic/signature_action.png",
+          "size": [
+            864,
+            1536
+          ],
+          "mode": "RGBA"
+        }
+      ],
+      "voice": {
+        "engine": "Piper",
+        "voice": "denis",
+        "language": "ru-RU",
+        "text": "Я сам разберусь. Дай мне только минуту.",
+        "duration": 3.5,
+        "file": "mechanic/mechanic_voice_ref.mp3",
+        "probe_only": true,
+        "note_ru": "Временная проба Piper для прослушивания тембра. Не боевой голос: в конвейер не подаётся; голоса серии — ElevenLabs (ELEVENLABS_VOICE_MECHANIC)."
+      }
+    }
+  }
+}

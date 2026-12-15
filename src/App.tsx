@@ -1,915 +1,250 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, Clapperboard, Lock } from "lucide-react";
-import { CastGallery } from "./components/CastGallery";
-import { OrderWorkspace } from "./components/OrderWorkspace";
-import { StudioStatusView } from "./components/StudioStatusView";
-import { TopBar, type ActiveTab } from "./components/TopBar";
-import type {
-  AudienceType,
-  CharacterCard,
-  DurationMode,
-  EditorialMode,
-  HealthStatus,
-  StyleSheetAsset,
-  VideoOrder,
-  WanMode,
-  VisualProvider,
-  HybridVerdict,
-} from "./types";
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Loader2, Mic, Plus, RefreshCw, Trash2, Video } from "lucide-react";
+import type { CastCard, Health, Order, Scene, Verdict } from "./types";
 
-const QUICK_TOPICS = [
-  {
-    topic: "Дворовый футбол и бутылки вместо ворот («Ворота забери»)",
-    coreMessage: "Двор остаётся чистым, когда каждый забирает за собой своё — даже то, что «вроде ничьё».",
-    theses:
-      "Добрая игровая сценка во дворе махалли без нотаций: дети оставили две пустые бутылки на поле, а развязка показывает заботу о дворе через поступок.",
-    editorialMode: "humorous" as EditorialMode,
-  },
-  {
-    topic: "Как проверить, открыт ли ещё приём на образовательную программу",
-    coreMessage: "Пересланное объявление — не источник: дату и условия проверяют у организатора.",
-    theses:
-      "Мини-расследование для студентов: в чате переслали старое объявление, Зилола и Нилуфар сверяют дату события, дату публикации и первоисточник.",
-    editorialMode: "intriguing" as EditorialMode,
-  },
-  {
-    topic: "Вечерний базар в Ташкенте: двойная оплата и честный чек",
-    coreMessage: "Честность продавца видна в мелочи, которую никто бы не заметил.",
-    theses:
-      "Муборак замечает на прилавке два чека за один заказ и догоняет покупателя. Наблюдение за честной работой без лишних поучений.",
-    editorialMode: "emotional" as EditorialMode,
-  },
-];
+type OrderView = Order & { running?: boolean; check?: Verdict };
 
-function formatOrderStatusShort(status: VideoOrder["status"]): string {
-  switch (status) {
-    case "queued":
-      return "В очереди";
-    case "fact_checking":
-      return "Факты";
-    case "scripting":
-      return "Сценарий";
-    case "script_ready":
-      return "Сценарий: замечания";
-    case "concepts_ready":
-      return "Выбор сюжета";
-    case "storyboard_ready":
-      return "Раскадровка";
-    case "voicing":
-      return "Озвучка";
-    case "visual_generating":
-      return "Кадры и Wan";
-    case "waiting_quota":
-      return "Ждёт квоты";
-    case "waiting_visual_review":
-      return "Проверка клипа";
-    case "rendering":
-      return "Монтаж";
-    case "auditing":
-      return "Проверка";
-    case "completed":
-      return "Готово";
-    case "failed":
-      return "Ошибка";
-  }
+const TOKEN_KEY = "sunny_token";
+const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; } };
+
+async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const token = readToken();
+  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init.headers ?? {}) } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+  return body as T;
 }
+const withToken = (url: string) => { const t = readToken(); return t ? `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(t)}` : url; };
+const usd = (v?: number) => `$${(v ?? 0).toFixed(2)}`;
+const fileUrl = (o: Order, p?: string) => (p ? withToken(`/api/orders/${o.id}/visuals/${p.split("/").pop()}`) : undefined);
+
+const STATUS: Record<string, string> = {
+  queued: "В очереди", scripting: "Сценарий", script_ready: "Точка 1: сценарий", framing: "Кадры", storyboard_ready: "Точка 2: кадры",
+  voicing: "Голоса", filming: "Клипы", rendering: "Монтаж", completed: "Готово", failed: "Остановлено",
+};
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
-  const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [cast, setCast] = useState<CharacterCard[]>([]);
-  const [styleSheets, setStyleSheets] = useState<StyleSheetAsset[]>([]);
-  const [backdropUrl, setBackdropUrl] = useState<string>("/style/courtyard.png");
-  const [orders, setOrders] = useState<VideoOrder[]>([]);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [cast, setCast] = useState<CastCard[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [current, setCurrent] = useState<OrderView | null>(null);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  // Composer state (collapsed advanced settings per plan/04-platform.md)
-  const [topic, setTopic] = useState("");
-  const [theses, setTheses] = useState("");
-  const [coreMessage, setCoreMessage] = useState("");
-  const [durationMode, setDurationMode] = useState<DurationMode>("standard");
-  const [audience, setAudience] = useState<AudienceType>("adults");
-  const [format, setFormat] = useState("hybrid");
-  const [narrativeMode, setNarrativeMode] = useState<"auto" | "storyteller" | "debate">("auto");
-  const [lengthMode, setLengthMode] = useState<"short" | "deep">("short");
-  /** "" — the writer picks the pair; "A,B" — the owner's pair of heroes drawn as sprites. */
-  const [duoPick, setDuoPick] = useState("");
-  const [spriteHeroes, setSpriteHeroes] = useState<string[]>([]);
-  const [editorialMode, setEditorialMode] = useState<EditorialMode>("auto");
-
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  // Owner passcode state
-  const [authToken, setAuthToken] = useState<string>(() => {
-    try {
-      return window.localStorage.getItem("sunny_owner_token") || "";
-    } catch {
-      return "";
-    }
-  });
-  const [passcodeInput, setPasscodeInput] = useState("");
-  const [passcodeError, setPasscodeError] = useState<string | null>(null);
-  const [unlocking, setUnlocking] = useState(false);
-
-  const topicInputRef = useRef<HTMLInputElement>(null);
-
-  const saveToken = useCallback((token: string) => {
-    setAuthToken(token);
-    try {
-      if (token) {
-        window.localStorage.setItem("sunny_owner_token", token);
-      } else {
-        window.localStorage.removeItem("sunny_owner_token");
-      }
-    } catch {
-      // Ignore storage restriction
-    }
+  const loadList = useCallback(async () => {
+    const h = await api<Health>("/api/health");
+    setHealth(h);
+    if (!h.authorized) return;
+    setOrders(await api<Order[]>("/api/orders"));
+    setCast(await api<CastCard[]>("/api/cast"));
   }, []);
 
-  const apiFetch = useCallback(
-    async (
-      url: string,
-      options: RequestInit = {},
-      overrideToken?: string
-    ): Promise<Response> => {
-      const tokenToUse = overrideToken !== undefined ? overrideToken : authToken;
-      const headers = new Headers(options.headers);
-      if (tokenToUse) {
-        headers.set("Authorization", `Bearer ${tokenToUse}`);
-      }
-      return fetch(url, {
-        ...options,
-        headers,
-        credentials: "include",
-      });
-    },
-    [authToken]
-  );
+  useEffect(() => { loadList().catch((e: Error) => setError(e.message)); }, [loadList]);
 
-  const loadStudioData = useCallback(
-    async (overrideToken?: string) => {
-      try {
-        const healthRes = await apiFetch("/api/health", {}, overrideToken);
-        const healthJson = (await healthRes.json()) as HealthStatus;
-        setHealth(healthJson);
-
-        if (healthJson.passcodeProtected && !healthJson.authorized) {
-          setLoadingInitial(false);
-          return;
-        }
-
-        const [castRes, ordersRes] = await Promise.all([
-          apiFetch("/api/cast", {}, overrideToken),
-          apiFetch("/api/orders", {}, overrideToken),
-        ]);
-
-        if (castRes.ok) {
-          const castJson = (await castRes.json()) as {
-            cast: CharacterCard[];
-            styleSheets: StyleSheetAsset[];
-            backdropUrl: string;
-            spriteHeroes?: string[];
-          };
-          setCast(castJson.cast);
-          setSpriteHeroes(castJson.spriteHeroes ?? []);
-          setStyleSheets(castJson.styleSheets ?? []);
-          setBackdropUrl(castJson.backdropUrl || "/style/courtyard.png");
-        }
-
-        if (ordersRes.ok) {
-          const ordersJson = (await ordersRes.json()) as { orders: VideoOrder[] };
-          setOrders(ordersJson.orders);
-          setSelectedOrderId((prev) => {
-            if (prev && ordersJson.orders.some((o) => o.id === prev)) return prev;
-            return ordersJson.orders[0]?.id ?? null;
-          });
-        }
-      } finally {
-        setLoadingInitial(false);
-      }
-    },
-    [apiFetch]
-  );
-
+  const open = useCallback(async (id: string) => setCurrent(await api<OrderView>(`/api/orders/${id}`)), []);
   useEffect(() => {
-    void loadStudioData();
-  }, [loadStudioData]);
+    if (!current) return;
+    const busy = current.running || !["script_ready", "storyboard_ready", "completed", "failed"].includes(current.status);
+    if (!busy) return;
+    const t = setInterval(() => { open(current.id).catch(() => undefined); }, 3000);
+    return () => clearInterval(t);
+  }, [current, open]);
 
-  const hasFastActiveOrder = orders.some(
-    (o) =>
-      o.status !== "completed" &&
-      o.status !== "failed" &&
-      o.status !== "waiting_quota" &&
-      o.status !== "waiting_visual_review" &&
-      o.status !== "storyboard_ready" &&
-      o.status !== "concepts_ready" &&
-      o.status !== "script_ready"
-  );
-  const hasWaitingQuotaOrder = orders.some((o) => o.status === "waiting_quota");
-
-  useEffect(() => {
-    if (!hasFastActiveOrder && !hasWaitingQuotaOrder) return;
-    const intervalMs = hasFastActiveOrder ? 2000 : 10000;
-    const timer = window.setInterval(async () => {
-      try {
-        const res = await apiFetch("/api/orders");
-        if (!res.ok) return;
-        const json = (await res.json()) as { orders: VideoOrder[] };
-        setOrders(json.orders);
-      } catch {
-        // Ignore transient poll hiccup
-      }
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [hasFastActiveOrder, hasWaitingQuotaOrder, apiFetch]);
-
-  const handleUnlock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (unlocking) return;
-    setPasscodeError(null);
-    setUnlocking(true);
+  const act = async (path: string, body?: unknown) => {
+    if (!current) return;
+    setError(null);
     try {
-      const res = await fetch("/api/auth/unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ code: passcodeInput }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        token?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setPasscodeError(data.error || "Неверный код доступа");
-        return;
-      }
-      const nextToken = data.token ?? "";
-      saveToken(nextToken);
-      setPasscodeInput("");
-      setLoadingInitial(true);
-      await loadStudioData(nextToken);
-    } catch {
-      setPasscodeError("Не удалось связаться с сервером студии. Попробуйте ещё раз.");
-    } finally {
-      setUnlocking(false);
-    }
+      await api(`/api/orders/${current.id}/${path}`, { method: "POST", body: JSON.stringify(body ?? {}) });
+      await open(current.id);
+    } catch (e) { setError((e as Error).message); }
   };
 
-  const handleCreateOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (topic.trim().length < 4 || creating) return;
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const idempotencyKey = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      const res = await apiFetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic: topic.trim(),
-          theses: theses.trim(),
-          coreMessage: coreMessage.trim(),
-          durationMode,
-          audience,
-          editorialMode,
-          productionFormat: format === "animated" ? "animated" : format === "hybrid" ? "hybrid" : "illustrated",
-          allowMotionInsert: format === "insert",
-          ...(format === "hybrid" ? { narrativeMode } : {}),
-          ...(format === "animated" || format === "hybrid" ? {} : { lengthMode }),
-          ...(format !== "animated" && format !== "hybrid" && duoPick ? { duoIds: duoPick.split(",") } : {}),
-          // Provider, keyframe and video models are chosen by the server.
-          idempotencyKey,
-        }),
-      });
-      const json = (await res.json()) as { order?: VideoOrder; error?: string };
-      if (!res.ok || !json.order) {
-        setCreateError(json.error || "Не удалось создать заказ");
-        return;
-      }
-      setOrders((prev) =>
-        prev.some((o) => o.id === json.order!.id) ? prev : [json.order!, ...prev]
-      );
-      setSelectedOrderId(json.order.id);
-      setTopic("");
-      setTheses("");
-      setCoreMessage("");
-      setActiveTab("studio");
-    } catch {
-      setCreateError("Ошибка соединения с сервером студии");
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const handleApplyEdit = async (orderId: string, instruction: string) => {
-    const res = await apiFetch(`/api/orders/${orderId}/edit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ instruction }),
-    });
-    const json = (await res.json()) as { order?: VideoOrder; error?: string };
-    if (!res.ok || !json.order) {
-      throw new Error(json.error || "Не удалось применить правку");
-    }
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? json.order! : o))
-    );
-  };
-
-  const postOrderAction = async (orderId: string, action: string, body?: unknown) => {
-    const res = await apiFetch(`/api/orders/${orderId}/${action}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body ?? {}),
-    });
-    const json = (await res.json().catch(() => ({}))) as { order?: VideoOrder; error?: string };
-    if (!res.ok || !json.order) {
-      throw new Error(json.error || "Действие не выполнено");
-    }
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
-  };
-
-  const checkHybridDraft = async (orderId: string, patches: Array<Record<string, unknown>>) => {
-    const res = await apiFetch(`/api/orders/${orderId}/hybrid-check`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ patches }),
-    });
-    const json = (await res.json().catch(() => ({}))) as HybridVerdict & { error?: string };
-    if (!res.ok) throw new Error(json.error || "Проверка не выполнена");
-    return json;
-  };
-
-  const handleLoadTone = useCallback(async () => {
-    const res = await apiFetch("/api/studio/tone");
-    if (!res.ok) throw new Error("Не удалось загрузить тон");
-    return (await res.json()) as { text: string; isDefault: boolean };
-  }, [apiFetch]);
-
-  const handleSaveTone = useCallback(
-    async (text: string) => {
-      const res = await apiFetch("/api/studio/tone", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) throw new Error("Не удалось сохранить тон");
-      return (await res.json()) as { text: string; isDefault: boolean };
-    },
-    [apiFetch]
-  );
-
-  const handleApproveScript = (orderId: string) => postOrderAction(orderId, "approve-script");
-  const handleApproveStoryboard = (orderId: string) => postOrderAction(orderId, "approve-storyboard");
-  const handleChoosePitch = (orderId: string, index: number, note?: string) =>
-    postOrderAction(orderId, "choose-pitch", { index, note });
-  const handleRegeneratePitches = (orderId: string, note?: string) =>
-    postOrderAction(orderId, "regenerate-pitches", { note });
-  const handleReviseScript = (orderId: string, instruction: string) =>
-    postOrderAction(orderId, "revise-script", { instruction });
-  const handleEditScriptLine = (
-    orderId: string,
-    index: number,
-    patch: { ruNarration?: string; uzNarration?: string }
-  ) => postOrderAction(orderId, "script-line", { index, ...patch });
-
-  const handleRedrawFrame = async (orderId: string, sceneIndex: number, which: "start" | "end", note?: string) => {
-    const res = await apiFetch(`/api/orders/${orderId}/redraw-frame`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneIndex, which, note }),
-    });
-    const json = (await res.json()) as { order?: VideoOrder; error?: string };
-    if (!res.ok || !json.order) {
-      throw new Error(json.error || "Не удалось перерисовать кадр");
-    }
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
-  };
-
-  const handleUzReview = async (orderId: string, approved: boolean, note?: string) => {
-    const res = await apiFetch(`/api/orders/${orderId}/uz-review`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approved, note }),
-    });
-    const json = (await res.json()) as { order?: VideoOrder; error?: string };
-    if (!res.ok || !json.order) {
-      throw new Error(json.error || "Не удалось сохранить проверку");
-    }
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? json.order! : o)));
-  };
-
-  const handleDeleteOrder = async (orderId: string) => {
-    const res = await apiFetch(`/api/orders/${orderId}`, { method: "DELETE" });
-    if (!res.ok) return;
-    setOrders((prev) => {
-      const next = prev.filter((o) => o.id !== orderId);
-      setSelectedOrderId((curr) =>
-        curr === orderId ? (next[0]?.id ?? null) : curr
-      );
-      return next;
-    });
-  };
-
-  const handleResumeOrder = async (orderId: string) => {
-    const res = await apiFetch(`/api/orders/${orderId}/resume`, {
-      method: "POST",
-    });
-    const json = (await res.json().catch(() => ({}))) as {
-      order?: VideoOrder;
-      error?: string;
-    };
-    if (!res.ok || !json.order) {
-      throw new Error(json.error || "Не удалось возобновить сборку");
-    }
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? json.order! : o))
-    );
-  };
-
-  const handleTogglePause = async (paused: boolean) => {
-    const res = await apiFetch("/api/studio/pause", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paused }),
-    });
-    if (res.ok) {
-      const json = (await res.json()) as { studioPaused: boolean };
-      setHealth((prev) =>
-        prev ? { ...prev, studioPaused: json.studioPaused } : prev
-      );
-    }
-  };
-
-  const handleFocusNewOrder = () => {
-    setActiveTab("studio");
-    window.setTimeout(() => {
-      topicInputRef.current?.focus();
-      topicInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 40);
-  };
-
-  const selectedOrder =
-    orders.find((o) => o.id === selectedOrderId) ?? orders[0] ?? null;
-
-  if (loadingInitial && !health) {
+  if (health && !health.authorized) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F0] text-sm text-[#655240]">
-        Загрузка студии...
-      </div>
-    );
-  }
-
-  if (health?.passcodeProtected && !health.authorized) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F0] px-4">
-        <form
-          onSubmit={handleUnlock}
-          className="w-full max-w-sm space-y-5 rounded-xl border border-[#E6DDD0] bg-white p-6"
-        >
-          <div className="flex items-center gap-2.5">
-            <Lock className="h-5 w-5 text-[#0D7377]" />
-            <h1 className="font-display text-lg font-bold text-[#29231E]">
-              Sunny Studio
-            </h1>
-          </div>
-          <p className="text-sm text-[#655240]">
-            Введите код доступа владельца закрытой студии.
-          </p>
-          <input
-            type="password"
-            value={passcodeInput}
-            onChange={(e) => setPasscodeInput(e.target.value)}
-            placeholder="Код доступа"
-            aria-label="Код доступа"
-            className="min-h-[44px] w-full rounded-lg border border-[#D8CCBA] px-3.5 py-2 text-sm text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-            autoFocus
-          />
-          {passcodeError && (
-            <p className="text-xs font-medium text-red-700">{passcodeError}</p>
-          )}
-          <button
-            type="submit"
-            disabled={unlocking}
-            className="min-h-[44px] w-full rounded-lg bg-[#0D7377] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0A5C5F] disabled:opacity-60"
-          >
-            {unlocking ? "Проверка..." : "Войти в студию"}
-          </button>
+      <main className="mx-auto max-w-sm p-6">
+        <h1 className="mb-4 text-xl font-bold">Sunny Studio</h1>
+        <form onSubmit={async (e) => { e.preventDefault(); try { const r = await api<{ token: string }>("/api/auth/unlock", { method: "POST", body: JSON.stringify({ code }) }); try { localStorage.setItem(TOKEN_KEY, r.token); } catch { /* cookie only */ } await loadList(); } catch (err) { setError((err as Error).message); } }}>
+          <input className="w-full rounded border p-2" type="password" placeholder="Код доступа" value={code} onChange={(e) => setCode(e.target.value)} />
+          <button className="mt-3 w-full rounded bg-[#0D7377] p-2 text-white">Войти</button>
         </form>
-      </div>
+        {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F0] text-[#29231E]">
-      <TopBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onNewOrder={handleFocusNewOrder}
-        castCount={cast.length || 14}
-      />
-
-      <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8">
-        {loadingInitial ? (
-          <div className="py-16 text-center text-sm text-[#655240]">
-            Загрузка студии...
-          </div>
-        ) : activeTab === "cast" ? (
-          <CastGallery
-            cast={cast}
-            styleSheets={styleSheets}
-            assetsVerified={health?.assetsVerified}
-          />
-        ) : activeTab === "status" ? (
-          <StudioStatusView
-            health={health}
-            onTogglePause={handleTogglePause}
-            onLoadTone={handleLoadTone}
-            onSaveTone={handleSaveTone}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-            {/* Left column: Single-screen composer + Saved orders */}
-            <aside className="space-y-8 lg:col-span-4">
-              <form
-                onSubmit={handleCreateOrder}
-                className="space-y-4 rounded-xl border border-[#E6DDD0] bg-white p-5"
-              >
-                <div>
-                  <h2 className="font-display text-lg font-bold text-[#29231E]">
-                    В Узбекистане всё солнечно
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#655240]">
-                    Задайте тему или тезисы. Студия проверит факты, выберет героев из 14
-                    карточек и соберёт два вертикальных MP4 (RU и UZ).
-                  </p>
-                </div>
-
-                {health?.studioPaused && (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-                    Приём новых заказов приостановлен в разделе «Регламент».
-                  </div>
-                )}
-
-                {health && !health.geminiConfigured && (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-                    Серверный ключ GEMINI_API_KEY не найден в Settings &gt; Secrets.
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="topic-input"
-                    className="block text-xs font-semibold text-[#29231E]"
-                  >
-                    Тема или тезисы
-                  </label>
-                  <input
-                    ref={topicInputRef}
-                    id="topic-input"
-                    type="text"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder="Например: Как проверить срок стипендии в чате"
-                    className="min-h-[44px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3.5 py-2 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="message-input"
-                    className="block text-xs font-semibold text-[#29231E]"
-                  >
-                    Какую мысль зритель должен вынести?
-                  </label>
-                  <input
-                    id="message-input"
-                    type="text"
-                    value={coreMessage}
-                    onChange={(e) => setCoreMessage(e.target.value)}
-                    placeholder="Например: за пересланный слух отвечает тот, кто переслал"
-                    className="min-h-[44px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3.5 py-2 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
-                  />
-                  <p className="text-[11px] leading-relaxed text-[#655240]">
-                    Её не произнесут вслух: сценаристы ищут историю, в которой зритель придёт к ней сам.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="theses-input"
-                    className="block text-xs font-semibold text-[#29231E]"
-                  >
-                    Материалы (необязательно): факты, цитаты, документы, наблюдения
-                  </label>
-                  <textarea
-                    id="theses-input"
-                    rows={5}
-                    value={theses}
-                    onChange={(e) => setTheses(e.target.value)}
-                    placeholder="Можно вставить большой текст как есть: статью, постановление, заметки. Сценаристы возьмут из него главное."
-                    className="w-full rounded-lg border border-[#D8CCBA] bg-white px-3.5 py-2.5 text-sm text-[#29231E] placeholder:text-[#9A8B7A] focus:border-[#0D7377] focus:outline-none"
-                  />
-                </div>
-
-                {/* Collapsed secondary settings per plan/04-platform.md */}
-                <div className="border-t border-[#F0E8DC] pt-3">
-                  <button
-                    type="button"
-                    aria-expanded={showAdvanced}
-                    onClick={() => setShowAdvanced((v) => !v)}
-                    className="flex w-full items-center justify-between text-xs font-medium text-[#0D7377] hover:underline"
-                  >
-                    <span>Настройки аудитории, подачи и длительности</span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${
-                        showAdvanced ? "rotate-180" : ""
-                      }`}
-                    />
+    <main className="mx-auto max-w-[1180px] px-4 py-4">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-bold">Sunny Studio · В Узбекистане всегда солнечно</h1>
+        {health && <ServiceBadges health={health} />}
+      </header>
+      {error && <p className="mb-3 rounded bg-red-50 p-2 text-sm text-red-800">{error}</p>}
+      <div className="grid gap-4 md:grid-cols-[300px_1fr]">
+        <aside className="space-y-4">
+          <NewOrder language={health?.language ?? "uz"} onCreated={async (o) => { await loadList(); await open(o.id); }} onError={setError} />
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">Заказы</h2>
+            <ul className="space-y-1">
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <button className={`w-full rounded px-2 py-1.5 text-left text-sm ${current?.id === o.id ? "bg-[#E1F1EF]" : "hover:bg-black/5"}`} onClick={() => open(o.id)}>
+                    <div className="truncate font-medium">{o.title || o.topic}</div>
+                    <div className="text-xs opacity-70">{STATUS[o.status]} · {o.language.toUpperCase()} · {usd(o.cost.totalUsd)}</div>
                   </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <CastStrip cast={cast} />
+        </aside>
+        <section>{current ? <OrderPanel order={current} act={act} onDelete={async () => { await api(`/api/orders/${current.id}`, { method: "DELETE" }); setCurrent(null); await loadList(); }} /> : <p className="text-sm opacity-70">Создайте заказ или выберите его в списке.</p>}</section>
+      </div>
+    </main>
+  );
+};
 
-                  <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="production-format">Формат выпуска</label>
-                  <select id="production-format" value={format} onChange={e => setFormat(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
-                    <option value="hybrid">Гибрид RU · Wan 2.2 + говорящие планы MAGI-2 (≈$3.4)</option>
-                    <option value="illustrated">Иллюстрированный монтаж · без видеогенерации</option>
-                    <option value="insert">Иллюстрированный монтаж · до одной анимированной вставки</option>
-                    <option value="animated">Игровая сценка · анимация каждого плана</option>
-                  </select>
-                  {format === "hybrid" && (
-                    <>
-                      <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="narrative-mode">Подача</label>
-                      <select id="narrative-mode" value={narrativeMode} onChange={e => setNarrativeMode(e.target.value as "auto" | "storyteller" | "debate")}
-                        className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
-                        <option value="auto">Авто · сценарист выберет под тему</option>
-                        <option value="storyteller">Сторителлер · хук, затем ведёт один рассказчик</option>
-                        <option value="debate">Живой спор · Мадина против Рустама</option>
-                      </select>
-                    </>
-                  )}
-                  {format !== "animated" && format !== "hybrid" && (
-                    <>
-                      <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="length-mode">Длина спора</label>
-                      <select id="length-mode" value={lengthMode} onChange={e => setLengthMode(e.target.value as "short" | "deep")}
-                        className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
-                        <option value="short">Короткий · 45–65 с (Reels, TikTok)</option>
-                        <option value="deep">Глубокий · 85–115 с (YouTube Shorts)</option>
-                      </select>
-                      {spriteHeroes.length >= 2 && (
-                        <>
-                          <label className="mt-3 block text-xs font-semibold text-[#29231E]" htmlFor="duo-pick">Кто спорит</label>
-                          <select id="duo-pick" value={duoPick} onChange={e => setDuoPick(e.target.value)}
-                            className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs">
-                            <option value="">Сценарист выбирает из пула</option>
-                            {spriteHeroes.flatMap((a, i) => spriteHeroes.slice(i + 1).map((b) => {
-                              const name = (id: string) => cast.find(c => c.id === id)?.nameRu ?? id;
-                              return <option key={`${a},${b}`} value={`${a},${b}`}>{name(a)} и {name(b)} · готовые спрайты</option>;
-                            }))}
-                          </select>
-                        </>
-                      )}
-                    </>
-                  )}
-
-                  {showAdvanced && (
-                    <div className="mt-3 space-y-3 pt-1">
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="audience-select"
-                          className="block text-xs font-semibold text-[#29231E]"
-                        >
-                          Для кого
-                        </label>
-                        <select
-                          id="audience-select"
-                          value={audience}
-                          onChange={(e) => setAudience(e.target.value as AudienceType)}
-                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                        >
-                          <option value="youth">Молодые взрослые 18–25</option>
-                          <option value="adults">Работающие взрослые</option>
-                          <option value="elders">Родители 55+</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label
-                          htmlFor="mode-select"
-                          className="block text-xs font-semibold text-[#29231E]"
-                        >
-                          Как подать?
-                        </label>
-                        <select
-                          id="mode-select"
-                          value={editorialMode}
-                          onChange={(e) =>
-                            setEditorialMode(e.target.value as EditorialMode)
-                          }
-                          className="min-h-[40px] w-full rounded-lg border border-[#D8CCBA] bg-white px-3 py-1.5 text-xs text-[#29231E] focus:border-[#0D7377] focus:outline-none"
-                        >
-                          <option value="auto">Подобрать по теме</option>
-                          <option value="educational">Познавательно</option>
-                          <option value="emotional">Эмоционально</option>
-                          <option value="humorous">С юмором</option>
-                          <option value="intriguing">С интригой</option>
-                          <option value="bold">Дерзко</option>
-                          <option value="documentary">Документально</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <span className="block text-xs font-semibold text-[#29231E]">
-                          Длительность ролика
-                        </span>
-                        <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#E6DDD0] bg-[#F3ECE0] p-1">
-                          <button
-                            type="button"
-                            onClick={() => setDurationMode("standard")}
-                            className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                              durationMode === "standard"
-                                ? "bg-white text-[#29231E] shadow-sm"
-                                : "text-[#655240] hover:text-[#29231E]"
-                            }`}
-                          >
-                            40–60 сек
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDurationMode("pilot")}
-                            className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                              durationMode === "pilot"
-                                ? "bg-white text-[#29231E] shadow-sm"
-                                : "text-[#655240] hover:text-[#29231E]"
-                            }`}
-                          >
-                            Проба 15–20 сек
-                          </button>
-                        </div>
-                      </div>
-
-                    </div>
-                  )}
-                </div>
-
-                {createError && (
-                  <p className="text-xs font-medium text-red-700">{createError}</p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={
-                    creating ||
-                    topic.trim().length < 4 ||
-                    Boolean(health?.studioPaused)
-                  }
-                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0D7377] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0A5C5F] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <Clapperboard className="h-4 w-4" />
-                  <span>{creating ? "Отправка..." : format === "animated" ? "Предложить сюжеты" : "Подготовить сценарий и смету"}</span>
-                </button>
-              </form>
-
-              {/* Saved orders */}
-              <div className="space-y-3">
-                <div className="flex items-baseline justify-between">
-                  <h2 className="font-display text-base font-semibold text-[#29231E]">
-                    Выпуски студии
-                  </h2>
-                  <span className="font-mono text-xs tabular-nums text-[#655240]">
-                    {orders.length}
-                  </span>
-                </div>
-
-                {orders.length === 0 ? (
-                  <p className="border-t border-[#E6DDD0] pt-3 text-xs text-[#655240]">
-                    Заказов пока нет. Задайте первую тему выше.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-[#E6DDD0] overflow-hidden rounded-xl border border-[#E6DDD0] bg-white">
-                    {orders.map((ord) => {
-                      const active = selectedOrder?.id === ord.id;
-                      return (
-                        <li key={ord.id}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrderId(ord.id)}
-                            className={`flex w-full flex-col gap-1 px-4 py-3.5 text-left transition-colors ${
-                              active ? "bg-[#FAF5EB]" : "hover:bg-[#FAF7F0]"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={`truncate text-sm font-semibold ${
-                                  active ? "text-[#0D7377]" : "text-[#29231E]"
-                                }`}
-                              >
-                                {ord.titleRu || ord.topic}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-[#655240]">
-                              <span>{formatOrderStatusShort(ord.status)}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">
-                                {ord.durationMode === "pilot" ? (ord.productionFormat === "illustrated" ? "15–20 с" : "10–15 с") : "40–60 с"}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">
-                                ${ord.cost.totalUsd.toFixed(2)}
-                              </span>
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </aside>
-
-            {/* Right column: Single-screen output & controls */}
-            <section className="lg:col-span-8">
-              {selectedOrder ? (
-                <OrderWorkspace
-                  order={selectedOrder}
-                  cast={cast}
-                  authToken={authToken}
-                  onApplyEdit={handleApplyEdit}
-                  onDeleteOrder={handleDeleteOrder}
-                  onResumeOrder={handleResumeOrder}
-                  onUzReview={handleUzReview}
-                  onRedrawFrame={handleRedrawFrame}
-                  onApproveScript={handleApproveScript}
-                  onApproveStoryboard={handleApproveStoryboard}
-                  onChoosePitch={handleChoosePitch}
-                  onRegeneratePitches={handleRegeneratePitches}
-                  onReviseScript={handleReviseScript}
-                  onEditScriptLine={handleEditScriptLine}
-                  onOrderAction={postOrderAction}
-                  onHybridCheck={checkHybridDraft}
-                />
-              ) : (
-                <div className="grid grid-cols-1 items-stretch gap-6 rounded-xl border border-[#E6DDD0] bg-white p-6 md:grid-cols-12">
-                  <div className="flex flex-col justify-between space-y-6 md:col-span-7">
-                    <div className="space-y-3">
-                      <h1
-                        className="font-display text-2xl font-bold tracking-tight text-[#29231E]"
-                        style={{ textWrap: "balance" }}
-                      >
-                        Один экран от идеи до двух готовых MP4
-                      </h1>
-                      <p className="text-sm leading-relaxed text-[#655240]">
-                        Введите тему и выберите формат. Для иллюстрированного выпуска сначала появятся текст, монтажный план и смета. После утверждения рисунков студия соберёт версии на русском и узбекском.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2.5 border-t border-[#E6DDD0] pt-5">
-                      <div className="text-xs font-semibold text-[#29231E]">
-                        Примеры тем из редакции студии
-                      </div>
-                      <div className="space-y-2">
-                        {QUICK_TOPICS.map((item) => (
-                          <button
-                            key={item.topic}
-                            type="button"
-                            onClick={() => {
-                              setTopic(item.topic);
-                              setTheses(item.theses);
-                              setCoreMessage(item.coreMessage);
-                              setEditorialMode(item.editorialMode);
-                              topicInputRef.current?.focus();
-                            }}
-                            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border border-[#E6DDD0] bg-[#FAF7F0] px-3.5 py-2.5 text-left text-xs font-medium text-[#29231E] transition-colors hover:border-[#0D7377] hover:text-[#0D7377]"
-                          >
-                            <span>{item.topic}</span>
-                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#985E36]" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-5">
-                    <div className="aspect-[9/16] h-full max-h-[480px] w-full overflow-hidden rounded-lg border border-[#E6DDD0] bg-[#FAF5EB]">
-                      <img
-                        src={backdropUrl}
-                        alt="Маша и Мадина во дворе махалли — стиль студии Sunny Studio"
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-      </main>
+const ServiceBadges: React.FC<{ health: Health }> = ({ health }) => {
+  const dot = (ok: boolean, label: string) => <span key={label} className={`rounded px-2 py-0.5 text-xs ${ok ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"}`}>{label}</span>;
+  const ready = health.elevenLabs.slots.filter((s) => s.ready).length;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {dot(health.claudeConfigured, "Claude")}
+      {dot(health.wavespeedConfigured, "WaveSpeed")}
+      {dot(ready === health.elevenLabs.slots.length, `ElevenLabs ${ready}/${health.elevenLabs.slots.length}`)}
+      {dot(health.ffmpeg, "ffmpeg")}
+      {dot(!health.castMissing.length, "Каст")}
     </div>
   );
 };
 
-export default App;
+const NewOrder: React.FC<{ language: "uz" | "ru"; onCreated: (o: Order) => Promise<void>; onError: (m: string) => void }> = ({ language, onCreated, onError }) => {
+  const [topic, setTopic] = useState("");
+  const [theses, setTheses] = useState("");
+  const [core, setCore] = useState("");
+  const [lang, setLang] = useState(language);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setLang(language), [language]);
+  return (
+    <form className="space-y-2 rounded border border-black/10 p-3" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      try { const o = await api<Order>("/api/orders", { method: "POST", body: JSON.stringify({ topic, theses, coreMessage: core, language: lang }) }); setTopic(""); setTheses(""); setCore(""); await onCreated(o); }
+      catch (err) { onError((err as Error).message); } finally { setBusy(false); }
+    }}>
+      <h2 className="text-sm font-semibold">Новый ролик</h2>
+      <input className="w-full rounded border p-2 text-sm" placeholder="Тема" value={topic} onChange={(e) => setTopic(e.target.value)} />
+      <textarea className="w-full rounded border p-2 text-sm" rows={3} placeholder="Тезисы (по строке)" value={theses} onChange={(e) => setTheses(e.target.value)} />
+      <input className="w-full rounded border p-2 text-sm" placeholder="Главная мысль финала" value={core} onChange={(e) => setCore(e.target.value)} />
+      <label className="flex items-center gap-2 text-sm">Язык
+        <select className="rounded border p-1" value={lang} onChange={(e) => setLang(e.target.value as "uz" | "ru")}>
+          <option value="uz">Oʻzbekcha (латиница)</option>
+          <option value="ru">Русский</option>
+        </select>
+      </label>
+      <button disabled={busy || topic.trim().length < 3} className="flex w-full items-center justify-center gap-1 rounded bg-[#0D7377] p-2 text-sm text-white disabled:opacity-50">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Написать сценарий
+      </button>
+    </form>
+  );
+};
+
+const CastStrip: React.FC<{ cast: CastCard[] }> = ({ cast }) => (
+  <section>
+    <h2 className="mb-2 text-sm font-semibold">Герои</h2>
+    <div className="grid grid-cols-3 gap-2">
+      {cast.map((c) => (
+        <figure key={c.id} className="text-center text-xs">
+          <img className="aspect-[9/16] w-full rounded bg-[#6E665E] object-cover" src={c.pictures.neutral} alt={c.nameRu} loading="lazy" />
+          <figcaption className="mt-1">{c.nameRu}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </section>
+);
+
+const OrderPanel: React.FC<{ order: OrderView; act: (path: string, body?: unknown) => Promise<void>; onDelete: () => Promise<void> }> = ({ order, act, onDelete }) => {
+  const [revision, setRevision] = useState("");
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const busy = order.running || !["script_ready", "storyboard_ready", "completed", "failed"].includes(order.status);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">{order.title || order.topic}</h2>
+          <p className="text-sm opacity-80">{STATUS[order.status]} · {order.stageMessage}</p>
+          <p className="text-xs opacity-70">Claude {usd(order.cost.claudeUsd)} · WaveSpeed {usd(order.cost.wavespeedUsd)} · ElevenLabs {order.cost.elevenLabsChars} знаков</p>
+        </div>
+        <div className="flex gap-2">
+          {order.status === "failed" && <button className="flex items-center gap-1 rounded border px-2 py-1 text-sm" onClick={() => act("resume")}><RefreshCw className="h-4 w-4" />Продолжить</button>}
+          <button disabled={order.running} className="rounded border px-2 py-1 text-sm disabled:opacity-40" onClick={onDelete} aria-label="Удалить заказ"><Trash2 className="h-4 w-4" /></button>
+        </div>
+      </div>
+      {busy && <p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{order.progressPercent}%</p>}
+      {order.errorMessage && order.status === "failed" && <p className="rounded bg-red-50 p-2 text-sm text-red-800">{order.errorMessage}</p>}
+      {order.costEstimate && <p className="rounded bg-black/5 p-2 text-xs">{order.costEstimate.note}</p>}
+
+      {order.status === "script_ready" && order.check && (
+        <div className="space-y-2 rounded border border-black/10 p-3 text-sm">
+          {order.check.blocking.length ? (
+            <div className="text-red-800"><AlertTriangle className="mr-1 inline h-4 w-4" />Блокирует: <ul className="list-disc pl-5">{order.check.blocking.map((t) => <li key={t}>{t}</li>)}</ul></div>
+          ) : <p className="text-emerald-800"><CheckCircle2 className="mr-1 inline h-4 w-4" />Автопроверка пройдена.</p>}
+          {order.check.advice.length > 0 && <details><summary>Советы ({order.check.advice.length})</summary><ul className="list-disc pl-5">{order.check.advice.map((t) => <li key={t}>{t}</li>)}</ul></details>}
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded bg-[#0D7377] px-3 py-1.5 text-white disabled:opacity-40" disabled={order.check.blocking.length > 0 && !order.check.overridable} onClick={() => act("approve-script", { override: order.check!.blocking.length > 0 })}>Утвердить сценарий и смету</button>
+            <input className="min-w-[200px] flex-1 rounded border p-1.5" placeholder="Что поправить сценаристу" value={revision} onChange={(e) => setRevision(e.target.value)} />
+            <button className="rounded border px-3 py-1.5 disabled:opacity-40" disabled={!revision.trim()} onClick={async () => { await act("revise-script", { instruction: revision }); setRevision(""); }}>Переписать</button>
+          </div>
+        </div>
+      )}
+      {order.status === "storyboard_ready" && <button className="rounded bg-[#0D7377] px-3 py-1.5 text-sm text-white" onClick={() => act("approve-storyboard")}>Утвердить кадры и снимать клипы</button>}
+
+      {order.output?.ready && (
+        <div className="space-y-2">
+          <video className="mx-auto max-h-[70vh] rounded" controls src={withToken(order.output.downloadUrl)} />
+          <p className="text-sm">{order.output.durationSec.toFixed(1)} с · {order.output.width}×{order.output.height} · <a className="underline" href={withToken(order.output.downloadUrl)}>MP4</a>{order.output.subtitleUrl && <> · <a className="underline" href={withToken(order.output.subtitleUrl)}>SRT</a></>}</p>
+          {order.output.voicePending > 0 && <p className="rounded bg-amber-50 p-2 text-sm text-amber-900">{order.output.voicePending} закадровых реплик без голоса: ждут ElevenLabs (ключ и voice_id героев).</p>}
+        </div>
+      )}
+
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {order.scenes.map((s, i) => (
+          <SceneCard key={i} order={order} scene={s} i={i} note={notes[i] ?? ""} setNote={(v) => setNotes({ ...notes, [i]: v })} act={act} />
+        ))}
+      </ol>
+    </div>
+  );
+};
+
+const VOICE_LABEL: Record<string, string> = { native_magi: "голос MAGI-2", elevenlabs_sts: "ElevenLabs STS", elevenlabs_tts: "ElevenLabs", pending_elevenlabs: "ждёт ElevenLabs" };
+
+const SceneCard: React.FC<{ order: OrderView; scene: Scene; i: number; note: string; setNote: (v: string) => void; act: (path: string, body?: unknown) => Promise<void> }> = ({ order, scene: s, i, note, setNote, act }) => {
+  const [line, setLine] = useState(s.line);
+  useEffect(() => setLine(s.line), [s.line]);
+  const talking = s.shotMode === "talking_closeup";
+  const Icon = talking ? Mic : Video;
+  return (
+    <li className="space-y-1.5 rounded border border-black/10 p-2 text-sm">
+      <div className="flex items-center justify-between text-xs">
+        <span className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${talking ? "bg-[#FDE7DA]" : "bg-[#E1F1EF]"}`}><Icon className="h-3 w-3" />{i + 1}. {talking ? "MAGI-2" : "Wan 2.2"}</span>
+        <span className="opacity-70">{s.speaker} · {s.emotion}</span>
+      </div>
+      {s.clip ? <video className="aspect-[9/16] w-full rounded bg-black" controls src={fileUrl(order, s.clip.localPath)} />
+        : s.frame ? <img className="aspect-[9/16] w-full rounded object-cover" src={fileUrl(order, s.frame.localPath)} alt={`Кадр ${i + 1}`} /> : null}
+      {order.status === "script_ready" ? (
+        <div className="flex gap-1">
+          <textarea className="flex-1 rounded border p-1" rows={2} value={line} onChange={(e) => setLine(e.target.value)} />
+          {line !== s.line && <button className="rounded border px-2" onClick={() => act("scene", { index: i, patch: { line } })}>OK</button>}
+        </div>
+      ) : <p className="font-medium">{s.line}</p>}
+      <p className="text-xs opacity-70">{s.location}{s.voice && ` · ${VOICE_LABEL[s.voice.status]}`}</p>
+      {s.clipWarnings?.length ? <p className="text-xs text-amber-800">{s.clipWarnings.join("; ")}</p> : null}
+      {order.status === "storyboard_ready" && (
+        <div className="flex gap-1">
+          <input className="flex-1 rounded border p-1 text-xs" placeholder="Что перерисовать" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="rounded border px-2 text-xs disabled:opacity-40" disabled={!note.trim()} onClick={() => act("redraw", { index: i, note })}>Перерисовать</button>
+        </div>
+      )}
+      {["completed", "failed"].includes(order.status) && s.clip && <button className="rounded border px-2 py-0.5 text-xs" onClick={() => act("reshoot", { index: i })}>Переснять сцену (платно)</button>}
+    </li>
+  );
+};

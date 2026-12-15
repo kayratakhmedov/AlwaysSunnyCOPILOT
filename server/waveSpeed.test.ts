@@ -7,7 +7,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import {
   WAVESPEED_BUDGET_MICROS,
-  WAVESPEED_QWEN_MODEL,
+  DEFAULT_ORDER_IMAGE_MODEL as IMAGE_MODEL,
   WaveSpeedError,
   WaveSpeedVisualService,
   clearUploadCache,
@@ -90,8 +90,7 @@ function installMockApi(params: {
         model_id: string;
         input: { images?: string[]; size?: string; output_format?: string };
       };
-      assert.equal(request.model_id, WAVESPEED_QWEN_MODEL);
-      assert.equal(request.input.size, "768*1344");
+      assert.equal(request.model_id, IMAGE_MODEL);
       assert.equal(request.input.output_format, "png");
       assert.deepEqual(request.input.images, ["https://cdn.example.test/input.png"]);
       return jsonResponse({
@@ -116,7 +115,7 @@ function installMockApi(params: {
             ? [
                 {
                   id: "pred_test_001",
-                  model: WAVESPEED_QWEN_MODEL,
+                  model: IMAGE_MODEL,
                   created_at: new Date().toISOString(),
                 },
               ]
@@ -124,7 +123,7 @@ function installMockApi(params: {
         },
       });
     }
-    if (url.pathname.endsWith(`/${WAVESPEED_QWEN_MODEL}`)) {
+    if (url.pathname.endsWith(`/${IMAGE_MODEL}`)) {
       calls.submissions++;
       if (params.dropFirstSubmission && calls.submissions === 1) {
         throw new TypeError("simulated dropped connection");
@@ -199,7 +198,7 @@ test("WaveSpeed saves a successful image after quoting, reserving, and recording
         negativePrompt: "text",
       });
       assert.equal(result.source, "wavespeed");
-      assert.equal(result.model, WAVESPEED_QWEN_MODEL);
+      assert.equal(result.model, IMAGE_MODEL);
       assert.equal(result.width, 480);
       assert.equal(mock.calls.prices, 1);
       assert.equal(mock.calls.submissions, 1);
@@ -450,9 +449,9 @@ test("money gate: a job whose live price exceeds the budget left is never submit
 test("money gate: the call cap stops the next job before submission; the ledger holds exactly the quoted prices", async () => {
   await withFixture(async ({ root, inputPath, outputBytes }) => {
     const mock = installMockApi({ outputBytes, price: 0.04 });
-    const saved = { key: process.env.WAVESPEED_API_KEY, cap: process.env.WAVESPEED_MAX_QWEN_CALLS };
+    const saved = { key: process.env.WAVESPEED_API_KEY, cap: process.env.WAVESPEED_MAX_IMAGE_CALLS };
     process.env.WAVESPEED_API_KEY = "fake-server-key";
-    process.env.WAVESPEED_MAX_QWEN_CALLS = "1";
+    process.env.WAVESPEED_MAX_IMAGE_CALLS = "1";
     try {
       await keyframeWith(root, inputPath, "order-cap", "s0");
       await assert.rejects(keyframeWith(root, inputPath, "order-cap", "s1"),
@@ -463,7 +462,7 @@ test("money gate: the call cap stops the next job before submission; the ledger 
       assert.equal(mock.calls.submissions, 1);
       assert.equal(await getWaveSpeedOrderCostMicros("order-cap", path.join(root, "ledger.json")), 40_000);
     } finally {
-      for (const [k, v] of [["WAVESPEED_API_KEY", saved.key], ["WAVESPEED_MAX_QWEN_CALLS", saved.cap]] as const)
+      for (const [k, v] of [["WAVESPEED_API_KEY", saved.key], ["WAVESPEED_MAX_IMAGE_CALLS", saved.cap]] as const)
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
       mock.restore();
     }

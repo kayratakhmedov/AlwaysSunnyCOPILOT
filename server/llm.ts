@@ -5,7 +5,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { GroundingSource } from "./types.js";
+/** A web source the model cited or searched. */
+export interface GroundingSource { title?: string; uri: string; snippet?: string; checkedAt?: string }
 import { studioDataDir } from "./libraryRoot.js";
 
 const execFileAsync = promisify(execFile);

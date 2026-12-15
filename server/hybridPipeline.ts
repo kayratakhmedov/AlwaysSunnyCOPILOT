@@ -1,351 +1,322 @@
-// Hybrid RU order (owner's TZ, 2026-12-14): one writer pass → checkpoint 1 →
-// Azure RU per scene → one start frame per scene → checkpoint 2 → one clip
-// per scene (Wan 2.2 ultra-fast for b-roll, MAGI-2 for talking close-ups),
-// no end frames, one take, no paid automatic retries → RU.mp4 in one pass.
+// The studio's one production flow (owner's reform TZ, 2026-12-15):
+//   writer (+ one automatic fix pass) → checkpoint 1 (script) →
+//   one Nano Banana start frame per scene from assets/cast (alpha flattened,
+//   ≤1536 px) → checkpoint 2 (storyboard) →
+//   off-screen voices (ElevenLabs TTS, or a pending slot) →
+//   one clip per scene: Wan 2.2 ultra-fast b-roll, MAGI-2 talking close-ups
+//   that speak the line with their own voice →
+//   speech measured in each talking clip (server/speechTrim.ts), the voice
+//   recoloured by ElevenLabs STS when the slot is ready →
+//   one ffmpeg cut (server/hybridRender.ts).
 //
-// The order store gives this module its callbacks (state, voice, services),
-// so the whole run is tested and simulated without the network.
+// Everything paid goes through the callbacks of HybridCtx, so the whole run
+// is tested and simulated for $0.
 import path from "node:path";
 import fs from "node:fs/promises";
-import fsSync from "node:fs";
 import crypto from "node:crypto";
-import type { SceneItem, VideoOrder, VisualAssetRecord } from "./types.js";
+import type { CastId, Order, Scene, SceneVoice } from "./types.js";
 import type { ThinkingUsage } from "./llm.js";
-import type { WordTime } from "./wordTiming.js";
 import type { WaveSpeedVisualService } from "./waveSpeed.js";
+import { HYBRID_TALK_MODEL, HYBRID_BROLL_MODEL } from "./waveSpeed.js";
 import {
-  HYBRID_TALK_MODEL, MAGI_MIN_AUDIO_SEC, heroRefPaths, hybridVoicedLengthIssue, hybridMetaOf, hybridEstimate, hybridIssues, hybridRoute, speakerName,
-  toHybridScenes, writeHybridBoard,
+  BROLL_CLIP_SEC, checkpointVerdict, estimate, fixInstruction, lineSeconds, metaOf, routeOf, scriptIssues, toScenes, writeBoard as defaultWriteBoard,
 } from "./hybridScript.js";
-import { checkLineFollow } from "./lineFollow.js";
-import { renderHybridEpisode, sfxFor, type HybridRenderScene } from "./hybridRender.js";
+import { CAST, frameReferences } from "./castRegistry.js";
+import { ARCANE_NEGATIVE_EN, ARCANE_STYLE_EN, MAGI_STYLE_EN, UZ_TODAY_EN, WAN_NEGATIVE_EN, WAN_STYLE_ANCHOR_EN } from "./look.js";
+import { MIN_SPEED, renderEpisode, BROLL_TAIL_SEC, type CutScene } from "./hybridRender.js";
+import { libraryFile, missingSounds } from "./sound.js";
+import { uzbekForSpeech } from "./uzbekScript.js";
+import type { SpeechSpan } from "./speechTrim.js";
+
+export type Stop = "script_ready" | "storyboard_ready" | "completed";
+
+/** What the off-screen and on-screen voices can do right now (ElevenLabs slots). */
+export interface VoiceBackend {
+  /** Slot of a hero: ready only with the key and the hero's voice_id. */
+  slot(speaker: CastId): { ready: boolean; reason?: string };
+  tts(p: { text: string; speaker: CastId; outPath: string; language: Order["language"] }): Promise<{ path: string; durationSec: number; chars: number; voiceId: string }>;
+  sts(p: { clipPath: string; speaker: CastId; outPath: string }): Promise<{ path: string; durationSec: number; voiceId: string }>;
+  /** Recolour MAGI-2's voice (off: ELEVENLABS_STS=off keeps the model's own voice). */
+  stsOn?(): boolean;
+}
 
 export interface HybridCtx {
-  get(): VideoOrder;
-  update(patch: Partial<VideoOrder>): void;
-  log(message: string): void;
+  get(): Order;
+  update(patch: Partial<Order>): void;
+  log(message: string, level?: "info" | "warn" | "error"): void;
   orderDir: string;
   visualsDir: string;
+  /** Repository root (assets/cast, sound/library). */
+  root: string;
   visual: Pick<WaveSpeedVisualService, "generateKeyframe" | "generateMotionClip">;
-  writeBoard?: typeof writeHybridBoard;
-  addThinking(usage: ThinkingUsage | undefined, model: string): void;
-  /** Writes the RU line to outPath (Azure; Gemini only as the studio's fallback). */
-  voice(scene: SceneItem, outPath: string): Promise<{ words?: WordTime[]; chars: number; engines: string[] }>;
-  durationOf(file: string): Promise<number>;
-  /** Pads a recording with silence up to `seconds` (MAGI takes 2–30 s of audio). */
-  padAudio(inPath: string, outPath: string, seconds: number): Promise<void>;
-  /** The studio's style sheet (style/*.png, people-free crop) that fits the scene's place. */
-  styleRef(scene?: SceneItem): Promise<string>;
-  /** Free ffmpeg screening of a clip: defects as text (frozen, black, cut inside). */
+  writeBoard?: typeof defaultWriteBoard;
+  addClaude(usage: ThinkingUsage | undefined, model: string): void;
+  /** A cast picture ready for the models: alpha flattened on a neutral backdrop, ≤1536 px. */
+  prepareRef(file: string): Promise<string>;
+  /** Where the speech is in a talking clip (ffmpeg loudness, free). */
+  speechSpan(clipPath: string): Promise<SpeechSpan>;
+  /** Free screening of a clip: defects as text (frozen, black, cut inside). */
   screenClip?(file: string): Promise<string[]>;
-  /** Talking clips: does the clip's own sound follow our line (free)? Defaults to the ffmpeg envelope check. */
-  lineFollow?(clipPath: string, linePath: string, seconds: number): Promise<{ r: number; warning?: string }>;
-  music?(sceneSeconds: number[]): Promise<string | undefined>;
-  /** Puts the episode's room tones and object sounds into sound/library (each made once, ~$0.04); returns those still missing. */
-  ensureSounds?(ambience: string[], sfx: string[]): Promise<string[]>;
+  voices: VoiceBackend;
+  music?(seconds: number): Promise<string | undefined>;
+  /** Makes the missing library sounds (each once); returns the names still missing. */
+  ensureSounds?(names: string[]): Promise<string[]>;
   /** Job cap before the first paid picture: all frames fit, or none is bought (throws). */
   checkImageRoom?(needed: number): Promise<void>;
   syncCost(): Promise<void>;
-  render?: typeof renderHybridEpisode;
-  /** Facts of the finished file for the result screen. */
-  probe(file: string): Promise<{ durationSec: number; width: number; height: number; sizeBytes: number; sha256?: string }>;
-  libraryDir?: string;
-  root?: string;
+  render?: typeof renderEpisode;
+  probe(file: string): Promise<{ durationSec: number; width: number; height: number; sizeBytes: number; sha256: string }>;
+  /** Free checks of the finished file (black frames, silence, loudness, export preset) as owner-readable notes. */
+  measureEpisode?(file: string, plannedCuts: number[]): Promise<string[]>;
+  draft?: boolean;
 }
 
-/** Sounds of the board that sound/library does not hold yet (each is made once at render, ~$0.04). */
-export function missingHybridSounds(scenes: SceneItem[], libraryDir: string): string[] {
-  const tags = [
-    ...new Set(scenes.map((s) => s.hybrid?.ambience && `ambience_${s.hybrid.ambience}`).filter(Boolean) as string[]),
-    ...new Set(scenes.flatMap((s) => s.hybrid?.sfx ?? [])),
+const exists = (p?: string) => (p ? fs.stat(p).then(() => true, () => false) : Promise.resolve(false));
+const n2 = (i: number) => String(i + 1).padStart(2, "0");
+
+// ---------------------------------------------------------------------------
+// Prompts (pure, tested).
+
+/** What the start frame shows: the Arcane look, today's Uzbekistan (unless a metaphor), the heroes from their sheets. */
+export function framePrompt(s: Scene): { prompt: string; captions: string[]; styleOnly: boolean } {
+  const heroes = s.shotMode === "talking_closeup" ? [s.speaker] : s.onScreen;
+  const refs = frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen });
+  const captions = refs.styleOnly
+    ? ["Style reference only: copy the painterly brushwork, rim light and palette; do not draw this person."]
+    : s.shotMode === "talking_closeup"
+      ? [`${CAST[s.speaker].labelEn}: face, expression and outfit to copy exactly.`, `${CAST[s.speaker].labelEn}: turnaround sheet for the same person.`]
+      : heroes.slice(0, 3).map((h) => `${CAST[h].labelEn}: turnaround sheet, same face and outfit.`);
+  const who = s.shotMode === "talking_closeup"
+    ? `A vertical 9:16 chest-up close-up of ${CAST[s.speaker].labelEn} (${CAST[s.speaker].lookEn}), facing the camera, mouth closed, ${s.emotion} expression, inside the scene with natural light on the face.`
+    : heroes.length
+      ? `${heroes.map((h) => `${CAST[h].labelEn} (${CAST[h].lookEn})`).join(" and ")} drawn inside the scene exactly as on their sheets, in a wide or medium shot.`
+      : "No main heroes in this frame; any passers-by stay small, in the distance or seen from behind.";
+  const parts = [
+    ARCANE_STYLE_EN,
+    s.visualPromptEn.trim(),
+    who,
+    s.setting === "uzbekistan" ? UZ_TODAY_EN : "",
+    "Vertical 9:16 composition, the main subject in the upper two thirds, no text, no letters, no logos, no stickers, no frames.",
   ];
-  return tags.filter((t) => ![".wav", ".mp3", ".ogg", ".flac"].some((e) => fsSync.existsSync(path.join(libraryDir, `${t}${e}`))));
+  return { prompt: parts.filter(Boolean).join(" "), captions, styleOnly: refs.styleOnly };
 }
 
-export type HybridStop = "script_ready" | "storyboard_ready" | "completed";
-
-/** Issues that would buy known waste (blocked before approval); the rest are shown as advice. */
-export function hybridBlockingIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|наклеек|b-roll люди|пустая реплика|пустой |говорят только|разделите её|слов — не больше|нейрослопа|учебниковый|чужая среда|говорящий план MAGI-2|вводная фраза в хуке|опасная камера|мелкая моторика|читаемый текст/.test(t));
+/** MAGI-2: the hero speaks the line with the model's own voice (Uzbek apostrophes as plain ASCII for the model). */
+export function magiPrompt(s: Scene, language: Order["language"]): string {
+  const line = language === "uz" ? uzbekForSpeech(s.line).replace(/[ʻʼ‘’`]/g, "'") : s.line;
+  const tongue = language === "uz" ? "natural, fluent Uzbek with a native Tashkent accent" : "natural, fluent Russian with a light Tashkent accent";
+  return `${MAGI_STYLE_EN} ${CAST[s.speaker].labelEn} speaks to the camera in ${tongue}, saying exactly: "${line}" — ${s.motionPromptEn.trim()} From the very first frame the lips clearly form each syllable in sync with the voice; after the line the mouth closes and the face holds the expression. The background stays in place with gentle ambient motion.`;
 }
 
-/**
- * Blocks no owner override lifts: prompts the models cannot read, empty or
- * foreign-speaker lines, lines longer than any clip can carry.
- */
-export function hybridHardIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|пустая реплика|пустой |говорят только|разделите её/.test(t));
+/** Wan 2.2: one clear action, no talking, the painterly look kept. */
+export function wanPrompt(s: Scene): string {
+  return `${s.motionPromptEn.trim()} ${WAN_STYLE_ANCHOR_EN} Nobody talks; mouths stay closed.`;
 }
 
-/**
- * Checkpoint 1 verdict on the current (or draft) plan: what blocks, what is
- * advice, and whether the owner may approve over the blocks themselves
- * (only after editing the text by hand, and never over hard blocks).
- */
-export function hybridCheckpointVerdict(issues: string[], ownerEdits = 0): { blocking: string[]; advice: string[]; hard: string[]; overridable: boolean } {
-  const blocking = hybridBlockingIssues(issues);
-  const hard = hybridHardIssues(blocking);
-  return { blocking, advice: issues.filter((t) => !blocking.includes(t)), hard, overridable: blocking.length > 0 && hard.length === 0 && ownerEdits > 0 };
+export function contentKey(s: Scene, imageModel: string): string {
+  return crypto.createHash("sha256").update(JSON.stringify([imageModel, s.shotMode, s.speaker, s.onScreen, s.emotion, s.setting, s.visualPromptEn, s.redrawNote ?? ""])).digest("hex").slice(0, 16);
 }
 
-const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
+/** Longest off-screen recording a 5 s b-roll can carry (slowed to MIN_SPEED, with the breath). */
+export const BROLL_VOICE_MAX_SEC = Number((BROLL_CLIP_SEC / MIN_SPEED - BROLL_TAIL_SEC).toFixed(2));
 
-export const HYBRID_FRAME_NEGATIVE = "stickers, round avatar, circular inset portrait, picture-in-picture, watermark, logo, photorealistic photo, 3D render, deformed hands, extra fingers, US dollar bills, English signage, small readable text, lettering on papers, words on signs, American bank marble hall with teller bars";
-/** Small text on papers and signs comes out as gibberish: papers show plain lines, signs plain shapes (owner, 2026-12-14). */
-export const NO_SMALL_TEXT_EN = "Papers, screens and signs show only plain lines, blocks of colour and simple icons, with no readable words or numbers.";
-/** Wan 2.2 ultra-fast: a short style anchor and a compact negative (owner, 2026-12-14). */
-export const WAN_STYLE_ANCHOR_EN = "Preserve the exact 2D ink-line illustration style and flat cel-shaded colors of the source image.";
-/** Where every present-day scene happens unless the line names another country (owner, 2026-12-14). */
-export const UZ_SETTING_EN = "Setting: present-day Uzbekistan, modern Tashkent — local architecture and interiors, Uzbek som or plain papers, forms and signs in Uzbek or with no readable words, passers-by in modern clothes with tasteful national details.";
-export const HYBRID_BROLL_NEGATIVE = "photorealistic, 3D render, CGI, live action, blurry, distorted hands";
-
-/** Wan's task for a b-roll beat: the writer's motion plus the style anchor. */
-export function hybridBrollPrompt(scene: SceneItem): string {
-  return `${scene.hybrid!.motionPromptEn.trim()} ${WAN_STYLE_ANCHOR_EN}`;
+/** The cut's view of a scene (pure, tested): talking = own (or recoloured) voice; b-roll = recording, or a silent pending slot. */
+export function cutSceneOf(s: Scene, language: Order["language"], root: string): CutScene {
+  if (!s.clip) throw Error(`Сцена ${s.index + 1}: нет клипа.`);
+  const ambience = s.ambience ? libraryFile(`ambience_${s.ambience}`, path.join(root, "sound", "library")) : undefined;
+  const sfx = (s.sfx ?? []).map((n) => libraryFile(n, path.join(root, "sound", "library"))).filter(Boolean) as string[];
+  const base = { clipPath: s.clip.localPath, clipSec: s.clip.durationSec ?? BROLL_CLIP_SEC, line: s.line, ambiencePath: ambience, sfx };
+  if (s.shotMode === "talking_closeup")
+    return { ...base, mode: "talking_closeup", speech: s.speech, voicePath: s.voice?.status === "elevenlabs_sts" ? s.voice.path : undefined };
+  const pending = s.voice?.status !== "elevenlabs_tts" || !s.voice.path;
+  return { ...base, mode: "broll_motion", voicePath: pending ? undefined : s.voice!.path, voicePending: pending, lineSec: pending ? lineSeconds({ line: s.line }, language) : s.voice!.durationSec };
 }
 
-/** The start frame's drawing task. */
-export function hybridFramePrompt(scene: SceneItem): string {
-  const h = scene.hybrid!;
-  const look = "Juicy flat 2D editorial illustration, clean bold outlines, warm saturated Uzbek palette, soft daylight, vertical 9:16 composition, rich but readable background.";
-  const plain = ` ${NO_SMALL_TEXT_EN}`;
-  const place = h.setting === "metaphor" || /сша|америк|доллар|нью-йорк|европ|за\s+границ|в\s+китае|в\s+корее|в\s+турции/i.test(scene.ruNarration) ? "" : ` ${UZ_SETTING_EN}`;
-  if (h.shotMode === "talking_closeup") {
-    const who = speakerName(h.speakerId) === "Rustam" ? "the man" : "the woman";
-    return `${look} ${h.visualPromptEn}${place}${plain} Medium close shot of ${who} from the portrait reference (same face, hair, age and clothes as the portrait), drawn in the style of the style reference, framed from the chest or waist up, facing the camera or in three-quarter view, emotion: ${h.emotion.replace(/_/g, " ")}. The character is drawn inside the scene with the background around them. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+// ---------------------------------------------------------------------------
+// The run.
+
+function patchScene(ctx: HybridCtx, i: number, patch: Partial<Scene>): void {
+  ctx.update({ scenes: ctx.get().scenes.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
+}
+
+async function writeScript(ctx: HybridCtx): Promise<void> {
+  const order = ctx.get();
+  const write = ctx.writeBoard ?? defaultWriteBoard;
+  ctx.update({ status: "scripting", stageMessage: "Сценарист пишет спор трёх героев", progressPercent: 5 });
+  let { board, usage, model } = await write(order);
+  ctx.addClaude(usage, model);
+  let scenes = toScenes(board, order.language);
+  let meta = { ...metaOf(board), writerPasses: 1 };
+  const blocking = checkpointVerdict(scriptIssues(scenes, meta, order.language)).blocking;
+  if (blocking.length) {
+    ctx.log(`Автопроверка сценария: ${blocking.length} замечаний — один проход правки.`, "warn");
+    const fixed = await write(order, { scenes, meta, instruction: fixInstruction(blocking) });
+    ctx.addClaude(fixed.usage, fixed.model);
+    board = fixed.board;
+    scenes = toScenes(board, order.language);
+    meta = { ...metaOf(board), writerPasses: 2 };
   }
-  return `${look} ${h.visualPromptEn}${place}${plain} Drawn in the style of the style reference. Any people stay small in a wide shot or are seen from behind. Keep the lower fifth of the frame calm for captions.${h.redrawNote ? ` Owner's correction: ${h.redrawNote}` : ""}`;
+  const missing = missingSounds(scenes, path.join(ctx.root, "sound", "library")).length;
+  const est = estimate(scenes, order.language, { imageModelId: order.imageModel, missingSounds: missing, elevenLabsReady: scenes.every((s) => ctx.voices.slot(s.speaker).ready) });
+  ctx.update({
+    title: board.title, meta, scenes, scriptModel: model,
+    costEstimate: { baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)), lines: est.lines, note: est.note },
+  });
 }
 
-/**
- * MAGI-2's task: the scene's start frame (already 2D, already the hero's face)
- * is the only picture — no multi-pose sheets that break the composition —
- * and the line is the audio reference.
- */
-export function hybridTalkPrompt(scene: SceneItem): string {
-  const h = scene.hybrid!;
-  const who = speakerName(h.speakerId) === "Rustam" ? "The man" : "The woman";
-  return `Animate @Image1 as the opening frame, keeping its exact 2D ink-line illustration style, flat cel-shaded colors, composition and the character's face. ${who} speaks the Russian line from the audio reference to the camera: natural acting with brows, a slight squint or smile, mouth movement synced to the speech, head and shoulder movement, moderate open hand gestures at chest height (emotion: ${h.emotion.replace(/_/g, " ")}). The background stays in place with gentle ambient motion. ${h.motionPromptEn}`;
+async function drawFrames(ctx: HybridCtx): Promise<void> {
+  const order = ctx.get();
+  const todo = order.scenes.filter((s) => !(s.frame && s.frame.contentKey === contentKey(s, order.imageModel)));
+  if (todo.length && ctx.checkImageRoom) await ctx.checkImageRoom(todo.length);
+  for (const [i, s] of order.scenes.entries()) {
+    const key = contentKey(s, order.imageModel);
+    if (s.frame && s.frame.contentKey === key && (await exists(s.frame.localPath))) continue;
+    ctx.update({ status: "framing", stageMessage: `Кадр ${i + 1} из ${order.scenes.length}`, progressPercent: 20 + Math.round((i / order.scenes.length) * 25) });
+    const refs = frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen }, ctx.root);
+    const { prompt, captions } = framePrompt(s);
+    const inputImages = await Promise.all(refs.paths.map(async (p, k) => ({ path: await ctx.prepareRef(p), caption: captions[k] })));
+    const frame = await ctx.visual.generateKeyframe({
+      kind: "start_frame", orderId: order.id, imageModelId: order.imageModel,
+      reservationKey: `${order.id}:frame:${n2(i)}:${key}`,
+      destPath: path.join(ctx.visualsDir, `frame-${n2(i)}-${key}.png`),
+      inputImages, prompt, negativePrompt: ARCANE_NEGATIVE_EN, width: 1080, height: 1920,
+      onLog: (m, l) => ctx.log(m, l),
+    });
+    patchScene(ctx, i, { frame: { ...frame, contentKey: key }, clip: undefined, speech: undefined, voice: s.shotMode === "broll_motion" ? s.voice : undefined });
+    await ctx.syncCost();
+  }
 }
 
-/**
- * Which studio style sheet (style/*.png) a scene's start frame follows. Only the
- * courtyard and bazaar sheets have a people-free environment crop: street,
- * market and chaikhana scenes follow the bazaar, everything else the courtyard.
- */
-export function hybridStyleSheet(scene: SceneItem): "courtyard" | "bazaar" {
-  const h = scene.hybrid;
-  const text = `${h?.location ?? ""} ${h?.ambience ?? ""} ${h?.visualPromptEn ?? ""}`.toLowerCase();
-  return /базар|рынок|улиц|чайхан|bazaar|market|street|chaikhana|teahouse/.test(text) ? "bazaar" : "courtyard";
-}
-
-/** The one clean portrait of a talking hero for the start frame: the front sprite of the emotion. */
-export function heroPortraitPath(speakerId: string, emotion: string, root = process.cwd()): string {
-  return heroRefPaths(speakerId, emotion, root)[1];
-}
-
-/** Content key of a start frame: a changed prompt, emotion, speaker or redraw note buys a new one. */
-export function hybridFrameKey(scene: SceneItem, imageModel?: string): string {
-  const h = scene.hybrid!;
-  return sha(JSON.stringify([hybridFramePrompt(scene), h.shotMode, h.speakerId, h.emotion, imageModel ?? "", h.redraws ?? 0]));
-}
-
-async function exists(p?: string): Promise<boolean> {
-  return Boolean(p) && (await fs.stat(p!).then(() => true).catch(() => false));
-}
-
-const libraryDirOf = (ctx: Pick<HybridCtx, "libraryDir" | "root">) => ctx.libraryDir ?? path.resolve(ctx.root ?? process.cwd(), "sound/library");
-
-/**
- * The writer's automatic fix pass: the exact blocking notes, and a request to
- * touch only the fields they name, keeping the rest of the plan as it is.
- */
-export function hybridFixInstruction(blocking: string[]): string {
-  return `Автопроверка студии нашла блокирующие замечания. Исправь ТОЛЬКО поля, о которых они говорят (реплику, режим сцены, плашку, visualPromptEn или motionPromptEn названной сцены; при доле речи — кто говорит). Остальные сцены, порядок и смысл сохрани слово в слово.\n${blocking.map((t, k) => `${k + 1}. ${t}`).join("\n")}`;
-}
-
-export const hybridVoicePath = (dir: string, i: number) => path.join(dir, `scene_${i}_ru.wav`);
-
-/**
- * Runs a hybrid order from where it stands. Returns where it stopped; paid
- * steps start only after the owner's two approvals.
- */
-export async function runHybridOrder(ctx: HybridCtx): Promise<HybridStop> {
-  let order = ctx.get();
-  const set = (scenes: SceneItem[], patch: Partial<VideoOrder> = {}) => { ctx.update({ scenes: [...scenes], ...patch }); order = ctx.get(); };
-
-  // 1. Writer: one Claude Sonnet pass, plus one automatic fix pass if blocking checks fire.
-  if (order.scenes.length === 0) {
-    ctx.update({ status: "scripting", stageMessage: "Сценарист пишет историю для холодного зрителя", progressPercent: 30 });
-    const write = ctx.writeBoard ?? writeHybridBoard;
-    let res = await write(order);
-    ctx.addThinking(res.usage, res.model);
-    let scenes = toHybridScenes(res.board);
-    let meta = hybridMetaOf(res.board, order.narrativeMode);
-    let passes = 1;
-    const blocking = hybridBlockingIssues(hybridIssues(scenes, meta));
-    if (blocking.length) {
-      ctx.update({ stageMessage: `Сценарист исправляет ${blocking.length} блокирующих замечаний (один автоповтор)`, progressPercent: 35 });
-      ctx.log(`Гибрид: второй проход сценариста по ${blocking.length} блокирующим замечаниям.`);
+/** Off-screen lines: ElevenLabs when the hero's slot is ready, otherwise a pending slot (silent, captioned). */
+async function voiceBroll(ctx: HybridCtx): Promise<void> {
+  const order = ctx.get();
+  const tooLong: string[] = [];
+  for (const [i, s] of order.scenes.entries()) {
+    if (s.shotMode !== "broll_motion") continue;
+    if (s.voice?.text === s.line && s.voice.status === "elevenlabs_tts" && (await exists(s.voice.path))) continue;
+    const slot = ctx.voices.slot(s.speaker);
+    let voice: SceneVoice;
+    if (!slot.ready) {
+      voice = { status: "pending_elevenlabs", text: s.line, durationSec: lineSeconds({ line: s.line }, order.language), note: slot.reason };
+    } else {
+      ctx.update({ status: "voicing", stageMessage: `Закадр ${i + 1}: ElevenLabs`, progressPercent: 50 });
       try {
-        const fix = await write(order, { scenes, meta, instruction: hybridFixInstruction(blocking) });
-        ctx.addThinking(fix.usage, fix.model);
-        const fixedScenes = toHybridScenes(fix.board);
-        const fixedMeta = hybridMetaOf(fix.board, order.narrativeMode);
-        passes = 2;
-        // Keep the pass with fewer blocking notes; the owner sees what remains.
-        if (hybridBlockingIssues(hybridIssues(fixedScenes, fixedMeta)).length <= blocking.length) { res = fix; scenes = fixedScenes; meta = fixedMeta; }
-      } catch (e) {
-        ctx.log(`Гибрид: автоповтор сценариста не удался (${e instanceof Error ? e.message : String(e)}) — остаётся первый проход.`);
+        const r = await ctx.voices.tts({ text: order.language === "uz" ? uzbekForSpeech(s.line) : s.line, speaker: s.speaker, language: order.language, outPath: path.join(ctx.orderDir, "voice", `vo-${n2(i)}.mp3`) });
+        voice = { status: "elevenlabs_tts", path: r.path, durationSec: r.durationSec, voiceId: r.voiceId, text: s.line };
+        ctx.update({ cost: { ...ctx.get().cost, elevenLabsChars: ctx.get().cost.elevenLabsChars + r.chars } });
+        if (r.durationSec > BROLL_VOICE_MAX_SEC) tooLong.push(`Сцена ${i + 1}: закадр ${r.durationSec.toFixed(2)} с не помещается в b-roll ${BROLL_CLIP_SEC} с (предел ${BROLL_VOICE_MAX_SEC} с) — сократите реплику или разделите на два b-roll.`);
+      } catch (err) {
+        ctx.log(`Сцена ${i + 1}: ElevenLabs не ответил (${(err as Error).message}) — слот ждёт голоса.`, "warn");
+        voice = { status: "pending_elevenlabs", text: s.line, durationSec: lineSeconds({ line: s.line }, order.language), note: (err as Error).message };
       }
     }
-    set(scenes, { hybridMeta: { ...meta, writerPasses: passes }, titleRu: res.board.titleRu, hookRu: scenes[0]?.ruNarration ?? "", scriptModel: res.model });
+    patchScene(ctx, i, { voice });
   }
+  if (tooLong.length) throw Error(tooLong.join(" "));
+  const pending = ctx.get().scenes.filter((s) => s.voice?.status === "pending_elevenlabs").length;
+  if (pending) ctx.log(`Закадр: ${pending} слотов ждут голосов ElevenLabs (ключ и voice_id героев) — в этой сборке тишина и субтитры.`, "warn");
+}
 
-  // Checkpoint 1: the owner reads, edits lines and frame prompts, approves.
-  if (!order.scriptApproved) {
-    const issues = hybridIssues(order.scenes, order.hybridMeta);
-    const est = hybridEstimate(order.scenes, order.imageModel, missingHybridSounds(order.scenes, libraryDirOf(ctx)).length);
-    ctx.update({
-      status: "script_ready", progressPercent: 40,
-      stageMessage: "Сценарий готов. Проверьте реплики и описания кадров; до утверждения деньги не тратятся.",
-      errorMessage: hybridBlockingIssues(issues).join(" ") || undefined,
-      costEstimate: { baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)), provider: "wavespeed", imageModel: order.imageModel, videoModel: `${HYBRID_TALK_MODEL} + wan-2.2 ultra-fast`, shots: order.scenes.length, note: [est.note, ...issues.filter((t) => !hybridBlockingIssues([t]).length).map((t) => `Совет: ${t}`)].join(" ") },
+async function shootClips(ctx: HybridCtx): Promise<void> {
+  const order = ctx.get();
+  for (const [i, s] of order.scenes.entries()) {
+    if (s.clip && (await exists(s.clip.localPath))) continue;
+    if (!s.frame) throw Error(`Сцена ${i + 1}: нет стартового кадра.`);
+    const talking = s.shotMode === "talking_closeup";
+    const route = routeOf(s.shotMode, lineSeconds(s, order.language));
+    ctx.update({ status: "filming", stageMessage: `Клип ${i + 1} из ${order.scenes.length}: ${talking ? "MAGI-2" : "Wan 2.2"}`, progressPercent: 55 + Math.round((i / order.scenes.length) * 30) });
+    const take = (s.reshoots ?? 0) + 1;
+    const refs = talking ? frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen }, ctx.root).paths : [];
+    const clip = await ctx.visual.generateMotionClip({
+      orderId: order.id, videoModelId: talking ? HYBRID_TALK_MODEL : HYBRID_BROLL_MODEL,
+      reservationKey: `${order.id}:clip:${n2(i)}:${s.frame.contentKey}:take${take}`,
+      destPath: path.join(ctx.visualsDir, `clip-${n2(i)}-take${take}.mp4`),
+      startFramePath: s.frame.localPath,
+      referenceImagePaths: talking ? [s.frame.localPath, ...(await Promise.all(refs.slice(1).map((p) => ctx.prepareRef(p))))] : undefined,
+      prompt: talking ? magiPrompt(s, order.language) : wanPrompt(s),
+      negativePrompt: talking ? ARCANE_NEGATIVE_EN : WAN_NEGATIVE_EN,
+      durationSeconds: route.seconds, withAudio: talking,
+      onLog: (m, l) => ctx.log(m, l),
     });
-    return "script_ready";
-  }
-
-  // 2. Voice: Azure RU per scene; the exact length decides the clip.
-  let scenes = [...order.scenes];
-  ctx.update({ status: "voicing", stageMessage: "Озвучиваем реплики (Azure, RU)", progressPercent: 50 });
-  for (let i = 0; i < scenes.length; i++) {
-    const s = scenes[i];
-    const out = hybridVoicePath(ctx.orderDir, i);
-    if (s.hybrid?.audioDurationSec && s.hybrid.voicedText === s.ruNarration && (await exists(out))) continue;
-    const res = await ctx.voice(s, out);
-    const sec = Number((await ctx.durationOf(out)).toFixed(3));
-    scenes[i] = { ...s, actualRuSeconds: sec, ruWords: res.words, hybrid: { ...s.hybrid!, audioDurationSec: sec, voicedText: s.ruNarration } };
-    set(scenes);
-  }
-
-  // 3. Start frames: one 9:16 frame per scene, heroes from their sheets on talking shots.
-  await fs.mkdir(ctx.visualsDir, { recursive: true });
-  // The studio's style sheet goes into 100% of the frames.
-  const keyed = await Promise.all(scenes.map(async (s) => s.visualAssets?.startFrame?.contentKey === hybridFrameKey(s, order.imageModel) && (await exists(s.visualAssets.startFrame.localPath))));
-  const needed = keyed.filter((k) => !k).length;
-  if (needed) await ctx.checkImageRoom?.(needed);
-  for (let i = 0; i < scenes.length; i++) {
-    const s = scenes[i];
-    const key = hybridFrameKey(s, order.imageModel);
-    if (s.visualAssets?.startFrame?.contentKey === key && (await exists(s.visualAssets.startFrame.localPath))) continue;
-    const talking = s.hybrid!.shotMode === "talking_closeup";
-    const portrait = talking ? heroPortraitPath(s.hybrid!.speakerId, s.hybrid!.emotion, ctx.root) : undefined;
-    if (portrait && !(await exists(portrait))) throw Error(`Сцена ${i + 1}: нет портрета героя ${s.hybrid!.speakerId} (${path.basename(portrait)}) в cast/packs — кадр не заказан.`);
-    const style = await ctx.styleRef(s);
-    const name = `hybrid_${i}_${key}.png`;
-    ctx.update({ status: "visual_generating", stageMessage: `Стартовый кадр ${i + 1} из ${scenes.length}`, progressPercent: 55 + Math.round((i / scenes.length) * 15) });
-    const frame = await ctx.visual.generateKeyframe({
-      kind: "start_frame", destPath: path.join(ctx.visualsDir, name), orderId: order.id, imageModelId: order.imageModel,
-      reservationKey: `${order.id}:${name}`, previewUrl: `/api/orders/${order.id}/visuals/${name}`,
-      inputImages: [{ path: style }, ...(portrait ? [{ path: portrait }] : [])],
-      prompt: hybridFramePrompt(s),
-      negativePrompt: talking ? HYBRID_FRAME_NEGATIVE : `${HYBRID_FRAME_NEGATIVE}, face close-up, portrait`,
-      width: 1080, height: 1920,
-    });
-    scenes[i] = { ...s, visualAssets: { ...s.visualAssets, startFrame: { ...frame, contentKey: key }, clip: undefined } };
-    set(scenes);
+    const warnings = ctx.screenClip ? await ctx.screenClip(clip.localPath) : [];
+    if (warnings.length) ctx.log(`Клип ${i + 1}: ${warnings.join("; ")}`, "warn");
+    patchScene(ctx, i, { clip, clipWarnings: warnings, speech: undefined, ...(talking ? { voice: undefined } : {}) });
     await ctx.syncCost();
   }
+}
 
-  // Checkpoint 2: the owner looks at every frame and may redraw any.
-  if (!order.storyboardApproved) {
-    const est = hybridEstimate(scenes, order.imageModel, missingHybridSounds(scenes, libraryDirOf(ctx)).length);
-    ctx.update({
-      status: "storyboard_ready", progressPercent: 72,
-      stageMessage: "Раскадровка готова. Перерисуйте неудачные кадры или утвердите — после этого оплачиваются клипы.",
-      errorMessage: hybridVoicedLengthIssue(scenes),
-      costEstimate: { ...order.costEstimate!, baseUsd: est.totalUsd, withReserveUsd: Number((est.totalUsd * 1.15).toFixed(2)), note: `По реальной длине голоса: ${est.note}` },
-    });
-    return "storyboard_ready";
+/** Talking clips: where the speech is (for the trim) and the series voice when ElevenLabs is ready. */
+async function voiceTalking(ctx: HybridCtx): Promise<void> {
+  for (const [i, s] of ctx.get().scenes.entries()) {
+    if (s.shotMode !== "talking_closeup" || !s.clip) continue;
+    const speech = s.speech ?? (await ctx.speechSpan(s.clip.localPath));
+    let voice: SceneVoice = s.voice ?? { status: "native_magi", text: s.line };
+    if (voice.status !== "elevenlabs_sts" || !(await exists(voice.path))) {
+      voice = { status: "native_magi", text: s.line, durationSec: Number((speech.end - speech.start).toFixed(3)) };
+      if (ctx.voices.slot(s.speaker).ready && (ctx.voices.stsOn?.() ?? true)) {
+        try {
+          const r = await ctx.voices.sts({ clipPath: s.clip.localPath, speaker: s.speaker, outPath: path.join(ctx.orderDir, "voice", `talk-${n2(i)}.wav`) });
+          voice = { status: "elevenlabs_sts", path: r.path, durationSec: r.durationSec, voiceId: r.voiceId, text: s.line };
+        } catch (err) {
+          ctx.log(`Сцена ${i + 1}: перекраска голоса не удалась (${(err as Error).message}) — в ролике голос MAGI-2.`, "warn");
+        }
+      }
+    }
+    patchScene(ctx, i, { speech, voice });
   }
+}
 
-  // 4. Clips: one take each, routed by mode and the line's real length.
-  for (let i = 0; i < scenes.length; i++) {
-    const s = scenes[i];
-    const h = s.hybrid!;
-    const route = hybridRoute(h.shotMode, h.audioDurationSec ?? 5);
-    const frame = s.visualAssets!.startFrame!;
-    const name = `hybrid_clip_${i}_${frame.sha256.slice(0, 12)}_${route.modelId.split("/")[0]}_${route.seconds}s_r${h.reshoots ?? 0}.mp4`;
-    const dest = path.join(ctx.visualsDir, name);
-    if (s.visualAssets?.clip?.localPath === dest && (await exists(dest))) continue;
-    ctx.update({ status: "visual_generating", stageMessage: `Клип ${i + 1} из ${scenes.length}: ${h.shotMode === "talking_closeup" ? "MAGI-2, говорящий план" : "Wan 2.2, b-roll"} ${route.seconds} с`, progressPercent: 74 + Math.round((i / scenes.length) * 16) });
-    let clip: VisualAssetRecord;
-    if (h.shotMode === "talking_closeup") {
-      const padded = path.join(ctx.orderDir, `scene_${i}_ru_magi.wav`);
-      await ctx.padAudio(hybridVoicePath(ctx.orderDir, i), padded, Math.max(MAGI_MIN_AUDIO_SEC, route.seconds));
-      clip = await ctx.visual.generateMotionClip({
-        mode: "wan_fast", orderId: order.id, reservationKey: `${order.id}:${name}`, videoModelId: route.modelId,
-        startFramePath: frame.localPath, referenceImagePaths: [], voiceAudioPath: padded,
-        destPath: dest, previewUrl: `/api/orders/${order.id}/visuals/${name}`, durationSeconds: route.seconds,
-        prompt: hybridTalkPrompt(s), negativePrompt: "", withAudio: true,
-      });
-    } else {
-      clip = await ctx.visual.generateMotionClip({
-        mode: "wan_fast", orderId: order.id, reservationKey: `${order.id}:${name}`, videoModelId: route.modelId,
-        startFramePath: frame.localPath, destPath: dest, previewUrl: `/api/orders/${order.id}/visuals/${name}`,
-        durationSeconds: route.seconds, prompt: hybridBrollPrompt(s), negativePrompt: HYBRID_BROLL_NEGATIVE, withAudio: false,
-      });
-    }
-    // Free screening only: a defect is reported, never paid for again automatically.
-    const defects = (await ctx.screenClip?.(dest).catch(() => [])) ?? [];
-    if (h.shotMode === "talking_closeup") {
-      const follow = await (ctx.lineFollow ?? checkLineFollow)(dest, path.join(ctx.orderDir, `scene_${i}_ru_magi.wav`), route.seconds).catch(() => undefined);
-      if (follow?.warning) defects.push(follow.warning);
-    }
-    if (defects.length) ctx.log(`Сцена ${i + 1}: замер клипа — ${defects.join("; ")}. Клип сохранён; переснять можно кнопкой «Переснять сцену №${i + 1}».`);
-    scenes[i] = { ...s, hybrid: { ...h, clipWarnings: defects.length ? defects : undefined }, visualAssets: { ...s.visualAssets, clip } };
-    set(scenes);
-    await ctx.syncCost();
+async function renderOrder(ctx: HybridCtx): Promise<void> {
+  const order = ctx.get();
+  ctx.update({ status: "rendering", stageMessage: "Монтаж: обрезка пауз, субтитры, звук", progressPercent: 90 });
+  const names = missingSounds(order.scenes, path.join(ctx.root, "sound", "library"));
+  if (names.length && ctx.ensureSounds) {
+    const still = await ctx.ensureSounds(names);
+    if (still.length) ctx.log(`Без звуков: ${still.join(", ")}.`, "warn");
   }
-
-  // 5. RU.mp4 in one pass.
-  ctx.update({ status: "rendering", stageMessage: "Собираем RU.mp4: голос, плашки, субтитры, звук, музыка", progressPercent: 92 });
-  const music = await ctx.music?.(scenes.map((s) => (s.hybrid!.audioDurationSec ?? 4) + 0.25)).catch(() => undefined);
-  const libraryDir = libraryDirOf(ctx);
-  const ambTags = [...new Set(scenes.map((s) => s.hybrid!.ambience).filter(Boolean) as string[])];
-  const sfxTags = [...new Set(scenes.flatMap((s) => s.hybrid!.sfx ?? []))];
-  const missing = (await ctx.ensureSounds?.(ambTags, sfxTags).catch(() => [...ambTags, ...sfxTags])) ?? [];
-  if (missing.length) ctx.log(`Нет в sound/library: ${missing.join(", ")} — ролик собран без них.`);
-  const ambienceFile = async (tag?: string) => {
-    for (const ext of [".wav", ".mp3", ".ogg", ".flac"]) {
-      const f = tag && path.join(libraryDir, `ambience_${tag}${ext}`);
-      if (f && (await exists(f))) return f;
-    }
-    return undefined;
-  };
-  const parts: HybridRenderScene[] = [];
-  for (let i = 0; i < scenes.length; i++) {
-    const s = scenes[i];
-    const clipPath = s.visualAssets!.clip!.localPath;
-    parts.push({
-      mode: s.hybrid!.shotMode, ambiencePath: await ambienceFile(s.hybrid!.ambience),
-      clipPath, clipSec: await ctx.durationOf(clipPath), voicePath: hybridVoicePath(ctx.orderDir, i), audioSec: s.hybrid!.audioDurationSec!,
-      text: s.ruNarration, words: s.ruWords, badgeText: s.hybrid!.badgeText, location: s.hybrid!.location, sfx: sfxFor(s.hybrid!.sfx, libraryDir),
-    });
-  }
-  const out = await (ctx.render ?? renderHybridEpisode)({ orderDir: ctx.orderDir, scenes: parts, musicPath: music, libraryDir });
-  await ctx.syncCost();
+  const scenes = ctx.get().scenes.map((s) => cutSceneOf(s, order.language, ctx.root));
+  const music = ctx.music ? await ctx.music(scenes.reduce((a, s) => a + (s.mode === "talking_closeup" ? 6 : BROLL_CLIP_SEC), 0)) : undefined;
+  const out = await (ctx.render ?? renderEpisode)({ orderDir: ctx.orderDir, scenes, language: order.language, musicPath: music, draft: ctx.draft });
   const facts = await ctx.probe(out.path);
-  const v = Date.now().toString(36);
-  const warned = scenes.filter((s) => s.hybrid?.clipWarnings?.length).map((s) => s.index + 1);
+  if (ctx.measureEpisode) {
+    const cuts = out.pieces.slice(1).map((p) => p.at);
+    const notes = await ctx.measureEpisode(out.path, cuts);
+    const pendingSilence = ctx.get().scenes.some((s) => s.voice?.status === "pending_elevenlabs");
+    for (const n of notes) ctx.log(`Готовый ролик: ${n}${pendingSilence && /тишина/.test(n) ? " (ожидаемо: закадр ждёт ElevenLabs)" : ""}`, "warn");
+  }
+  const voicePending = ctx.get().scenes.filter((s) => s.voice?.status === "pending_elevenlabs").length;
+  await ctx.syncCost();
   ctx.update({
-    status: "completed", progressPercent: 100, errorMessage: undefined,
-    stageMessage: `Готово: RU ${facts.durationSec.toFixed(1)} с.${warned.length ? ` Замер нашёл замечания в сценах ${warned.join(", ")} — их можно переснять.` : ""}`,
-    outputs: {
-      ru: { language: "ru", ready: true, downloadUrl: `/api/orders/${order.id}/download/ru?v=${v}`, subtitleUrl: `/api/orders/${order.id}/subtitles/ru?v=${v}`,
-        durationSec: Number(facts.durationSec.toFixed(1)), width: facts.width, height: facts.height, sizeBytes: facts.sizeBytes, sha256: facts.sha256,
-        visualModeLabel: "Гибрид RU: Wan 2.2 + MAGI-2" },
+    status: "completed", progressPercent: 100,
+    stageMessage: voicePending ? `Готово. ${voicePending} закадровых реплик ждут голосов ElevenLabs.` : "Готово.",
+    output: {
+      ready: true, language: order.language,
+      downloadUrl: `/api/orders/${order.id}/download`, subtitleUrl: `/api/orders/${order.id}/subtitles`,
+      durationSec: facts.durationSec, width: facts.width, height: facts.height, sizeBytes: facts.sizeBytes, sha256: facts.sha256, voicePending,
     },
   });
+}
+
+/**
+ * Runs the order to the next owner's stop. Nothing paid starts before the
+ * script (and then the storyboard) is approved.
+ */
+export async function runHybrid(ctx: HybridCtx): Promise<Stop> {
+  await fs.mkdir(ctx.visualsDir, { recursive: true });
+  await fs.mkdir(path.join(ctx.orderDir, "voice"), { recursive: true });
+  if (!ctx.get().scenes.length) await writeScript(ctx);
+  if (!ctx.get().scriptApproved) {
+    ctx.update({ status: "script_ready", stageMessage: "Сценарий и смета ждут вашего решения", progressPercent: 15 });
+    return "script_ready";
+  }
+  await drawFrames(ctx);
+  if (!ctx.get().storyboardApproved) {
+    ctx.update({ status: "storyboard_ready", stageMessage: "Кадры ждут вашего решения", progressPercent: 48 });
+    return "storyboard_ready";
+  }
+  await voiceBroll(ctx);
+  await shootClips(ctx);
+  await voiceTalking(ctx);
+  await renderOrder(ctx);
   return "completed";
 }
