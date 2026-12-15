@@ -26,7 +26,7 @@ test("cut plan: talking clips keep only the speech with 0.15 s of air; b-roll en
 });
 
 test("captions: Uzbek in the readers' alphabet, ≤3 words, inside their scene; no badges in the cut", () => {
-  assert.equal(captionText("Qo'shnilar gapiradi", "uz"), "QOʻSHNILAR GAPIRADI");
+  assert.equal(captionText("Qo'shnilar gapiradi, choy ichamiz", "uz"), "QÖŞNILAR GAPIRADI, ÇOY IÇAMIZ");
   const g = captionGroups("Qoʻshnilar bir kecha gapiradi. Qarz besh yil gapiradi.", 1, 4, "uz");
   assert.ok(g.every((x) => x.text.split(" ").length <= 3));
   assert.ok(g[0].t0 >= 1 && g.at(-1)!.t1 <= 5.001);
@@ -59,7 +59,7 @@ test("render: real clips are cut to the speech, the pending b-roll slot is silen
     const want = out.pieces.reduce((a, p) => a + p.dur, 0);
     assert.ok(Math.abs((await mediaSeconds(out.path)) - want) < 0.1, `${await mediaSeconds(out.path)} vs ${want}`);
     assert.match(out.path, /video-uz-draft\.mp4$/);
-    assert.match(await fs.readFile(out.srtPath, "utf8"), /Bank toʻyga kelmaydi/);
+    assert.match(await fs.readFile(out.srtPath, "utf8"), /Bank töyga kelmaydi/);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

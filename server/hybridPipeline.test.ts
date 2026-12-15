@@ -15,7 +15,7 @@ const board = JSON.parse(await fs.readFile("server/fixtures/board_uz.json", "utf
 function newOrder(): Order {
   return {
     id: "sim_uz", createdAt: "", updatedAt: "", topic: "Toʻy kreditga", theses: [], coreMessage: "", language: "uz", imageModel: "google/nano-banana-2.1/edit",
-    status: "queued", stageMessage: "", progressPercent: 0, scriptApproved: false, storyboardApproved: false, scenes: [],
+    status: "generating_script", autoApprove: false, stageMessage: "", progressPercent: 0, scriptApproved: false, storyboardApproved: false, scenes: [],
     cost: { claudeUsd: 0, wavespeedUsd: 0, elevenLabsChars: 0, totalUsd: 0 }, log: [],
   };
 }
@@ -60,10 +60,10 @@ test("prompts: Arcane look and today's Uzbekistan in frames; MAGI speaks the exa
 test("full uz order for $0 without ElevenLabs: two owner stops, cast refs flattened, MAGI own voice, b-roll slots pending, speech trimmed", async () => {
   const h = await harness([]);
   try {
-    assert.equal(await runHybrid(h.ctx), "script_ready");
+    assert.equal(await runHybrid(h.ctx), "awaiting_script_approval");
     assert.equal(h.visual.log.frames.length, 0, "nothing paid before the script is approved");
     h.approve({ scriptApproved: true });
-    assert.equal(await runHybrid(h.ctx), "storyboard_ready");
+    assert.equal(await runHybrid(h.ctx), "awaiting_frames_approval");
     assert.equal(h.visual.log.frames.length, 11);
     assert.equal(h.visual.log.clips.length, 0, "no clip before the storyboard is approved");
     for (const f of h.visual.log.frames) {

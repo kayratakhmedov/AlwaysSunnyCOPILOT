@@ -7,20 +7,25 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import crypto from "node:crypto";
 import { studioDataDir } from "./libraryRoot.js";
-import type { Language, Order, Scene } from "./types.js";
-import { runHybrid, type HybridCtx, type Stop, type VoiceBackend } from "./hybridPipeline.js";
+import type { Language, Order, OrderStatus, Scene, VisualAssetRecord } from "./types.js";
+import { contentKey, mediaEstimate, runHybrid, type HybridCtx, type Stop, type VoiceBackend } from "./hybridPipeline.js";
 import { applyPatch, checkpointVerdict, patchChanges, scriptIssues, studioLanguage, toScenes, metaOf, writeBoard, type ScenePatch } from "./hybridScript.js";
 import {
   DEFAULT_ORDER_IMAGE_MODEL, WAVESPEED_MUSIC_MODEL, defaultWaveSpeedVisualService, getWaveSpeedOrderCostMicros, imageCallRoom, callsShortfall, toWaveSpeedCostUsd,
 } from "./waveSpeed.js";
 import { claudeSpentUsd, priceUsage, type ThinkingUsage } from "./llm.js";
-import { modelReadyImage, probeMedia } from "./media.js";
+import { modelReadyImage, probeMedia, sha256Hex } from "./media.js";
 import { speechSpanOf } from "./speechTrim.js";
 import { clipDefects, episodeWarnings, exportWarnings, measureAudio, measureVideo } from "./mediaMeter.js";
 import { convertMagiVoice, elevenLabsConfig, synthesizeBrollVoice, voiceSlot } from "./elevenLabs.js";
 import { AMBIENCE, SFX, libraryDir } from "./sound.js";
+import { captionText } from "./hybridRender.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 const orders = new Map<string, Order>();
+/** Statuses where no run is going on. */
+export const STOP_STATUSES: OrderStatus[] = ["awaiting_script_approval", "awaiting_frames_approval", "completed", "failed"];
 const running = new Set<string>();
 
 const storePath = () => path.join(studioDataDir(), "orders.json");
@@ -38,13 +43,22 @@ function save(): Promise<void> {
   return saveChain;
 }
 
+/** Resolves once every state change so far is on disk. */
+export const flushOrders = (): Promise<void> => saveChain;
+
 export async function initOrderStore(): Promise<void> {
   orders.clear();
   try {
     const list = JSON.parse(await fs.readFile(storePath(), "utf8")) as Order[];
     for (const o of list) {
-      // A run cut by a restart waits for the owner's «продолжить».
-      if (!["completed", "failed", "script_ready", "storyboard_ready"].includes(o.status)) o.stageMessage = `${o.stageMessage} (прервано перезапуском — нажмите «Продолжить»)`;
+      // No run survives a restart: the lock is released and a cut run waits for «Продолжить».
+      o.inProgress = false;
+      o.autoApprove ??= false;
+      if (!STOP_STATUSES.includes(o.status)) {
+        o.failedStatus = o.status;
+        o.status = "failed";
+        o.stageMessage = "Прервано перезапуском сервера — нажмите «Продолжить»: готовое переиспользуется.";
+      }
       orders.set(o.id, o);
     }
   } catch { /* first start */ }
@@ -73,15 +87,15 @@ function log(id: string, message: string, level: "info" | "warn" | "error" = "in
   put({ ...o, log: [...o.log.slice(-199), { at: new Date().toISOString(), level, message }] });
 }
 
-export function createOrder(p: { topic: string; theses?: string[]; coreMessage?: string; language?: Language; imageModel?: string }): Order {
+export function createOrder(p: { topic: string; theses?: string[]; coreMessage?: string; language?: Language; imageModel?: string; autoApprove?: boolean }): Order {
   const now = new Date();
   const id = `${now.toISOString().replace(/\D/g, "").slice(0, 12)}_${crypto.randomBytes(3).toString("hex")}`;
   const o: Order = {
     id, createdAt: now.toISOString(), updatedAt: now.toISOString(),
     topic: p.topic.trim(), theses: (p.theses ?? []).map((t) => t.trim()).filter(Boolean), coreMessage: (p.coreMessage ?? "").trim(),
     language: p.language ?? studioLanguage(), imageModel: p.imageModel ?? DEFAULT_ORDER_IMAGE_MODEL,
-    status: "queued", stageMessage: "В очереди", progressPercent: 0,
-    scriptApproved: false, storyboardApproved: false, scenes: [],
+    status: "generating_script", stageMessage: "Сценарист начинает", progressPercent: 0,
+    autoApprove: p.autoApprove === true, scriptApproved: false, storyboardApproved: false, scenes: [],
     cost: { claudeUsd: 0, wavespeedUsd: 0, elevenLabsChars: 0, totalUsd: 0 }, log: [],
   };
   put(o);
@@ -163,17 +177,34 @@ export function liveCtx(id: string, overrides: Partial<HybridCtx> = {}): HybridC
   };
 }
 
-/** Runs the order to its next stop in the background (one run per order). */
+/**
+ * Runs the order to its next stop in the background. One run per order: the
+ * lock is taken synchronously, before anything awaits, so a double click or
+ * two parallel requests can never start (and pay for) the same step twice.
+ */
 export function startRun(id: string, ctx: HybridCtx = liveCtx(id)): Promise<Stop | "failed"> {
-  if (running.has(id)) return Promise.resolve("failed");
-  running.add(id);
+  if (!acquire(id)) return Promise.reject(Error("Заказ уже в работе"));
   return runHybrid(ctx)
     .catch((err: Error) => {
-      update(id, { status: "failed", errorMessage: err.message, stageMessage: `Остановлено: ${err.message}` });
+      const o = orders.get(id)!;
+      update(id, { status: "failed", failedStatus: o.status === "failed" ? o.failedStatus : o.status, errorMessage: err.message, stageMessage: `Остановлено: ${err.message}` });
       log(id, err.message, "error");
       return "failed" as const;
     })
-    .finally(() => running.delete(id));
+    .finally(() => release(id));
+}
+
+function acquire(id: string): boolean {
+  const o = orders.get(id);
+  if (!o || running.has(id)) return false;
+  running.add(id);
+  update(id, { inProgress: true, errorMessage: undefined });
+  return true;
+}
+
+function release(id: string): void {
+  running.delete(id);
+  if (orders.has(id)) update(id, { inProgress: false });
 }
 
 // ---------------------------------------------------------------------------
@@ -183,58 +214,153 @@ export function scriptCheck(o: Order) {
   return checkpointVerdict(scriptIssues(o.scenes, o.meta, o.language), o.meta?.ownerEdits ?? 0);
 }
 
-/** Checkpoint 1: blocking notes stop the approval unless the owner edited the plan and overrides (never the hard ones). */
-export function approveScript(id: string, override = false): Order {
-  const o = getOrder(id);
+function must(id: string, status: OrderStatus | OrderStatus[], what: string): Order {
+  const o = orders.get(id);
   if (!o) throw Error("Заказ не найден");
-  if (o.status !== "script_ready") throw Error("Сценарий сейчас не ждёт утверждения");
+  if (running.has(id)) throw Error("Заказ уже в работе");
+  if (![status].flat().includes(o.status)) throw Error(`${what}: заказ сейчас в состоянии «${o.status}»`);
+  return o;
+}
+
+/** What the screen shows besides the order: the check, the media price, the subtitles as the viewer reads them. */
+export function orderView(o: Order) {
+  return {
+    ...o,
+    running: running.has(o.id),
+    check: o.scenes.length ? scriptCheck(o) : undefined,
+    mediaEstimate: o.scenes.length ? mediaEstimate(o.scenes, o.language) : undefined,
+    captions: o.scenes.map((s) => captionText(s.line, o.language)),
+  };
+}
+
+/**
+ * Checkpoint 1 → frames. Blocking notes stop the approval unless the owner
+ * edited the plan and overrides (never the hard ones). The status moves
+ * before the run starts: a second click finds it taken.
+ */
+export function approveScript(id: string, override = false): Order {
+  const o = must(id, "awaiting_script_approval", "Утверждение сценария");
   const v = scriptCheck(o);
   if (v.hard.length) throw Error(`Нельзя утвердить: ${v.hard.join(" ")}`);
   if (v.blocking.length && !(override && v.overridable)) throw Error(`Автопроверка: ${v.blocking.join(" ")}`);
-  return update(id, { scriptApproved: true, meta: { ...o.meta!, overriddenIssues: v.blocking.length ? v.blocking : undefined } });
+  return update(id, { scriptApproved: true, status: "generating_frames", stageMessage: "Рисуем стартовые кадры", meta: { ...o.meta!, overriddenIssues: v.blocking.length ? v.blocking : undefined } });
 }
 
-export function approveStoryboard(id: string): Order {
-  const o = getOrder(id);
-  if (!o || o.status !== "storyboard_ready") throw Error("Раскадровка сейчас не ждёт утверждения");
-  return update(id, { storyboardApproved: true });
+/** Checkpoint 2 → clips, voices and the cut, with the approved frames. */
+export function approveFrames(id: string): Order {
+  const o = must(id, "awaiting_frames_approval", "Утверждение кадров");
+  const missing = o.scenes.findIndex((s) => !s.frame);
+  if (missing >= 0) throw Error(`Сцена ${missing + 1}: нет стартового кадра`);
+  return update(id, { storyboardApproved: true, status: "generating_media", stageMessage: "Снимаем клипы" });
 }
 
-/** The owner's edit of a scene before approval (a changed prompt redraws its frame later). */
-export function editScene(id: string, index: number, patch: ScenePatch): Order {
-  const o = getOrder(id);
-  if (!o) throw Error("Заказ не найден");
-  if (o.scriptApproved && (patch.line !== undefined || patch.motionPromptEn !== undefined) && o.status !== "storyboard_ready") throw Error("Сценарий уже утверждён");
+/** The owner's edits of the script (stop 1 only): lines, speaker, scene type, emotion, frame and motion descriptions. */
+export function editScript(id: string, patches: Array<ScenePatch & { index: number }>): Order {
+  const o = must(id, "awaiting_script_approval", "Правка сценария");
+  let scenes = o.scenes;
+  let changed = 0;
+  for (const { index, ...patch } of patches) {
+    const s = scenes[index];
+    if (!s) throw Error(`Нет сцены ${index + 1}`);
+    if (!patchChanges(s, patch, o.language)) continue;
+    scenes = scenes.map((x, k) => (k === index ? applyPatch(x, patch, o.language) : x));
+    changed++;
+  }
+  if (!changed) return o;
+  return update(id, { scenes, meta: { ...o.meta!, ownerEdits: (o.meta?.ownerEdits ?? 0) + changed } });
+}
+
+/** A new script from scratch (stop 1): the writer runs again; the old scenes go. */
+export function regenerateScript(id: string): Order {
+  must(id, "awaiting_script_approval", "Новый сценарий");
+  return update(id, { scenes: [], meta: undefined, title: undefined, costEstimate: undefined, status: "generating_script", stageMessage: "Сценарист пишет заново" });
+}
+
+/**
+ * One frame again (stop 2), optionally with a new description; every other
+ * frame stays as it is (its content key does not change).
+ */
+export function regenerateFrame(id: string, index: number, p: { visualPromptEn?: string; note?: string } = {}): Order {
+  const o = must(id, "awaiting_frames_approval", "Перерисовка кадра");
+  if (!o.scenes[index]) throw Error(`Нет сцены ${index + 1}`);
+  const scenes = o.scenes.map((s, k) => (k !== index ? s : {
+    ...applyPatch(s, { visualPromptEn: p.visualPromptEn }, o.language),
+    redrawNote: p.note?.trim() || s.redrawNote,
+    redraws: (s.redraws ?? 0) + 1,
+  }));
+  return update(id, { scenes, status: "generating_frames", stageMessage: `Перерисовываем кадр ${index + 1}` });
+}
+
+const run = promisify(execFile);
+
+/** The owner's own picture as a scene's start frame (stop 2): fitted to 1080×1920, kept until the scene's description changes. */
+export async function uploadFrame(id: string, index: number, bytes: Buffer): Promise<Order> {
+  const o = must(id, "awaiting_frames_approval", "Замена кадра");
   const s = o.scenes[index];
-  if (!s) throw Error("Нет такой сцены");
-  if (!patchChanges(s, patch, o.language)) return o;
-  const scenes = o.scenes.map((x, k) => (k === index ? applyPatch(x, patch, o.language) : x));
-  return update(id, { scenes, meta: { ...o.meta!, ownerEdits: (o.meta?.ownerEdits ?? 0) + 1 } });
+  if (!s) throw Error(`Нет сцены ${index + 1}`);
+  if (bytes.length < 100 || bytes.length > 12_000_000) throw Error("Нужна картинка PNG или JPEG до 12 МБ");
+  if (!acquire(id)) throw Error("Заказ уже в работе");
+  try {
+    return await placeUpload(id, index, bytes);
+  } finally {
+    release(id);
+  }
 }
 
-/** Redraw one frame with the owner's note (before the storyboard is approved). */
-export function redrawFrame(id: string, index: number, note: string): Order {
-  const o = getOrder(id);
-  if (!o || o.status !== "storyboard_ready") throw Error("Перерисовка — только на раскадровке");
-  const scenes = o.scenes.map((s, k) => (k === index ? { ...s, redrawNote: note.trim(), redraws: (s.redraws ?? 0) + 1 } : s));
+async function placeUpload(id: string, index: number, bytes: Buffer): Promise<Order> {
+  const o = orders.get(id)!;
+  const s = o.scenes[index];
+  await fs.mkdir(orderVisualsDir(id), { recursive: true });
+  const raw = path.join(orderVisualsDir(id), `upload-${String(index + 1).padStart(2, "0")}.src`);
+  const dest = path.join(orderVisualsDir(id), `frame-${String(index + 1).padStart(2, "0")}-upload-${sha256Hex(bytes).slice(0, 10)}.png`);
+  await fs.writeFile(raw, bytes);
+  try {
+    await run("ffmpeg", ["-y", "-v", "error", "-i", raw, "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,format=rgb24", "-frames:v", "1", dest]);
+  } catch {
+    throw Error("Файл не читается как картинка");
+  } finally {
+    await fs.rm(raw, { force: true });
+  }
+  const info = await probeMedia(dest);
+  const frame: VisualAssetRecord = {
+    kind: "start_frame", localPath: dest, sha256: info.sha256, width: info.width, height: info.height, model: "owner-upload",
+    prompt: s.visualPromptEn, source: "upload", createdAt: new Date().toISOString(), contentKey: contentKey(s, o.imageModel),
+  };
+  const scenes = o.scenes.map((x, k) => (k === index ? { ...x, frame, clip: undefined, speech: undefined } : x));
+  log(id, `Сцена ${index + 1}: кадр заменён файлом владельца.`);
   return update(id, { scenes });
 }
 
-/** A new take of one clip (paid; the old take stays on disk). */
+/**
+ * A new take of one clip after the cut or a failure (paid). The approved
+ * start frame is reused; the old take stays on disk.
+ */
 export function reshootScene(id: string, index: number): Order {
-  const o = getOrder(id);
-  if (!o || !["completed", "failed"].includes(o.status)) throw Error("Пересъёмка — после сборки");
+  const o = must(id, ["completed", "failed"], "Пересъёмка сцены");
+  if (!o.storyboardApproved) throw Error("Пересъёмка — после утверждения кадров");
+  if (!o.scenes[index]?.frame) throw Error(`Сцена ${index + 1}: нет утверждённого кадра`);
   const scenes: Scene[] = o.scenes.map((s, k) => (k === index ? { ...s, clip: undefined, speech: undefined, voice: s.shotMode === "talking_closeup" ? undefined : s.voice, reshoots: (s.reshoots ?? 0) + 1 } : s));
-  return update(id, { scenes, status: "filming", output: undefined });
+  return update(id, { scenes, status: "generating_media", stageMessage: `Переснимаем сцену ${index + 1}`, output: undefined });
 }
 
-/** The writer revises the script by the owner's words (before approval). */
+/** «Продолжить» after a failure or a restart: the run picks up after the last kept stage. */
+export function resumeOrder(id: string): Order {
+  const o = must(id, "failed", "Продолжение");
+  const status: OrderStatus = !o.scenes.length ? "generating_script" : !o.scriptApproved ? "awaiting_script_approval" : !o.storyboardApproved ? "generating_frames" : "generating_media";
+  return update(id, { status, errorMessage: undefined, stageMessage: "Продолжаем с того же места" });
+}
+
+/** The writer revises the script by the owner's words (stop 1). */
 export async function reviseScript(id: string, instruction: string): Promise<Order> {
-  const o = getOrder(id);
-  if (!o || o.status !== "script_ready") throw Error("Правка сценария — до утверждения");
-  const { board, usage, model } = await writeBoard(o, { scenes: o.scenes, meta: o.meta, instruction });
-  const c = o.cost;
-  return update(id, { title: board.title, scenes: toScenes(board, o.language), meta: { ...metaOf(board), writerPasses: (o.meta?.writerPasses ?? 1) + 1 }, scriptModel: model, cost: { ...c, claudeUsd: Number((c.claudeUsd + usage.usd).toFixed(4)) } });
+  const o = must(id, "awaiting_script_approval", "Правка сценария словами");
+  if (!acquire(id)) throw Error("Заказ уже в работе");
+  try {
+    const { board, usage, model } = await writeBoard(o, { scenes: o.scenes, meta: o.meta, instruction });
+    const c = orders.get(id)!.cost;
+    return update(id, { title: board.title, scenes: toScenes(board, o.language), meta: { ...metaOf(board), writerPasses: (o.meta?.writerPasses ?? 1) + 1 }, scriptModel: model, cost: { ...c, claudeUsd: Number((c.claudeUsd + usage.usd).toFixed(4)) } });
+  } finally {
+    release(id);
+  }
 }
 
 export const studioClaudeSpentUsd = claudeSpentUsd;

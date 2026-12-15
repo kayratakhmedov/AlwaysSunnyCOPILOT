@@ -28,7 +28,8 @@ import { libraryFile, missingSounds } from "./sound.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
 import type { SpeechSpan } from "./speechTrim.js";
 
-export type Stop = "script_ready" | "storyboard_ready" | "completed";
+/** Where a run ends: an owner stop or the finished episode. */
+export type Stop = "awaiting_script_approval" | "awaiting_frames_approval" | "completed";
 
 /** What the off-screen and on-screen voices can do right now (ElevenLabs slots). */
 export interface VoiceBackend {
@@ -114,7 +115,7 @@ export function wanPrompt(s: Scene): string {
 }
 
 export function contentKey(s: Scene, imageModel: string): string {
-  return crypto.createHash("sha256").update(JSON.stringify([imageModel, s.shotMode, s.speaker, s.onScreen, s.emotion, s.setting, s.visualPromptEn, s.redrawNote ?? ""])).digest("hex").slice(0, 16);
+  return crypto.createHash("sha256").update(JSON.stringify([imageModel, s.shotMode, s.speaker, s.onScreen, s.emotion, s.setting, s.visualPromptEn, s.redrawNote ?? "", s.redraws ?? 0])).digest("hex").slice(0, 16);
 }
 
 /** Longest off-screen recording a 5 s b-roll can carry (slowed to MIN_SPEED, with the breath). */
@@ -142,7 +143,7 @@ function patchScene(ctx: HybridCtx, i: number, patch: Partial<Scene>): void {
 async function writeScript(ctx: HybridCtx): Promise<void> {
   const order = ctx.get();
   const write = ctx.writeBoard ?? defaultWriteBoard;
-  ctx.update({ status: "scripting", stageMessage: "Сценарист пишет спор трёх героев", progressPercent: 5 });
+  ctx.update({ status: "generating_script", stageMessage: "Сценарист пишет спор трёх героев", progressPercent: 5 });
   let { board, usage, model } = await write(order);
   ctx.addClaude(usage, model);
   let scenes = toScenes(board, order.language);
@@ -171,7 +172,7 @@ async function drawFrames(ctx: HybridCtx): Promise<void> {
   for (const [i, s] of order.scenes.entries()) {
     const key = contentKey(s, order.imageModel);
     if (s.frame && s.frame.contentKey === key && (await exists(s.frame.localPath))) continue;
-    ctx.update({ status: "framing", stageMessage: `Кадр ${i + 1} из ${order.scenes.length}`, progressPercent: 20 + Math.round((i / order.scenes.length) * 25) });
+    ctx.update({ status: "generating_frames", stageMessage: `Кадр ${i + 1} из ${order.scenes.length}`, progressPercent: 20 + Math.round((i / order.scenes.length) * 25) });
     const refs = frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen }, ctx.root);
     const { prompt, captions } = framePrompt(s);
     const inputImages = await Promise.all(refs.paths.map(async (p, k) => ({ path: await ctx.prepareRef(p), caption: captions[k] })));
@@ -199,7 +200,7 @@ async function voiceBroll(ctx: HybridCtx): Promise<void> {
     if (!slot.ready) {
       voice = { status: "pending_elevenlabs", text: s.line, durationSec: lineSeconds({ line: s.line }, order.language), note: slot.reason };
     } else {
-      ctx.update({ status: "voicing", stageMessage: `Закадр ${i + 1}: ElevenLabs`, progressPercent: 50 });
+      ctx.update({ status: "generating_media", stageMessage: `Закадр ${i + 1}: ElevenLabs`, progressPercent: 50 });
       try {
         const r = await ctx.voices.tts({ text: order.language === "uz" ? uzbekForSpeech(s.line) : s.line, speaker: s.speaker, language: order.language, outPath: path.join(ctx.orderDir, "voice", `vo-${n2(i)}.mp3`) });
         voice = { status: "elevenlabs_tts", path: r.path, durationSec: r.durationSec, voiceId: r.voiceId, text: s.line };
@@ -224,7 +225,7 @@ async function shootClips(ctx: HybridCtx): Promise<void> {
     if (!s.frame) throw Error(`Сцена ${i + 1}: нет стартового кадра.`);
     const talking = s.shotMode === "talking_closeup";
     const route = routeOf(s.shotMode, lineSeconds(s, order.language));
-    ctx.update({ status: "filming", stageMessage: `Клип ${i + 1} из ${order.scenes.length}: ${talking ? "MAGI-2" : "Wan 2.2"}`, progressPercent: 55 + Math.round((i / order.scenes.length) * 30) });
+    ctx.update({ status: "generating_media", stageMessage: `Клип ${i + 1} из ${order.scenes.length}: ${talking ? "MAGI-2" : "Wan 2.2"}`, progressPercent: 55 + Math.round((i / order.scenes.length) * 30) });
     const take = (s.reshoots ?? 0) + 1;
     const refs = talking ? frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen }, ctx.root).paths : [];
     const clip = await ctx.visual.generateMotionClip({
@@ -287,11 +288,11 @@ async function renderOrder(ctx: HybridCtx): Promise<void> {
   const voicePending = ctx.get().scenes.filter((s) => s.voice?.status === "pending_elevenlabs").length;
   await ctx.syncCost();
   ctx.update({
-    status: "completed", progressPercent: 100,
+    status: "completed", progressPercent: 100, lastStage: "media",
     stageMessage: voicePending ? `Готово. ${voicePending} закадровых реплик ждут голосов ElevenLabs.` : "Готово.",
     output: {
       ready: true, language: order.language,
-      downloadUrl: `/api/orders/${order.id}/download`, subtitleUrl: `/api/orders/${order.id}/subtitles`,
+      downloadUrl: `/api/hybrid/orders/${order.id}/download`, subtitleUrl: `/api/hybrid/orders/${order.id}/subtitles`,
       durationSec: facts.durationSec, width: facts.width, height: facts.height, sizeBytes: facts.sizeBytes, sha256: facts.sha256, voicePending,
     },
   });
@@ -299,24 +300,55 @@ async function renderOrder(ctx: HybridCtx): Promise<void> {
 
 /**
  * Runs the order to the next owner's stop. Nothing paid starts before the
- * script (and then the storyboard) is approved.
+ * script is approved, and no clip before every start frame is approved
+ * (unless the order runs in full automatic mode).
  */
 export async function runHybrid(ctx: HybridCtx): Promise<Stop> {
   await fs.mkdir(ctx.visualsDir, { recursive: true });
   await fs.mkdir(path.join(ctx.orderDir, "voice"), { recursive: true });
   if (!ctx.get().scenes.length) await writeScript(ctx);
+  if (!ctx.get().scriptApproved && ctx.get().autoApprove) autoApproveScript(ctx);
   if (!ctx.get().scriptApproved) {
-    ctx.update({ status: "script_ready", stageMessage: "Сценарий и смета ждут вашего решения", progressPercent: 15 });
-    return "script_ready";
+    ctx.update({ status: "awaiting_script_approval", lastStage: "script", stageMessage: "Сценарий и смета ждут вашего решения", progressPercent: 15 });
+    return "awaiting_script_approval";
   }
+  ctx.update({ status: "generating_frames", lastStage: "script" });
   await drawFrames(ctx);
+  if (!ctx.get().storyboardApproved && ctx.get().autoApprove) ctx.update({ storyboardApproved: true });
   if (!ctx.get().storyboardApproved) {
-    ctx.update({ status: "storyboard_ready", stageMessage: "Кадры ждут вашего решения", progressPercent: 48 });
-    return "storyboard_ready";
+    const media = mediaEstimate(ctx.get().scenes, ctx.get().language);
+    ctx.update({ status: "awaiting_frames_approval", lastStage: "frames", stageMessage: `Кадры ждут вашего решения. Видео и звук ≈ $${media.totalUsd.toFixed(2)}`, progressPercent: 48 });
+    return "awaiting_frames_approval";
   }
+  ctx.update({ status: "generating_media", lastStage: "frames" });
   await voiceBroll(ctx);
   await shootClips(ctx);
   await voiceTalking(ctx);
   await renderOrder(ctx);
   return "completed";
+}
+
+/**
+ * Full automatic mode approves the script only when the studio's own check
+ * finds nothing blocking: known waste is never bought, the order stops for
+ * the owner instead.
+ */
+function autoApproveScript(ctx: HybridCtx): void {
+  const o = ctx.get();
+  const blocking = checkpointVerdict(scriptIssues(o.scenes, o.meta, o.language)).blocking;
+  if (blocking.length) {
+    ctx.log(`Полный автомат остановлен на сценарии: ${blocking.join(" ")}`, "warn");
+    return;
+  }
+  ctx.update({ scriptApproved: true });
+}
+
+/**
+ * The price of the video step the owner approves with the frames (pure,
+ * tested): clips still to shoot and the music; clips already made are free.
+ */
+export function mediaEstimate(scenes: Scene[], language: Order["language"]): { lines: Array<{ label: string; usd: number }>; totalUsd: number } {
+  const todo = scenes.filter((s) => !s.clip);
+  const lines = estimate(todo, language).lines.filter((l) => /B-roll|Говорящие|музыка/i.test(l.label) && l.usd > 0);
+  return { lines, totalUsd: Number(lines.reduce((a, l) => a + l.usd, 0).toFixed(2)) };
 }

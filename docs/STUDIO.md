@@ -7,14 +7,25 @@
 | Шаг | Что делает | Где в коде |
 |---|---|---|
 | 1. Сценарий | Claude пишет 10–16 сцен; автопроверка; один проход исправления | `server/hybridScript.ts` |
-| Точка 1 | Владелец читает сценарий и смету, правит реплики, утверждает | экран, `approveScript` |
+| Точка 1 | Владелец читает сценарий и смету; правит реплику, героя, тип сцены, эмоцию, описание кадра и движения; перегенерирует или утверждает | экран `HybridReview`, `editScript`, `approveScript` |
 | 2. Кадры | Nano Banana 2.1: по кадру на сцену, образцы — картинки героя | `server/hybridPipeline.ts`, `framePrompt` |
-| Точка 2 | Владелец смотрит кадры, перерисовывает с пометкой, утверждает | экран, `approveStoryboard` |
+| Точка 2 | Владелец смотрит раскадровку и смету видео; перерисовывает один кадр (≈ $0,04) или ставит свой файл; утверждает | экран, `regenerateFrame`, `uploadFrame`, `approveFrames` |
 | 3. Закадр | Реплика над b-roll голосом героя (ElevenLabs Eleven v4) или пустой слот | `voiceBroll` |
 | 4. Клипы | b-roll — Wan 2.2 ultra-fast 5 с; говорящие планы — MAGI-2 своим голосом | `shootClips` |
 | 5. Голос в кадре | Замер речи в клипе MAGI; перекраска ElevenLabs STS, если голоса заданы | `voiceTalking` |
 | 6. Монтаж | Обрезка пауз, пословные субтитры, фон, звуки, музыка, −14 LUFS | `server/hybridRender.ts` |
 | 7. Замеры | Чёрные кадры, тишина, громкость, пресет экспорта — в журнал заказа | `measureEpisode` |
+
+## Этапы и статусы заказа
+
+`generating_script` → `awaiting_script_approval` → `generating_frames` → `awaiting_frames_approval` → `generating_media` → `rendering` → `completed`; при сбое `failed` с `failedStatus` и `lastStage` — всё оплаченное (сценарий, кадры, клипы) остаётся и переиспользуется по «Продолжить».
+
+- `autoApprove: false` (по умолчанию) — две паузы владельца. `true` («Полный автомат без пауз») — без пауз, но сценарий с блокирующими замечаниями всё равно останавливается на точке 1: деньги на брак не идут.
+- Блокировка: один запуск на заказ (`startRun`), действие владельца переводит статус до запуска, второй клик получает 409. После перезапуска сервера незавершённый шаг становится `failed`, флаг `inProgress` снимается.
+- Состояние пишется в `STUDIO_DATA_DIR/orders.json` после каждого перехода.
+- Пересъёмка сцены после монтажа берёт утверждённый кадр, покупается только новый клип.
+
+API (`/api/hybrid/orders`): `POST /` (`topic, theses, coreMessage, language, autoApprove`), `GET /:id`, `PATCH /:id/script` (`{scenes:[{index, line?, speaker?, shotMode?, emotion?, visualPromptEn?, motionPromptEn?}]}`), `POST /:id/regenerate-script`, `/revise-script`, `/approve-script` (`override`), `/scenes/:i/regenerate-frame` (`visualPromptEn?, note?`), `/scenes/:i/upload-frame` (`dataBase64`), `/approve-frames`, `/scenes/:i/reshoot`, `/resume`; `GET /:id/download`, `/subtitles`, `/visuals/:file`; `DELETE /:id`.
 
 ## Каст и стиль
 
@@ -26,7 +37,7 @@
 ## Язык
 
 - `uz` по умолчанию. Реплики — сегодняшняя латиница (oʻ gʻ sh ch ng). Кириллица, ö ğ ş ç и эмодзи в реплике блокируют утверждение.
-- Субтитры — алфавит читателя (`uzbekForReaders`): с 22.04.2027 сами переходят на ö ğ ş ç. Шрифт Inter ExtraBold содержит все нужные знаки.
+- Субтитры — новая латиница ö ğ ş ç (решение владельца 15.12.2026). `UZ_ALPHABET=current` — сегодняшние oʻ gʻ sh ch, `auto` — переход 22.04.2027. Шрифт Inter ExtraBold содержит все нужные знаки. Экран показывает предпросмотр субтитров каждой реплики.
 - `ru` — через `STUDIO_LANGUAGE=ru` или выбор в заказе.
 
 ## Голоса

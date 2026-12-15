@@ -24,7 +24,7 @@ export interface VisualAssetRecord {
   negativePrompt?: string;
   paramsSummary?: string;
   costNote?: string;
-  source: "wavespeed" | "simulation";
+  source: "wavespeed" | "simulation" | "upload";
   createdAt: string;
   voiceSynced?: boolean;
   /** Start frames: hash of what the frame was drawn from (a changed prompt buys a new one). */
@@ -90,17 +90,22 @@ export interface EpisodeMeta {
   overriddenIssues?: string[];
 }
 
+/**
+ * Lifecycle of an order. Two owner stops: the script, then every start
+ * frame; nothing paid for video starts before both are approved.
+ */
 export type OrderStatus =
-  | "queued"
-  | "scripting"
-  | "script_ready"
-  | "framing"
-  | "storyboard_ready"
-  | "voicing"
-  | "filming"
+  | "generating_script"
+  | "awaiting_script_approval"
+  | "generating_frames"
+  | "awaiting_frames_approval"
+  | "generating_media"
   | "rendering"
   | "completed"
   | "failed";
+
+/** The stages whose result is kept (a failed run resumes after the last one). */
+export type OrderStage = "script" | "frames" | "media";
 
 export interface CostEstimate {
   baseUsd: number;
@@ -143,8 +148,16 @@ export interface Order {
   stageMessage: string;
   progressPercent: number;
   errorMessage?: string;
+  /** false (default): stop for the owner after the script and after the frames; true: full automatic run. */
+  autoApprove: boolean;
   scriptApproved: boolean;
   storyboardApproved: boolean;
+  /** A run holds the order (persisted, so a reload shows it; cleared at start-up). */
+  inProgress?: boolean;
+  /** The last stage whose result is complete and kept. */
+  lastStage?: OrderStage;
+  /** The stage that failed (the order resumes there, reusing everything already paid). */
+  failedStatus?: OrderStatus;
   title?: string;
   meta?: EpisodeMeta;
   scriptModel?: string;

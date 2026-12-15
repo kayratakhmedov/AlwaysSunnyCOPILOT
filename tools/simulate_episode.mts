@@ -62,7 +62,15 @@ const stops: string[] = [];
 stops.push(await store.startRun(order.id, ctx));
 store.approveScript(order.id);
 stops.push(await store.startRun(order.id, ctx));
-store.approveStoryboard(order.id);
+// The owner redraws one frame at stop 2: only that scene is bought again.
+const framesBefore = visual.log.frames.length;
+const keep = store.getOrder(order.id)!.scenes.map((s) => s.frame?.sha256);
+store.regenerateFrame(order.id, 1, { note: "warmer evening light" });
+stops.push(await store.startRun(order.id, ctx));
+const redrawOk = visual.log.frames.length === framesBefore + 1 && store.getOrder(order.id)!.scenes.every((s, i) => i === 1 || s.frame?.sha256 === keep[i]);
+store.approveFrames(order.id);
+let doubleRefused = false;
+try { store.approveFrames(order.id); } catch { doubleRefused = true; }
 stops.push(await store.startRun(order.id, ctx));
 const o = store.getOrder(order.id)!;
 if (o.status !== "completed") { console.error(o.errorMessage); process.exit(1); }
@@ -73,6 +81,7 @@ const lines: string[] = [];
 const L = (s = "") => lines.push(s);
 L(`# Симуляция заказа (${language}, $0)`);
 L();
+L(`Перерисовка одного кадра на точке 2: ${redrawOk ? "куплен один кадр, соседние не тронуты" : "ОШИБКА"}. Повторное «Утвердить кадры»: ${doubleRefused ? "отклонено" : "ПРОШЛО"}.`);
 L(`Остановки владельца: ${stops.join(" → ")}. Время: ${((Date.now() - t0) / 1000).toFixed(0)} с. Сеть не использовалась.`);
 L();
 L(`## 1. Сценарий тройки`);

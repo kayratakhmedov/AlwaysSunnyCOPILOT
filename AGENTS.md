@@ -23,7 +23,7 @@
 
 ## Студия в одном абзаце
 
-Один боевой поток — гибрид: сценарист (Claude) пишет спор трёх героев → точка владельца 1 (сценарий и смета) → стартовые кадры Nano Banana по картинкам `assets/cast/` → точка владельца 2 (кадры) → закадр b-roll голосами ElevenLabs (или пустой слот) → клипы: b-roll Wan 2.2 ultra-fast 5 с, говорящие планы MAGI-2 своим голосом → обрезка пауз (`server/speechTrim.ts`) и перекраска голоса ElevenLabs STS (когда голоса заданы) → один проход ffmpeg с пословными субтитрами. Язык по умолчанию — узбекский (латиница), русский — через `STUDIO_LANGUAGE=ru` или выбор в заказе.
+Один боевой поток — гибрид: сценарист (Claude) пишет спор трёх героев → точка владельца 1 (сценарий и смета, правки по сценам) → стартовые кадры Nano Banana по картинкам `assets/cast/` → точка владельца 2 (кадры, перерисовка одного кадра, свой файл) → закадр b-roll голосами ElevenLabs (или пустой слот) → клипы: b-roll Wan 2.2 ultra-fast 5 с, говорящие планы MAGI-2 своим голосом → обрезка пауз (`server/speechTrim.ts`) и перекраска голоса ElevenLabs STS (когда голоса заданы) → один проход ffmpeg с пословными субтитрами. Язык по умолчанию — узбекский (латиница), русский — через `STUDIO_LANGUAGE=ru` или выбор в заказе.
 
 ## Каст
 
@@ -52,7 +52,7 @@ npx tsx tools/simulate_episode.mts --out <папка> --draft         # черн
 npx tsx tools/live_order.mts create --data <своя папка> --usd <лимит WaveSpeed> --claude-usd <лимит Claude> --topic "…"
 ```
 
-Затем `status`, `revise --note "…"`, `approve-script`, `approve-storyboard`, `resume` с теми же `--data --usd --claude-usd`.
+Затем `status`, `revise --note "…"`, `regenerate-script`, `approve-script`, `redraw --scene N [--prompt "…"]`, `approve-frames`, `reshoot --scene N`, `resume` с теми же `--data --usd --claude-usd`. `create --auto` — без пауз владельца.
 
 Смотреть видео (бесплатно, навык `.claude/skills/watch-video`):
 

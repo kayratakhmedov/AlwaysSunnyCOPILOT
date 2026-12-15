@@ -325,19 +325,36 @@ export function estimate(scenes: Scene[], language: Language, opts: { imageModel
 // ---------------------------------------------------------------------------
 // Owner's edits.
 
-export interface ScenePatch { line?: string; visualPromptEn?: string; motionPromptEn?: string }
+export interface ScenePatch {
+  line?: string;
+  visualPromptEn?: string;
+  motionPromptEn?: string;
+  speaker?: CastId;
+  shotMode?: ShotMode;
+  emotion?: string;
+}
 
+/**
+ * The owner's edit of one scene. A talking close-up shows only its speaker;
+ * an emotion the hero has no picture for falls back to neutral.
+ */
 export function applyPatch(s: Scene, patch: ScenePatch, language: Language = "uz"): Scene {
   const next: Scene = { ...s };
   if (typeof patch.line === "string" && patch.line.trim()) next.line = cleanLine(patch.line, language).slice(0, 300);
   if (typeof patch.visualPromptEn === "string" && patch.visualPromptEn.trim()) next.visualPromptEn = patch.visualPromptEn.trim().slice(0, 1200);
   if (typeof patch.motionPromptEn === "string" && patch.motionPromptEn.trim()) next.motionPromptEn = patch.motionPromptEn.trim().slice(0, 1200);
+  if (isCastId(patch.speaker)) next.speaker = patch.speaker;
+  if (patch.shotMode === "talking_closeup" || patch.shotMode === "broll_motion") next.shotMode = patch.shotMode;
+  if (typeof patch.emotion === "string") next.emotion = patch.emotion;
+  if (next.shotMode === "talking_closeup") next.onScreen = [next.speaker];
+  else if (s.shotMode === "talking_closeup" && next.shotMode === "broll_motion") next.onScreen = [];
+  if (!emotionsOf(next.speaker).includes(next.emotion)) next.emotion = "neutral";
   return next;
 }
 
 export function patchChanges(s: Scene, patch: ScenePatch, language: Language = "uz"): boolean {
   const n = applyPatch(s, patch, language);
-  return n.line !== s.line || n.visualPromptEn !== s.visualPromptEn || n.motionPromptEn !== s.motionPromptEn;
+  return (["line", "visualPromptEn", "motionPromptEn", "speaker", "shotMode", "emotion"] as const).some((k) => n[k] !== s[k]) || n.onScreen.join() !== s.onScreen.join();
 }
 
 // ---------------------------------------------------------------------------

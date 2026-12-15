@@ -61,8 +61,13 @@ export function toUzbekCurrent(text: string): string {
   );
 }
 
+/**
+ * Alphabet of subtitles. Owner, 15.12.2026: subtitles in the new letters
+ * (ö ğ ş ç) already now; UZ_ALPHABET=current keeps oʻ gʻ sh ch, =auto switches
+ * on 22.04.2027. Spoken lines (what the voice models read) stay in today's letters.
+ */
 export function subtitleAlphabet(now = new Date()): UzAlphabet {
-  const v = (process.env.UZ_ALPHABET ?? "auto").trim().toLowerCase();
+  const v = (process.env.UZ_ALPHABET ?? "2027").trim().toLowerCase();
   if (v === "2027" || v === "new") return "2027";
   if (v === "current" || v === "old") return "current";
   const tashkentDate = new Date(now.getTime() + 5 * 3600_000).toISOString().slice(0, 10);
