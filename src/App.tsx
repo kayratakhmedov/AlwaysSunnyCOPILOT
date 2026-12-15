@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
-import type { CastCard, Health, Order, OrderView } from "./types";
+import type { CastCard, Health, Order, OrderView, Scene, ScriptPreview } from "./types";
 import { HybridReview, STATUS_LABEL, isBusy, type Act } from "./components/HybridReview";
 
 const H = "/api/hybrid/orders";
@@ -54,6 +54,12 @@ export const App: React.FC = () => {
     } catch (e) { setError((e as Error).message); }
   };
 
+  const currentId = current?.id;
+  const preview = useCallback(
+    (scenes: Array<Partial<Scene> & { index: number }>) => api<ScriptPreview>(`${H}/${currentId}/script/preview`, { method: "POST", body: JSON.stringify({ scenes }) }),
+    [currentId],
+  );
+
   if (health && !health.authorized) {
     return (
       <main className="mx-auto max-w-sm p-6">
@@ -92,7 +98,7 @@ export const App: React.FC = () => {
           </section>
           <CastStrip cast={cast} />
         </aside>
-        <section>{current ? <HybridReview order={current} act={act} fileUrl={(p) => fileUrl(current, p)} withToken={withToken} onDelete={async () => { if (!confirm("Удалить заказ и его файлы?")) return; await api(`${H}/${current.id}`, { method: "DELETE" }); setCurrent(null); await loadList(); }} /> : <p className="text-sm opacity-70">Создайте заказ или выберите его в списке.</p>}</section>
+        <section>{current ? <HybridReview order={current} act={act} preview={preview} fileUrl={(p) => fileUrl(current, p)} withToken={withToken} onDelete={async () => { if (!confirm("Удалить заказ и его файлы?")) return; await api(`${H}/${current.id}`, { method: "DELETE" }); setCurrent(null); await loadList(); }} /> : <p className="text-sm opacity-70">Создайте заказ или выберите его в списке.</p>}</section>
       </div>
     </main>
   );

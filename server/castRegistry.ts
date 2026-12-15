@@ -87,18 +87,31 @@ export function castPicture(id: CastId, emotion: string, root = process.cwd()): 
   return path.join(castRoot(root), m.emotions[emotion] ?? m.emotions.neutral);
 }
 
+/** A prop the picture itself carries into the frame (the keeper's signature picture holds a piala). */
+export function propOfPicture(id: CastId, emotion: string): string | undefined {
+  return id === "keeper" && emotion === "signature" ? "piala" : undefined;
+}
+
 export const turnaroundOf = (id: CastId, root = process.cwd()): string => path.join(castRoot(root), CAST[id].emotions.turnaround);
 
 /**
- * References of a start frame. Talking: the speaker's emotion picture first,
- * then the turnaround for the body and clothes. B-roll: each visible hero's
- * turnaround. With nobody on screen the keeper's chest-up goes in as the
- * style reference only (the prompt says not to draw him).
+ * References of a start frame: the whole pack of the hero, not one default
+ * picture. Talking: the speaker's emotion picture (chest-up, signature,
+ * emotion_*) first, then the turnaround for the body and clothes. B-roll: each
+ * visible hero's turnaround, and when the speaker is visible in an emotion of
+ * their own, that picture too (the face of the scene). With nobody on screen
+ * the keeper's chest-up goes in as the style reference only (the prompt says
+ * not to draw him).
  */
-export function frameReferences(p: { shotMode: "talking_closeup" | "broll_motion"; speaker: CastId; emotion: string; onScreen: CastId[] }, root = process.cwd()): { paths: string[]; styleOnly: boolean } {
-  if (p.shotMode === "talking_closeup") return { paths: [castPicture(p.speaker, p.emotion, root), turnaroundOf(p.speaker, root)], styleOnly: false };
-  if (p.onScreen.length) return { paths: p.onScreen.slice(0, 3).map((id) => turnaroundOf(id, root)), styleOnly: false };
-  return { paths: [castPicture("keeper", "neutral", root)], styleOnly: true };
+export function frameReferences(p: { shotMode: "talking_closeup" | "broll_motion"; speaker: CastId; emotion: string; onScreen: CastId[] }, root = process.cwd()): { paths: string[]; styleOnly: boolean; roles: Array<{ id: CastId; kind: "emotion" | "turnaround" | "style" }> } {
+  if (p.shotMode === "talking_closeup") return { paths: [castPicture(p.speaker, p.emotion, root), turnaroundOf(p.speaker, root)], styleOnly: false, roles: [{ id: p.speaker, kind: "emotion" }, { id: p.speaker, kind: "turnaround" }] };
+  if (p.onScreen.length) {
+    const heroes = p.onScreen.slice(0, 3);
+    const roles: Array<{ id: CastId; kind: "emotion" | "turnaround" | "style" }> = heroes.map((id) => ({ id, kind: "turnaround" }));
+    if (heroes.includes(p.speaker) && p.emotion !== "neutral") roles.push({ id: p.speaker, kind: "emotion" });
+    return { paths: roles.map((r) => (r.kind === "turnaround" ? turnaroundOf(r.id, root) : castPicture(r.id, p.emotion, root))), styleOnly: false, roles };
+  }
+  return { paths: [castPicture("keeper", "neutral", root)], styleOnly: true, roles: [{ id: "keeper", kind: "style" }] };
 }
 
 /** Files of the registry that are missing on disk (checked before any paid picture). */

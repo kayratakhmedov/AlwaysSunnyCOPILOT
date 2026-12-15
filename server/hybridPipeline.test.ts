@@ -51,7 +51,13 @@ test("prompts: Arcane look and today's Uzbekistan in frames; MAGI speaks the exa
   assert.match(f.prompt, /no text/);
   assert.equal(f.captions.length, 2);
   const m = magiPrompt(s.at(-1)!, "uz");
-  assert.match(m, /saying exactly: "Qo'shnilar bir kecha gapiradi\. Qarz besh yil gapiradi\."/);
+  assert.match(m, /saying exactly: "Qo'shni bir kun gapiradi\. Qarz esa besh yil\."/);
+  assert.match(m, /the only person in the frame/);
+  assert.match(framePrompt(s.at(-1)!).prompt, /the only person in the frame/);
+  // The b-roll frame of a visible speaker carries that speaker's emotion picture with its own caption.
+  const roll = framePrompt({ ...s[0], emotion: "concern" });
+  assert.equal(roll.captions.length, 2);
+  assert.match(roll.captions[1], /concern expression/);
   assert.match(m, /Uzbek/);
   assert.doesNotMatch(m, /[Ѐ-ӿ]/);
   assert.match(wanPrompt(s[0]), /mouths stay closed/);

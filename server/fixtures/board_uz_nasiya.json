@@ -1,0 +1,92 @@
+{
+  "title": "Nasiyaga telefon",
+  "hookSummary": "Девушка с махалли стесняется старого телефона, механик советует взять новый в рассрочку.",
+  "oneLinePremise": "Телефон стареет за два года, а долг за него не стареет.",
+  "locationsList": ["metro station", "car workshop", "closed chaikhana", "evening avenue", "mahalla courtyard", "wedding hall", "coffee shop", "phone shop"],
+  "scenes": [
+    {
+      "shotMode": "broll_motion", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "concern", "setting": "uzbekistan", "location": "metro station",
+      "visualPromptEn": "A modern Tashkent metro platform with a carved ceiling and warm chandeliers, the young woman with the dark braid and turquoise ikat vest stands among commuters seen from behind, holding an old cracked phone low at her side, amber light against teal marble shadows.",
+      "motionPromptEn": "Slow push-in toward the young woman as she lowers the cracked phone into her vest pocket, warm chandelier light glides across the marble columns and the commuters around her stay softly out of focus.",
+      "line": "Hamma yangi telefonda, meniki uyat-ku!",
+      "ambience": "street", "sfx": ["footsteps"]
+    },
+    {
+      "shotMode": "talking_closeup", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "pride", "setting": "uzbekistan", "location": "car workshop",
+      "visualPromptEn": "Chest-up shot of the stocky young mechanic in the dark doppi with rolled-up sleeves inside a small car service bay, a lifted sedan and a hanging work lamp in the background, amber lamp light on the face, teal shadows in the bay.",
+      "motionPromptEn": "He lifts his chin with a cocky half smile and gives one short confident nod, one open palm at chest level, eyes steady on the camera.",
+      "line": "Nasiyaga ol, oyiga ozgina-ku!",
+      "ambience": "workshop", "sfx": ["wrench_clank"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": ["keeper"], "emotion": "wry", "setting": "uzbekistan", "location": "closed chaikhana",
+      "visualPromptEn": "Inside a closed chaikhana at dusk, the older man in the black doppi and plum chapan sits at a low wooden table with a piala of green tea, chairs upturned on the other tables, amber lamp light and emerald shadows.",
+      "motionPromptEn": "Static camera with a slow drift to the left as the older man sets the piala down on the wooden table, a thin line of steam rises through the warm lamp light.",
+      "line": "Ozgina-yu, necha oy toʻlaysan, bilasanmi?",
+      "ambience": "chaikhana", "sfx": ["ceramic_set_down"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "pride", "setting": "uzbekistan", "location": "evening avenue",
+      "visualPromptEn": "An evening avenue in Tashkent with new glass towers and rows of headlights, the stocky young mechanic in the dark doppi with rolled-up sleeves leans on a white sedan at the curb in a wide shot, amber street lamps, teal sky.",
+      "motionPromptEn": "Gentle pan to the right along the curb as the traffic passes behind the mechanic, headlights glide across the white sedan and the glass facades in a smooth steady rhythm.",
+      "line": "Oʻn ikki oy, aka. Bir yil oʻtadi-ketadi.",
+      "ambience": "street", "sfx": ["engine_start"]
+    },
+    {
+      "shotMode": "talking_closeup", "speaker": "keeper", "onScreen": ["keeper"], "emotion": "skeptical", "setting": "uzbekistan", "location": "closed chaikhana",
+      "visualPromptEn": "Chest-up shot of the older man in the black doppi and plum chapan in the closed chaikhana, upturned chairs and a warm lamp in the background, amber light on the face, emerald shadows in the room.",
+      "motionPromptEn": "He raises one eyebrow, tilts his head slightly and lets a dry half smile appear, eyes calm and steady on the camera.",
+      "line": "Telefon ikki yilda eskiradi-ku.",
+      "ambience": "chaikhana"
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "objection", "setting": "uzbekistan", "location": "mahalla courtyard",
+      "visualPromptEn": "Evening courtyard of a modern Tashkent apartment block, the young woman with the dark braid and turquoise ikat vest stands by the entrance with her arms crossed, a wedding invitation card in her hand with no readable words, warm window light against teal shadows.",
+      "motionPromptEn": "Slow pull-back from the young woman as she turns toward the lit windows of the block, the coral ribbon in her braid sways in the evening breeze.",
+      "line": "Toʻyda hamma telefonimga qaraydi, aka!",
+      "ambience": "courtyard", "sfx": ["fabric_slide"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": [], "emotion": "wry", "setting": "uzbekistan", "location": "wedding hall",
+      "visualPromptEn": "A bright modern wedding hall in Tashkent seen from the back of the room, guests seen from behind raise their phones toward the bride in a white dress far away on the stage, golden chandeliers, warm amber light and teal shadows on the walls.",
+      "motionPromptEn": "Slow push-in over the raised phones toward the bride on the distant stage, the screens glow softly in the warm hall light.",
+      "line": "Toʻyda hamma kelinga qaraydi, senga emas.",
+      "ambience": "home", "sfx": []
+    },
+    {
+      "shotMode": "talking_closeup", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "realization", "setting": "uzbekistan", "location": "coffee shop",
+      "visualPromptEn": "Chest-up shot of the young woman with the dark braid and turquoise ikat vest at a window table of a small modern coffee shop at night, city lights blurred in the glass, warm lamp light on the face, teal reflections.",
+      "motionPromptEn": "She blinks once, her eyebrows rise slightly and a small surprised smile slowly appears as she looks straight into the camera.",
+      "line": "Voy… rostdan ham, hech kim qaramaydi.",
+      "ambience": "cafe", "sfx": ["ceramic_set_down"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "irritation", "setting": "uzbekistan", "location": "phone shop",
+      "visualPromptEn": "A bright phone shop in a Tashkent mall, glass counters with rows of new phones with dark screens, the stocky young mechanic in the dark doppi with rolled-up sleeves stands at the counter seen in a medium shot, cool teal shop light and warm amber spotlights.",
+      "motionPromptEn": "Slow push-in toward the counter as the mechanic picks up a new phone from the glass shelf and turns it over in his hand once.",
+      "line": "Lekin nasiya foizsiz-ku, aka!",
+      "ambience": "office", "sfx": ["cash_register"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": [], "emotion": "piercing", "setting": "uzbekistan", "location": "phone shop",
+      "visualPromptEn": "Close view of a glass counter in a phone shop, two identical new phones side by side under warm spotlights, small price cards beside them with no readable words, cool teal reflections in the glass.",
+      "motionPromptEn": "Rack focus from the first phone to the second phone and its price card, a warm spotlight reflection slides slowly across the glass counter.",
+      "line": "Foizsiz boʻlsa, narxi nega qimmatroq?",
+      "ambience": "office", "sfx": ["paper_rustle"]
+    },
+    {
+      "shotMode": "broll_motion", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "embarrassed", "setting": "uzbekistan", "location": "car workshop",
+      "visualPromptEn": "The car workshop at night seen from the open gate, the stocky young mechanic in the dark doppi with rolled-up sleeves sits on an upturned crate by the lifted sedan in a wide shot, work lamp glowing, wet asphalt outside.",
+      "motionPromptEn": "Slow handheld drift toward the open gate as the mechanic lowers his head and rubs the back of his neck, the work lamp sways gently above him.",
+      "line": "Hmm… buni oʻylamagan ekanman.",
+      "ambience": "workshop", "sfx": ["keys_jingle"]
+    },
+    {
+      "shotMode": "talking_closeup", "speaker": "keeper", "onScreen": ["keeper"], "emotion": "piercing", "setting": "uzbekistan", "location": "closed chaikhana",
+      "visualPromptEn": "Chest-up shot of the older man in the black doppi and plum chapan in the closed chaikhana, upturned chairs and a warm lamp in the background, amber light on the face, emerald shadows in the room.",
+      "motionPromptEn": "He looks straight into the camera, narrows his eyes slightly, the corner of his mouth lifts in a dry half smile, then his face settles into a calm, final expression.",
+      "line": "Telefon eskiradi. Qarz eskirmaydi.",
+      "ambience": "chaikhana"
+    }
+  ]
+}

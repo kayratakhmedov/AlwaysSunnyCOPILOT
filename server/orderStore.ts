@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { studioDataDir } from "./libraryRoot.js";
 import type { Language, Order, OrderStatus, Scene, VisualAssetRecord } from "./types.js";
 import { contentKey, mediaEstimate, runHybrid, type HybridCtx, type Stop, type VoiceBackend } from "./hybridPipeline.js";
-import { applyPatch, checkpointVerdict, patchChanges, scriptIssues, studioLanguage, toScenes, metaOf, writeBoard, type ScenePatch } from "./hybridScript.js";
+import { BROLL_LINE_MAX_SEC, TALK_LINE_SEC, applyPatch, checkpointVerdict, lineSeconds, patchChanges, scriptIssues, studioLanguage, toScenes, metaOf, writeBoard, type ScenePatch } from "./hybridScript.js";
 import {
   DEFAULT_ORDER_IMAGE_MODEL, WAVESPEED_MUSIC_MODEL, defaultWaveSpeedVisualService, getWaveSpeedOrderCostMicros, imageCallRoom, callsShortfall, toWaveSpeedCostUsd,
 } from "./waveSpeed.js";
@@ -230,7 +230,24 @@ export function orderView(o: Order) {
     check: o.scenes.length ? scriptCheck(o) : undefined,
     mediaEstimate: o.scenes.length ? mediaEstimate(o.scenes, o.language) : undefined,
     captions: o.scenes.map((s) => captionText(s.line, o.language)),
+    lineSec: o.scenes.map((s) => lineSeconds(s, o.language)),
+    lineLimits: { talking: TALK_LINE_SEC, brollMax: BROLL_LINE_MAX_SEC },
   };
+}
+
+/**
+ * The owner's unsaved edits as the studio would see them (stop 1): the same
+ * check, line lengths and subtitles, nothing saved, nothing paid.
+ */
+export function previewScript(id: string, patches: Array<ScenePatch & { index: number }>) {
+  const o = orders.get(id);
+  if (!o) throw Error("Заказ не найден");
+  let scenes = o.scenes;
+  for (const { index, ...patch } of patches) if (scenes[index]) scenes = scenes.map((x, k) => (k === index ? applyPatch(x, patch, o.language) : x));
+  const edits = patches.filter(({ index, ...patch }) => o.scenes[index] && patchChanges(o.scenes[index], patch, o.language)).length;
+  const draft = { ...o, scenes, meta: o.meta ? { ...o.meta, ownerEdits: (o.meta.ownerEdits ?? 0) + edits } : o.meta };
+  const view = orderView(draft);
+  return { check: view.check, lineSec: view.lineSec, captions: view.captions, onScreen: scenes.map((s) => s.onScreen), emotion: scenes.map((s) => s.emotion) };
 }
 
 /**

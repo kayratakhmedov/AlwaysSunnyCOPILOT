@@ -70,6 +70,12 @@ test("stage 1: the script only, then a stop; edits are saved on the server; rege
   assert.equal(after[broll].emotion, "neutral");
   assert.equal(after[2].visualPromptEn, "A crowded wedding hall in Tashkent, wide shot");
   assert.equal(get(o.id).meta?.ownerEdits, 3);
+  // Unsaved edits are checked as typed: a too long talking line shows up, nothing is saved.
+  const pv = store.previewScript(o.id, [{ index: 10, line: "Qoʻshnilar bir kecha gapiradi. Qarz besh yil gapiradi, aka." }]);
+  assert.ok(pv.lineSec[10] > 3.5);
+  assert.ok(pv.check!.blocking.some((t) => /Сцена 11: говорящий план MAGI-2/.test(t)), pv.check!.blocking.join("\n"));
+  assert.notEqual(get(o.id).scenes[10].line, "Qoʻshnilar bir kecha gapiradi. Qarz besh yil gapiradi, aka.");
+  assert.deepEqual(store.orderView(get(o.id)).lineLimits, { talking: [2, 3.5], brollMax: 4.5 });
   await store.flushOrders();
   const disk = JSON.parse(await fs.readFile(path.join(dataDir, "orders.json"), "utf8")) as Array<{ id: string; scenes: Array<{ line: string }> }>;
   assert.equal(disk.find((x) => x.id === o.id)!.scenes[0].line, "Toʻy — bir kun, qarz — besh yil.", "edits persisted to orders.json");

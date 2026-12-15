@@ -70,19 +70,53 @@ test("Wan rules: one action, no talking lips, no risky camera; a long off-screen
 
 test("the keeper's piala only where it belongs; papers with no readable words pass, readable signs do not", () => {
   const car = issuesOf(edit(4, { onScreen: ["keeper"], location: "evening avenue", visualPromptEn: "The older man in the black doppi and plum chapan drives a car along the evening avenue holding a piala of green tea, amber street lamps." }));
-  assert.ok(car.some((t) => /пиала keeper/.test(t)));
+  assert.ok(car.some((t) => /пиала .*не к месту/.test(t)));
+  // The keeper's signature picture holds a piala: in a car it is the same mistake, even with no word about tea.
+  const sig = issuesOf(edit(9, { speaker: "keeper", onScreen: ["keeper"], emotion: "signature", location: "car workshop" }));
+  assert.ok(blockingIssues(sig).some((t) => /пиала \(«piala»\) не к месту/.test(t)), sig.join("\n"));
+  const plov = issuesOf(edit(6, { visualPromptEn: "Stairwell of a new apartment block at night, a kazan of plov with steam rising on the landing, cold teal light." }));
+  assert.ok(plov.some((t) => /пар над пловом/.test(t)), plov.join("\n"));
   assert.ok(!issuesOf(scenes()).some((t) => /читаемый текст/.test(t)), "«papers with no readable words» is the opposite of a readable sign");
   const sign = issuesOf(edit(5, { visualPromptEn: "Modern bank hall in Tashkent with a sign that reads KREDIT over the counter, cool teal light." }));
   assert.ok(sign.some((t) => /читаемый текст/.test(t)));
 });
 
+test("MAGI-2 talking plans: 2.0–3.5 s and one face; objects behind the hero are fine, people are not", () => {
+  const long = issuesOf(edit(10, { line: "Qoʻshnilar bir kecha gapiradi. Qarz besh yil gapiradi." }));
+  assert.ok(blockingIssues(long).some((t) => /говорящий план MAGI-2 — реплика 2–3\.5 с/.test(t)), long.join("\n"));
+  const short = issuesOf(edit(10, { line: "Yoʻq." }));
+  assert.ok(short.some((t) => /говорящий план MAGI-2/.test(t)));
+  const crowd = issuesOf(edit(1, { visualPromptEn: "Chest-up shot of the stocky young mechanic in the dark doppi with rolled-up sleeves, two customers listening behind him in the service bay, amber light." }));
+  assert.ok(blockingIssues(crowd).some((t) => /в говорящем плане только mechanic/.test(t)), crowd.join("\n"));
+  const named = issuesOf(edit(10, { visualPromptEn: "Chest-up shot of the older man in the black doppi and plum chapan, the young woman with the dark braid and turquoise ikat vest at the next table, amber light." }));
+  assert.ok(named.some((t) => /названы daughter/.test(t)), named.join("\n"));
+  assert.ok(!issuesOf(scenes()).some((t) => /в говорящем плане только/.test(t)), "«a lifted sedan behind him» is not a second face");
+});
+
+test("Wan 2.2: chains of actions, smeared physics and a frozen picture are caught", () => {
+  const chain = issuesOf(edit(4, { motionPromptEn: "Gentle pan to the left as the white wedding cars drive past, then a guest opens a door while confetti falls over the street under amber street lamps." }));
+  assert.ok(blockingIssues(chain).some((t) => /цепочку действий/.test(t)), chain.join("\n"));
+  assert.ok(chain.some((t) => /трудная физика/.test(t)), "confetti");
+  const still = issuesOf(edit(6, { motionPromptEn: "Static camera on the closed brown front door of the apartment in the cold teal light of the landing with a thin strip of warm light under the door at night." }));
+  assert.ok(still.some((t) => /клип будет фотографией/.test(t)), still.join("\n"));
+});
+
+test("the dry-run board «Nasiyaga telefon» passes every check: the trio argues, b-roll leads, the keeper closes", () => {
+  const b = JSON.parse(fs.readFileSync("server/fixtures/board_uz_nasiya.json", "utf8")) as Board;
+  const s = toScenes(b, "uz");
+  assert.deepEqual(scriptIssues(s, metaOf(b), "uz"), []);
+  assert.ok(s.filter((x) => x.shotMode === "broll_motion").length >= 7);
+  assert.deepEqual([...new Set(s.map((x) => x.speaker))].sort(), ["daughter", "keeper", "mechanic"]);
+});
+
 test("checkpoint: hard notes are never overridable; MAGI clip length follows the line; the estimate names pending voices", () => {
   const v = checkpointVerdict(["Сцена 1: пустая реплика."], 3);
   assert.equal(v.overridable, false);
-  assert.deepEqual(routeOf("talking_closeup", 4.45), { modelId: "sand-ai/magi-2/reference-to-video", seconds: 6, usd: 0.48 });
+  assert.deepEqual(routeOf("talking_closeup", 3.45), { modelId: "sand-ai/magi-2/reference-to-video", seconds: 5, usd: 0.4 });
+  assert.equal(routeOf("talking_closeup", 2.0).seconds, 4, "a 2.0–3.5 s line is a 4–5 s MAGI clip");
   assert.equal(routeOf("broll_motion", 3).seconds, 5);
   const e = estimate(scenes(), "uz");
-  assert.ok(e.totalUsd > 2 && e.totalUsd < 5, String(e.totalUsd));
+  assert.ok(e.totalUsd > 2 && e.totalUsd < 4, String(e.totalUsd));
   assert.match(e.note, /ждёт голосов ElevenLabs/);
   assert.match(estimate(scenes(), "uz", { elevenLabsReady: true }).note, /ElevenLabs: \d+ знаков/);
 });

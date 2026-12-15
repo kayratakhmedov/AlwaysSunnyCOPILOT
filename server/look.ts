@@ -32,18 +32,20 @@ export const ARCANE_NEGATIVE_EN =
 /**
  * Present-day Uzbekistan in the painted look: real places of today, national
  * details only where the story puts them (no museum folklore, no steaming
- * plov in every shot).
+ * plov in every shot). The list of places lives in the writer's brief; the
+ * picture prompt only anchors the era, so a chaikhana close-up does not pick
+ * up cars and bank counters from a list.
  */
 export const UZ_TODAY_EN =
-  "Setting: present-day Uzbekistan — modern Tashkent streets and evening avenues with car lights, coffee shops, new apartment blocks and their courtyards, " +
-  "car repair shops, offices, banks, flats, bazaars; national details such as ikat, carved wood, a piala or a doppi appear only where the scene has them, never as museum folklore. " +
+  "Present-day Uzbekistan as it is today, only what this scene has (no extra cars, shops or crowds from other places); " +
+  "national details such as ikat, carved wood, a piala or a doppi only where the scene names them, never as museum folklore. " +
   "Signs, papers and screens show no readable words.";
 
 /** Wan 2.2 ultra-fast keeps the source picture; a short anchor works better than a long style essay. */
 export const WAN_STYLE_ANCHOR_EN = "Keep the hand-painted Arcane-style brushwork, rim lighting and colours of the source image.";
 
 /** Wan's negative list (the adapter adds the authors' Chinese list). */
-export const WAN_NEGATIVE_EN = "flat cel shading, black outlines, photorealistic, talking, lip movement, flickering outlines, text, blurry, distorted hands";
+export const WAN_NEGATIVE_EN = "flat cel shading, black outlines, fine hatching, moire, shimmering texture, flickering outlines, photorealistic, talking, lip movement, text, frozen still frame, morphing faces, blurry, distorted hands";
 
 /** MAGI-2 keeps the frame's look while the hero speaks. */
 export const MAGI_STYLE_EN = "Keep the exact hand-painted Arcane-style look of @Image1: painterly brushwork on skin and clothes, rim lighting, warm and teal colours, the face and composition.";

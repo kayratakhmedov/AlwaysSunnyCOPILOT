@@ -3,17 +3,21 @@
 // Talking close-ups (MAGI-2) play their own voice: each clip is cut to its
 // speech with server/speechTrim.ts (0.15 s of air each side, 40 ms fades on
 // the audio edges, so no click at a join), and its word captions move with
-// the cut. B-roll (Wan 2.2, 5 s) is cut to its off-screen line: the ElevenLabs
-// recording plus a breath, or — while that voice is pending — the line's
-// estimated length with a silent slot and the caption. No frozen frames, no
-// zoom inside a clip, no badges or swishes: hard cuts, room tone, music.
+// the cut. B-roll (Wan 2.2, 5 s) is cut to its off-screen line: 0.1 s lead-in,
+// the ElevenLabs recording (its own leading silence cut off) and a breath, or —
+// while that voice is pending — the line's estimated length with a silent slot
+// and the caption. So the gap between two lines is 0.25–0.45 s at every kind
+// of join. Each plan's voice is evened to the episode's median speech level
+// before the mix (MAGI takes come out louder or quieter), the bed ducks under
+// the voice, and loudnorm sets −14 LUFS. No frozen frames, no zoom inside a
+// clip, no badges or swishes: hard cuts, room tone, music.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { EDGE_FADE_SEC, TRIM_PAD_SEC, trimWindow, wordCaptions, type SpeechSpan } from "./speechTrim.js";
 import { EXPORT_FPS, FRAME_H, FRAME_W } from "./media.js";
-import { brand, brandFontFamily, brandFontFile } from "./brand.js";
+import { brand, brandFontFamily, brandFontFile, captionFieldPx, textWidthPx } from "./brand.js";
 import { uzbekForReaders } from "./uzbekScript.js";
 import { EXPORT_LUFS } from "./mediaMeter.js";
 import type { Language, ShotMode } from "./types.js";
@@ -22,6 +26,12 @@ const run = promisify(execFile);
 
 /** Breath after an off-screen line before the cut. */
 export const BROLL_TAIL_SEC = 0.3;
+/** Air before an off-screen line (the talking plans keep TRIM_PAD_SEC). */
+export const BROLL_LEAD_SEC = 0.1;
+/** Gap between the end of one line and the start of the next that sounds like a conversation. */
+export const LINE_GAP_SEC: [number, number] = [0.25, 0.45];
+/** Largest correction of one plan's voice level toward the episode median, dB. */
+export const MAX_VOICE_GAIN_DB = 9;
 /** Slowest playback of a b-roll whose line is a little longer than the clip. */
 export const MIN_SPEED = 0.92;
 /** The export check's own target (server/mediaMeter.ts): one number for the render and the check. */
@@ -33,7 +43,7 @@ export interface CutScene {
   clipPath: string;
   clipSec: number;
   line: string;
-  /** Talking: where the speech is in the clip (measured). */
+  /** Talking: where the speech is in the clip. B-roll: where it is in the recording. Measured, with its level. */
   speech?: SpeechSpan;
   /** Talking: a recoloured voice on the clip's timeline (ElevenLabs STS); else the clip's own track. B-roll: the off-screen recording. */
   voicePath?: string;
@@ -57,6 +67,10 @@ export interface CutPiece {
   /** Where the speech sits on the timeline. */
   speechAt: number;
   speechSec: number;
+  /** B-roll with a recording: where the kept audio starts in the file (its own leading silence is cut). */
+  voiceFrom?: number;
+  /** B-roll with a recording that starts at once: silence put before it to keep the lead-in. */
+  voiceDelay?: number;
 }
 
 const r3 = (v: number) => Number(v.toFixed(3));
@@ -77,13 +91,20 @@ export function planCut(scenes: CutScene[]): { pieces: CutPiece[]; issues: strin
       const w = trimWindow({ ...span, duration: s.clipSec }, TRIM_PAD_SEC);
       p = { from: w.from, to: w.to, speed: 1, dur: r3(w.to - w.from), speechAt: r3(span.start - w.from), speechSec: r3(span.end - span.start) };
     } else {
-      const line = Math.max(0.5, s.lineSec ?? 2.5);
-      const want = line + BROLL_TAIL_SEC;
-      if (want <= s.clipSec) p = { from: 0, to: r3(want), speed: 1, dur: r3(want), speechAt: 0, speechSec: r3(line) };
+      // A recording: its measured speech (leading silence dropped, BROLL_LEAD_SEC kept); pending: the estimate after the same lead.
+      // A recording that starts at once is delayed to the same lead, so every join keeps its pause.
+      const rec = s.voicePath && !s.voicePending && s.speech ? s.speech : undefined;
+      const voiceFrom = rec ? r3(Math.max(0, rec.start - BROLL_LEAD_SEC)) : undefined;
+      const voiceDelay = rec ? r3(Math.max(0, BROLL_LEAD_SEC - rec.start)) : 0;
+      const lead = BROLL_LEAD_SEC;
+      const line = rec ? r3(rec.end - rec.start) : Math.max(0.5, s.lineSec ?? 2.5);
+      const want = lead + line + BROLL_TAIL_SEC;
+      const extra = voiceFrom !== undefined ? { voiceFrom, ...(voiceDelay ? { voiceDelay } : {}) } : {};
+      if (want <= s.clipSec) p = { from: 0, to: r3(want), speed: 1, dur: r3(want), speechAt: lead, speechSec: r3(line), ...extra };
       else {
         const dur = Math.min(want, s.clipSec / MIN_SPEED);
-        if (dur + 1e-6 < line) issues.push(`Сцена ${i + 1}: закадровая реплика ${line.toFixed(2)} с длиннее b-roll ${s.clipSec.toFixed(2)} с даже при замедлении до ${MIN_SPEED}.`);
-        p = { from: 0, to: r3(s.clipSec), speed: r3(s.clipSec / dur), dur: r3(dur), speechAt: 0, speechSec: r3(Math.min(line, dur)) };
+        if (dur + 1e-6 < lead + line) issues.push(`Сцена ${i + 1}: закадровая реплика ${line.toFixed(2)} с длиннее b-roll ${s.clipSec.toFixed(2)} с даже при замедлении до ${MIN_SPEED}.`);
+        p = { from: 0, to: r3(s.clipSec), speed: r3(s.clipSec / dur), dur: r3(dur), speechAt: lead, speechSec: r3(Math.min(line, dur - lead)), ...extra };
       }
     }
     const piece = { ...p, at: r3(at) };
@@ -91,6 +112,34 @@ export function planCut(scenes: CutScene[]): { pieces: CutPiece[]; issues: strin
     return piece;
   });
   return { pieces, issues };
+}
+
+/** Silence between the end of each line and the start of the next on the timeline (pure, tested). */
+export function lineGaps(pieces: CutPiece[]): number[] {
+  return pieces.slice(1).map((p, i) => r3(p.at + p.speechAt - (pieces[i].at + pieces[i].speechAt + pieces[i].speechSec)));
+}
+
+/** Joins where the conversation would sound glued or broken (owner-readable notes). */
+export function gapIssues(pieces: CutPiece[]): string[] {
+  return lineGaps(pieces).flatMap((g, i) => (g < LINE_GAP_SEC[0] - 0.06 ? [`Стык ${i + 1}→${i + 2}: пауза ${g.toFixed(2)} с — реплики наезжают.`] : g > LINE_GAP_SEC[1] + 0.25 ? [`Стык ${i + 1}→${i + 2}: пауза ${g.toFixed(2)} с — дыра в разговоре.`] : []));
+}
+
+/**
+ * Gain of each plan's voice toward the episode's median speech level (pure,
+ * tested): MAGI-2 takes, recoloured voices and recordings come out at
+ * different levels, and one loudnorm over the whole episode would keep the
+ * jumps. Unmeasured or silent plans get 0.
+ */
+export function voiceGainsDb(scenes: CutScene[]): number[] {
+  const level = (s: CutScene) => (s.mode === "broll_motion" && (s.voicePending || !s.voicePath) ? undefined : s.speech?.levelDb);
+  const known = scenes.map(level).filter((v): v is number => typeof v === "number" && v > -70).sort((a, b) => a - b);
+  if (known.length < 2) return scenes.map(() => 0);
+  const mid = known.length % 2 ? known[(known.length - 1) / 2] : (known[known.length / 2 - 1] + known[known.length / 2]) / 2;
+  return scenes.map((s) => {
+    const v = level(s);
+    if (typeof v !== "number" || v <= -70) return 0;
+    return Number(Math.max(-MAX_VOICE_GAIN_DB, Math.min(MAX_VOICE_GAIN_DB, mid - v)).toFixed(1));
+  });
 }
 
 const assTime = (s: number) => {
@@ -105,15 +154,22 @@ export function captionText(text: string, language: Language): string {
   return (language === "uz" ? uzbekForReaders(text) : text).toLocaleUpperCase(language === "uz" ? "uz" : "ru");
 }
 
-/** Caption groups of a line: up to 3 words / 18 letters, timed by syllables over the speech, each held until the next (pure, tested). */
+/**
+ * Caption groups of a line: up to 3 words / 18 letters and never wider than
+ * the safe field in the brand font (one line, so the caption never climbs to
+ * the faces), timed by syllables over the speech, each held until the next
+ * (pure, tested).
+ */
 export function captionGroups(line: string, speechAt: number, speechSec: number, language: Language): Array<{ text: string; t0: number; t1: number }> {
   const words = wordCaptions(line, { start: 0, end: speechSec }, speechAt);
   const { maxWords, maxChars } = brand().subtitles;
+  const field = captionFieldPx();
   const groups: Array<{ text: string; t0: number; t1: number }> = [];
   let cur: typeof words = [];
   const flush = () => { if (cur.length) groups.push({ text: cur.map((w) => w.w).join(" "), t0: cur[0].t0, t1: cur[cur.length - 1].t1 }); cur = []; };
   for (const w of words) {
-    if (cur.length && (cur.length >= maxWords || [...cur, w].map((x) => x.w).join(" ").length > maxChars)) flush();
+    const next = [...cur, w].map((x) => x.w).join(" ");
+    if (cur.length && (cur.length >= maxWords || next.length > maxChars || textWidthPx(captionText(next, language)) > field)) flush();
     cur.push(w);
     if (/[.!?…,:;—]$/u.test(w.w)) flush();
   }
@@ -121,12 +177,20 @@ export function captionGroups(line: string, speechAt: number, speechSec: number,
   return groups.map((g, i) => ({ text: captionText(g.text, language), t0: r3(g.t0), t1: r3(i + 1 < groups.length ? groups[i + 1].t0 : g.t1) }));
 }
 
+/** One word wider than the field (a long Uzbek compound) is narrowed, never wrapped or cut by the frame edge. */
+export function squeeze(text: string): string {
+  const w = textWidthPx(text);
+  const field = captionFieldPx();
+  return w > field ? `{\\fscx${Math.floor((field / w) * 100)}}` : "";
+}
+
 export function episodeAss(scenes: CutScene[], pieces: CutPiece[], language: Language): string {
   const s = brand().subtitles;
   const z = brand().safeZone;
   const marginV = Math.round(FRAME_H * z.bottom + z.marginPx);
   const lines = [
-    "[Script Info]", "ScriptType: v4.00+", `PlayResX: ${FRAME_W}`, `PlayResY: ${FRAME_H}`, "ScaledBorderAndShadow: yes", "",
+    // WrapStyle 2: libass never wraps; the groups are cut to one line above.
+    "[Script Info]", "ScriptType: v4.00+", `PlayResX: ${FRAME_W}`, `PlayResY: ${FRAME_H}`, "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     `Style: Caption,${brandFontFamily()},${s.sizePx},${assColour(s.colour)},&H000000FF,${assColour(s.outlineColour)},&H80000000,-1,0,0,0,100,100,0,0,1,${s.outlinePx},${s.shadowPx},2,${Math.round(FRAME_W * z.left)},${Math.round(FRAME_W * z.right)},${marginV},1`,
@@ -137,7 +201,7 @@ export function episodeAss(scenes: CutScene[], pieces: CutPiece[], language: Lan
     const p = pieces[i];
     for (const g of captionGroups(sc.line, p.at + p.speechAt, p.speechSec, language)) {
       const t1 = Math.min(g.t1, p.at + p.dur);
-      if (t1 - g.t0 > 0.05) lines.push(`Dialogue: 0,${assTime(g.t0)},${assTime(t1)},Caption,,0,0,0,,${assText(g.text)}`);
+      if (t1 - g.t0 > 0.05) lines.push(`Dialogue: 0,${assTime(g.t0)},${assTime(t1)},Caption,,0,0,0,,${squeeze(g.text)}${assText(g.text)}`);
     }
   });
   return lines.join("\n") + "\n";
@@ -162,6 +226,8 @@ export function cutArgs(p: { scenes: CutScene[]; pieces: CutPiece[]; assPath: st
   const add = (file: string, loop = false) => { inputs.push(...(loop ? ["-stream_loop", "-1"] : []), "-i", file); return n++; };
   const fill = `scale=${FRAME_W}:${FRAME_H}:force_original_aspect_ratio=increase,crop=${FRAME_W}:${FRAME_H},fps=${EXPORT_FPS},setsar=1`;
   const fade = (d: number) => Math.min(EDGE_FADE_SEC, d / 4).toFixed(3);
+  const gains = voiceGainsDb(scenes);
+  const gain = (i: number) => (gains[i] ? `,volume=${gains[i]}dB` : "");
   scenes.forEach((s, i) => {
     const x = pieces[i];
     const k = add(s.clipPath);
@@ -170,9 +236,11 @@ export function cutArgs(p: { scenes: CutScene[]; pieces: CutPiece[]; assPath: st
     if (s.mode === "talking_closeup") {
       // The clip's own voice (or its recoloured copy on the same timeline), cut with the picture; fades at both edges.
       const src = s.voicePath ? `${add(s.voicePath)}:a` : `${k}:a`;
-      fg.push(`[${src}]${fmt},atrim=${x.from}:${x.to},asetpts=PTS-STARTPTS,apad=whole_dur=${x.dur},atrim=0:${x.dur},afade=t=in:d=${fade(x.dur)},afade=t=out:st=${(x.dur - Number(fade(x.dur))).toFixed(3)}:d=${fade(x.dur)}[a${i}]`);
+      fg.push(`[${src}]${fmt},atrim=${x.from}:${x.to},asetpts=PTS-STARTPTS,apad=whole_dur=${x.dur},atrim=0:${x.dur},afade=t=in:d=${fade(x.dur)},afade=t=out:st=${(x.dur - Number(fade(x.dur))).toFixed(3)}:d=${fade(x.dur)}${gain(i)}[a${i}]`);
     } else if (s.voicePath && !s.voicePending) {
-      fg.push(`[${add(s.voicePath)}:a]${fmt},apad=whole_dur=${x.dur},atrim=0:${x.dur},asetpts=PTS-STARTPTS,afade=t=out:st=${(x.dur - Number(fade(x.dur))).toFixed(3)}:d=${fade(x.dur)}[a${i}]`);
+      const from = x.voiceFrom ?? 0;
+      const delay = x.voiceDelay ? `,adelay=${Math.round(x.voiceDelay * 1000)}:all=1` : "";
+      fg.push(`[${add(s.voicePath)}:a]${fmt}${from ? `,atrim=start=${from}` : ""},asetpts=PTS-STARTPTS${delay},apad=whole_dur=${x.dur},atrim=0:${x.dur},afade=t=in:d=${from ? fade(x.dur) : "0.005"},afade=t=out:st=${(x.dur - Number(fade(x.dur))).toFixed(3)}:d=${fade(x.dur)}${gain(i)}[a${i}]`);
     } else {
       fg.push(`anullsrc=r=48000:cl=stereo,atrim=0:${x.dur},asetpts=PTS-STARTPTS,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
     }

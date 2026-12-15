@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Mic, RefreshCw, Trash2, Upload, Video } from "lucide-react";
-import type { OrderStatus, OrderView, Scene } from "../types";
+import type { OrderStatus, OrderView, Scene, ScriptPreview } from "../types";
 
 /** One owner action on the order: method, path after /api/hybrid/orders/:id, body. */
 export type Act = (method: "POST" | "PATCH", path: string, body?: unknown) => Promise<void>;
@@ -34,17 +34,31 @@ export const isBusy = (o: OrderView) => Boolean(o.running) || ["generating_scrip
 interface Props {
   order: OrderView;
   act: Act;
+  /** The studio's check of unsaved edits (nothing saved, nothing paid). */
+  preview: (scenes: Array<Partial<Scene> & { index: number }>) => Promise<ScriptPreview>;
   fileUrl: (p?: string) => string | undefined;
   withToken: (url: string) => string;
   onDelete: () => Promise<void>;
 }
 
 /** The staged order on one screen: script → frames → video, with the two owner stops. */
-export const HybridReview: React.FC<Props> = ({ order, act, fileUrl, withToken, onDelete }) => {
+export const HybridReview: React.FC<Props> = ({ order, act, preview, fileUrl, withToken, onDelete }) => {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState("");
   const [drafts, setDrafts] = useState<Record<number, Partial<Scene>>>({});
   useEffect(() => setDrafts({}), [order.id, order.status]);
+  // Unsaved edits are checked by the studio as they are typed (debounced): line lengths, captions, blocking notes.
+  const [live, setLive] = useState<ScriptPreview | null>(null);
+  useEffect(() => {
+    if (!Object.keys(drafts).length) { setLive(null); return; }
+    const t = setTimeout(() => {
+      preview(Object.entries(drafts).map(([k, d]) => ({ index: Number(k), ...d }))).then(setLive).catch(() => setLive(null));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [drafts, preview]);
+  const check = live?.check ?? order.check;
+  const lineSec = live?.lineSec ?? order.lineSec;
+  const captions = live?.captions ?? order.captions;
   const working = isBusy(order) || busy;
   const run = async (fn: () => Promise<void>) => {
     if (working) return;
@@ -76,10 +90,11 @@ export const HybridReview: React.FC<Props> = ({ order, act, fileUrl, withToken, 
       {order.status === "awaiting_script_approval" && (
         <div className="space-y-2 rounded border border-black/10 p-3 text-sm">
           {order.costEstimate && <p className="text-xs">{order.costEstimate.note}</p>}
-          {order.check?.blocking.length ? (
-            <div className="text-red-800"><AlertTriangle className="mr-1 inline h-4 w-4" />Блокирует: <ul className="list-disc pl-5">{order.check.blocking.map((t) => <li key={t}>{t}</li>)}</ul></div>
+          {dirty && <p className="text-xs text-amber-900">Есть несохранённые правки — проверка ниже уже учитывает их.</p>}
+          {check?.blocking.length ? (
+            <div className="text-red-800"><AlertTriangle className="mr-1 inline h-4 w-4" />Блокирует: <ul className="list-disc pl-5">{check.blocking.map((t) => <li key={t}>{t}</li>)}</ul></div>
           ) : <p className="text-emerald-800"><CheckCircle2 className="mr-1 inline h-4 w-4" />Автопроверка пройдена.</p>}
-          {order.check && order.check.advice.length > 0 && <details><summary>Советы ({order.check.advice.length})</summary><ul className="list-disc pl-5">{order.check.advice.map((t) => <li key={t}>{t}</li>)}</ul></details>}
+          {check && check.advice.length > 0 && <details><summary>Советы ({check.advice.length})</summary><ul className="list-disc pl-5">{check.advice.map((t) => <li key={t}>{t}</li>)}</ul></details>}
           <div className="flex flex-wrap gap-2">
             <button className="rounded border px-3 py-1.5 disabled:opacity-40" disabled={!dirty || working} onClick={() => run(async () => { await act("PATCH", "script", { scenes: Object.entries(drafts).map(([k, d]) => ({ index: Number(k), ...d })) }); setDrafts({}); })}>Сохранить правки</button>
             <button className="rounded bg-[#0D7377] px-3 py-1.5 text-white disabled:opacity-40" disabled={dirty || working || (Boolean(order.check?.blocking.length) && !order.check?.overridable)} onClick={() => run(() => act("POST", "approve-script", { override: Boolean(order.check?.blocking.length) }))}>Утвердить сценарий → Сделать кадры</button>
@@ -111,7 +126,7 @@ export const HybridReview: React.FC<Props> = ({ order, act, fileUrl, withToken, 
 
       <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {order.scenes.map((s, i) => (
-          <SceneCard key={i} order={order} scene={s} i={i} caption={order.captions?.[i]} draft={drafts[i] ?? {}} working={working}
+          <SceneCard key={i} order={order} scene={s} i={i} caption={captions?.[i]} sec={lineSec?.[i]} draft={drafts[i] ?? {}} working={working}
             setDraft={(d) => setDrafts((all) => { const next = { ...all, [i]: { ...all[i], ...d } }; return next; })}
             act={(m, p, b) => run(() => act(m, p, b))} fileUrl={fileUrl} />
         ))}
@@ -121,9 +136,9 @@ export const HybridReview: React.FC<Props> = ({ order, act, fileUrl, withToken, 
 };
 
 const SceneCard: React.FC<{
-  order: OrderView; scene: Scene; i: number; caption?: string; draft: Partial<Scene>; working: boolean;
+  order: OrderView; scene: Scene; i: number; caption?: string; sec?: number; draft: Partial<Scene>; working: boolean;
   setDraft: (d: Partial<Scene>) => void; act: Act; fileUrl: (p?: string) => string | undefined;
-}> = ({ order, scene: s, i, caption, draft, working, setDraft, act, fileUrl }) => {
+}> = ({ order, scene: s, i, caption, sec, draft, working, setDraft, act, fileUrl }) => {
   const v = { ...s, ...draft };
   const talking = v.shotMode === "talking_closeup";
   const Icon = talking ? Mic : Video;
@@ -138,11 +153,15 @@ const SceneCard: React.FC<{
     r.readAsDataURL(file);
   };
   const field = "w-full rounded border p-1 text-xs";
+  // The line's length against the window of its video model: MAGI-2 2.0–3.5 s, a 5 s Wan b-roll up to 4.5 s.
+  const lim = order.lineLimits;
+  const fits = sec === undefined || !lim ? true : talking ? sec >= lim.talking[0] - 0.15 && sec <= lim.talking[1] + 0.15 : sec <= lim.brollMax + 0.05;
+  const span = !lim ? "" : talking ? `${lim.talking[0]}–${lim.talking[1]} с` : `до ${lim.brollMax} с`;
   return (
     <li className="space-y-1.5 rounded border border-black/10 p-2 text-sm">
       <div className="flex items-center justify-between text-xs">
         <span className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${talking ? "bg-[#FDE7DA]" : "bg-[#E1F1EF]"}`}><Icon className="h-3 w-3" />{i + 1}. {talking ? "MAGI-2" : "Wan 2.2"}</span>
-        <span className="opacity-70">{heroName(v.speaker)} · {v.emotion}</span>
+        <span className="opacity-70">{heroName(v.speaker)} · {v.emotion}{sec !== undefined && <> · <b className={fits ? "" : "text-red-700"} title={`Окно модели: ${span}`}>≈{sec.toFixed(1)} с{fits ? "" : ` (нужно ${span})`}</b></>}</span>
       </div>
       {s.clip ? <video className="aspect-[9/16] w-full rounded bg-black" controls src={fileUrl(s.clip.localPath)} />
         : s.frame ? <img className="aspect-[9/16] w-full rounded object-cover" src={fileUrl(s.frame.localPath)} alt={`Кадр ${i + 1}`} /> : null}

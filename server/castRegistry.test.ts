@@ -32,7 +32,17 @@ test("cast: references of a start frame by shot", () => {
   assert.match(talk.paths[0], /daughter\/emotion_02_objection\.png$/);
   assert.match(talk.paths[1], /daughter\/turnaround\.png$/);
   const wide = frameReferences({ shotMode: "broll_motion", speaker: "keeper", emotion: "wry", onScreen: ["keeper", "mechanic"] });
-  assert.deepEqual(wide.paths.map((p) => path.basename(path.dirname(p))), ["keeper", "mechanic"]);
+  assert.deepEqual(wide.paths.map((p) => path.relative("assets/cast", path.relative(process.cwd(), p))), ["keeper/turnaround.png", "mechanic/turnaround.png", "keeper/emotion_01_wry.png"], "the speaker's face of the scene joins the sheets");
+  const calm = frameReferences({ shotMode: "broll_motion", speaker: "mechanic", emotion: "neutral", onScreen: ["mechanic"] });
+  assert.equal(calm.paths.length, 1, "neutral b-roll: the sheet is enough");
+  const sign = frameReferences({ shotMode: "talking_closeup", speaker: "keeper", emotion: "signature", onScreen: ["keeper"] });
+  assert.match(sign.paths[0], /keeper\/signature_action\.png$/);
+  // The whole pack is reachable: every picture of every hero is some scene's reference.
+  const used = new Set<string>();
+  for (const id of ["keeper", "daughter", "mechanic"] as const) for (const e of [...emotionsOf(id), "neutral"]) {
+    for (const p of frameReferences({ shotMode: "talking_closeup", speaker: id, emotion: e, onScreen: [id] }).paths) used.add(path.relative(process.cwd(), p));
+  }
+  assert.equal(used.size, 18, [...used].join(" "));
   const empty = frameReferences({ shotMode: "broll_motion", speaker: "keeper", emotion: "wry", onScreen: [] });
   assert.equal(empty.styleOnly, true);
   // An unknown emotion falls back to the neutral chest-up, never to a missing file.

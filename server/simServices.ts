@@ -18,6 +18,11 @@ const ff = (args: string[]) => run("ffmpeg", ["-y", "-v", "error", ...args], { m
 
 /** Air MAGI-2 leaves before and after the line (live clips: 0.4–0.9 s). */
 export const SIM_AIR_BEFORE = 0.6;
+/** Like live MAGI-2 takes, each simulated take speaks at its own level (0.3–0.7 of full scale, from the line). */
+export const simTakeVolume = (line: string): number => 0.3 + ([...line].reduce((a, c) => a + c.charCodeAt(0), 0) % 5) / 10;
+/** Like ElevenLabs recordings: a little silence before and after the voice. */
+export const SIM_TTS_LEAD = 0.2;
+export const SIM_TTS_TAIL = 0.15;
 
 export interface SimLog { frames: KeyframeParams[]; clips: MotionClipParams[]; tts: string[]; sts: string[] }
 
@@ -46,7 +51,7 @@ export function simVisualService(opts: { size?: { w: number; h: number }; speech
         const line = /saying exactly: "([^"]*)"/.exec(p.prompt)?.[1] ?? "";
         const speech = Math.min(sec - SIM_AIR_BEFORE - 0.2, opts.speechOf?.(line) ?? estimateSpeechSec(line, "uz"));
         await ff(["-loop", "1", "-i", p.startFramePath, "-f", "lavfi", "-i", `sine=frequency=210:duration=${speech.toFixed(3)}:sample_rate=48000`,
-          "-filter_complex", `[1:a]volume=0.5,adelay=${Math.round(SIM_AIR_BEFORE * 1000)}:all=1,apad=whole_dur=${sec}[a];[0:v]scale=${w}:${h},zoompan=z='1+0.0015*in':d=1:s=${w}x${h}:fps=30,format=yuv420p[v]`,
+          "-filter_complex", `[1:a]volume=${simTakeVolume(line)},adelay=${Math.round(SIM_AIR_BEFORE * 1000)}:all=1,apad=whole_dur=${sec}[a];[0:v]scale=${w}:${h},zoompan=z='1+0.0015*in':d=1:s=${w}x${h}:fps=30,format=yuv420p[v]`,
           "-map", "[v]", "-map", "[a]", "-t", String(sec), "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", p.destPath]);
       } else {
         await ff(["-f", "lavfi", "-i", `testsrc2=size=${w}x${h}:rate=30:duration=${sec}`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", p.destPath]);
@@ -65,8 +70,8 @@ export function simVoices(ready: CastId[], log: Pick<SimLog, "tts" | "sts"> = { 
       log.tts.push(p.text);
       await fs.mkdir(path.dirname(p.outPath), { recursive: true });
       const sec = estimateSpeechSec(p.text, p.language);
-      await ff(["-f", "lavfi", "-i", `sine=frequency=260:duration=${sec}:sample_rate=44100`, "-af", "volume=0.5", p.outPath]);
-      return { path: p.outPath, durationSec: sec, chars: [...p.text].length, voiceId: `sim-${p.speaker}` };
+      await ff(["-f", "lavfi", "-i", `sine=frequency=260:duration=${sec}:sample_rate=44100`, "-af", `volume=0.5,adelay=${SIM_TTS_LEAD * 1000}:all=1,apad=pad_dur=${SIM_TTS_TAIL}`, p.outPath]);
+      return { path: p.outPath, durationSec: Number((sec + SIM_TTS_LEAD + SIM_TTS_TAIL).toFixed(3)), chars: [...p.text].length, voiceId: `sim-${p.speaker}` };
     },
     async sts(p: { clipPath: string; speaker: CastId; outPath: string }) {
       log.sts.push(p.clipPath);

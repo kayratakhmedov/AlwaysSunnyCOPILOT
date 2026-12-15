@@ -1,15 +1,5 @@
 {
   "version": 1,
-  "palette": {
-    "paper": "#F1E9D8",
-    "archive": "#D8C8A8",
-    "graphite": "#2B2B30",
-    "accents": [
-      "#C9432B",
-      "#2E6E8E"
-    ]
-  },
-  "illustrationStyleEn": "muted paper, archive-beige and graphite palette with at most two accents (brick red #C9432B, ink blue #2E6E8E); one consistent hand-drawn editorial illustration style for adult viewers: restrained, documentary, quiet; no bright toy colours, no rainbow palettes, no cute mascots, no cartoon exaggeration",
   "font": {
     "family": "Inter ExtraBold",
     "file": "brand/fonts/Inter-ExtraBold.otf"
@@ -23,9 +13,6 @@
     "colour": "#FFFFFF",
     "outlineColour": "#000000"
   },
-  "figure": {
-    "sizePx": 108
-  },
   "safeZone": {
     "top": 0.14,
     "bottom": 0.25,
@@ -33,9 +20,5 @@
     "right": 0.15,
     "marginPx": 24,
     "platforms": "Одна зона на YouTube Shorts, Instagram Reels, TikTok и Telegram: по каждому краю берётся самая закрытая из площадок (верх — шапка Reels/TikTok, низ — подпись, ник и звук Reels/TikTok, справа — кнопки, слева — запас Reels)."
-  },
-  "channelMark": {
-    "textRu": "Всё солнечно",
-    "textUz": "Hammasi quyoshli"
   }
 }

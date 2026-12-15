@@ -74,7 +74,7 @@ export interface Scene {
   clip?: VisualAssetRecord;
   voice?: SceneVoice;
   /** Measured speech of a talking clip (seconds of the clip). */
-  speech?: { start: number; end: number; duration: number };
+  speech?: { start: number; end: number; duration: number; levelDb?: number };
   clipWarnings?: string[];
   redraws?: number;
   redrawNote?: string;

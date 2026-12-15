@@ -2,94 +2,192 @@
   "title": "Toʻy kreditga",
   "hookSummary": "Девушка с махалли боится, что маленькую свадьбу осудит вся махалля, а механик готов взять кредит.",
   "oneLinePremise": "Соседи обсуждают свадьбу один вечер, а кредит на неё платят годами.",
-  "locationsList": ["mahalla courtyard", "car workshop", "closed chaikhana", "evening avenue", "bank hall", "apartment stairwell", "coffee shop"],
+  "locationsList": [
+    "mahalla courtyard",
+    "car workshop",
+    "closed chaikhana",
+    "evening avenue",
+    "bank hall",
+    "apartment stairwell",
+    "coffee shop"
+  ],
   "scenes": [
     {
-      "shotMode": "broll_motion", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "concern", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "daughter",
+      "onScreen": [
+        "daughter"
+      ],
+      "emotion": "concern",
+      "setting": "uzbekistan",
       "location": "mahalla courtyard",
       "visualPromptEn": "Evening courtyard of a modern Tashkent apartment block, the young woman with the dark braid and turquoise ikat vest stands by a parked car, wedding chairs stacked by the wall, warm window light against teal shadows.",
       "motionPromptEn": "Slow push-in toward the young woman as she turns her head toward the lit windows of the neighbours, a light breeze moves the coral ribbon in her braid, warm window light flickers softly across the stacked chairs.",
       "line": "Toʻyni kichik qilsak, butun mahalla gapiradi-ku!",
-      "ambience": "courtyard", "sfx": ["footsteps"]
+      "ambience": "courtyard",
+      "sfx": [
+        "footsteps"
+      ]
     },
     {
-      "shotMode": "talking_closeup", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "pride", "setting": "uzbekistan",
+      "shotMode": "talking_closeup",
+      "speaker": "mechanic",
+      "onScreen": [
+        "mechanic"
+      ],
+      "emotion": "pride",
+      "setting": "uzbekistan",
       "location": "car workshop",
       "visualPromptEn": "Chest-up shot of the stocky young mechanic in the dark doppi with rolled-up sleeves inside a small car service bay, a lifted sedan and hanging work lamps behind him, amber lamp light on the face, teal shadows in the bay.",
       "motionPromptEn": "He lifts his chin with a confident half smile, taps his chest once with an open palm at chest level, then holds the camera with a steady proud look while the work lamp sways gently behind him.",
-      "line": "Aka, kredit olaman, ikki yilda yopaman, gap yoʻq.",
-      "ambience": "workshop", "sfx": ["wrench_clank"]
+      "line": "Ikki yilga kredit olaman, aka.",
+      "ambience": "workshop",
+      "sfx": [
+        "wrench_clank"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": ["keeper"], "emotion": "skeptical", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "keeper",
+      "onScreen": [
+        "keeper"
+      ],
+      "emotion": "skeptical",
+      "setting": "uzbekistan",
       "location": "closed chaikhana",
       "visualPromptEn": "Inside a closed chaikhana at dusk, the older man in the black doppi and plum chapan sits at a low wooden table with a piala of green tea, chairs upturned on the other tables, amber lamp light and emerald shadows.",
-      "motionPromptEn": "Static camera with a slow drift to the right as the older man lifts the piala of green tea, blows across it once and sets it down on the wooden table, steam curling up through the lamp light.",
+      "motionPromptEn": "Static camera with a slow drift to the right as the older man sets the piala of green tea down on the wooden table, thin steam curling up through the warm lamp light above it.",
       "line": "Ikki yil? Oyligingning yarmi bankka ketadi.",
-      "ambience": "chaikhana", "sfx": ["ceramic_set_down"]
+      "ambience": "chaikhana",
+      "sfx": [
+        "ceramic_set_down"
+      ]
     },
     {
-      "shotMode": "talking_closeup", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "objection", "setting": "uzbekistan",
+      "shotMode": "talking_closeup",
+      "speaker": "daughter",
+      "onScreen": [
+        "daughter"
+      ],
+      "emotion": "objection",
+      "setting": "uzbekistan",
       "location": "mahalla courtyard",
       "visualPromptEn": "Chest-up shot of the young woman with the dark braid and turquoise ikat vest in the evening courtyard of an apartment block, a lit entrance door behind her, warm light on the face, teal shadows on the walls.",
-      "motionPromptEn": "She raises her eyebrows and spreads one open hand at chest level in protest, tilts her head toward the neighbours behind her, then looks back into the camera with a firm, worried frown.",
-      "line": "Qoʻshnilar toʻyga besh yuz kishi chaqirdi, biz-chi?",
-      "ambience": "courtyard", "sfx": ["fabric_slide"]
+      "motionPromptEn": "She raises her eyebrows and spreads one open hand at chest level in protest, tilts her head to one side, then looks back into the camera with a firm, worried frown.",
+      "line": "Qoʻshnilar besh yuz kishi chaqirdi-ku!",
+      "ambience": "courtyard",
+      "sfx": [
+        "fabric_slide"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "mechanic", "onScreen": [], "emotion": "irritation", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "mechanic",
+      "onScreen": [],
+      "emotion": "irritation",
+      "setting": "uzbekistan",
       "location": "evening avenue",
       "visualPromptEn": "Wide evening avenue in Tashkent with new glass towers, rows of headlights and tail lights, a wedding cortege of white cars with ribbons passes in the distance, painterly light trails, teal sky and amber street lamps.",
       "motionPromptEn": "Gentle pan to the left following the line of white wedding cars as they drive past under the amber street lamps, headlights gliding across wet asphalt and glass facades in a smooth steady rhythm.",
       "line": "Hamma shunday qiladi, aka. Men ham uddalayman.",
-      "ambience": "street", "sfx": ["engine_start"]
+      "ambience": "street",
+      "sfx": [
+        "engine_start"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": [], "emotion": "wry", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "keeper",
+      "onScreen": [],
+      "emotion": "wry",
+      "setting": "uzbekistan",
       "location": "bank hall",
       "visualPromptEn": "Modern bank hall in Tashkent, a queue of people seen from behind at a long counter, glass partitions, cool teal light from the ceiling and one warm amber desk lamp, papers on the counter with no readable words.",
       "motionPromptEn": "Slow pull-back from the counter along the queue of people seen from behind, a stamp comes down on a sheet of paper with a steady motion, cool ceiling light reflects in the glass partitions.",
-      "line": "Bank toʻyga kelmaydi.",
-      "ambience": "bank", "sfx": ["paper_rustle"]
+      "line": "Bank toʻyingga mehmon boʻlib kelmaydi.",
+      "ambience": "bank",
+      "sfx": [
+        "paper_rustle"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "keeper", "onScreen": [], "emotion": "piercing", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "keeper",
+      "onScreen": [],
+      "emotion": "piercing",
+      "setting": "uzbekistan",
       "location": "apartment stairwell",
       "visualPromptEn": "Stairwell of a new apartment block at night, a closed brown front door with a peephole, the cold teal light of the landing and a thin strip of warm light under the door.",
       "motionPromptEn": "Slow push-in toward the closed front door as a firm knock shakes it slightly, the strip of warm light under the door flickers, dust drifts in the cold light of the landing.",
       "line": "Lekin har oy eshigingni taqillatadi.",
-      "ambience": "home", "sfx": ["door_open"]
+      "ambience": "home",
+      "sfx": [
+        "door_open"
+      ]
     },
     {
-      "shotMode": "talking_closeup", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "embarrassed", "setting": "uzbekistan",
+      "shotMode": "talking_closeup",
+      "speaker": "mechanic",
+      "onScreen": [
+        "mechanic"
+      ],
+      "emotion": "embarrassed",
+      "setting": "uzbekistan",
       "location": "car workshop",
       "visualPromptEn": "Chest-up shot of the stocky young mechanic in the dark doppi with rolled-up sleeves in the car service bay late in the evening, a single work lamp, warm light on one side of the face and teal shadow on the other.",
       "motionPromptEn": "He looks down for a moment, rubs the back of his neck with one hand, then lifts his eyes to the camera with an awkward half smile and a small shrug of the shoulders.",
       "line": "Unda… toʻyni kichikroq qilamizmi?",
-      "ambience": "workshop", "sfx": ["keys_jingle"]
+      "ambience": "workshop",
+      "sfx": [
+        "keys_jingle"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "daughter", "onScreen": ["daughter"], "emotion": "realization", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "daughter",
+      "onScreen": [
+        "daughter"
+      ],
+      "emotion": "realization",
+      "setting": "uzbekistan",
       "location": "coffee shop",
       "visualPromptEn": "A small modern coffee shop in Tashkent at night, the young woman with the dark braid and turquoise ikat vest sits by the window with a paper cup, city lights outside, amber lamps and teal reflections in the glass.",
       "motionPromptEn": "Rack focus from the city lights outside the window to the young woman as she slowly lowers the paper cup to the table and leans back, her face softening into quiet thought.",
-      "line": "Qoʻshnilar qarzimni toʻlab bermaydi-ku.",
-      "ambience": "cafe", "sfx": ["ceramic_set_down"]
+      "line": "Toʻgʻri-da, qoʻshnilar qarzimni toʻlab bermaydi.",
+      "ambience": "cafe",
+      "sfx": [
+        "ceramic_set_down"
+      ]
     },
     {
-      "shotMode": "broll_motion", "speaker": "mechanic", "onScreen": ["mechanic"], "emotion": "embarrassed", "setting": "uzbekistan",
+      "shotMode": "broll_motion",
+      "speaker": "mechanic",
+      "onScreen": [
+        "mechanic"
+      ],
+      "emotion": "embarrassed",
+      "setting": "uzbekistan",
       "location": "car workshop",
       "visualPromptEn": "The car workshop at night seen from the open gate, the stocky young mechanic in the dark doppi with rolled-up sleeves stands by the lifted sedan in a wide shot, work lamp glowing, wet asphalt outside.",
       "motionPromptEn": "Slow handheld drift toward the open gate as the mechanic pulls down the work lamp chain and the lamp swings once, warm light sweeping over the lifted sedan and the wet asphalt.",
-      "line": "Oʻylab koʻrsam, toʻy bir kechada tugaydi.",
-      "ambience": "workshop", "sfx": ["wrench_clank"]
+      "line": "Oʻylab koʻrsam, toʻy bir kechada tugab qoladi.",
+      "ambience": "workshop",
+      "sfx": [
+        "wrench_clank"
+      ]
     },
     {
-      "shotMode": "talking_closeup", "speaker": "keeper", "onScreen": ["keeper"], "emotion": "piercing", "setting": "uzbekistan",
+      "shotMode": "talking_closeup",
+      "speaker": "keeper",
+      "onScreen": [
+        "keeper"
+      ],
+      "emotion": "piercing",
+      "setting": "uzbekistan",
       "location": "closed chaikhana",
       "visualPromptEn": "Chest-up shot of the older man in the black doppi and plum chapan in the closed chaikhana, upturned chairs and a warm lamp behind him, amber light on the face, emerald shadows in the room.",
       "motionPromptEn": "He looks straight into the camera, narrows his eyes slightly, the corner of his mouth lifts in a dry half smile, then his face settles into a calm, final expression and holds still.",
-      "line": "Qoʻshnilar bir kecha gapiradi. Qarz besh yil gapiradi.",
+      "line": "Qoʻshni bir kun gapiradi. Qarz esa besh yil.",
       "ambience": "chaikhana"
     }
   ]

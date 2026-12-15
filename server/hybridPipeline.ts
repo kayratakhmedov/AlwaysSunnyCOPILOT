@@ -23,7 +23,7 @@ import {
 } from "./hybridScript.js";
 import { CAST, frameReferences } from "./castRegistry.js";
 import { ARCANE_NEGATIVE_EN, ARCANE_STYLE_EN, MAGI_STYLE_EN, UZ_TODAY_EN, WAN_NEGATIVE_EN, WAN_STYLE_ANCHOR_EN } from "./look.js";
-import { MIN_SPEED, renderEpisode, BROLL_TAIL_SEC, type CutScene } from "./hybridRender.js";
+import { MIN_SPEED, renderEpisode, BROLL_TAIL_SEC, BROLL_LEAD_SEC, gapIssues, type CutScene } from "./hybridRender.js";
 import { libraryFile, missingSounds } from "./sound.js";
 import { uzbekForSpeech } from "./uzbekScript.js";
 import type { SpeechSpan } from "./speechTrim.js";
@@ -82,13 +82,13 @@ const n2 = (i: number) => String(i + 1).padStart(2, "0");
 export function framePrompt(s: Scene): { prompt: string; captions: string[]; styleOnly: boolean } {
   const heroes = s.shotMode === "talking_closeup" ? [s.speaker] : s.onScreen;
   const refs = frameReferences({ shotMode: s.shotMode, speaker: s.speaker, emotion: s.emotion, onScreen: s.onScreen });
-  const captions = refs.styleOnly
-    ? ["Style reference only: copy the painterly brushwork, rim light and palette; do not draw this person."]
-    : s.shotMode === "talking_closeup"
-      ? [`${CAST[s.speaker].labelEn}: face, expression and outfit to copy exactly.`, `${CAST[s.speaker].labelEn}: turnaround sheet for the same person.`]
-      : heroes.slice(0, 3).map((h) => `${CAST[h].labelEn}: turnaround sheet, same face and outfit.`);
+  const captions = refs.roles.map((r) => r.kind === "style"
+    ? "Style reference only: copy the painterly brushwork, rim light and palette; do not draw this person."
+    : r.kind === "emotion"
+      ? `${CAST[r.id].labelEn}: face, ${s.emotion === "signature" ? "signature gesture" : `${s.emotion} expression`} and outfit to copy exactly.`
+      : `${CAST[r.id].labelEn}: turnaround sheet, same face and outfit.`);
   const who = s.shotMode === "talking_closeup"
-    ? `A vertical 9:16 chest-up close-up of ${CAST[s.speaker].labelEn} (${CAST[s.speaker].lookEn}), facing the camera, mouth closed, ${s.emotion} expression, inside the scene with natural light on the face.`
+    ? `A vertical 9:16 chest-up close-up of ${CAST[s.speaker].labelEn} (${CAST[s.speaker].lookEn}), the only person in the frame, facing the camera, mouth closed, ${s.emotion} expression, inside the scene with natural light on the face.`
     : heroes.length
       ? `${heroes.map((h) => `${CAST[h].labelEn} (${CAST[h].lookEn})`).join(" and ")} drawn inside the scene exactly as on their sheets, in a wide or medium shot.`
       : "No main heroes in this frame; any passers-by stay small, in the distance or seen from behind.";
@@ -106,7 +106,8 @@ export function framePrompt(s: Scene): { prompt: string; captions: string[]; sty
 export function magiPrompt(s: Scene, language: Order["language"]): string {
   const line = language === "uz" ? uzbekForSpeech(s.line).replace(/[ʻʼ‘’`]/g, "'") : s.line;
   const tongue = language === "uz" ? "natural, fluent Uzbek with a native Tashkent accent" : "natural, fluent Russian with a light Tashkent accent";
-  return `${MAGI_STYLE_EN} ${CAST[s.speaker].labelEn} speaks to the camera in ${tongue}, saying exactly: "${line}" — ${s.motionPromptEn.trim()} From the very first frame the lips clearly form each syllable in sync with the voice; after the line the mouth closes and the face holds the expression. The background stays in place with gentle ambient motion.`;
+  const who = CAST[s.speaker].labelEn.replace(/^\w/, (c) => c.toUpperCase());
+  return `${MAGI_STYLE_EN} ${who}, the only person in the frame, speaks to the camera in ${tongue}, saying exactly: "${line}" — ${s.motionPromptEn.trim()} From the very first frame the lips clearly form each syllable in sync with the voice; after the line the mouth closes and the face holds the expression. The background stays in place with gentle ambient motion.`;
 }
 
 /** Wan 2.2: one clear action, no talking, the painterly look kept. */
@@ -118,8 +119,8 @@ export function contentKey(s: Scene, imageModel: string): string {
   return crypto.createHash("sha256").update(JSON.stringify([imageModel, s.shotMode, s.speaker, s.onScreen, s.emotion, s.setting, s.visualPromptEn, s.redrawNote ?? "", s.redraws ?? 0])).digest("hex").slice(0, 16);
 }
 
-/** Longest off-screen recording a 5 s b-roll can carry (slowed to MIN_SPEED, with the breath). */
-export const BROLL_VOICE_MAX_SEC = Number((BROLL_CLIP_SEC / MIN_SPEED - BROLL_TAIL_SEC).toFixed(2));
+/** Longest off-screen speech a 5 s b-roll can carry (slowed to MIN_SPEED, with the lead-in and the breath). */
+export const BROLL_VOICE_MAX_SEC = Number((BROLL_CLIP_SEC / MIN_SPEED - BROLL_TAIL_SEC - BROLL_LEAD_SEC).toFixed(2));
 
 /** The cut's view of a scene (pure, tested): talking = own (or recoloured) voice; b-roll = recording, or a silent pending slot. */
 export function cutSceneOf(s: Scene, language: Order["language"], root: string): CutScene {
@@ -130,7 +131,7 @@ export function cutSceneOf(s: Scene, language: Order["language"], root: string):
   if (s.shotMode === "talking_closeup")
     return { ...base, mode: "talking_closeup", speech: s.speech, voicePath: s.voice?.status === "elevenlabs_sts" ? s.voice.path : undefined };
   const pending = s.voice?.status !== "elevenlabs_tts" || !s.voice.path;
-  return { ...base, mode: "broll_motion", voicePath: pending ? undefined : s.voice!.path, voicePending: pending, lineSec: pending ? lineSeconds({ line: s.line }, language) : s.voice!.durationSec };
+  return { ...base, mode: "broll_motion", voicePath: pending ? undefined : s.voice!.path, voicePending: pending, lineSec: pending ? lineSeconds({ line: s.line }, language) : s.voice!.durationSec, speech: pending ? undefined : s.speech };
 }
 
 // ---------------------------------------------------------------------------
@@ -203,9 +204,13 @@ async function voiceBroll(ctx: HybridCtx): Promise<void> {
       ctx.update({ status: "generating_media", stageMessage: `Закадр ${i + 1}: ElevenLabs`, progressPercent: 50 });
       try {
         const r = await ctx.voices.tts({ text: order.language === "uz" ? uzbekForSpeech(s.line) : s.line, speaker: s.speaker, language: order.language, outPath: path.join(ctx.orderDir, "voice", `vo-${n2(i)}.mp3`) });
-        voice = { status: "elevenlabs_tts", path: r.path, durationSec: r.durationSec, voiceId: r.voiceId, text: s.line };
+        // The recording's own leading and trailing silence is not speech: the cut and the fit check use the measured span.
+        const span = await ctx.speechSpan(r.path);
+        const speechSec = Number((span.end - span.start).toFixed(3));
+        voice = { status: "elevenlabs_tts", path: r.path, durationSec: speechSec, voiceId: r.voiceId, text: s.line };
+        patchScene(ctx, i, { speech: span });
         ctx.update({ cost: { ...ctx.get().cost, elevenLabsChars: ctx.get().cost.elevenLabsChars + r.chars } });
-        if (r.durationSec > BROLL_VOICE_MAX_SEC) tooLong.push(`Сцена ${i + 1}: закадр ${r.durationSec.toFixed(2)} с не помещается в b-roll ${BROLL_CLIP_SEC} с (предел ${BROLL_VOICE_MAX_SEC} с) — сократите реплику или разделите на два b-roll.`);
+        if (speechSec > BROLL_VOICE_MAX_SEC) tooLong.push(`Сцена ${i + 1}: закадр ${speechSec.toFixed(2)} с не помещается в b-roll ${BROLL_CLIP_SEC} с (предел ${BROLL_VOICE_MAX_SEC} с) — сократите реплику или разделите на два b-roll.`);
       } catch (err) {
         ctx.log(`Сцена ${i + 1}: ElevenLabs не ответил (${(err as Error).message}) — слот ждёт голоса.`, "warn");
         voice = { status: "pending_elevenlabs", text: s.line, durationSec: lineSeconds({ line: s.line }, order.language), note: (err as Error).message };
@@ -250,7 +255,7 @@ async function shootClips(ctx: HybridCtx): Promise<void> {
 async function voiceTalking(ctx: HybridCtx): Promise<void> {
   for (const [i, s] of ctx.get().scenes.entries()) {
     if (s.shotMode !== "talking_closeup" || !s.clip) continue;
-    const speech = s.speech ?? (await ctx.speechSpan(s.clip.localPath));
+    let speech = s.speech ?? (await ctx.speechSpan(s.clip.localPath));
     let voice: SceneVoice = s.voice ?? { status: "native_magi", text: s.line };
     if (voice.status !== "elevenlabs_sts" || !(await exists(voice.path))) {
       voice = { status: "native_magi", text: s.line, durationSec: Number((speech.end - speech.start).toFixed(3)) };
@@ -258,6 +263,9 @@ async function voiceTalking(ctx: HybridCtx): Promise<void> {
         try {
           const r = await ctx.voices.sts({ clipPath: s.clip.localPath, speaker: s.speaker, outPath: path.join(ctx.orderDir, "voice", `talk-${n2(i)}.wav`) });
           voice = { status: "elevenlabs_sts", path: r.path, durationSec: r.durationSec, voiceId: r.voiceId, text: s.line };
+          // Timing stays the clip's (the lips); the level is the recoloured voice's, which is what the cut plays.
+          const recoloured = await ctx.speechSpan(r.path);
+          speech = { ...speech, levelDb: recoloured.levelDb };
         } catch (err) {
           ctx.log(`Сцена ${i + 1}: перекраска голоса не удалась (${(err as Error).message}) — в ролике голос MAGI-2.`, "warn");
         }
@@ -278,6 +286,7 @@ async function renderOrder(ctx: HybridCtx): Promise<void> {
   const scenes = ctx.get().scenes.map((s) => cutSceneOf(s, order.language, ctx.root));
   const music = ctx.music ? await ctx.music(scenes.reduce((a, s) => a + (s.mode === "talking_closeup" ? 6 : BROLL_CLIP_SEC), 0)) : undefined;
   const out = await (ctx.render ?? renderEpisode)({ orderDir: ctx.orderDir, scenes, language: order.language, musicPath: music, draft: ctx.draft });
+  for (const n of gapIssues(out.pieces)) ctx.log(`Монтаж: ${n}`, "warn");
   const facts = await ctx.probe(out.path);
   if (ctx.measureEpisode) {
     const cuts = out.pieces.slice(1).map((p) => p.at);

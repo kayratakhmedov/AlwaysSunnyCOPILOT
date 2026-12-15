@@ -11,7 +11,7 @@
 // speaks the line with MAGI's own voice), broll_motion → Wan 2.2 ultra-fast
 // (5 s, the line is an off-screen voice of one of the heroes).
 import { js, runThinkingJson, type ThinkingUsage } from "./llm.js";
-import { CAST, CAST_IDS, emotionsOf, isCastId } from "./castRegistry.js";
+import { CAST, CAST_IDS, emotionsOf, isCastId, propOfPicture } from "./castRegistry.js";
 import { AMBIENCE_TAGS, SFX_TAGS, ambienceFromWords } from "./sound.js";
 import { syllables } from "./speechTrim.js";
 import { DEFAULT_ORDER_IMAGE_MODEL, HYBRID_BROLL_MODEL, HYBRID_TALK_MODEL, estimateImagePriceUsd, resolveWaveSpeedImageModel } from "./waveSpeed.js";
@@ -27,8 +27,11 @@ export const TALK_USD_PER_SEC = 0.08;
 export const BROLL_CLIP_SEC = 5;
 /** One off-screen line per b-roll: it must fit the 5-second slot with a breath. */
 export const BROLL_LINE_MAX_SEC = 4.5;
-/** A talking block: one hero, one breath of speech. */
-export const TALK_LINE_SEC: [number, number] = [1.8, 7];
+/**
+ * A talking block: one hero, one breath of speech. Owner, 15.12.2026: 2.0–3.5 s,
+ * so with MAGI-2's air the clip is 4–5 s (the model's sweet spot, $0.32–0.40).
+ */
+export const TALK_LINE_SEC: [number, number] = [2.0, 3.5];
 /** MAGI-2 starts speaking after up to ~0.9 s of air and leaves a tail (live tests 2026-12-15): the clip is longer than the line. */
 export const MAGI_AIR_SEC = 1.3;
 export const SCENES: [number, number] = [10, 16];
@@ -195,7 +198,18 @@ const SAFE_CAMERA = /\b(push(?:es)?[- ]?in|pans?|panning|pull(?:s)?[- ]?back|pul
 /** The keeper's tea bowl belongs to the table, not to the car or the street. */
 const TEA = /\b(piala|tea ?bowl|teacup|tea cup|teapot|green tea)\b/i;
 const TEA_PLACE = /chaikhana|teahouse|choyxona|table|dastarkhan|home|kitchen|flat|apartment|courtyard|tapchan|cafe/i;
-const TEA_WRONG = /\b(car|driving|steering|street|avenue|road|bus|metro|garage|workshop|repair|stadium|bank)\b/i;
+const TEA_WRONG = /\b(car|driving|steering|street|avenue|road|bus|metro|garage|workshop|repair|stadium|bank|office|shop|store|market|bazaar)\b/i;
+/** Steam over plov is the cliché of «Uzbek» stock pictures; it belongs to a meal on the table, not to every shot. */
+const PLOV_STEAM = /\b(steam\w*\s+(?:\w+\s+){0,3}(?:plov|pilaf|osh|kazan)|(?:plov|pilaf|kazan)\s+(?:\w+\s+){0,3}steam\w*)\b/i;
+const MEAL_PLACE = /chaikhana|teahouse|choyxona|table|dastarkhan|kitchen|wedding|toʻy|to'y|feast|restaurant|cafe|home|courtyard/i;
+/** A talking close-up is one face: other people in the frame confuse MAGI-2's lip sync. */
+const TALK_CROWD = /\b(people|persons?|men|women|neighbou?rs|friends?|customers?|guests?|relatives|crowd|group|someone|somebody|another (?:man|woman|person|hero)|two (?:people|men|women|faces|heroes)|both of them|listens?|listening)\b/i;
+/** Joints of parallel or chained actions: Wan 2.2 does one action well, not three. */
+const WAN_CHAIN = /\b(while|meanwhile|simultaneously|at the same time|and then|then|as (?:she|he|they|it) \w+s)\b/gi;
+/** Physics Wan 2.2 smears: splashing liquid, falling water, swirling smoke, crowds of small figures. */
+const WAN_PHYSICS = /\b(splash\w*|pour\w*\s+(?:\w+\s+){0,2}(?:water|tea|liquid|milk)|waterfall|waves?|ripples?|raindrops?|fountain|swirling smoke|confetti|crowd (?:moves|walks|dances)|dancing crowd|flock)\b/i;
+/** A subject that moves: without it and with a static camera the clip is a still photograph. */
+const SUBJECT_MOTION = /\b(\w+s (?:in|out|up|down|away|past|across|through|toward|towards|into|over|forward|back)|moves?|walks?|turns?|opens?|closes?|drives?|passes?|rises?|falls?|slides?|steps?|lifts?|puts?|sets?|places?|leans?|drifts?|flickers?|sways?|rolls?|glides?|swings?|shifts?|nods?|blinks?|sweeps?)\b/i;
 
 /**
  * The studio's checks of a board (the same code checks the writer's pass,
@@ -237,6 +251,12 @@ export function scriptIssues(scenes: Scene[], meta: Partial<EpisodeMeta> | undef
     for (const [re, name] of slop) if (re.test(language === "uz" ? lower(s.line) : s.line)) out.push(`${label}: нейрослоп ${name} — скажите живой фразой.`);
     if (i > 0 && textbookPair(scenes[i - 1].line, s.line)) out.push(`${label}: учебниковый «вопрос — ответ» («${scenes[i - 1].line}» — «${s.line}»).`);
     if (s.shotMode === "broll_motion") {
+      const chain = s.motionPromptEn.match(WAN_CHAIN) ?? [];
+      if (chain.length >= 2) out.push(`${label}: Wan не вытянет цепочку действий («${chain.join("», «")}») — одно понятное действие на 5 с.`);
+      const physics = s.motionPromptEn.match(WAN_PHYSICS)?.[0];
+      if (physics) out.push(`${label}: трудная физика для Wan («${physics}») — брызги, лужи, толпа плывут; лучше движение предмета или камеры.`);
+      const onlyStatic = /\bstatic\b/i.test(s.motionPromptEn) && !SAFE_CAMERA.test(s.motionPromptEn.replace(/\bstatic\b/gi, "")) && !SUBJECT_MOTION.test(s.motionPromptEn);
+      if (onlyStatic) out.push(`${label}: статичная камера и ничего не движется — клип будет фотографией; дайте одно движение предмета или лёгкий наезд.`);
       if (secs[i] > BROLL_LINE_MAX_SEC + 0.05) out.push(`${label}: закадровая реплика ≈${secs[i].toFixed(1)} с — под 5-секундный b-roll не больше ${BROLL_LINE_MAX_SEC} с; разделите мысль на два b-roll.`);
       const cam = s.motionPromptEn.match(UNSAFE_CAMERA)?.[0];
       if (cam) out.push(`${label}: опасная камера для Wan («${cam}») — плавный наезд, панорама, отъезд, лёгкая ручная камера или перевод фокуса.`);
@@ -244,8 +264,11 @@ export function scriptIssues(scenes: Scene[], meta: Partial<EpisodeMeta> | undef
       if (trouble) out.push(`${label}: Wan не вытянет («${trouble}») — без мелкой моторики, текста и говорящих губ; одно понятное действие.`);
       if (!SAFE_CAMERA.test(s.motionPromptEn)) out.push(`${label}: в motionPromptEn нет движения камеры — одно понятное действие камеры или объекта.`);
     } else {
-      if (secs[i] < TALK_LINE_SEC[0] - 0.2 || secs[i] > TALK_LINE_SEC[1] + 0.3)
-        out.push(`${label}: говорящий план MAGI-2 — реплика ${TALK_LINE_SEC[0]}–${TALK_LINE_SEC[1]} с (сейчас ≈${secs[i].toFixed(1)} с).`);
+      if (secs[i] < TALK_LINE_SEC[0] - 0.15 || secs[i] > TALK_LINE_SEC[1] + 0.15)
+        out.push(`${label}: говорящий план MAGI-2 — реплика ${TALK_LINE_SEC[0]}–${TALK_LINE_SEC[1]} с (сейчас ≈${secs[i].toFixed(1)} с); длинную мысль отдайте b-roll.`);
+      const crowd = `${s.visualPromptEn} ${s.motionPromptEn}`.match(TALK_CROWD)?.[0];
+      const others = CAST_IDS.filter((id) => id !== s.speaker && s.visualPromptEn.toLowerCase().includes(CAST[id].labelEn.replace(/^the /, "").toLowerCase()));
+      if (crowd || others.length) out.push(`${label}: в говорящем плане только ${s.speaker} — ${others.length ? `в кадре названы ${others.join(", ")}` : `«${crowd}»`}; второе лицо сбивает синхрон губ MAGI-2.`);
     }
     for (const [field, text] of [["visualPromptEn", s.visualPromptEn], ["motionPromptEn", s.motionPromptEn]] as const) {
       if (!text.trim()) out.push(`${label}: пустой ${field}.`);
@@ -259,10 +282,13 @@ export function scriptIssues(scenes: Scene[], meta: Partial<EpisodeMeta> | undef
     if (sticker) out.push(`${label}: никаких наклеек и кружков («${sticker}») — герои внутри сцены.`);
     const text = s.visualPromptEn.match(READABLE_TEXT)?.[0];
     if (text) out.push(`${label}: читаемый текст в кадре («${text}») — на бумагах и вывесках без слов, слово звучит в реплике.`);
-    if (s.onScreen.includes("keeper") || (s.shotMode === "talking_closeup" && s.speaker === "keeper")) {
-      const tea = s.visualPromptEn.match(TEA)?.[0];
+    {
+      // The piala named in the prompt, or carried in by the picture of the hero (keeper's signature picture holds one).
+      const tea = s.visualPromptEn.match(TEA)?.[0] ?? (s.onScreen.includes(s.speaker) || s.shotMode === "talking_closeup" ? propOfPicture(s.speaker, s.emotion) : undefined);
       const place = `${s.location} ${s.visualPromptEn}`;
-      if (tea && TEA_WRONG.test(place) && !TEA_PLACE.test(s.location)) out.push(`${label}: пиала keeper («${tea}») не к месту («${s.location}») — пиала только за столом, в чайхане или дома.`);
+      if (tea && TEA_WRONG.test(place) && !TEA_PLACE.test(s.location)) out.push(`${label}: пиала («${tea}») не к месту («${s.location}») — пиала только за столом, в чайхане или дома${tea === "piala" ? "; в этой сцене эмоция не signature" : ""}.`);
+      const plov = `${s.visualPromptEn} ${s.motionPromptEn}`.match(PLOV_STEAM)?.[0];
+      if (plov && !MEAL_PLACE.test(s.location)) out.push(`${label}: пар над пловом («${plov}») без застолья — штамп; плов только там, где едят.`);
     }
     if (!s.ambience && !s.sfx?.length) out.push(`${label}: нет звука места (ambience) и предметного звука (sfx).`);
     if (listed.size && !listed.has(s.location.trim().toLowerCase())) out.push(`${label}: локация «${s.location}» не из locationsList.`);
@@ -280,7 +306,7 @@ function textbookPair(q: string, a: string): boolean {
 
 /** Notes that buy known waste: blocked before the owner's approval. */
 export function blockingIssues(issues: string[]): string[] {
-  return issues.filter((t) => /только по-английски|пустая реплика|пустой |нечитаемые|латиница —|нейрослоп|учебниковый|вводная фраза|опасная камера|Wan не вытянет|читаемый текст|наклеек|под 5-секундный|говорящий план MAGI-2|Финал:|Спор:|слов — не больше/.test(t));
+  return issues.filter((t) => /только по-английски|пустая реплика|пустой |нечитаемые|латиница —|нейрослоп|учебниковый|вводная фраза|опасная камера|Wan не вытянет|читаемый текст|наклеек|под 5-секундный|говорящий план MAGI-2|в говорящем плане только|пиала .* не к месту|Финал:|Спор:|слов — не больше/.test(t));
 }
 
 /** Blocks no owner override lifts: text the models cannot read, empty lines, lines no clip can carry. */
@@ -387,15 +413,15 @@ export function writerPrompt(order: Pick<Order, "topic" | "theses" | "coreMessag
 ${castBrief()}
 
 ДРАМАТУРГИЯ: живой спор. daughter и mechanic возражают keeper (и при необходимости друг другу), вслух произносят бытовые штампы, страхи и сомнения зрителя — всерьёз, своими словами, как неглупые люди. keeper шаг за шагом разрушает их стереотипы: спокойным вопросом, точной деталью, простым расчётом, а не лекцией. В ФИНАЛЕ (последняя сцена) keeper смотрит прямо в камеру (talking_closeup) и ставит жёсткую точку одной короткой фразой.
-Пиала зелёного чая keeper — только там, где уместна локация (за столом, в чайхане, дома); в машине, на улице, в автосервисе её нет, и keeper не привязан к столу.
+Пиала зелёного чая keeper — только там, где уместна локация (за столом, в чайхане, дома); в машине, на улице, в автосервисе, банке, офисе её нет, и keeper не привязан к столу (эмоция signature у keeper — это кадр с пиалой, только там же). Плов и пар над ним — только если в сюжете застолье.
 
 ХУК: с первой секунды — острая реплика или ситуация, без вводных («Salom», «Bugun gaplashamiz», «Keling», «Bilasizmi»). Бодрый монтаж: ${SCENES[0]}–${SCENES[1]} сцен, смена плана каждые 2–5 с, одна локация не больше двух сцен подряд.
 
 РЕЖИМЫ СЦЕН (shotMode), соотношение диктует сюжет, но broll_motion должно быть больше:
-- talking_closeup → MAGI-2: герой говорит в камеру своим голосом (MAGI-2 озвучивает реплику сама). Один герой, одна реплика ${TALK_LINE_SEC[0]}–${TALK_LINE_SEC[1]} с; план по грудь, лицом в камеру или в 3/4, внутри сцены. onScreen = [speaker].
+- talking_closeup → MAGI-2: герой говорит в камеру своим голосом (MAGI-2 озвучивает реплику сама). Один герой в кадре — больше ни одного лица, даже на заднем плане; одна короткая реплика ${TALK_LINE_SEC[0]}–${TALK_LINE_SEC[1]} с (6–12 слогов); план по грудь, лицом в камеру или в 3/4, внутри сцены. onScreen = [speaker].
 - broll_motion → Wan 2.2 ultra-fast, 5 с: картинка-перебивка, а поверх — закадровая реплика одного из наших героев (speaker). Одна реплика до ~${BROLL_LINE_MAX_SEC} с на один b-roll; длинную мысль дроби на несколько b-roll подряд. В кадре могут быть наши герои общим планом или со спины (onScreen), но никто не говорит в кадре; другие люди — только массовкой на общем плане или со спины.
 
-ПРАВИЛА ДЛЯ WAN 2.2 (motionPromptEn, ${MOTION_WORDS[0]}–${MOTION_WORDS[1]} слов, по-английски, без отрицаний): ровно одно понятное действие камеры или объекта в среднем темпе (рука ставит пиалу, дверь открывается, машина проезжает, свет фар скользит по стене); безопасная камера — slow push-in, gentle pan, pull-back, subtle handheld, rack focus или static; без перегруза деталями, без говорящих губ, без мелкой работы пальцами (не печатать, не писать, не считать купюры), без текста из ниоткуда, без тонкого мерцающего контура; лёгкая атмосфера — пар, пыль в луче, огни машин.
+ПРАВИЛА ДЛЯ WAN 2.2 (motionPromptEn, ${MOTION_WORDS[0]}–${MOTION_WORDS[1]} слов, по-английски, без отрицаний): ровно одно понятное действие объекта плюс, по желанию, одно движение камеры — без «while», «then» и цепочек; что-то в кадре обязательно движется, иначе клип станет фотографией; без брызг, льющейся воды и движущейся толпы; действие в среднем темпе (рука ставит пиалу, дверь открывается, машина проезжает, свет фар скользит по стене); безопасная камера — slow push-in, gentle pan, pull-back, subtle handheld, rack focus или static; без перегруза деталями, без говорящих губ, без мелкой работы пальцами (не печатать, не писать, не считать купюры), без текста из ниоткуда, без тонкого мерцающего контура; лёгкая атмосфера — пар, пыль в луче, огни машин.
 ИГРА В ГОВОРЯЩЕМ ПЛАНЕ (talking_closeup, motionPromptEn): брови, прищур, полуулыбка, поворот головы, умеренный жест на уровне груди; без пальцев у лица.
 
 СТИЛЬ (visualPromptEn, по-английски): кадр 9:16 в живописной 3D-анимации в духе Arcane (студия Fortiche) — мазки кисти на коже, ткани и стенах, контровой свет, тёплый янтарный свет на лицах против холодных бирюзовых и изумрудных теней. Место, поза, руки, свет — коротко и конкретно. Без надписей: бумаги, экраны и вывески без читаемых слов.

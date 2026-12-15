@@ -13,7 +13,7 @@ import { CAST, CAST_IDS, missingCastFiles } from "./server/castRegistry.js";
 import { voiceSlot, ELEVENLABS_ENV } from "./server/elevenLabs.js";
 import { studioLanguage } from "./server/hybridScript.js";
 import {
-  approveFrames, approveScript, createOrder, deleteOrder, editScript, getOrder, initOrderStore, listOrders, orderDir, orderView, orderVisualsDir,
+  approveFrames, approveScript, createOrder, deleteOrder, editScript, getOrder, previewScript, initOrderStore, listOrders, orderDir, orderView, orderVisualsDir,
   regenerateFrame, regenerateScript, reshootScene, resumeOrder, reviseScript, startRun, uploadFrame,
 } from "./server/orderStore.js";
 import type { Language } from "./server/types.js";
@@ -157,6 +157,14 @@ async function startServer(): Promise<void> {
     }
   };
 
+  // The owner's unsaved edits checked as they type: nothing saved, nothing paid.
+  app.post(`${H}/:id/script/preview`, auth, (req: Request, res: Response) => {
+    try {
+      res.json(previewScript(idOf(req), Array.isArray(req.body?.scenes) ? req.body.scenes : []));
+    } catch (err) {
+      fail(res, err, /не найден/.test((err as Error).message) ? 404 : 400);
+    }
+  });
   app.patch(`${H}/:id/script`, auth, action((id, req) => editScript(id, Array.isArray(req.body?.scenes) ? req.body.scenes : []), false));
   app.post(`${H}/:id/regenerate-script`, auth, action((id) => regenerateScript(id)));
   app.post(`${H}/:id/revise-script`, auth, action((id, req) => reviseScript(id, String(req.body?.instruction ?? "")), false));

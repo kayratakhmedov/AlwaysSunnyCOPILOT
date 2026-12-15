@@ -23,4 +23,16 @@ export interface OrderView extends Order {
   check?: Verdict;
   mediaEstimate?: { lines: Array<{ label: string; usd: number }>; totalUsd: number };
   captions?: string[];
+  /** Estimated seconds of each line (measured once voiced) and the windows of the two video models. */
+  lineSec?: number[];
+  lineLimits?: { talking: [number, number]; brollMax: number };
+}
+
+/** The studio's view of the owner's unsaved edits (POST …/script/preview). */
+export interface ScriptPreview {
+  check?: Verdict;
+  lineSec: number[];
+  captions: string[];
+  onScreen: string[][];
+  emotion: string[];
 }

@@ -34,11 +34,14 @@ const { scriptIssues, metaOf, toScenes, lineSeconds, routeOf } = await import(".
 const { trimWindow } = await import("../server/speechTrim.ts");
 const { uzbekForReaders } = await import("../server/uzbekScript.ts");
 const { voiceSlot } = await import("../server/elevenLabs.ts");
+const { planCut, lineGaps, voiceGainsDb, captionGroups } = await import("../server/hybridRender.ts");
+const { cutSceneOf, framePrompt, magiPrompt, wanPrompt } = await import("../server/hybridPipeline.ts");
+const { ARCANE_NEGATIVE_EN, WAN_NEGATIVE_EN } = await import("../server/look.ts");
 
 const boardFile = flag("board") ?? path.join("server", "fixtures", language === "uz" ? "board_uz.json" : "board_ru.json");
 const board = JSON.parse(await fs.readFile(boardFile, "utf8"));
 await store.initOrderStore();
-const order = store.createOrder({ topic: "Toʻy kreditga (симуляция)", theses: ["qarz", "mahalla"], coreMessage: "Qarz toʻydan uzoq yashaydi", language });
+const order = store.createOrder({ topic: flag("topic") ?? `${board.title ?? "Toʻy kreditga"} (симуляция)`, theses: [], coreMessage: board.oneLinePremise ?? "", language });
 const visual = simVisualService({ size: draft ? { w: 540, h: 960 } : { w: 1080, h: 1920 } });
 const voices = simVoices(withEleven ? ["keeper", "daughter", "mechanic"] : []);
 const ctx = store.liveCtx(order.id, {
@@ -58,6 +61,9 @@ const ctx = store.liveCtx(order.id, {
 });
 
 const t0 = Date.now();
+// The scenes shown in full in the report: the keeper's last word and the first b-roll with a hero on screen.
+const exampleTalk = board.scenes.length - 1;
+const exampleRoll = Math.max(0, board.scenes.findIndex((b: { shotMode: string; onScreen?: string[] }) => b.shotMode === "broll_motion" && (b.onScreen ?? []).length > 0));
 const stops: string[] = [];
 stops.push(await store.startRun(order.id, ctx));
 store.approveScript(order.id);
@@ -128,7 +134,39 @@ L(`Режим симуляции: ${withEleven ? "голоса ElevenLabs под
 const count = (st: string) => o.scenes.filter((s) => s.voice?.status === st).length;
 L(`Статусы: native_magi ${count("native_magi")}, elevenlabs_sts ${count("elevenlabs_sts")}, elevenlabs_tts ${count("elevenlabs_tts")}, pending_elevenlabs ${count("pending_elevenlabs")}.`);
 L();
-L(`## 6. Готовый ролик`);
+L(`## 6. Стыки и громкость`);
+{
+  const cut = o.scenes.map((s) => cutSceneOf(s, language, process.cwd()));
+  const { pieces } = planCut(cut);
+  const gaps = lineGaps(pieces);
+  const gains = voiceGainsDb(cut);
+  L(`Паузы между репликами, с: ${gaps.map((g) => g.toFixed(2)).join(", ")} (мин ${Math.min(...gaps).toFixed(2)}, макс ${Math.max(...gaps).toFixed(2)}; норма 0,25–0,45).`);
+  L(`Уровень речи планов, дБ: ${o.scenes.map((s, i) => (s.speech?.levelDb !== undefined && !(s.shotMode === "broll_motion" && s.voice?.status !== "elevenlabs_tts") ? `${i + 1}: ${s.speech.levelDb}` : `${i + 1}: —`)).join("; ")}.`);
+  L(`Поправка громкости к медиане, дБ: ${gains.map((g, i) => `${i + 1}: ${g > 0 ? "+" : ""}${g}`).join("; ")}.`);
+}
+L();
+L(`## 7. Задания моделям, сцены ${exampleTalk + 1} и ${exampleRoll + 1}`);
+{
+  const t = o.scenes[exampleTalk];
+  const r = o.scenes[exampleRoll];
+  const ft = framePrompt(t), fr = framePrompt(r);
+  L(`### Nano Banana 2.1, говорящий план (сцена ${exampleTalk + 1})`);
+  L("Образцы: " + frameReferences(t).paths.map((p, k) => `${path.relative("assets/cast", path.relative(process.cwd(), p))} — «${ft.captions[k]}»`).join("; "));
+  L("```text\n" + ft.prompt + "\n```");
+  L(`Негатив: ${ARCANE_NEGATIVE_EN}`);
+  L(`### MAGI-2 (сцена ${exampleTalk + 1})`);
+  L("```text\n" + magiPrompt(t, language) + "\n```");
+  L(`### Nano Banana 2.1, b-roll (сцена ${exampleRoll + 1})`);
+  L("Образцы: " + frameReferences(r).paths.map((p, k) => `${path.relative("assets/cast", path.relative(process.cwd(), p))} — «${fr.captions[k]}»`).join("; "));
+  L("```text\n" + fr.prompt + "\n```");
+  L(`### Wan 2.2 ultra-fast (сцена ${exampleRoll + 1})`);
+  L("```text\n" + wanPrompt(r) + "\n```");
+  L(`Негатив: ${WAN_NEGATIVE_EN}`);
+  L(`### Субтитры сцен ${exampleTalk + 1} и ${exampleRoll + 1}`);
+  for (const s of [t, r]) L(`- «${s.line}» → ${captionGroups(s.line, 0, 3, language).map((g) => `[${g.text}]`).join(" ")}`);
+}
+L();
+L(`## 8. Готовый ролик`);
 const file = path.join(store.orderDir(o.id), `video-${language}${draft ? "-draft" : ""}.mp4`);
 L(`Файл: ${file} — ${o.output!.durationSec.toFixed(1)} с, ${o.output!.width}×${o.output!.height}, ${(o.output!.sizeBytes / 1e6).toFixed(1)} МБ.`);
 L(`Сумма клипов: ${o.scenes.reduce((x, s) => x + (s.clip!.durationSec ?? 0), 0).toFixed(1)} с → после обрезки ${o.output!.durationSec.toFixed(1)} с.`);
