@@ -102,13 +102,15 @@ for (let k = 0; k < LINES.length; k++) {
 
 // 3. Word timing from the clip's own voice: the speech span by silencedetect, words by syllables.
 async function speechSpan(clip: string): Promise<[number, number]> {
+  // Loudness every 0.1 s; speech is what stands within 15 dB of the loudest step
+  // (the room tone of the hall sits at about -37 dB, the voice at -15…-20 dB).
   const total = await dur(clip);
-  const { stderr } = await run("ffmpeg", ["-v", "info", "-i", clip, "-vn", "-af", "silencedetect=n=-35dB:d=0.25", "-f", "null", "-"]);
-  const starts = [...stderr.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
-  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
-  const t0 = starts[0] !== undefined && starts[0] < 0.05 && ends[0] !== undefined ? ends[0] : 0;
-  const t1 = starts.find((s) => s > t0 + 0.3) ?? total;
-  return [t0, Math.min(total, t1)];
+  const { stderr } = await run("ffmpeg", ["-v", "info", "-i", clip, "-vn", "-af", "aresample=48000,asetnsamples=4800,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level", "-f", "null", "-"]);
+  const db = [...stderr.matchAll(/RMS_level=(-?[\d.]+|-inf)/g)].map((m) => (m[1] === "-inf" ? -120 : Number(m[1])));
+  const peak = Math.max(...db);
+  const loud = db.map((v, i) => (v >= peak - 15 ? i : -1)).filter((i) => i >= 0);
+  if (!loud.length) return [0, total];
+  return [loud[0] * 0.1, Math.min(total, (loud[loud.length - 1] + 1) * 0.1)];
 }
 const syl = (w: string) => Math.max(1, (w.toLowerCase().match(/[aeiouoʻ‘']|o['‘ʻ]/g) ?? []).filter((c) => /[aeiou]/.test(c)).length);
 const assTime = (t: number) => { const cs = Math.round(t * 100); return `${Math.floor(cs / 360000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, "0")}:${String(Math.floor(cs / 100) % 60).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`; };
